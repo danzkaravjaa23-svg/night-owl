@@ -1,0 +1,10 @@
+Subject: TestFlight external Beta App Review pending since 7 November - Night Owl UB 1.0.0 (3)
+
+Hello App Review team,
+
+Our TestFlight build Night Owl UB 1.0.0 (3) (Apple ID 6830714135, bundle ID com.nightowl.ub.nightOwlUb, team DAVM2JZ4NN) was submitted for external Beta App Review on 7 November 2026 at 06:08 UTC for the external group "Night Owl Early Access". It has shown "Waiting for Review" since then, and we have not received any request for information.
+
+Could you let us know whether anything is missing on our side? Testers sign in with Sign in with Apple; the review notes and contact details are in the build's Test Information.
+
+Thank you,
+Night Owl UB team
