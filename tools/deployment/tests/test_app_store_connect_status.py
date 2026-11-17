@@ -115,6 +115,37 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(len(report['builds']), 2)
         self.assertIn('403', report['beta_groups_error'])
 
+    def test_write_invite_puts_link_only_in_ignored_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            out_path = Path(tmp) / 'invite.txt'
+            fake = FakeClient(fixture_pages())
+            out = io.StringIO()
+            with patch.object(status.upload, 'JWTSigner', lambda *a, **k: object()), \
+                    patch.object(status.upload, 'CurlTransport', lambda: object()), \
+                    patch.object(status.upload, 'Client', lambda transport, signer: fake), \
+                    patch.object(status, 'INVITE_OUT', out_path), redirect_stdout(out):
+                code = status.main(['--key', '/x.p8', '--key-id', 'K', '--issuer', 'I', '--write-invite'])
+            self.assertEqual(code, 0, out.getvalue())
+            self.assertNotIn('SECRET123', out.getvalue())
+            text = out_path.read_text()
+            self.assertIn(SECRET_LINK, text)
+            self.assertNotIn(status.INVITE_PLACEHOLDER, text)
+            self.assertTrue(all(m == 'GET' for m, _ in fake.calls))
+
+    def test_write_invite_rejects_non_testflight_link(self):
+        import tempfile
+        groups = [{'attributes': {'name': 'Night Owl Early Access', 'isInternalGroup': False,
+                                  'publicLink': 'https://evil.example.com/join/x'}}]
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(status.upload.UploadError):
+                status.write_invite(groups, status.INVITE_TEMPLATE, Path(tmp) / 'o.txt')
+            self.assertFalse((Path(tmp) / 'o.txt').exists())
+
+    def test_ignored_invite_output_path(self):
+        rel = status.INVITE_OUT.relative_to(ROOT)
+        self.assertEqual(rel.parts[0], 'build')
+
     def test_read_only_client_has_no_write_path(self):
         api = status.ReadOnlyClient(FakeClient(fixture_pages()))
         self.assertFalse(hasattr(api, 'post') or hasattr(api, 'patch') or hasattr(api, 'delete'))

@@ -33,6 +33,10 @@ _spec.loader.exec_module(upload)
 APP_ID = upload.APP_ID
 VERSION = upload.VERSION
 MAX_PAGES = 20
+INVITE_GROUP = 'Night Owl Early Access'
+INVITE_TEMPLATE = ROOT / 'docs/app-store/metadata/testflight/mn/tester-invite.txt'
+INVITE_OUT = ROOT / 'build/tester-invite-with-link.txt'  # build/ is git-ignored
+INVITE_PLACEHOLDER = '<TESTFLIGHT_LINK>'
 
 # Human-readable meaning of Apple's enum values (Mongolian, for the owner).
 EXTERNAL_MEANING = {
@@ -125,8 +129,30 @@ def build_report(api):
     return rows
 
 
-def group_report(api, build_numbers):
-    groups, _, _ = api.get_all('/v1/betaGroups', **{'filter[app]': APP_ID, 'limit': 50})
+def write_invite(groups, template=INVITE_TEMPLATE, out=INVITE_OUT):
+    """Fill the tester invitation with the Early Access public link.
+
+    The link goes only into a git-ignored file for the owner to copy; it is
+    never printed. Returns the written path.
+    """
+    links = [((g.get('attributes') or {}).get('publicLink') or '') for g in groups
+             if (g.get('attributes') or {}).get('name') == INVITE_GROUP
+             and (g.get('attributes') or {}).get('isInternalGroup') is False]
+    upload.require(len(links) == 1, 'Night Owl Early Access group not found.')
+    link = links[0]
+    upload.require(link.startswith('https://testflight.apple.com/join/') and
+                   all(c.isalnum() or c in ':/._-' for c in link),
+                   'Night Owl Early Access has no valid public link.')
+    text = template.read_text()
+    upload.require(INVITE_PLACEHOLDER in text, 'Invitation template has no link placeholder.')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text.replace(INVITE_PLACEHOLDER, link))
+    return out
+
+
+def group_report(api, build_numbers, groups=None):
+    if groups is None:
+        groups, _, _ = api.get_all('/v1/betaGroups', **{'filter[app]': APP_ID, 'limit': 50})
     report = []
     for group in groups:
         gid = upload.identifier(group.get('id'))
@@ -162,6 +188,9 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--issuer')
     group.add_argument('--individual', action='store_true')
+    parser.add_argument('--write-invite', action='store_true',
+                        help='Write the tester invitation with the public link to '
+                             'build/tester-invite-with-link.txt (git-ignored; link not printed).')
     args = parser.parse_args(argv)
     try:
         signer = upload.JWTSigner(args.key, args.key_id, args.issuer, args.individual)
@@ -170,7 +199,11 @@ def main(argv=None):
         numbers = {b['build_id']: b['build'] for b in builds}
         result = {'app_id': APP_ID, 'version': VERSION, 'read_only': True, 'builds': builds}
         try:
-            result['beta_groups'] = group_report(api, numbers)
+            groups, _, _ = api.get_all('/v1/betaGroups', **{'filter[app]': APP_ID, 'limit': 50})
+            result['beta_groups'] = group_report(api, numbers, groups)
+            if args.write_invite:
+                written = write_invite(groups, INVITE_TEMPLATE, INVITE_OUT)
+                result['invite_file'] = str(written.relative_to(ROOT)) if ROOT in written.parents else str(written)
         except upload.UploadError as error:
             # A key whose role cannot list groups/testers still reports builds.
             result['beta_groups_error'] = str(error)
