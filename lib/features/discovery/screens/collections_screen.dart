@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
@@ -16,6 +15,7 @@ import '../services/discovery_service.dart';
 import '../widgets/venue_picker.dart';
 import 'discovery_screen.dart';
 import '../../profile/utils/app_links.dart';
+import '../../../core/share/share_sheet.dart';
 
 class CollectionsScreen extends ConsumerStatefulWidget {
   final String userId;
@@ -113,14 +113,13 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     }
   }
 
-  Future<void> _copyLink(JsonRow row) async {
-    await Clipboard.setData(ClipboardData(
-        text: '${appOrigin()}/#/collections/${widget.userId}?list=${row['id']}'));
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Холбоос хууллаа')));
-    }
-  }
+  // Нийтийн цуглуулгыг хуваалцах цонх (хувийн жагсаалтыг бусад нээж чадахгүй).
+  Future<void> _share(JsonRow row) => showShareSheet(
+      context,
+      ShareContent(
+          url: '${appOrigin()}/#/collections/${Uri.encodeComponent(widget.userId)}'
+              '?list=${Uri.encodeQueryComponent('${row['id']}')}',
+          title: placeShareTitle(row['title'] as String?)));
 
   Future<void> _addPlace(JsonRow row) async {
     final venue = await pickDiscoveryVenue(context);
@@ -202,10 +201,11 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                         ? 'Нийтийн цуглуулга'
                         : 'Зөвхөн надад'),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
-                          tooltip: 'Холбоос хуулах',
-                          icon: Icon(AppIcons.share),
-                          onPressed: () => _copyLink(row)),
+                      if (row['is_public'] == true)
+                        IconButton(
+                            tooltip: 'Хуваалцах',
+                            icon: Icon(AppIcons.share),
+                            onPressed: () => _share(row)),
                       if (_own)
                         PopupMenuButton<String>(
                             tooltip: 'Цуглуулгын үйлдэл',

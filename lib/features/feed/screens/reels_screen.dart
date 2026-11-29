@@ -21,7 +21,10 @@ import '../providers/saved_provider.dart';
 import '../providers/reels_provider.dart';
 import '../providers/feed_provider.dart';
 import '../widgets/story_video.dart';
-import '../../profile/utils/app_links.dart' show appOrigin;
+import '../../profile/utils/app_links.dart' show postLink, postShareTitle;
+import '../../../core/share/share_sheet.dart';
+import '../services/saved_collections_service.dart';
+import '../widgets/saved_collections_widgets.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 
 class ReelsScreen extends ConsumerStatefulWidget {
@@ -332,6 +335,18 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
+  Future<void> _openCollections(String id) async {
+    if (_myId.isEmpty || _covered) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _covered = true);
+    try {
+      await showSaveToCollectionSheet(context,
+          postId: id, wrap: _themedNavBar);
+    } finally {
+      if (mounted) setState(() => _covered = false);
+    }
+  }
+
   Future<void> _toggleSave(String id) async {
     final account = _myId;
     if (account.isEmpty ||
@@ -371,6 +386,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         return;
       }
       wrote = true;
+      if (was) ref.invalidate(savedCollectionsProvider);
       ref.invalidate(savedPostIdsProvider);
       final refreshed = await ref.read(savedPostIdsProvider.future);
       if (!mounted ||
@@ -382,10 +398,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         refreshed.contains(id) ? _savedIds.add(id) : _savedIds.remove(id);
       });
       if (!was && refreshed.contains(id)) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Хадгаллаа'),
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 1)));
+        showSavedSnack(context, ref, id, floating: true, onAdd: () {
+          if (mounted) _openCollections(id);
+        });
       }
     } catch (_) {
       if (mounted &&
@@ -423,14 +438,37 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
+  // Хуваалцах цонх: Messenger, Facebook, Instagram, Telegram г.м. руу шууд.
+  // Цонх нээлттэй үед бичлэг зогсоно (_covered), _moreSheet-ийн адил.
   Future<void> _shareReel(Map<String, dynamic> reel) async {
-    final link = '${appOrigin()}/#/post/${reel['id']}';
-    await Clipboard.setData(ClipboardData(text: link));
+    final prof = reel['profiles'] as Map?;
+    setState(() => _covered = true);
+    try {
+      await showShareSheet(
+          context,
+          ShareContent(
+              url: postLink('${reel['id']}'),
+              title:
+                  postShareTitle(prof?['username'] as String?, video: true)),
+          wrap: _themedNavBar);
+    } finally {
+      if (mounted) setState(() => _covered = false);
+    }
+  }
+
+  Future<void> _copyReelLink(Map<String, dynamic> reel) async {
+    final link = postLink('${reel['id']}');
+    var copied = true;
+    try {
+      await Clipboard.setData(ClipboardData(text: link));
+    } catch (_) {
+      copied = false;
+    }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Линк хуулагдлаа'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(copied ? shareCopiedText : shareCopyFailedText(link)),
           behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 2)));
+          duration: const Duration(seconds: 2)));
     }
   }
 
@@ -450,14 +488,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 // Бариулыг theme (showDragHandle) зурна — энд дахин зурахгүй.
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
               ListTile(
-                  leading:
-                      Icon(Icons.link_rounded, color: AppColors.textSecondary),
-                  title: Text('Линк хуулах',
+                  leading: Icon(AppIcons.link, color: AppColors.textSecondary),
+                  title: Text('Холбоос хуулах',
                       style: AppTextStyles.bodyMd
                           .copyWith(color: AppColors.textPrimary)),
                   onTap: () {
                     Navigator.of(s).pop();
-                    _shareReel(reel);
+                    _copyReelLink(reel);
                   }),
               ListTile(
                   leading: Icon(Icons.flag_outlined, color: AppColors.danger),
@@ -636,6 +673,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                       isOwn: uid == _myId,
                       onLike: () => _toggleLike(reel),
                       onSave: () => _toggleSave(id),
+                      onSaveLongPress: () => _openCollections(id),
                       onShare: () => _shareReel(reel),
                       onMore: () => _moreSheet(reel),
                       onFollow: () => _follow(uid),
@@ -798,10 +836,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 class _Pressable extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final String? semanticLabel;
   final bool? toggled;
   const _Pressable(
-      {required this.child, this.onTap, this.semanticLabel, this.toggled});
+      {required this.child,
+      this.onTap,
+      this.onLongPress,
+      this.semanticLabel,
+      this.toggled});
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -810,6 +853,7 @@ class _Pressable extends StatelessWidget {
       toggled: toggled,
       child: TextButton(
         onPressed: onTap,
+        onLongPress: onLongPress,
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
@@ -894,6 +938,7 @@ class _ReelPage extends StatefulWidget {
   final bool isOwn;
   final VoidCallback onLike;
   final VoidCallback onSave;
+  final VoidCallback? onSaveLongPress;
   final VoidCallback onShare;
   final VoidCallback onMore;
   final VoidCallback onFollow;
@@ -909,6 +954,7 @@ class _ReelPage extends StatefulWidget {
     required this.following,
     required this.onLike,
     required this.onSave,
+    this.onSaveLongPress,
     required this.onShare,
     required this.onMore,
     required this.onFollow,
@@ -1191,6 +1237,7 @@ class _ReelPageState extends State<_ReelPage>
               semanticLabel: widget.saved ? 'Хадгалснаас хасах' : 'Хадгалах',
               toggled: widget.saved,
               onTap: widget.onSave,
+              onLongPress: widget.onSaveLongPress,
             ),
             const SizedBox(height: 18),
 
@@ -1388,6 +1435,7 @@ class _RailButton extends StatelessWidget {
   final bool? toggled;
   final double size;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   const _RailButton({
     required this.icon,
     this.iconColor = Colors.white,
@@ -1397,12 +1445,14 @@ class _RailButton extends StatelessWidget {
     this.toggled,
     this.size = 30,
     this.onTap,
+    this.onLongPress,
   });
 
   @override
   Widget build(BuildContext context) {
     return _Pressable(
       onTap: onTap,
+      onLongPress: onLongPress,
       semanticLabel: semanticLabel ?? label,
       toggled: toggled,
       child: Column(mainAxisSize: MainAxisSize.min, children: [

@@ -14,6 +14,9 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../services/saved_collections_service.dart';
+import '../widgets/saved_collections_widgets.dart';
 
 class SavedPostsScreen extends ConsumerStatefulWidget {
   const SavedPostsScreen({super.key});
@@ -158,16 +161,22 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
                   : RefreshIndicator(
                       color: AppColors.accentText,
                       backgroundColor: AppColors.bgElevated,
-                      onRefresh: _load,
+                      onRefresh: () {
+                        ref.invalidate(savedCollectionsProvider);
+                        return _load();
+                      },
                       child: _posts.isEmpty
                           // Нэгдсэн хоосон төлөв (medallion + h3 + дэд текст) —
                           // pull-to-refresh ажиллахын тулд scroll дотор
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
                               children: [
+                                const Padding(
+                                    padding: EdgeInsets.only(top: AppSpacing.x1),
+                                    child: SavedCollectionsStrip()),
                                 SizedBox(
                                     height: MediaQuery.of(context).size.height *
-                                        0.14),
+                                        0.1),
                                 const EmptyState(
                                   icon: AppIcons.save,
                                   title: 'Хадгалсан пост алга',
@@ -190,15 +199,23 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
     for (var i = 0; i < _posts.length; i++) {
       (i.isEven ? left : right).add(i);
     }
+    // Цуглуулгууд дээр нь хэвтээ эгнээгээр, дараа нь бүх хадгалсан пост.
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+      padding: const EdgeInsets.only(top: AppSpacing.x1, bottom: 28),
       children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Column(children: [for (final i in left) _tile(i)])),
-          const SizedBox(width: 14),
-          Expanded(child: Column(children: [for (final i in right) _tile(i)])),
-        ]),
+        const SavedCollectionsStrip(),
+        const _AllSavedHeading(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+                child: Column(children: [for (final i in left) _tile(i)])),
+            const SizedBox(width: 14),
+            Expanded(
+                child: Column(children: [for (final i in right) _tile(i)])),
+          ]),
+        ),
       ],
     );
   }
@@ -252,6 +269,23 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Бүх хадгалсан" above the masonry, once the collections strip is shown.
+class _AllSavedHeading extends ConsumerWidget {
+  const _AllSavedHeading();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(savedCollectionsProvider).valueOrNull;
+    if (state is! SavedCollectionsAvailable) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page, AppSpacing.x5, AppSpacing.page, AppSpacing.x3),
+      child: Text('Бүх хадгалсан',
+          style: AppTextStyles.title.copyWith(color: AppColors.textPrimary)),
     );
   }
 }

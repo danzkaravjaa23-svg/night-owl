@@ -23,3 +23,28 @@ String inviteLink(String refCode) => Uri.parse('${appOrigin()}/').replace(queryP
 
 /// Профайл хуваалцах холбоос — hash routing тул #/creator/:id хэлбэртэй
 String profileLink(String userId) => '${appOrigin()}/#/creator/${Uri.encodeComponent(userId)}';
+
+/// Пост, богино бичлэгийн холбоос (бичлэг ч гэсэн нийтийн /post/:id-ээр нээгдэнэ).
+String postLink(String postId) => '${appOrigin()}/#/post/${Uri.encodeComponent(postId)}';
+
+/// Газрын хуудасны холбоос (ref нь osm:node:123 зэрэг тул кодлоно).
+String placeLink(String venueRef) => '${appOrigin()}/#/place/${Uri.encodeComponent(venueRef)}';
+
+String _handle(String? username) => (username ?? '').replaceAll('@', '').trim();
+
+/// Хуваалцах цонхны гарчиг ба мессежийн эхний мөр.
+String postShareTitle(String? username, {bool video = false}) {
+  final name = _handle(username);
+  final kind = video ? 'бичлэг' : 'пост';
+  return name.isEmpty ? 'Night Owl дээрх $kind' : '@$name-ийн $kind · Night Owl';
+}
+
+String profileShareTitle(String? username) {
+  final name = _handle(username);
+  return name.isEmpty ? 'Night Owl профайл' : '@$name · Night Owl';
+}
+
+String placeShareTitle(String? name) {
+  final place = (name ?? '').trim();
+  return place.isEmpty ? 'Night Owl дээрх газар' : '$place · Night Owl';
+}

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -18,6 +17,7 @@ import '../../../core/widgets/owl_loading.dart';
 import '../services/discovery_service.dart';
 import 'discovery_screen.dart';
 import '../../profile/utils/app_links.dart';
+import '../../../core/share/share_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../map/providers/venue_bookmarks_provider.dart';
 import '../../map/widgets/venue_operating_review.dart';
@@ -51,8 +51,11 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
         _service.venue(widget.venueRef),
         _service.venuePosts(widget.venueRef),
       ]);
+      final venue = result[0] as JsonRow?;
+      // Хуваалцах цонхны гарчигт.
+      _placeName = venue?['name'] as String?;
       return (
-        result[0] as JsonRow?,
+        venue,
         result[1] as List<JsonRow>,
       );
     }();
@@ -75,13 +78,22 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
     }
   }
 
-  Future<void> _copyLink() async {
-    await Clipboard.setData(ClipboardData(
-        text:
-            '${appOrigin()}/#/place/${Uri.encodeComponent(widget.venueRef)}'));
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Холбоос хууллаа')));
+  // Хуваалцах цонх: Messenger, Facebook, Instagram, Telegram г.м. руу шууд.
+  // Ачаалсан нэр байвал гарчигт орно; хүлээхгүйгээр шууд нээгдэнэ.
+  String? _placeName;
+  bool _sharing = false;
+
+  Future<void> _share() async {
+    if (_sharing) return;
+    _sharing = true;
+    try {
+      await showShareSheet(
+          context,
+          ShareContent(
+              url: placeLink(widget.venueRef),
+              title: placeShareTitle(_placeName)));
+    } finally {
+      _sharing = false;
     }
   }
 
@@ -136,8 +148,8 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
             actions: [
               GlassIconButton(
                   icon: AppIcons.share,
-                  tooltip: 'Холбоос хуулах',
-                  onTap: _copyLink)
+                  tooltip: 'Хуваалцах',
+                  onTap: _share)
             ]),
         body: FutureBuilder<(JsonRow?, List<JsonRow>)>(
             future: _data,

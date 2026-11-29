@@ -24,15 +24,18 @@ import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/premium_surface.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/share/share_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/feed_provider.dart';
 import '../providers/stories_provider.dart';
 import '../providers/saved_provider.dart';
 import '../../../core/services/supabase_service.dart';
 import '../widgets/live_story_bar.dart';
+import '../services/saved_collections_service.dart';
+import '../widgets/saved_collections_widgets.dart';
 import '../../notifications/providers/notification_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
-import '../../profile/utils/app_links.dart' show appOrigin;
+import '../../profile/utils/app_links.dart' show postLink, postShareTitle;
 import '../../profile/providers/follow_provider.dart';
 import '../../events/widgets/events_rail.dart';
 import '../../events/providers/event_provider.dart';
@@ -370,8 +373,10 @@ class _FeedTopBar extends ConsumerWidget {
 class _Press extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final double scale;
-  const _Press({required this.child, this.onTap, this.scale = 0.92});
+  const _Press(
+      {required this.child, this.onTap, this.onLongPress, this.scale = 0.92});
 
   @override
   Widget build(BuildContext context) => MouseRegion(
@@ -381,6 +386,7 @@ class _Press extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
+              onLongPress: onLongPress,
               child: child,
             )),
       );
@@ -443,6 +449,16 @@ class _PostCardState extends ConsumerState<_PostCard>
         false;
   }
 
+  void _openCollections() {
+    if (SupabaseService.currentUser == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Нэвтэрнэ үү')));
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    showSaveToCollectionSheet(context, postId: widget.post.id);
+  }
+
   Future<void> _toggleSave() async {
     if (_saving) return;
     _saving = true;
@@ -486,6 +502,7 @@ class _PostCardState extends ConsumerState<_PostCard>
         return;
       }
       wrote = true;
+      if (was) ref.invalidate(savedCollectionsProvider);
       // Refetch дуустал override-оо барина — icon буцаж анивчихгүй
       ref.invalidate(savedPostIdsProvider);
       await ref.read(savedPostIdsProvider.future);
@@ -494,6 +511,7 @@ class _PostCardState extends ConsumerState<_PostCard>
           ref.read(sessionUserIdProvider) == owner &&
           widget.post.id == postId) {
         setState(() => _savedOverride = null);
+        if (!was) showSavedSnack(context, ref, postId);
       }
     } catch (_) {
       if (mounted &&
@@ -825,29 +843,33 @@ class _PostCardState extends ConsumerState<_PostCard>
                       color: AppColors.textPrimary,
                       label: inlineCounts ? comments : '',
                     ),
-                    _ActionBtn(
-                      onTap: () async {
-                        // Deploy хийсэн домэйноо ашиглана — үхмэл линк өгөхгүй
-                        final link = '${appOrigin()}/#/post/${widget.post.id}';
-                        await Clipboard.setData(ClipboardData(text: link));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Холбоос хуулагдлаа'),
-                                  duration: Duration(seconds: 2)));
-                        }
-                      },
-                      icon: AppIcons.share,
-                      color: AppColors.textPrimary,
-                      label: '',
+                    Tooltip(
+                      message: 'Хуваалцах',
+                      child: _ActionBtn(
+                        // Messenger, Facebook, Instagram, Telegram г.м. руу
+                        // шууд, эсвэл холбоос хуулах.
+                        onTap: () => showShareSheet(
+                            context,
+                            ShareContent(
+                                url: postLink(widget.post.id),
+                                title: postShareTitle(author?.username,
+                                    video: isVideo))),
+                        icon: AppIcons.share,
+                        color: AppColors.textPrimary,
+                        label: '',
+                      ),
                     ),
                     const Spacer(),
                     // Хадгалах — баруун талд ганцаараа
                     Tooltip(
                       message: _saved ? 'Хадгалснаас хасах' : 'Хадгалах',
+                      // Урт даралт цуглуулгын цонхонд — tooltip hover-оор л.
+                      triggerMode: TooltipTriggerMode.manual,
                       child: _Press(
                         scale: 0.85,
                         onTap: _toggleSave,
+                        // Удаан дарвал цуглуулга сонгох цонх.
+                        onLongPress: _openCollections,
                         child: SizedBox(
                           width: 44,
                           height: 44,

@@ -65,6 +65,15 @@ abstract final class AppIcons {
   /// Send a typed message or comment (composer button). Not for sharing.
   static const IconData send = Icons.send_rounded;
 
+  /// Copy a link (share sheet "Холбоос хуулах").
+  static const IconData link = Icons.link_rounded;
+
+  /// A named collection of saved posts ("Цуглуулга").
+  static const IconData collection = Icons.collections_bookmark_outlined;
+
+  /// A chosen row in a pick list (e.g. the post is in this collection).
+  static const IconData selected = Icons.check_circle_rounded;
+
   // ─── Destinations (inactive outline / active filled) ───
 
   /// "Богино видео" (reels): the one glyph for the concept, replacing the

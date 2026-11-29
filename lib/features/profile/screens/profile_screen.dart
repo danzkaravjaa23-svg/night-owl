@@ -32,6 +32,9 @@ import '../../../core/utils/web_media_picker.dart';
 import '../widgets/invite_sheet.dart';
 import '../widgets/profile_header.dart';
 import '../utils/app_links.dart';
+import '../../../core/share/share_sheet.dart';
+import '../../feed/services/saved_collections_service.dart';
+import '../../feed/widgets/saved_collections_widgets.dart';
 
 /// Алдааны snackbar: [AppColors.dangerFill] дээр цагаан текст (DS-01).
 /// Theme-ийн snackbar текст Day горимд бараан тул өнгийг энд тогтооно.
@@ -107,6 +110,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   // Pull-to-refresh — алдаа гарвал console-д uncaught error биш snackbar
   Future<void> _onRefresh() async {
     ref.invalidate(storiesProvider);
+    ref.invalidate(savedCollectionsProvider);
     try {
       await Future.wait<void>([
         ref.refresh(currentProfileProvider.future),
@@ -272,6 +276,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       selected: _tab,
                                       onChanged: (tab) =>
                                           setState(() => _tab = tab)))),
+                          if (_tab == 1)
+                            const SliverToBoxAdapter(
+                                child: Padding(
+                                    padding: EdgeInsets.only(top: AppSpacing.x4),
+                                    child: SavedCollectionsStrip())),
                           SliverPadding(
                               padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                               sliver: _PostsGrid(
@@ -292,16 +301,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  // Профайл холбоосыг clipboard-д хуулах (одоо байгаа handler)
+  // Профайлыг хуваалцах цонх: Messenger, Facebook, Instagram, Telegram г.м.
   Future<void> _shareProfile(BuildContext context, dynamic profile) async {
     HapticFeedback.lightImpact();
-    // Жинхэнэ deploy origin-оос холбоос үүсгэнэ (өмнөх nightowl.ub үхмэл байсан)
-    final link = profileLink(profile.id as String);
-    await Clipboard.setData(ClipboardData(text: link));
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Профайл холбоос хуулагдлаа — $link')));
-    }
+    await showShareSheet(
+        context,
+        ShareContent(
+            url: profileLink(profile.id as String),
+            title: profileShareTitle(profile.username as String?)));
   }
 
   Future<void> _openFollows(String userId, String tab) async {

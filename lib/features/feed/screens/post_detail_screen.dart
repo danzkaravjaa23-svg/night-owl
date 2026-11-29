@@ -24,7 +24,10 @@ import '../providers/comment_provider.dart';
 import '../providers/feed_provider.dart';
 import '../providers/saved_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
-import '../../profile/utils/app_links.dart' show appOrigin;
+import '../../profile/utils/app_links.dart' show postLink, postShareTitle;
+import '../../../core/share/share_sheet.dart';
+import '../services/saved_collections_service.dart';
+import '../widgets/saved_collections_widgets.dart';
 
 /// Сэтгэгдлийн input-д харуулах өөрийн mini профайл (avatar + username)
 final _myMiniProfileProvider =
@@ -524,8 +527,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 class _Press extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final double scale;
-  const _Press({required this.child, this.onTap, this.scale = 0.92});
+  const _Press(
+      {required this.child, this.onTap, this.onLongPress, this.scale = 0.92});
 
   @override
   State<_Press> createState() => _PressState();
@@ -546,6 +551,7 @@ class _PressState extends State<_Press> {
           onTapUp: (_) => setState(() => _down = false),
           onTapCancel: () => setState(() => _down = false),
           onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
           child: AnimatedScale(
             scale: _down ? widget.scale : 1.0,
             duration: const Duration(milliseconds: 120),
@@ -708,6 +714,16 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
         false;
   }
 
+  void _openCollections() {
+    if (SupabaseService.currentUser == null) {
+      context
+          .push('/auth?next=${Uri.encodeComponent('/post/${widget.post.id}')}');
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    showSaveToCollectionSheet(context, postId: widget.post.id);
+  }
+
   Future<void> _toggleSave() async {
     if (_saving) return;
     if (SupabaseService.currentUser == null) {
@@ -747,6 +763,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
         return;
       }
       wrote = true;
+      if (was) ref.invalidate(savedCollectionsProvider);
       ref.invalidate(savedPostIdsProvider);
       await ref.read(savedPostIdsProvider.future);
       if (mounted &&
@@ -754,6 +771,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           ref.read(sessionUserIdProvider) == owner &&
           widget.post.id == postId) {
         setState(() => _savedOverride = null);
+        if (!was) showSavedSnack(context, ref, postId);
       }
     } catch (_) {
       if (mounted &&
@@ -768,14 +786,16 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     }
   }
 
-  Future<void> _share() async {
-    final link = '${appOrigin()}/#/post/${widget.post.id}';
-    await Clipboard.setData(ClipboardData(text: link));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Холбоос хуулагдлаа'),
-          duration: Duration(seconds: 2)));
-    }
+  // Messenger, Facebook, Instagram, Telegram г.м. руу шууд, эсвэл холбоос.
+  void _share() {
+    final post = widget.post;
+    showShareSheet(
+        context,
+        ShareContent(
+            url: postLink(post.id),
+            title: postShareTitle(post.author?.username,
+                video: post.mediaUrls.length <= 1 &&
+                    isVideoUrl(post.mediaUrl?.split('?').first))));
   }
 
   String _fmt(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}k' : '$n';
@@ -938,16 +958,21 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
             ]),
           ),
           const Spacer(),
-          _Press(
-            scale: 0.85,
-            onTap: _share,
-            child: Icon(AppIcons.share,
-                color: AppColors.textSecondary, size: 24),
+          Tooltip(
+            message: 'Хуваалцах',
+            child: _Press(
+              scale: 0.85,
+              onTap: _share,
+              child: Icon(AppIcons.share,
+                  color: AppColors.textSecondary, size: 24),
+            ),
           ),
           const SizedBox(width: 18),
           _Press(
             scale: 0.85,
             onTap: _toggleSave,
+            // Удаан дарвал цуглуулга сонгох цонх.
+            onLongPress: _openCollections,
             child: Icon(_saved ? AppIcons.saveActive : AppIcons.save,
                 color: _saved ? AppColors.saved : AppColors.textSecondary,
                 size: 24),
