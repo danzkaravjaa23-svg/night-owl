@@ -11,6 +11,8 @@ import 'package:night_owl_ub/features/map/screens/map_screen.dart';
 import 'package:night_owl_ub/features/map/widgets/venue_information_sheet.dart';
 import 'package:night_owl_ub/models/venue.dart';
 
+import 'support/venue_finders.dart';
+
 Venue catalogVenue(
         {String name = 'Бодит кафе',
         String? website = 'https://cafe.example.test/menu'}) =>
@@ -171,7 +173,7 @@ void main() {
             home: const ExploreScreen(),
           )));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Бодит кафе'));
+      await tester.tap(venueTextOutsidePins('Бодит кафе'));
       await tester.pumpAndSettle();
       expect(find.byType(VenueInformationSheet), findsOneWidget);
       expect(find.text('Google Maps-д харах'), findsOneWidget);

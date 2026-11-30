@@ -20,6 +20,8 @@ import 'package:night_owl_ub/features/map/screens/map_screen.dart';
 import 'package:night_owl_ub/features/map/widgets/venue_map_view.dart';
 import 'package:night_owl_ub/models/venue.dart';
 
+import 'support/venue_finders.dart';
+
 class _PendingBookmarksBackend extends DiscoveryService {
   final Future<Set<String>> Function() read;
   _PendingBookmarksBackend(this.read)
@@ -187,7 +189,7 @@ void main() {
       expect(find.text('Хадгалсан газруудыг уншиж байна…'), findsOneWidget);
       pending.complete({'saved-place'});
       await tester.pumpAndSettle();
-      expect(find.text('Saved fixture venue'), findsOneWidget);
+      expect(venueTextOutsidePins('Saved fixture venue'), findsOneWidget);
       expect(find.text('Other fixture venue'), findsNothing);
       expect(find.text('Хадгалсан газруудыг ачаалж чадсангүй.'), findsNothing);
       expect(find.text('Хайлтад тохирох газар алга.'), findsNothing);
@@ -386,7 +388,10 @@ void main() {
           reason:
               'card=${tester.getRect(find.byKey(cardKey))}; warning=${tester.getRect(find.text(warning))}');
       expect(
-          tester.widget<Text>(find.text('Long test venue name')).style?.color,
+          tester
+              .widget<Text>(venueTextOutsidePins('Long test venue name'))
+              .style
+              ?.color,
           dark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight);
       await tester.ensureVisible(find.byTooltip('Газар хадгалах'));
       await tester.pumpAndSettle();
@@ -433,7 +438,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Бүх газрыг жагсаалтаар харах'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Another test venue'));
+      await tester.tap(venueTextOutsidePins('Another test venue'));
       await tester.pumpAndSettle();
       expect(find.text('Дэлгэрэнгүй'), findsOneWidget);
       expect(find.text('Хураах'), findsNothing);
