@@ -1,7 +1,7 @@
 -- Push notifications (APNs) for new direct messages and activity notifications.
 --
 -- Flow: an AFTER INSERT trigger on public.messages / public.notifications asks
--- pg_net to POST {kind, id} to the `push-dispatch` Edge Function. The function
+-- pg_net to POST {kind, id} to the "push-dispatch" Edge Function. The function
 -- calls public.push_claim(kind, id) with the service role. push_claim marks
 -- the row as pushed exactly once and returns the recipient's device tokens
 -- plus the alert text, or null when nothing should be sent. A forged or
@@ -84,6 +84,7 @@ create table if not exists admin_private.push_config (
   fresh_minutes integer not null default 15 check (fresh_minutes between 1 and 120)
 );
 insert into admin_private.push_config(singleton) values (true) on conflict do nothing;
+alter table admin_private.push_config enable row level security;
 revoke all on admin_private.push_config from public, anon, authenticated;
 
 -- ── Claim: decide once whether and what to push ──────────────────────────────

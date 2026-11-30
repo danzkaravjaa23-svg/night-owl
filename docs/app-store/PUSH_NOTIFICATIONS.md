@@ -52,6 +52,20 @@ second or different push.
    `aps-environment = production`. Owner uploads, answers export compliance;
    then add to Night Owl Internal and Early Access.
 
+## Staging status (2026-11-30)
+
+- Apple: Push Notifications enabled on `com.nightowl.ub.nightOwlUb`; APNs key
+  "Night Owl Push" created (Key ID `U27953VY66`, Sandbox & Production, team
+  scoped); App Store profile regenerated with `aps-environment=production`
+  (UUID `82b02ee5-2848-4e2e-8395-845df4873051`, installed for Xcode).
+- Supabase staging: migration applied (SQL Editor; Supabase additionally
+  enabled RLS on `admin_private.push_config`, now part of the migration);
+  verified functions, triggers, grants and `push_config.enabled = false`.
+  `push-dispatch` deployed from `build/push-dispatch/index.ts`
+  (SHA-256 prefix `e785bfcd609d871e`) with JWT verification off.
+  Secrets set: `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_TOPIC`.
+- Still to do: owner pastes `APNS_PRIVATE_KEY`; then enable `push_config`.
+
 ## Turn off / roll back
 
 - Stop all pushes immediately: `update admin_private.push_config set enabled = false;`
