@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -14,6 +15,7 @@ import '../../../core/widgets/premium_surface.dart';
 import '../../../core/widgets/empty_state.dart' as states;
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/legacy_rpc_fallback.dart';
+import '../../discovery/services/discovery_service.dart';
 import '../widgets/notes_row.dart';
 import '../widgets/create_group_sheet.dart';
 import '../widgets/search_field.dart';
@@ -143,6 +145,92 @@ class _DmListScreenState extends State<_AccountDmList> {
     }
   }
 
+  /// Only the newest conversations get a request chip; each check is one
+  /// small `get_relationship` RPC, and the lookup stays a bounded key query.
+  static const _requestWindow = 40;
+  static const _maxRequestChecks = 20;
+  int _chipGeneration = 0;
+
+  /// Marks conversations whose first message is still a message request:
+  /// `incoming` means I must approve it, `requested` means my request has
+  /// not been accepted. Candidates follow the server rule in
+  /// `get_relationship`: an incoming row counts only while pending, an
+  /// outgoing row counts until accepted (a declined request still reads as
+  /// "waiting" in the thread, so the list must not reveal the decline). The
+  /// RPC then decides each chip, so the list and the thread always agree.
+  /// Runs after the list is shown. Only the newest refresh applies its
+  /// result; a failed lookup keeps the chips already shown.
+  Future<void> _refreshRequestChips(
+      List<Map<String, dynamic>> conversations, String me) async {
+    final generation = ++_chipGeneration;
+    bool current() =>
+        _active &&
+        generation == _chipGeneration &&
+        identical(_convos, conversations);
+    final window = conversations.take(_requestWindow).toList();
+    final next = <String, String?>{
+      for (final c in conversations) c['partner_id'] as String: null,
+    };
+    if (window.isNotEmpty) {
+      try {
+        final ids = window.map((c) => c['partner_id'] as String).join(',');
+        // Both branches are primary-key lookups on (requester_id, target_id).
+        final rows = await SupabaseService.client
+            .from('dm_requests')
+            .select('requester_id,target_id,status')
+            .or('and(requester_id.eq.$me,target_id.in.($ids)),'
+                'and(target_id.eq.$me,requester_id.in.($ids))')
+            .timeout(const Duration(seconds: 15));
+        final candidates = <String>{};
+        for (final row in (rows as List)) {
+          if (row is! Map) continue;
+          final requester = row['requester_id'];
+          final target = row['target_id'];
+          final status = row['status'];
+          if (requester is! String || target is! String || status is! String) {
+            continue;
+          }
+          if (requester == me && status != 'accepted') {
+            candidates.add(target);
+          } else if (target == me && status == 'pending') {
+            candidates.add(requester);
+          }
+        }
+        if (!current()) return;
+        final checks = window
+            .map((c) => c['partner_id'] as String)
+            .where(candidates.contains)
+            .take(_maxRequestChecks)
+            .toList();
+        final service = DiscoveryService();
+        await Future.wait(checks.map((id) async {
+          try {
+            final state = (await service.relationship(id)).dmState;
+            next[id] =
+                state == 'incoming' || state == 'requested' ? state : null;
+          } catch (_) {
+            next.remove(id); // One failed check keeps that chip as shown.
+          }
+        }));
+      } catch (_) {
+        return; // Request chips are a hint; keep whatever is shown.
+      }
+    }
+    if (!current()) return;
+    setState(() {
+      for (final c in conversations) {
+        final id = c['partner_id'] as String;
+        if (!next.containsKey(id)) continue;
+        final state = next[id];
+        if (state == null) {
+          c.remove('dm_request');
+        } else {
+          c['dm_request'] = state;
+        }
+      }
+    });
+  }
+
   Future<void> _publishConversations(
       List<Map<String, dynamic>> conversations, String ownerId) async {
     var groups = _groups;
@@ -154,12 +242,23 @@ class _DmListScreenState extends State<_AccountDmList> {
       groupError = true;
     }
     if (!_active) return;
+    // Keep the chips shown now until this refresh re-checks them. Taken after
+    // the groups await so a correction applied meanwhile is not lost.
+    final shownRequests = {
+      for (final c in _convos)
+        if (c['dm_request'] != null) c['partner_id']: c['dm_request'],
+    };
+    for (final c in conversations) {
+      final shown = shownRequests[c['partner_id']];
+      if (shown != null) c['dm_request'] = shown;
+    }
     setState(() {
       _convos = conversations;
       _groups = groups;
       _loading = false;
       _error = groupError;
     });
+    unawaited(_refreshRequestChips(conversations, ownerId));
   }
 
   /// dm_conversations RPC-ээр нэг яриа тутам нэг мөр авна (unread count-той).
@@ -582,11 +681,19 @@ class _ConvoTileState extends State<_ConvoTile> {
     final unreadCnt = convo['unread_count'] as int? ?? 0;
     final partnerId = convo['partner_id'] as String;
     final time = _ago(convo['created_at'] as String?);
+    final request = convo['dm_request'] as String?;
 
     // Messenger-маягийн мөр: avatar 54 · нэр+сүүлийн мессеж · баруун талд цаг+badge
     return Semantics(
         button: true,
-        label: isRead ? 'Яриа' : 'Уншаагүй яриа',
+        label: [
+          request == 'incoming'
+              ? 'Мессежийн хүсэлт, таны зөвшөөрлийг хүлээж байна'
+              : request == 'requested'
+                  ? 'Илгээсэн мессежийн хүсэлт, хариу хүлээж байна'
+                  : 'Яриа',
+          if (!isRead) 'уншаагүй',
+        ].join(', '),
         child: Ink(
             color: isRead
                 ? Colors.transparent
@@ -635,14 +742,33 @@ class _ConvoTileState extends State<_ConvoTile> {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                        Text(username,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.labelLg.copyWith(
-                                fontSize: 15,
-                                fontWeight: isRead
-                                    ? FontWeight.w600
-                                    : FontWeight.w700)),
+                        LayoutBuilder(
+                            builder: (context, constraints) => Row(children: [
+                                  Flexible(
+                                      child: Text(username,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTextStyles.labelLg.copyWith(
+                                              fontSize: 15,
+                                              fontWeight: isRead
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w700))),
+                                  if (request == 'incoming' ||
+                                      request == 'requested') ...[
+                                    const SizedBox(width: 6),
+                                    // The tile's label already says it is a
+                                    // request; the chip takes at most ~45% so
+                                    // the name always stays readable.
+                                    ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                            maxWidth:
+                                                constraints.maxWidth * .45),
+                                        child: ExcludeSemantics(
+                                            child: _RequestChip(
+                                                incoming:
+                                                    request == 'incoming'))),
+                                  ],
+                                ])),
                         const SizedBox(height: 5),
                         Text('${isMe ? 'Та: ' : ''}$lastMsg',
                             maxLines: 1,
@@ -704,6 +830,36 @@ class _ConvoTileState extends State<_ConvoTile> {
     if (d.inDays < 7) return '${d.inDays}ө';
     return '${(d.inDays / 7).floor()}дх';
   }
+}
+
+/// Small pill next to the partner's name while a message request is open.
+class _RequestChip extends StatelessWidget {
+  final bool incoming;
+  const _RequestChip({required this.incoming});
+
+  @override
+  Widget build(BuildContext context) => Container(
+      key: ValueKey(incoming ? 'dm-request-incoming' : 'dm-request-outgoing'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          color: incoming
+              ? AppColors.accentStart.withValues(alpha: .14)
+              : Colors.transparent,
+          border: Border.all(
+              color: incoming
+                  ? AppColors.accentStart.withValues(alpha: .55)
+                  : AppColors.hairline)),
+      // Text uses the theme's primary/secondary text colours (contrast-safe
+      // in both themes); the accent only tints the pill and its outline.
+      child: Text(incoming ? 'Хүсэлт' : 'Хүлээгдэж буй',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.bodyXs.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color:
+                  incoming ? AppColors.textPrimary : AppColors.textSecondary)));
 }
 
 class _OptTile extends StatelessWidget {
