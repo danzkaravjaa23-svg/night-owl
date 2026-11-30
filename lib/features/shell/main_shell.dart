@@ -184,18 +184,20 @@ class _BottomNav extends ConsumerWidget {
                       child: NavigationSpotlight(selectedIndex: index),
                     ),
                     Row(children: [
-                      _NavItem(
-                          icon: Icons.location_on_outlined,
-                          activeIcon: Icons.location_on_rounded,
-                          label: 'Газрууд',
-                          isActive: index == 0,
-                          onTap: () => context.go(AppRoutes.explore)),
+                      // Posts first: the feed is the home tab people return
+                      // to most, so it sits under the thumb's resting spot.
                       _NavItem(
                           icon: Icons.people_outline_rounded,
                           activeIcon: Icons.people_rounded,
                           label: 'Нийтлэл',
-                          isActive: index == 1,
+                          isActive: index == 0,
                           onTap: () => context.go(AppRoutes.feed)),
+                      _NavItem(
+                          icon: Icons.location_on_outlined,
+                          activeIcon: Icons.location_on_rounded,
+                          label: 'Газрууд',
+                          isActive: index == 1,
+                          onTap: () => context.go(AppRoutes.explore)),
                       Expanded(
                           child: Center(
                               child: _CreateFab(
@@ -305,13 +307,13 @@ class _BottomNav extends ConsumerWidget {
   }
 
   int _indexFromLocation(String location) {
-    if (location.startsWith('/feed')) return 1;
-    if (location.startsWith('/explore')) return 0;
-    if (location.startsWith('/map')) return 0;
-    if (location.startsWith('/reels')) return 1;
+    if (location.startsWith('/feed')) return 0;
+    if (location.startsWith('/explore')) return 1;
+    if (location.startsWith('/map')) return 1;
+    if (location.startsWith('/reels')) return 0;
     if (location.startsWith('/dm')) return 3;
     if (location.startsWith('/profile')) return 4;
-    return 1;
+    return 0;
   }
 }
 
@@ -500,8 +502,8 @@ class _DesktopNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
     const destinations = [
-      (AppRoutes.explore, Icons.location_on_outlined, 'Газрууд'),
       (AppRoutes.feed, Icons.people_outline_rounded, 'Нийтлэл'),
+      (AppRoutes.explore, Icons.location_on_outlined, 'Газрууд'),
       (AppRoutes.reels, Icons.smart_display_outlined, 'Богино видео'),
       (AppRoutes.dmList, Icons.chat_bubble_outline_rounded, 'Мессеж'),
       (AppRoutes.profile, Icons.person_outline_rounded, 'Профайл'),

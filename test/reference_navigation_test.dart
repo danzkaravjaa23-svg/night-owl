@@ -63,7 +63,7 @@ void main() {
             child: child!),
       )));
       await tester.pumpAndSettle();
-      final labels = ['Газрууд', 'Нийтлэл', 'Мессеж', 'Профайл'];
+      final labels = ['Нийтлэл', 'Газрууд', 'Мессеж', 'Профайл'];
       final positions = [
         for (final label in labels) tester.getCenter(find.text(label)).dx
       ];
