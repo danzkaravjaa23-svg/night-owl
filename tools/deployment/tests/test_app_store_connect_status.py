@@ -74,6 +74,8 @@ def fixture_pages():
         ('/v1/apps/' + status.APP_ID + '/betaFeedbackCrashSubmissions', crashes),
         ('/v1/builds?', builds),
         ('/v1/betaGroups?', groups),
+        ('/v1/betaGroups/g-ext/metrics/publicLinkUsages', {'data': [{'dataPoints': [
+            {'values': {'viewCount': 3, 'acceptedCount': 1, 'didNotAcceptCount': 2}}]}]}),
         ('/v1/betaGroups/g-ext/builds', group_builds),
         ('/v1/betaGroups/g-ext/betaTesters', testers),
     ]
@@ -104,6 +106,8 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(group['public_link_limit'], 50)
         self.assertEqual(group['testers_total'], 1)
         self.assertEqual(group['testers_by_invite_type'], {'PUBLIC_LINK': 1})
+        self.assertEqual(group['public_link_usage'],
+                         {'viewCount': 3, 'acceptedCount': 1, 'didNotAcceptCount': 2})
 
     def test_never_prints_public_link_or_tester_identity(self):
         code, out = self.run_main(FakeClient(fixture_pages()))
@@ -193,6 +197,7 @@ class StatusTests(unittest.TestCase):
         self.assertIn('403', report['feedback_error'])
         self.assertTrue(all('403' in b['usage_error'] for b in report['builds']))
         self.assertEqual(len(report['beta_groups']), 1)
+        self.assertIn('403', report['beta_groups'][0]['public_link_usage_error'])
 
     def test_read_only_client_has_no_write_path(self):
         api = status.ReadOnlyClient(FakeClient(fixture_pages()))

@@ -202,6 +202,22 @@ def write_invite(groups, template=INVITE_TEMPLATE, out=INVITE_OUT):
     return out
 
 
+def public_link_usage(api, gid, attrs):
+    if attrs.get('isInternalGroup') or not attrs.get('publicLinkEnabled'):
+        return {}
+    try:
+        doc = api.get('/v1/betaGroups/' + gid + '/metrics/publicLinkUsages')
+    except upload.UploadError as error:
+        return {'public_link_usage_error': str(error)}
+    totals = Counter()
+    for series in doc.get('data', []):
+        for point in series.get('dataPoints', []) or []:
+            for name, value in (point.get('values') or {}).items():
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    totals[name] += value
+    return {'public_link_usage': dict(totals)}
+
+
 def group_report(api, build_numbers, groups=None):
     if groups is None:
         groups, _, _ = api.get_all('/v1/betaGroups', **{'filter[app]': APP_ID, 'limit': 50})
@@ -227,6 +243,9 @@ def group_report(api, build_numbers, groups=None):
             'testers_total': total if isinstance(total, int) else len(testers),
             'testers_by_invite_type': dict(invite),
             'testers_by_state': dict(state),
+            # Public-link testers are anonymous and are not returned as
+            # betaTesters; Apple reports them only through these metrics.
+            **public_link_usage(api, gid, attrs),
         })
     return report
 
