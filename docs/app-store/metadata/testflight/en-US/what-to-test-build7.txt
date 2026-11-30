@@ -2,6 +2,8 @@ Build 7-д шинээр:
 - Push мэдэгдэл: апп хаалттай байсан ч шинэ мессеж, сэтгэгдэл, дагагч ирэхэд Night Owl дуутай мэдэгдэл ирнэ. Эхний удаа зөвшөөрөл асууна. Мэдэгдэл дээр дарахад тухайн яриа эсвэл пост нээгдэнэ.
 - Мессежийн хүсэлтийн текст түгжээтэй дэлгэц дээр харагдахгүй, зөвхөн "мессежийн хүсэлт илгээлээ" гэж гарна.
 - Доод цэсний "Мессеж" дээр уншаагүй мессежийн тоо харагдана.
+- Засвар: аппаа дахин нээсний дараа пост, story-д зураг сонгоход "Хуваалцах" товч идэвхгүй болдог байсан алдааг зассан.
+- Story-д Night Owl-ын 4 шинэ хөгжим нэмэгдлээ (Шөнийн гудамж, Неон судал, Сарны гэрэл, Диско шар шувуу).
 - Тохиргоо > "Push мэдэгдэл"-ээр энэ утсан дээр асааж, унтрааж болно. Гарахад (Log out) энэ утас тухайн бүртгэлийн мэдэгдлийг авахаа болино.
 Шалгах зүйл: аппаа бүрэн хаагаад өөр хүнээр мессеж бичүүлэх, мэдэгдэл дээр дарахад зөв яриа нээгдэх эсэх, дуу, уншаагүйн тоо.
 
@@ -9,6 +11,8 @@ New in build 7:
 - Push notifications: new messages, comments and followers arrive even when the app is closed, with the Night Owl chime. You are asked once for permission. Tapping a notification opens that conversation or post.
 - Message requests never show their text on the lock screen (only "sent you a message request").
 - The Messages tab shows how many messages are unread.
+- Fixed: after reopening the app, choosing a photo for a post or story could leave the share button disabled.
+- Stories now offer four original Night Owl music tracks.
 - Settings > "Push мэдэгдэл" turns push on or off for this phone. Logging out stops this phone receiving that account's notifications.
 Please check: close the app completely, have someone message you, tap the notification and confirm the right conversation opens; check the chime and the unread count.
 

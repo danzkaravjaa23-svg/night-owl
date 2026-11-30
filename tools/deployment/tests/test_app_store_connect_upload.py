@@ -381,6 +381,25 @@ class CandidateProfileTests(unittest.TestCase):
                     {'cfBundleShortVersionString': '1.0.0', 'cfBundleVersion': '6', 'platform': 'IOS'})
             self.assertEqual(upload.BUILD, '1')
 
+    def test_build7_pins_new_artifact_and_rejects_build6_journal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'state.json'
+            with upload.candidate_profile('external-staging-6'):
+                previous_path, previous_hash = upload.DEFAULT_IPA, upload.SHA256
+                upload.Journal(path).save(phase='new')
+            with upload.candidate_profile('external-staging-7'):
+                self.assertEqual(upload.BUILD, '7')
+                self.assertEqual(upload.IPA_SIZE, 34803022)
+                self.assertEqual(upload.SHA256, '00774b3c6d4dece186d612884d3a4aa7c0c9a71268722546b913a9c89a1829ee')
+                self.assertEqual(upload.EXPECTED_AUDIENCE, 'APP_STORE_ELIGIBLE')
+                self.assertNotEqual(upload.DEFAULT_IPA, previous_path)
+                self.assertNotEqual(upload.SHA256, previous_hash)
+                with self.assertRaises(upload.UploadError):
+                    upload.Journal(path)
+                self.assertEqual(upload.create_upload_body()['data']['attributes'],
+                    {'cfBundleShortVersionString': '1.0.0', 'cfBundleVersion': '7', 'platform': 'IOS'})
+            self.assertEqual(upload.BUILD, '1')
+
     def test_build3_external_workflow_verifies_exact_remote_build_number(self):
         raw = b'abcdef'
         with tempfile.TemporaryDirectory() as folder, upload.candidate_profile('external-staging-3'), \
