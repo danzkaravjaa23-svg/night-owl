@@ -1,6 +1,7 @@
 import AudioToolbox
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -8,6 +9,9 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // Set before launch finishes so a tap that cold-starts the app is delivered.
+    UNUserNotificationCenter.current().delegate = self
+    NightOwlPushHub.shared.installNotificationSound()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -16,6 +20,170 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlSystemSound") {
       NightOwlSystemSound.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlPush") {
+      NightOwlPushHub.shared.attach(registrar)
+    }
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+  ) {
+    NightOwlPushHub.shared.received(deviceToken: deviceToken)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+  ) {
+    NightOwlPushHub.shared.registrationFailed()
+  }
+
+  // While the app is open the in-app chime and live lists already show new
+  // activity, so no system banner is added on top.
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler:
+      @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    completionHandler([])
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    NightOwlPushHub.shared.opened(userInfo: response.notification.request.content.userInfo)
+    completionHandler()
+  }
+}
+
+/// APNs bridge for Dart (channel "night_owl/push").
+/// Dart asks for permission, registers, reads the device token and takes the
+/// route of a tapped notification. A tapped route is kept until Dart takes it,
+/// so a tap that launches the app is never lost; "onOpen" only signals that
+/// one is waiting.
+final class NightOwlPushHub: NSObject {
+  static let shared = NightOwlPushHub()
+  private static let soundAsset = "assets/sounds/night_owl_chime.wav"
+  private static let soundName = "night_owl_chime.wav"
+  private static let routePattern = try! NSRegularExpression(
+    pattern: "^(/(dm|post|creator)/[0-9a-fA-F-]{36}|/notifications)$")
+
+  private var channel: FlutterMethodChannel?
+  private var token: String?
+  private var pendingRoute: String?
+
+  private var environment: String {
+    #if DEBUG
+      return "development"
+    #else
+      return "production"
+    #endif
+  }
+
+  func attach(_ registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "night_owl/push", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+    self.channel = channel
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "status":
+      UNUserNotificationCenter.current().getNotificationSettings { settings in
+        DispatchQueue.main.async { result(Self.describe(settings.authorizationStatus)) }
+      }
+    case "request":
+      UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) {
+        granted, _ in
+        DispatchQueue.main.async {
+          if granted { UIApplication.shared.registerForRemoteNotifications() }
+          result(granted)
+        }
+      }
+    case "register":
+      UNUserNotificationCenter.current().getNotificationSettings { settings in
+        DispatchQueue.main.async {
+          let allowed: Set<UNAuthorizationStatus> = [.authorized, .provisional, .ephemeral]
+          if allowed.contains(settings.authorizationStatus) {
+            UIApplication.shared.registerForRemoteNotifications()
+          }
+          result(nil)
+        }
+      }
+    case "token":
+      result(token.map { ["token": $0, "environment": environment] })
+    case "unregister":
+      // Signed out or push turned off: this install stops accepting pushes
+      // even if the server could not be told; registering again restores it.
+      UIApplication.shared.unregisterForRemoteNotifications()
+      token = nil
+      result(nil)
+    case "takeRoute":
+      let route = pendingRoute
+      pendingRoute = nil
+      result(route)
+    case "openSettings":
+      if let url = URL(string: UIApplication.openSettingsURLString) {
+        UIApplication.shared.open(url)
+      }
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private static func describe(_ status: UNAuthorizationStatus) -> String {
+    switch status {
+    case .authorized, .provisional, .ephemeral: return "authorized"
+    case .denied: return "denied"
+    case .notDetermined: return "notDetermined"
+    @unknown default: return "notDetermined"
+    }
+  }
+
+  func received(deviceToken: Data) {
+    let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
+    token = hex
+    channel?.invokeMethod("onToken", arguments: ["token": hex, "environment": environment])
+  }
+
+  func registrationFailed() {
+    channel?.invokeMethod("onTokenError", arguments: nil)
+  }
+
+  func opened(userInfo: [AnyHashable: Any]) {
+    guard let route = userInfo["route"] as? String,
+      Self.routePattern.firstMatch(
+        in: route, range: NSRange(route.startIndex..., in: route)) != nil
+    else { return }
+    pendingRoute = route
+    channel?.invokeMethod("onOpen", arguments: nil)
+  }
+
+  /// Push alerts name "night_owl_chime.wav"; iOS looks for it in the main
+  /// bundle or Library/Sounds. Flutter bundles it inside App.framework, so
+  /// copy it once into Library/Sounds where the notification can play it.
+  func installNotificationSound() {
+    let key = FlutterDartProject.lookupKey(forAsset: Self.soundAsset)
+    guard let source = Bundle.main.path(forResource: key, ofType: nil),
+      let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+    else { return }
+    let sounds = library.appendingPathComponent("Sounds", isDirectory: true)
+    let target = sounds.appendingPathComponent(Self.soundName)
+    let fm = FileManager.default
+    let sourceSize = (try? fm.attributesOfItem(atPath: source)[.size] as? NSNumber)?.intValue
+    let targetSize = (try? fm.attributesOfItem(atPath: target.path)[.size] as? NSNumber)?.intValue
+    if sourceSize != nil && sourceSize == targetSize { return }
+    try? fm.createDirectory(at: sounds, withIntermediateDirectories: true)
+    try? fm.removeItem(at: target)
+    try? fm.copyItem(atPath: source, toPath: target.path)
   }
 }
 

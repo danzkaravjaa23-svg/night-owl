@@ -11,7 +11,9 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/app_fonts.dart';
 import 'core/theme/theme_provider.dart';
 import 'core/router/app_router.dart';
+import 'core/services/push_service.dart';
 import 'core/services/supabase_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent;
 import 'core/widgets/mobile_frame.dart';
 import 'core/widgets/theme_reveal.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -37,6 +39,16 @@ Future<void> main() async {
   // Supabase
   await SupabaseService.initialize();
   await AuthReturn.restore();
+
+  // Push clean-up that must also run with no shell on screen: finish an
+  // unregister that was offline earlier, and stop this phone receiving an
+  // account's pushes whenever its session ends (also on expiry).
+  unawaited(retryPendingPushUnregister());
+  SupabaseService.authStream.listen((state) {
+    if (state.event == AuthChangeEvent.signedOut) {
+      unawaited(unregisterPushDevice());
+    }
+  });
 
   // Утасны хүрээ дотор preview (зөвхөн веб debug; утас болон release-д унтарна).
   // Унтраах:  flutter run -d chrome --dart-define=DEVICE_PREVIEW=false

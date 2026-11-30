@@ -4,3 +4,10 @@
 # This does not disable JWT verification for any other Edge Function.
 [functions.delete-account]
 verify_jwt = false
+
+# push-dispatch is called by a database trigger (pg_net) with only {kind, id}.
+# It has no user session; all authorization lives in the service-role-only SQL
+# function public.push_claim (once-only, fresh rows, rate-limited), so a forged
+# call cannot send anything new. JWT stays on for every other function.
+[functions.push-dispatch]
+verify_jwt = false

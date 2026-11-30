@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:night_owl_ub/core/providers/user_settings_provider.dart';
 import 'package:night_owl_ub/core/services/notification_sound.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/notifications/activity_chime.dart';
@@ -55,15 +56,26 @@ void main() {
               id: '3', senderId: 'p', openThreadPartnerId: 'p'),
           isFalse);
       expect(tracker.onLatestIncomingMessage(id: '4', senderId: 'q'), isTrue);
-      expect(tracker.onLatestIncomingMessage(id: null, senderId: null),
-          isFalse);
+      expect(
+          tracker.onLatestIncomingMessage(id: null, senderId: null), isFalse);
     });
 
-    test('an empty inbox baseline still lets the first real message chime',
-        () {
+    test('resetting notifications keeps the message baseline', () {
       final tracker = ActivityChimeTracker();
-      expect(tracker.onLatestIncomingMessage(id: null, senderId: null),
-          isFalse);
+      tracker.onLatestIncomingMessage(id: '1', senderId: 'p');
+      tracker.onNotifications([_notif('a')]);
+      tracker.resetNotifications();
+      expect(tracker.onNotifications([_notif('a'), _notif('b')]), isFalse,
+          reason: 'restarted notifications stream is a new baseline');
+      expect(tracker.onLatestIncomingMessage(id: '2', senderId: 'p'), isTrue,
+          reason:
+              'the message stream did not restart, so a new DM still chimes');
+    });
+
+    test('an empty inbox baseline still lets the first real message chime', () {
+      final tracker = ActivityChimeTracker();
+      expect(
+          tracker.onLatestIncomingMessage(id: null, senderId: null), isFalse);
       expect(tracker.onLatestIncomingMessage(id: '1', senderId: 'p'), isTrue);
     });
   });
@@ -121,12 +133,19 @@ void main() {
   });
 
   group('ActivityChimeListener', () {
-    Future<(StreamController<List<AppNotification>>,
-            StreamController<Map<String, dynamic>?>, _CountingSound)>
-        pump(WidgetTester tester, {Map<String, Object> prefs = const {}}) async {
+    Future<
+            (
+              StreamController<List<AppNotification>>,
+              StreamController<Map<String, dynamic>?>,
+              _CountingSound
+            )>
+        pump(WidgetTester tester,
+            {Map<String, Object> prefs = const {}}) async {
       SharedPreferences.setMockInitialValues(prefs);
       final notifications = StreamController<List<AppNotification>>();
       final messages = StreamController<Map<String, dynamic>?>();
+      final incoming = messages.stream.map((row) =>
+          row == null ? <Map<String, dynamic>>[] : <Map<String, dynamic>>[row]);
       addTearDown(notifications.close);
       addTearDown(messages.close);
       final sound = _CountingSound();
@@ -134,7 +153,7 @@ void main() {
           overrides: [
             sessionUserIdProvider.overrideWithValue('me'),
             notificationsProvider.overrideWith((_) => notifications.stream),
-            latestIncomingMessageProvider.overrideWith((_) => messages.stream),
+            incomingMessagesProvider.overrideWith((_) => incoming),
             notificationSoundProvider.overrideWithValue(sound),
           ],
           child: const Directionality(
@@ -157,6 +176,22 @@ void main() {
       messages.add({'id': 'm2', 'sender_id': 'friend'});
       await tester.pumpAndSettle();
       expect(sound.chimes, 2);
+    });
+
+    testWidgets('turning sound back on does not silence the next message',
+        (tester) async {
+      final (notifications, messages, sound) = await pump(tester);
+      notifications.add([_notif('old')]);
+      messages.add({'id': 'm1', 'sender_id': 'friend'});
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+          tester.element(find.byType(ActivityChimeListener)));
+      await container.read(userSettingsProvider.notifier).setSound(false);
+      await container.read(userSettingsProvider.notifier).setSound(true);
+      await tester.pumpAndSettle();
+      messages.add({'id': 'm2', 'sender_id': 'friend'});
+      await tester.pumpAndSettle();
+      expect(sound.chimes, 1);
     });
 
     testWidgets('stays silent when the sound setting is off', (tester) async {

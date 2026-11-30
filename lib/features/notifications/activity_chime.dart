@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +18,15 @@ class ActivityChimeTracker {
   String? _lastMessageId;
 
   void reset() {
-    _seenNotifications = null;
+    resetNotifications();
+    resetMessages();
+  }
+
+  /// The notifications stream restarted (account or notifications setting).
+  void resetNotifications() => _seenNotifications = null;
+
+  /// The message stream restarted (account change or a resubscribe).
+  void resetMessages() {
     _messagesSeeded = false;
     _lastMessageId = null;
   }
@@ -46,23 +56,71 @@ class ActivityChimeTracker {
   }
 }
 
-/// The newest message sent to me, live. Off unless notifications and sound
-/// are both on, so no extra realtime channel runs for people who muted it.
-final latestIncomingMessageProvider =
-    StreamProvider<Map<String, dynamic>?>((ref) {
+/// The newest messages sent to me (up to 50), live. One realtime channel
+/// feeds both the chime (newest row) and the Messages tab badge (unread
+/// rows). Depends only on the signed-in user, so a settings load can never
+/// rebuild it.
+final incomingMessagesProvider =
+    StreamProvider<List<Map<String, dynamic>>>((ref) {
   final me = ref.watch(sessionUserIdProvider);
+  // Signed out: stay idle (no state change means no rebuild or frame).
   if (me == null) return const Stream.empty();
-  final settings = ref.watch(userSettingsProvider);
-  if (!settings.loaded || !settings.notifications || !settings.sound) {
-    return const Stream.empty();
+  final out = StreamController<List<Map<String, dynamic>>>();
+  Timer? retry;
+  // The realtime channel can close or fail (network change, background).
+  // Keep the last rows on screen and resubscribe after a short pause.
+  void resubscribe() {
+    retry ??= Timer(const Duration(seconds: 5), ref.invalidateSelf);
   }
-  return SupabaseService.client
+
+  final sub = SupabaseService.client
       .from('messages')
       .stream(primaryKey: ['id'])
       .eq('receiver_id', me)
       .order('created_at', ascending: false)
-      .limit(1)
-      .map((rows) => rows.isEmpty ? null : rows.first);
+      .limit(50)
+      .listen(out.add, onError: (_) => resubscribe(), onDone: resubscribe);
+  ref.onDispose(() {
+    retry?.cancel();
+    sub.cancel();
+    out.close();
+  });
+  return out.stream;
+});
+
+/// The newest incoming message (null when there is none).
+final latestIncomingMessageProvider =
+    Provider<AsyncValue<Map<String, dynamic>?>>((ref) => ref
+        .watch(incomingMessagesProvider)
+        .whenData((rows) => rows.isEmpty ? null : rows.first));
+
+/// Server count with the inbox's own visibility rules (banned senders are
+/// hidden there, so they must not keep the badge lit). Refreshed whenever
+/// the live message rows change; null when the RPC is unavailable.
+final _unreadDmServerCountProvider = FutureProvider<int?>((ref) async {
+  ref.watch(incomingMessagesProvider);
+  try {
+    final value = await SupabaseService.client
+        .rpc('unread_dm_count')
+        .timeout(const Duration(seconds: 10));
+    return value is int ? value : null;
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Unread incoming messages for the Messages tab badge ("9+" above 9).
+final unreadDmCountProvider = Provider<int>((ref) {
+  if (ref.watch(sessionUserIdProvider) == null) return 0;
+  final rows = ref.watch(incomingMessagesProvider);
+  // After an account switch the provider may still carry the previous
+  // account's rows (reloading); a plain resubscribe keeps the last rows.
+  if (rows.isReloading || !rows.hasValue) return 0;
+  final server = ref.watch(_unreadDmServerCountProvider);
+  // While the RPC runs its previous value may belong to older rows.
+  final serverCount = server.isLoading ? null : server.valueOrNull;
+  return serverCount ??
+      rows.requireValue.where((row) => row['is_read'] == false).length;
 });
 
 /// Chimes (see [NotificationSound]) for new notifications and incoming
@@ -103,11 +161,12 @@ class _ActivityChimeListenerState extends ConsumerState<ActivityChimeListener> {
     // snapshot must count as "already there", not as new. Listening (not
     // watching) keeps the shell from rebuilding when settings load.
     ref.listen(sessionUserIdProvider, (_, __) => _tracker.reset());
+    // Only the notifications stream restarts on these settings; the message
+    // stream keeps running, so its baseline must survive a sound toggle.
     ref.listen(userSettingsProvider, (previous, next) {
       if (previous?.loaded != next.loaded ||
-          previous?.notifications != next.notifications ||
-          previous?.sound != next.sound) {
-        _tracker.reset();
+          previous?.notifications != next.notifications) {
+        _tracker.resetNotifications();
       }
     });
     ref.listen(notificationsProvider, (_, next) {

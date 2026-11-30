@@ -66,6 +66,36 @@ class SourceTests(unittest.TestCase):
         (self.root / "ios/Runner/Runner.entitlements").write_bytes(plistlib.dumps({}))
         self.assertFalse(self.checks()["Apple entitlement (not provisioning proof)"])
 
+    def test_release_push_entitlement_must_be_production(self):
+        self.assertTrue(self.checks()["Push entitlement (debug=development, release=production)"])
+        path = self.root / "ios/Runner/RunnerRelease.entitlements"
+        value = plistlib.loads(path.read_bytes())
+        for wrong in ("development", None):
+            with self.subTest(value=wrong):
+                changed = dict(value)
+                if wrong is None:
+                    changed.pop("aps-environment")
+                else:
+                    changed["aps-environment"] = wrong
+                path.write_bytes(plistlib.dumps(changed))
+                self.assertFalse(self.checks()["Push entitlement (debug=development, release=production)"])
+        path.write_bytes(plistlib.dumps(value))
+
+    def test_debug_flag_only_in_runner_debug(self):
+        path = self.root / "ios/Runner.xcodeproj/project.pbxproj"
+        original = path.read_text()
+        path.write_text(original.replace('SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";', "", 1))
+        self.assertFalse(self.checks()["Runner bundle ID / entitlement in all configurations"])
+        path.write_text(original)
+        self.assertTrue(self.checks()["Runner bundle ID / entitlement in all configurations"])
+
+    def test_release_configurations_must_use_release_entitlements(self):
+        path = self.root / "ios/Runner.xcodeproj/project.pbxproj"
+        original = path.read_text()
+        path.write_text(original.replace("Runner/RunnerRelease.entitlements", "Runner/Runner.entitlements", 1))
+        self.assertFalse(self.checks()["Runner bundle ID / entitlement in all configurations"])
+        path.write_text(original)
+
     def test_release_bundle_or_entitlement_drift_is_blocked(self):
         path = self.root / "ios/Runner.xcodeproj/project.pbxproj"
         original = path.read_text()

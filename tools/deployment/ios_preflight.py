@@ -116,7 +116,14 @@ def source_checks(root):
             if not name or not re.search(
                     rf'PRODUCT_BUNDLE_IDENTIFIER = "?{re.escape(BUNDLE_ID)}"?;', block):
                 return False
-            if not re.search(r'CODE_SIGN_ENTITLEMENTS = "?Runner/Runner\.entitlements"?;', block):
+            # Debug signs with a development profile; Profile/Release ship
+            # through App Store Connect and need the production APNs gateway.
+            expected = "Runner" if name[1] == "Debug" else "RunnerRelease"
+            if not re.search(rf'CODE_SIGN_ENTITLEMENTS = "?Runner/{expected}\.entitlements"?;', block):
+                return False
+            # The push hub labels Debug tokens "development" via #if DEBUG.
+            has_debug_flag = re.search(r'SWIFT_ACTIVE_COMPILATION_CONDITIONS = "?[^;]*\bDEBUG\b', block)
+            if bool(has_debug_flag) != (name[1] == "Debug"):
                 return False
             names.append(name[1])
         return set(names) == {"Debug", "Profile", "Release"}
@@ -266,7 +273,11 @@ def source_checks(root):
     check("HTTPS protection (no ATS exceptions)", transport)
     check("Native auth callback", callback)
     check("Apple entitlement (not provisioning proof)",
-          lambda: plist("Runner.entitlements").get("com.apple.developer.applesignin") == ["Default"])
+          lambda: all(plist(name).get("com.apple.developer.applesignin") == ["Default"]
+                      for name in ("Runner.entitlements", "RunnerRelease.entitlements")))
+    check("Push entitlement (debug=development, release=production)",
+          lambda: plist("Runner.entitlements").get("aps-environment") == "development"
+          and plist("RunnerRelease.entitlements").get("aps-environment") == "production")
     check("Runner bundle ID / entitlement in all configurations", runner_configurations)
     check("Runner registered signing team (not signing identity proof)", runner_team)
     check("Runner minimum deployment target iOS 13+", minimum_deployment_target)

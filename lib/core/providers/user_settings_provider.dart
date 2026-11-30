@@ -10,11 +10,15 @@ class UserSettings {
 
   /// Short chime for new activity while the app is open (follows the ringer switch).
   final bool sound;
+
+  /// Push alerts on this device when the app is closed (APNs).
+  final bool push;
   const UserSettings(
       {this.loaded = false,
       this.notifications = true,
       this.activity = true,
-      this.sound = true});
+      this.sound = true,
+      this.push = true});
 }
 
 /// Device preferences are scoped to the signed-in account, including failures.
@@ -42,7 +46,8 @@ class UserSettingsNotifier extends StateNotifier<UserSettings> {
             activity: prefs.getBool(_key('activity')) ??
                 prefs.getBool('settings_activity_status') ??
                 true,
-            sound: prefs.getBool(_key('sound')) ?? true);
+            sound: prefs.getBool(_key('sound')) ?? true,
+            push: prefs.getBool(_key('push')) ?? true);
       }
     } catch (_) {
       // Do not publish presence when preferences could not be read.
@@ -53,6 +58,7 @@ class UserSettingsNotifier extends StateNotifier<UserSettings> {
   Future<void> setNotifications(bool value) => _save('notifications', value);
   Future<void> setActivity(bool value) => _save('activity', value);
   Future<void> setSound(bool value) => _save('sound', value);
+  Future<void> setPush(bool value) => _save('push', value);
   Future<void> _save(String setting, bool value) async {
     await ready;
     if (_busy || !mounted) return;
@@ -63,10 +69,12 @@ class UserSettingsNotifier extends StateNotifier<UserSettings> {
         notifications:
             setting == 'notifications' ? value : previous.notifications,
         activity: setting == 'activity' ? value : previous.activity,
-        sound: setting == 'sound' ? value : previous.sound);
+        sound: setting == 'sound' ? value : previous.sound,
+        push: setting == 'push' ? value : previous.push);
     final before = switch (setting) {
       'notifications' => previous.notifications,
       'activity' => previous.activity,
+      'push' => previous.push,
       _ => previous.sound,
     };
     SharedPreferences? prefs;

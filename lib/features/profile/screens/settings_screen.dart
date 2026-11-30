@@ -13,6 +13,7 @@ import '../../../models/user_profile.dart';
 import '../../../core/providers/user_settings_provider.dart';
 import '../../../core/widgets/policy_links.dart';
 import '../../auth/services/account_metadata_service.dart';
+import '../../../core/services/push_service.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   final AccountMetadataService? metadataService;
@@ -21,7 +22,37 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen>
+    with WidgetsBindingObserver {
+  /// iOS notification permission ('authorized' | 'denied' | 'notDetermined');
+  /// re-read on resume because it can change in iOS Settings.
+  String? _pushStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshPushStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshPushStatus();
+  }
+
+  Future<void> _refreshPushStatus() async {
+    final push = ref.read(pushChannelProvider);
+    if (!push.supported) return;
+    final status = await push.status();
+    if (mounted && status != _pushStatus) setState(() => _pushStatus = status);
+  }
+
   void _toast(String msg) => ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
 
@@ -51,6 +82,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (_signingOut) return;
     setState(() => _signingOut = true);
     try {
+      // Stop this phone receiving the account's pushes before the session ends.
+      await unregisterPushDevice();
       await Supabase.instance.client.auth.signOut();
       if (mounted) context.go(AppRoutes.authLanding);
     } catch (_) {
@@ -86,6 +119,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// The switch shows ON only when the preference is on AND iOS allows
+  /// notifications; turning it on asks iOS (or opens iOS Settings) instead
+  /// of silently saving a preference that cannot deliver anything.
+  Future<void> _setPush(bool value) async {
+    final pushOn = ref.read(userSettingsProvider).push;
+    if (value != pushOn) {
+      try {
+        await ref.read(userSettingsProvider.notifier).setPush(value);
+      } catch (_) {
+        if (mounted) _toast('Тохиргоо хадгалж чадсангүй');
+        return;
+      }
+    }
+    if (!value) return;
+    final push = ref.read(pushChannelProvider);
+    final status = await push.status();
+    if (status == 'notDetermined') {
+      await push.request();
+    } else if (status == 'denied') {
+      if (mounted) {
+        _toast(
+            'iPhone-ий Тохиргоо → Night Owl UB → Мэдэгдэл хэсгээс зөвшөөрнө үү');
+      }
+      await push.openSettings();
+    }
+    await _refreshPushStatus();
+  }
+
   Future<void> _setActivityStatus(bool value) async {
     try {
       await ref.read(userSettingsProvider.notifier).setActivity(value);
@@ -115,6 +176,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final preferences = ref.watch(userSettingsProvider);
     final notifLikes = preferences.notifications;
     final notifSound = preferences.sound;
+    final pushOn = preferences.push && _pushStatus == 'authorized';
+    final pushSupported = ref.read(pushChannelProvider).supported;
     final activityStatus = preferences.activity;
     final themeMode = ref.watch(themeModeProvider);
 
@@ -198,6 +261,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               value: notifLikes && notifSound,
                               onChanged: notifLikes ? _setSound : null)),
                       const _RowDivider(),
+                      if (pushSupported) ...[
+                        _SettingRow(
+                            icon: Icons.notifications_active_outlined,
+                            label: 'Push мэдэгдэл',
+                            sub: _pushStatus == 'denied'
+                                ? 'iPhone-ий Тохиргоо → Мэдэгдэл хэсгээс зөвшөөрнө үү'
+                                : 'Апп хаалттай үед ч мессеж, мэдэгдэл ирнэ',
+                            onTap: () => _setPush(!pushOn),
+                            trailing: _NeonSwitch(
+                                value: pushOn, onChanged: _setPush)),
+                        const _RowDivider(),
+                      ],
                       _SettingRow(
                           icon: Icons.radar_outlined,
                           label: 'Идэвхтэй төлөв',

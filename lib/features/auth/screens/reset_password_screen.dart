@@ -10,6 +10,7 @@ import '../widgets/auth_ui.dart';
 import '../../../core/services/supabase_service.dart' show passwordJustReset;
 import '../services/account_credentials_service.dart';
 import '../widgets/password_form.dart';
+import '../../../core/services/push_service.dart';
 
 /// Recovery changes only the captured account, then clears that local session.
 class ResetPasswordScreen extends StatefulWidget {
@@ -90,6 +91,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     // This SDK removes the captured local session synchronously before its
     // remote logout await. Bound that wait and never navigate over a new login.
     try {
+      await unregisterPushDevice();
       await auth
           .signOut(scope: SignOutScope.local)
           .timeout(const Duration(seconds: 5));

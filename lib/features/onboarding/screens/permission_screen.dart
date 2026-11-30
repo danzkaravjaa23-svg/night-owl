@@ -12,6 +12,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/router/app_router.dart';
 import '../utils/web_permissions.dart';
+import '../../../core/services/push_service.dart';
 
 enum PermissionKind { location, notification }
 
@@ -59,6 +60,10 @@ class _PermissionScreenState extends State<PermissionScreen> {
     setState(() => _requesting = true);
     if (widget.kind == PermissionKind.location) {
       await WebPermissions.requestLocation();
+    } else if (PushChannel.instance.supported) {
+      // iPhone: the real iOS prompt. The device token is registered after
+      // sign-in by PushNotificationsListener.
+      await PushChannel.instance.request();
     } else {
       await WebPermissions.requestNotification();
     }

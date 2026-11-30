@@ -11,6 +11,7 @@ import '../../../core/router/app_router.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
 import '../services/auth_provider_settings.dart';
+import '../../../core/services/push_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -82,6 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // Хуучин session-ийг бүрэн цэвэрлэж байж шинээр нэвтрэх
       // (өөр хаягаар солих үед хуучин нь үлдэхээс сэргийлнэ)
       if (Supabase.instance.client.auth.currentUser != null) {
+        await unregisterPushDevice();
         await Supabase.instance.client.auth.signOut();
       }
       final res = await Supabase.instance.client.auth.signInWithPassword(

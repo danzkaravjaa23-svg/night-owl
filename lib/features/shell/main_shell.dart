@@ -14,6 +14,7 @@ import '../../core/widgets/app_motion.dart';
 import '../../core/widgets/premium_surface.dart';
 import '../../core/widgets/navigation_spotlight.dart';
 import '../notifications/activity_chime.dart';
+import '../notifications/push_listener.dart';
 
 /// Bottom nav shell — center-FAB template (Instagram/TikTok маягийн док)
 class MainShell extends ConsumerStatefulWidget {
@@ -102,7 +103,8 @@ class _MainShellState extends ConsumerState<MainShell>
     final wide = MediaQuery.sizeOf(context).width >= 800;
     // New notifications and messages chime while the signed-in app is open.
     final shell = ActivityChimeListener(
-        child: Scaffold(
+        child: PushNotificationsListener(
+            child: Scaffold(
       backgroundColor: AppColors.bgBase,
       extendBody: false,
       body: wide
@@ -116,7 +118,7 @@ class _MainShellState extends ConsumerState<MainShell>
             ])
           : widget.child,
       bottomNavigationBar: wide ? null : _BottomNav(),
-    ));
+    )));
     if (kIsWeb) return shell; // web-д browser back history-гоор явна
     final atFeed = _atFeed;
     return BackButtonListener(
@@ -152,6 +154,7 @@ class _BottomNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final index = _indexFromLocation(GoRouterState.of(context).uri.path);
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final unread = ref.watch(unreadDmCountProvider);
     return ColoredBox(
       color: AppColors.bgBase,
       child: SafeArea(
@@ -210,6 +213,7 @@ class _BottomNav extends ConsumerWidget {
                           activeIcon: Icons.chat_bubble_rounded,
                           label: 'Мессеж',
                           isActive: index == 3,
+                          badge: unread,
                           onTap: () => context.go(AppRoutes.dmList)),
                       _NavItem(
                           icon: Icons.person_outline_rounded,
@@ -328,18 +332,23 @@ class _NavItem extends StatelessWidget {
   final bool isActive;
   final VoidCallback onTap;
 
+  /// Unread count shown as a small pill on the icon (0 = none).
+  final int badge;
+
   const _NavItem(
       {required this.icon,
       required this.activeIcon,
       required this.label,
       required this.isActive,
-      required this.onTap});
+      required this.onTap,
+      this.badge = 0});
 
   @override
   Widget build(BuildContext context) => Expanded(
         child: MergeSemantics(
             child: Semantics(
                 selected: isActive,
+                value: badge > 0 ? '$badge уншаагүй' : null,
                 child: PressFeedback(
                     pressedScale: .95,
                     child: TextButton(
@@ -354,30 +363,38 @@ class _NavItem extends StatelessWidget {
                         shape: const RoundedRectangleBorder(),
                       ),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        SizedBox.square(
-                            dimension: 32,
-                            child: Center(
-                                child: AnimatedScale(
-                              scale: isActive ? 1.08 : 1,
-                              duration: AppMotion.duration(
-                                  context, AppMotion.release),
-                              curve: Curves.easeOutCubic,
-                              child: IconTheme.merge(
-                                data: IconThemeData(
-                                    shadows: isActive
-                                        ? [
-                                            Shadow(
-                                                color: AppColors.silver
-                                                    .withValues(alpha: .42),
-                                                blurRadius: 8)
-                                          ]
-                                        : const []),
-                                child: SculptedIcon(
-                                    isActive ? activeIcon : icon,
-                                    size: 24,
-                                    active: isActive),
-                              ),
-                            ))),
+                        Stack(clipBehavior: Clip.none, children: [
+                          SizedBox.square(
+                              dimension: 32,
+                              child: Center(
+                                  child: AnimatedScale(
+                                scale: isActive ? 1.08 : 1,
+                                duration: AppMotion.duration(
+                                    context, AppMotion.release),
+                                curve: Curves.easeOutCubic,
+                                child: IconTheme.merge(
+                                  data: IconThemeData(
+                                      shadows: isActive
+                                          ? [
+                                              Shadow(
+                                                  color: AppColors.silver
+                                                      .withValues(alpha: .42),
+                                                  blurRadius: 8)
+                                            ]
+                                          : const []),
+                                  child: SculptedIcon(
+                                      isActive ? activeIcon : icon,
+                                      size: 24,
+                                      active: isActive),
+                                ),
+                              ))),
+                          if (badge > 0)
+                            Positioned(
+                                top: -2,
+                                right: -6,
+                                child: ExcludeSemantics(
+                                    child: _UnreadBadge(count: badge))),
+                        ]),
                         const SizedBox(height: 2),
                         Text(label,
                             maxLines: 2,
@@ -572,4 +589,28 @@ class _DesktopNavigation extends StatelessWidget {
                                   const SizedBox(height: 24),
                                 ])))))));
   }
+}
+
+/// Small gradient pill with the unread count ("9+" above nine).
+class _UnreadBadge extends StatelessWidget {
+  final int count;
+  const _UnreadBadge({required this.count});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey('nav-unread-badge'),
+        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        decoration: BoxDecoration(
+            gradient: AppColors.accentGradient,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppColors.bgBase, width: 2)),
+        alignment: Alignment.center,
+        child: Text(count > 9 ? '9+' : '$count',
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                height: 1.1,
+                fontWeight: FontWeight.w800)),
+      );
 }

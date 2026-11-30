@@ -1,0 +1,120 @@
+// Minimal APNs HTTP/2 provider client (token-based auth, ES256).
+// The private key stays server-only (Edge secret APNS_PRIVATE_KEY).
+
+export interface ApnsConfiguration {
+  teamId: string;
+  keyId: string;
+  privateKey: string; // PKCS#8 PEM from the .p8 file
+  topic: string; // the app's bundle identifier
+}
+
+export interface ApnsResult {
+  status: number;
+  reason?: string;
+}
+
+export class ApnsConfigurationError extends Error {}
+
+const encoder = new TextEncoder();
+const HOSTS = {
+  production: "https://api.push.apple.com",
+  development: "https://api.sandbox.push.apple.com",
+} as const;
+export type ApnsEnvironment = keyof typeof HOSTS;
+
+function base64url(value: Uint8Array): string {
+  let binary = "";
+  for (const byte of value) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function apnsConfiguration(env: (name: string) => string | undefined): ApnsConfiguration {
+  const config = {
+    teamId: env("APNS_TEAM_ID") ?? "",
+    keyId: env("APNS_KEY_ID") ?? "",
+    privateKey: env("APNS_PRIVATE_KEY") ?? "",
+    topic: env("APNS_TOPIC") ?? "",
+  };
+  if (!/^[A-Z0-9]{10}$/.test(config.teamId) || !/^[A-Z0-9]{10}$/.test(config.keyId) ||
+    !/^[A-Za-z0-9][A-Za-z0-9.-]{2,199}$/.test(config.topic) || !config.privateKey ||
+    config.privateKey.length > 8192) {
+    throw new ApnsConfigurationError("apns_not_configured");
+  }
+  return config;
+}
+
+/** Tokens must be reused (Apple throttles new ones) and renewed within an hour. */
+const TOKEN_LIFETIME_SECONDS = 50 * 60;
+
+export class ApnsClient {
+  private cached?: { jwt: string; issuedAt: number };
+  private key?: Promise<CryptoKey>;
+
+  constructor(
+    private readonly config: ApnsConfiguration,
+    private readonly fetcher: typeof fetch = fetch,
+    private readonly clock: () => number = Date.now,
+  ) {}
+
+  private signingKey(): Promise<CryptoKey> {
+    this.key ??= (async () => {
+      const pem = this.config.privateKey.replace(/\\n/g, "\n").trim();
+      if (!pem.startsWith("-----BEGIN PRIVATE KEY-----") || !pem.endsWith("-----END PRIVATE KEY-----")) {
+        throw new ApnsConfigurationError("apns_not_configured");
+      }
+      const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----/g, "").replace(/\s/g, "")), (c) => c.charCodeAt(0));
+      return await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    })();
+    return this.key;
+  }
+
+  async providerToken(): Promise<string> {
+    const now = Math.floor(this.clock() / 1000);
+    if (this.cached && now - this.cached.issuedAt < TOKEN_LIFETIME_SECONDS) return this.cached.jwt;
+    const head = base64url(encoder.encode(JSON.stringify({ alg: "ES256", kid: this.config.keyId })));
+    const claims = base64url(encoder.encode(JSON.stringify({ iss: this.config.teamId, iat: now })));
+    const input = `${head}.${claims}`;
+    const signature = new Uint8Array(
+      await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, await this.signingKey(), encoder.encode(input)),
+    );
+    this.cached = { jwt: `${input}.${base64url(signature)}`, issuedAt: now };
+    return this.cached.jwt;
+  }
+
+  async send(deviceToken: string, environment: ApnsEnvironment, payload: unknown): Promise<ApnsResult> {
+    if (!/^[0-9a-f]{64,200}$/.test(deviceToken)) return { status: 400, reason: "BadDeviceToken" };
+    const host = HOSTS[environment];
+    if (!host) return { status: 400, reason: "BadEnvironment" };
+    const response = await this.fetcher(`${host}/3/device/${deviceToken}`, {
+      method: "POST",
+      headers: {
+        authorization: `bearer ${await this.providerToken()}`,
+        "apns-topic": this.config.topic,
+        "apns-push-type": "alert",
+        "apns-priority": "10",
+        "apns-expiration": String(Math.floor(this.clock() / 1000) + 24 * 3600),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000),
+    });
+    let reason: string | undefined;
+    if (response.status !== 200) {
+      try {
+        const body = await response.json();
+        if (typeof body?.reason === "string" && /^[A-Za-z]{1,64}$/.test(body.reason)) reason = body.reason;
+      } catch {
+        // Apple's error body is optional; the status alone decides.
+      }
+    } else {
+      await response.body?.cancel();
+    }
+    return { status: response.status, reason };
+  }
+}
+
+/** Apple says this token will never work again: forget it. */
+export function tokenIsGone(result: ApnsResult): boolean {
+  return result.status === 410 ||
+    (result.status === 400 && ["BadDeviceToken", "DeviceTokenNotForTopic"].includes(result.reason ?? ""));
+}

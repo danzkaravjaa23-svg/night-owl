@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/services/push_service.dart';
 
 // ─── Current auth user ───
 final authUserProvider = StreamProvider<User?>((ref) {
@@ -74,6 +75,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
   }
 
   Future<void> signOut() async {
+    await unregisterPushDevice();
     await SupabaseService.client.auth.signOut();
     if (!mounted) return;
     state = const AsyncValue.data(null);

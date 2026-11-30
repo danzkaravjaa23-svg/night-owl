@@ -60,6 +60,8 @@ def entitlement_metadata(entitlements):
     require(entitlements.get('com.apple.developer.team-identifier') == TEAM, 'Wrong signed team')
     require(entitlements.get('get-task-allow') is False, 'Debug entitlement must be false')
     require(entitlements.get('com.apple.developer.applesignin') == ['Default'], 'Apple login entitlement missing')
+    # Build 7+: APNs push. App Store/TestFlight builds must use the production gateway.
+    require(entitlements.get('aps-environment') == 'production', 'Push (aps-environment=production) entitlement missing')
 
 
 def distribution_identity(identities, metadata):

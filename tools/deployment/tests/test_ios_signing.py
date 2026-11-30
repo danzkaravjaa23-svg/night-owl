@@ -33,7 +33,8 @@ def profile():
             'Entitlements': {'application-identifier': module.TEAM + '.' + module.BUNDLE,
                              'com.apple.developer.team-identifier': module.TEAM,
                              'get-task-allow': False, 'beta-reports-active': True,
-                             'com.apple.developer.applesignin': ['Default']}}
+                             'com.apple.developer.applesignin': ['Default'],
+                             'aps-environment': 'production'}}
 
 
 class SigningTests(unittest.TestCase):
@@ -60,7 +61,8 @@ class SigningTests(unittest.TestCase):
         for change in ({'get-task-allow': True}, {'beta-reports-active': False},
                        {'application-identifier': module.TEAM + '.other.app'},
                        {'com.apple.developer.team-identifier': 'OTHERTEAM1'},
-                       {'com.apple.developer.applesignin': []}):
+                       {'com.apple.developer.applesignin': []},
+                       {'aps-environment': 'development'}, {'aps-environment': None}):
             value = profile()
             value['Entitlements'].update(change)
             with self.subTest(fields=tuple(change)):
