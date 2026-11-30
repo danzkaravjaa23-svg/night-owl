@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/supabase_service.dart';
+import '../../../core/services/auth_session_identity.dart';
 
 class AccountUserUpdateFailure implements Exception {
   final String code;
@@ -50,7 +51,9 @@ class AccountUserUpdater {
       // BehaviorSubject replays its last event to new listeners. Only that
       // exact captured Session can be ignored; a fresh login of the same user
       // has a different Session identity and must invalidate this request.
-      if (firstEvent && identical(state.session, captured)) {
+      if (firstEvent &&
+          sameLogin(state.session,
+              owner: ownerId, token: captured.accessToken)) {
         firstEvent = false;
         return;
       }
@@ -62,13 +65,13 @@ class AccountUserUpdater {
         stale = true;
       }
     }, onError: (Object _) {
-      stale = true;
+      // A failed refresh does not change who is signed in.
     });
     final connection = _httpClient ?? http.Client();
     bool isCurrent() =>
         !stale &&
         auth.currentSession?.user.id == ownerId &&
-        identical(auth.currentSession, allowedSession);
+        auth.currentSession?.accessToken == allowedSession.accessToken;
     try {
       final rest = Uri.parse(client.rest.url);
       const suffix = '/rest/v1';

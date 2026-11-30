@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/supabase_service.dart';
+import '../../../core/services/auth_session_identity.dart';
 
 class AdminConsoleFailure implements Exception {
   final String code;
@@ -68,7 +69,9 @@ class _AuthAdminSession extends AdminConsoleSession {
         _allowed = client.auth.currentSession {
     var first = true;
     _subscription = client.auth.onAuthStateChange.listen((state) {
-      if (first && identical(state.session, _captured)) {
+      if (first &&
+          sameLogin(state.session,
+              owner: _captured?.user.id, token: _captured?.accessToken)) {
         first = false;
         return;
       }
@@ -95,7 +98,7 @@ class _AuthAdminSession extends AdminConsoleSession {
       !_stale &&
       ownerId != null &&
       client.auth.currentUser?.id == ownerId &&
-      identical(client.auth.currentSession, _allowed);
+      client.auth.currentSession?.accessToken == _allowed?.accessToken;
   @override
   Stream<AdminConsoleFailure> get invalidations => _invalidations.stream;
   @override

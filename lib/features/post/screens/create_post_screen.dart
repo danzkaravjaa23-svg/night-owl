@@ -64,6 +64,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   bool get _canEdit =>
       !_loading && !_picking && _pendingRow == null && _session.isCurrent;
+  // Never leave a silent tap: say why the draft cannot continue.
+  void _explainSessionChanged() => setState(() => _error =
+      'Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.');
+
   bool get _hasDraft =>
       _hasMedia || _captionCtrl.text.trim().isNotEmpty || _venueRef != null;
 
@@ -419,7 +423,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               ? _buildPreview()
               : _Press(
                   scale: 0.98,
-                  onTap: _canEdit ? () => _pickMedia() : null,
+                  onTap: _canEdit
+                      ? () => _pickMedia()
+                      : (!_session.isCurrent ? _explainSessionChanged : null),
                   child: Container(
                     height: 280,
                     decoration: BoxDecoration(

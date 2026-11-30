@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/image_compress.dart';
 import '../utils/post_media.dart';
+import '../../../core/services/auth_session_identity.dart';
 
 /// The moderation_status of a row the server returned after a save: a row map,
 /// a one-row list or a JSON body of either. Anything else is unknown (null).
@@ -62,7 +63,12 @@ class _AuthPublicationSession extends PublicationSession {
     _owner = captured?.user.id;
     var first = true;
     _subscription = client.auth.onAuthStateChange.listen((state) {
-      if (first && identical(state.session, captured)) {
+      // The stream replays its last event to new listeners. On a cold start
+      // that replay carries a different Session *object* for the same login
+      // (recoverSession swaps it silently), so compare the login itself, not
+      // object identity, or every draft would be locked from birth.
+      if (first &&
+          sameLogin(state.session, owner: _owner, token: captured?.accessToken)) {
         first = false;
         return;
       }
@@ -75,7 +81,9 @@ class _AuthPublicationSession extends PublicationSession {
       } else {
         _stale = true;
       }
-    }, onError: (Object _) => _stale = true);
+      // A failed token refresh (weak signal) does not change who is signed
+      // in; real account changes arrive as signedOut/signedIn events above.
+    }, onError: (Object _) {});
   }
 
   @override
@@ -87,7 +95,7 @@ class _AuthPublicationSession extends PublicationSession {
       !_stale &&
       _owner != null &&
       client.auth.currentUser?.id == _owner &&
-      identical(client.auth.currentSession, _allowed);
+      client.auth.currentSession?.accessToken == _allowed?.accessToken;
   @override
   void close() {
     _stale = true;

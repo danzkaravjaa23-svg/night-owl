@@ -355,6 +355,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   bool get _canEdit =>
       !_busy && !_picking && _pendingRow == null && _session.isCurrent;
 
+  // Never leave a silent tap: say why the draft cannot continue.
+  void _explainIfSessionChanged() {
+    if (_session.isCurrent || !mounted) return;
+    setState(() => _error =
+        'Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -430,7 +437,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   // ── Медиа сонгох ──
   Future<void> _pickGallery() async {
-    if (!_canEdit) return;
+    if (!_canEdit) {
+      _explainIfSessionChanged();
+      return;
+    }
     setState(() => _picking = true);
     try {
       final bytes = widget.imagePicker != null
@@ -451,7 +461,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   }
 
   Future<void> _openCamera() async {
-    if (!_canEdit) return;
+    if (!_canEdit) {
+      _explainIfSessionChanged();
+      return;
+    }
     setState(() => _picking = true);
     try {
       final result = await openStoryCamera(context);
@@ -475,7 +488,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   }
 
   Future<void> _pickVideo() async {
-    if (!_canEdit) return;
+    if (!_canEdit) {
+      _explainIfSessionChanged();
+      return;
+    }
     setState(() => _picking = true);
     try {
       final video =
@@ -1497,12 +1513,20 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               child: Text('Зураг 25MB · Видео 50MB / 60 секунд хүртэл',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white60))),
+          if (_error != null)
+            Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Text(_error!,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodyXs.copyWith(color: AppColors.error))),
         ])),
       );
 
   Widget _bigPick(IconData icon, String label, VoidCallback onTap) =>
       _Pressable(
-          onTap: _canEdit ? onTap : null,
+          onTap: _canEdit
+              ? onTap
+              : (!_session.isCurrent ? _explainIfSessionChanged : null),
           child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
