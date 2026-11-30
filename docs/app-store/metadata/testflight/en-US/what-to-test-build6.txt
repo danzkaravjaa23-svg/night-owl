@@ -1,0 +1,13 @@
+Build 6-д шинээр:
+• Доод цэсэнд "Нийтлэл" эхэнд, "Газрууд" хоёрдугаарт байрлана.
+• Мессеж: танихгүй хүнээс ирсэн анхны мессеж жагсаалтад "Хүсэлт" тэмдэгтэй харагдана. Нээгээд ✓ дарж зөвшөөрнө. Таны илгээсэн хүсэлт хариу хүлээж байвал "Хүлээгдэж буй" гэж харагдана.
+• Апп нээлттэй үед шинэ мессеж, мэдэгдэл ирэхэд зөөлөн Night Owl дуу гарна. Утас чимээгүй горимд байвал дуугарахгүй. Тохиргоо → "Мэдэгдлийн дуу"-гаар унтрааж болно.
+Шалгах зүйл: хоёр утсаар бие бие рүүгээ мессеж бичиж, хүсэлт зөвшөөрөх, дуу гарах эсэх, Reels видеоны дуу хэвийн эсэх.
+
+New in build 6:
+• The footer now shows Posts first and Places second.
+• Messages: a first message from someone who does not follow you is marked "Хүсэлт" (request) in the inbox; open it and tap ✓ to accept. Your own unanswered request shows "Хүлээгдэж буй" (waiting).
+• While the app is open, new messages and notifications play a short, soft Night Owl chime. It follows the ringer switch (silent mode = no sound) and can be turned off in Settings → "Мэдэгдлийн дуу".
+Please check: message each other from two phones, accept a request, confirm the chime plays (and stays quiet in silent mode), and that Reels/video sound still behaves normally.
+
+Sign in with Apple. Include your device model, iOS version and build number in feedback.
