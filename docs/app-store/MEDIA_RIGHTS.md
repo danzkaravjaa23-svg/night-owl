@@ -10,6 +10,19 @@ Before restoring a curated track, record the real title, artist, source URL, lic
 
 Primary source attempted: https://www.soundhelix.com/audio-examples
 
+### Original Night Owl tracks (build 7, 2026-11-30)
+
+Four instrumentals are bundled with the app: "Шөнийн гудамж", "Неон судал",
+"Сарны гэрэл" and "Диско шар шувуу", credited as "Night Owl". They are
+synthesized from scratch by `scripts/generate_story_music.py` (sine/noise
+oscillators and envelopes written in this repository; no samples, loops,
+presets or third-party recordings), then encoded to AAC with macOS
+`afconvert`. Night Owl owns them; no licence or credit to anyone else is
+required. Regenerating with the script reproduces the same audio.
+
+A story stores only the track's title and artist (the server accepts no
+external `music_url`); each viewer plays the copy bundled in its own app.
+
 ## Remaining owner verification
 
 Confirm commercial/distribution rights for the owl logo, generated avatar/art assets and any included venue photographs. Keep generation or purchase receipts privately. Existing UGC must be covered by the published terms and report/moderation process; do not use users' private photos in Store screenshots without permission. Final marketing screenshots must come from the actual signed release candidate using approved, non-sensitive demonstration content.

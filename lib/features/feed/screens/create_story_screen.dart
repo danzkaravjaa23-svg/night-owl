@@ -831,7 +831,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       if (_mentions.isNotEmpty)
         'mentions':
             _mentions.map((m) => m['id'] as String).toList(growable: false),
-      if (_songUrl != null) 'music_url': _songUrl,
+      // Bundled tracks travel as title + artist; the server only accepts
+      // music_url values inside our own Storage.
+      if (_songUrl != null && !_songUrl!.startsWith(kBundledAudioPrefix))
+        'music_url': _songUrl,
       if (_songTitle != null) 'music_title': _songTitle,
       if (_songArtist != null) 'music_artist': _songArtist,
     };

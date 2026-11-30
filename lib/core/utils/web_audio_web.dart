@@ -8,8 +8,12 @@ class WebAudio {
 
   void play(String url, {bool loop = true, double volume = 1.0}) {
     stop();
+    // Flutter web serves bundled asset "<path>" at "assets/<path>".
+    final src = url.startsWith('asset:')
+        ? 'assets/${url.substring('asset:'.length)}'
+        : url;
     final el = html.AudioElement()
-      ..src = url
+      ..src = src
       ..loop = loop
       ..volume = volume
       ..autoplay = true

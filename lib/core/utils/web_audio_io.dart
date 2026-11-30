@@ -16,10 +16,16 @@ class WebAudio {
     final gen = _gen;
     final VideoPlayerController c;
     try {
-      c = VideoPlayerController.networkUrl(
-        Uri.parse(url),
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-      );
+      // "asset:<path>" plays a track bundled with the app (story music).
+      c = url.startsWith('asset:')
+          ? VideoPlayerController.asset(
+              url.substring('asset:'.length),
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            )
+          : VideoPlayerController.networkUrl(
+              Uri.parse(url),
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            );
     } catch (e) {
       debugPrint('WebAudio.play($url) failed: $e');
       return;

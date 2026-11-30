@@ -15,6 +15,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../models/story.dart';
 import '../providers/stories_provider.dart';
 import '../widgets/story_video.dart';
+import '../../../core/constants/story_music.dart';
 
 class StoryViewerScreen extends StatefulWidget {
   final List<StoryRing> rings;
@@ -109,7 +110,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   // Идэвхтэй story-ийн хөгжмийг тааруулж тоглуулна
   void _syncMusic() {
-    final url = _currentStory.musicUrl;
+    final url = storyMusicSource(
+        musicUrl: _currentStory.musicUrl,
+        musicTitle: _currentStory.musicTitle,
+        musicArtist: _currentStory.musicArtist);
     if (url == null || url.isEmpty) {
       _playingMusicUrl = null;
       _musicPlayer.stop();
@@ -516,7 +520,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             ),
 
             // ── Хөгжмийн шошго ──
-            if (story.musicUrl != null && story.musicUrl!.isNotEmpty)
+            if (storyMusicSource(
+                    musicUrl: story.musicUrl,
+                    musicTitle: story.musicTitle,
+                    musicArtist: story.musicArtist) !=
+                null)
               Positioned(
                 top: MediaQuery.of(context).padding.top + 66,
                 left: 12,
