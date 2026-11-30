@@ -17,6 +17,24 @@ void main() {
     expect(other.state.notifications, isTrue);
     restored.dispose(); other.dispose();
   });
+  test('notification sound defaults on and persists per account', () async {
+    final first = UserSettingsNotifier('first');
+    await first.ready;
+    expect(first.state.sound, isTrue);
+    await first.setSound(false);
+    expect(first.state.sound, isFalse);
+    expect(first.state.notifications, isTrue);
+    expect(first.state.activity, isTrue);
+    first.dispose();
+    final restored = UserSettingsNotifier('first');
+    final other = UserSettingsNotifier('other');
+    await Future.wait([restored.ready, other.ready]);
+    expect(restored.state.sound, isFalse);
+    expect(other.state.sound, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('user_settings.first.sound'), isFalse);
+    restored.dispose(); other.dispose();
+  });
   test('disabling presence persists before clearing the public timestamp', () async {
     var cleared = false;
     final settings = UserSettingsNotifier('user', clearPresence: () async {

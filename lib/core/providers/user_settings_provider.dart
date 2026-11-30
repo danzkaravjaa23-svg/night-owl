@@ -7,7 +7,14 @@ class UserSettings {
   final bool loaded;
   final bool notifications;
   final bool activity;
-  const UserSettings({this.loaded = false, this.notifications = true, this.activity = true});
+
+  /// Short chime for new activity while the app is open (follows the ringer switch).
+  final bool sound;
+  const UserSettings(
+      {this.loaded = false,
+      this.notifications = true,
+      this.activity = true,
+      this.sound = true});
 }
 
 /// Device preferences are scoped to the signed-in account, including failures.
@@ -16,7 +23,8 @@ class UserSettingsNotifier extends StateNotifier<UserSettings> {
   final Future<void> Function()? clearPresence;
   bool _busy = false;
   late final Future<void> ready = _load();
-  UserSettingsNotifier(this.userId, {this.clearPresence}) : super(const UserSettings()) {
+  UserSettingsNotifier(this.userId, {this.clearPresence})
+      : super(const UserSettings()) {
     ready;
   }
 
@@ -25,49 +33,71 @@ class UserSettingsNotifier extends StateNotifier<UserSettings> {
     try {
       final prefs = await SharedPreferences.getInstance();
       // Honor the old privacy choice on upgrade, then save per account.
-      if (mounted) { state = UserSettings(loaded: true,
-        notifications: prefs.getBool(_key('notifications')) ?? prefs.getBool('settings_notif') ?? true,
-        activity: prefs.getBool(_key('activity')) ?? prefs.getBool('settings_activity_status') ?? true); }
+      if (mounted) {
+        state = UserSettings(
+            loaded: true,
+            notifications: prefs.getBool(_key('notifications')) ??
+                prefs.getBool('settings_notif') ??
+                true,
+            activity: prefs.getBool(_key('activity')) ??
+                prefs.getBool('settings_activity_status') ??
+                true,
+            sound: prefs.getBool(_key('sound')) ?? true);
+      }
     } catch (_) {
       // Do not publish presence when preferences could not be read.
       if (mounted) state = const UserSettings(loaded: true, activity: false);
     }
   }
 
-  Future<void> setNotifications(bool value) => _save(notifications: value);
-  Future<void> setActivity(bool value) => _save(activity: value);
-  Future<void> _save({bool? notifications, bool? activity}) async {
+  Future<void> setNotifications(bool value) => _save('notifications', value);
+  Future<void> setActivity(bool value) => _save('activity', value);
+  Future<void> setSound(bool value) => _save('sound', value);
+  Future<void> _save(String setting, bool value) async {
     await ready;
     if (_busy || !mounted) return;
     _busy = true;
     final previous = state;
-    final next = UserSettings(loaded: true,
-      notifications: notifications ?? previous.notifications,
-      activity: activity ?? previous.activity);
+    final next = UserSettings(
+        loaded: true,
+        notifications:
+            setting == 'notifications' ? value : previous.notifications,
+        activity: setting == 'activity' ? value : previous.activity,
+        sound: setting == 'sound' ? value : previous.sound);
+    final before = switch (setting) {
+      'notifications' => previous.notifications,
+      'activity' => previous.activity,
+      _ => previous.sound,
+    };
     SharedPreferences? prefs;
     try {
       prefs = await SharedPreferences.getInstance();
-      final key = _key(activity != null ? 'activity' : 'notifications');
-      if (!await prefs.setBool(key, activity ?? notifications!)) {
+      if (!await prefs.setBool(_key(setting), value)) {
         throw StateError('Preference was not saved');
       }
       if (mounted) state = next;
-      if (activity == false) await clearPresence?.call();
+      if (setting == 'activity' && !value) await clearPresence?.call();
     } catch (_) {
       if (mounted) state = previous;
       try {
-        await prefs?.setBool(_key(activity != null ? 'activity' : 'notifications'),
-          activity != null ? previous.activity : previous.notifications);
-      } catch (_) { /* Preserve the original failure even if rollback storage fails. */ }
+        await prefs?.setBool(_key(setting), before);
+      } catch (_) {
+        /* Preserve the original failure even if rollback storage fails. */
+      }
       rethrow;
-    } finally { _busy = false; }
+    } finally {
+      _busy = false;
+    }
   }
 }
 
-final userSettingsProvider = StateNotifierProvider<UserSettingsNotifier, UserSettings>((ref) {
+final userSettingsProvider =
+    StateNotifierProvider<UserSettingsNotifier, UserSettings>((ref) {
   final userId = ref.watch(sessionUserIdProvider);
   return UserSettingsNotifier(userId, clearPresence: () async {
     if (userId == null || SupabaseService.currentUser?.id != userId) return;
-    await SupabaseService.client.from('profiles').update({'last_seen_at': null}).eq('id', userId);
+    await SupabaseService.client
+        .from('profiles')
+        .update({'last_seen_at': null}).eq('id', userId);
   });
 });

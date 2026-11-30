@@ -43,8 +43,10 @@ class AppNotification {
 // шинэ хэрэглэгчээр автоматаар дахин үүснэ (currentProfileProvider-той ижил логик).
 final notificationsProvider = StreamProvider<List<AppNotification>>((ref) {
   final me = ref.watch(sessionUserIdProvider);
+  // Signed out: depend on nothing else, so a settings load cannot rebuild it.
+  if (me == null) return Stream.value(const []);
   final settings = ref.watch(userSettingsProvider);
-  if (me == null || !settings.loaded || !settings.notifications) {
+  if (!settings.loaded || !settings.notifications) {
     return Stream.value(const []);
   }
 

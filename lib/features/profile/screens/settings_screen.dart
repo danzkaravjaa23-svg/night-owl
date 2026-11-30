@@ -78,6 +78,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _setSound(bool value) async {
+    try {
+      await ref.read(userSettingsProvider.notifier).setSound(value);
+    } catch (_) {
+      if (mounted) _toast('Тохиргоо хадгалж чадсангүй');
+    }
+  }
+
   Future<void> _setActivityStatus(bool value) async {
     try {
       await ref.read(userSettingsProvider.notifier).setActivity(value);
@@ -106,6 +114,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         authUser?.userMetadata?['discovery_analytics_consent'] == true;
     final preferences = ref.watch(userSettingsProvider);
     final notifLikes = preferences.notifications;
+    final notifSound = preferences.sound;
     final activityStatus = preferences.activity;
     final themeMode = ref.watch(themeModeProvider);
 
@@ -175,6 +184,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           onTap: () => _setNotifLikes(!notifLikes),
                           trailing: _NeonSwitch(
                               value: notifLikes, onChanged: _setNotifLikes)),
+                      const _RowDivider(),
+                      _SettingRow(
+                          icon: Icons.music_note_outlined,
+                          label: 'Мэдэгдлийн дуу',
+                          sub: notifLikes
+                              ? 'Шинэ мессеж, мэдэгдэлд зөөлөн дуу. '
+                                  'Утасны чимээгүй горимыг дагана.'
+                              : 'Апп доторх мэдэгдэл асаалттай үед ажиллана',
+                          disabled: !notifLikes,
+                          onTap: () => _setSound(!notifSound),
+                          trailing: _NeonSwitch(
+                              value: notifLikes && notifSound,
+                              onChanged: notifLikes ? _setSound : null)),
                       const _RowDivider(),
                       _SettingRow(
                           icon: Icons.radar_outlined,
