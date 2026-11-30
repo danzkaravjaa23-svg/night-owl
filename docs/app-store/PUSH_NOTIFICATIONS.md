@@ -54,17 +54,24 @@ second or different push.
 
 ## Staging status (2026-11-30)
 
-- Apple: Push Notifications enabled on `com.nightowl.ub.nightOwlUb`; APNs key
-  "Night Owl Push" created (Key ID `U27953VY66`, Sandbox & Production, team
-  scoped); App Store profile regenerated with `aps-environment=production`
+- Apple: Push Notifications enabled on `com.nightowl.ub.nightOwlUb`; App Store
+  profile regenerated with `aps-environment=production`
   (UUID `82b02ee5-2848-4e2e-8395-845df4873051`, installed for Xcode).
+- APNs key: the first key "Night Owl Push" (`U27953VY66`) was never saved to
+  disk; it was never used and was revoked on 2026-11-30. The live key is
+  "Night Owl Push 2" (Key ID `SKP9KSFUC8`, Sandbox & Production, team scoped);
+  `APNS_KEY_ID` on staging was replaced with it on 2026-11-30 (digest checked).
 - Supabase staging: migration applied (SQL Editor; Supabase additionally
   enabled RLS on `admin_private.push_config`, now part of the migration);
   verified functions, triggers, grants and `push_config.enabled = false`.
   `push-dispatch` deployed from `build/push-dispatch/index.ts`
   (SHA-256 prefix `e785bfcd609d871e`) with JWT verification off.
-  Secrets set: `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_TOPIC`.
-- Still to do: owner pastes `APNS_PRIVATE_KEY`; then enable `push_config`.
+  Secrets set: `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_TOPIC`, `APNS_PRIVATE_KEY`
+  (pasted by the owner 2026-11-30; the `.p8` lives only in the private
+  Apple Access folder, mode 600).
+- Dispatch enabled 2026-11-30: `push_config.enabled = true`, `dispatch_url`
+  set to the staging `push-dispatch` URL (30 per sender per hour, 15-minute
+  freshness). At that moment 0 devices had registered a token.
 
 ## Turn off / roll back
 
