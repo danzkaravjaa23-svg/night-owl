@@ -54,7 +54,24 @@ def fixture_pages():
     testers = {'data': [{'type': 'betaTesters', 'id': 't1', 'attributes': {
         'email': TESTER_EMAIL, 'firstName': 'A', 'inviteType': 'PUBLIC_LINK', 'state': 'INSTALLED'}}],
         'links': {}, 'meta': {'paging': {'total': 1, 'limit': 200}}}
+    usage = lambda installs: {'data': [{'dataPoints': [
+        {'values': {'installCount': installs, 'sessionCount': 10, 'crashCount': 0, 'feedbackCount': 1}},
+        {'values': {'installCount': 1, 'sessionCount': 2, 'crashCount': 1, 'feedbackCount': 0}}]}]}
+    shots = {'data': [{'type': 'betaFeedbackScreenshotSubmissions', 'id': 's1', 'attributes': {
+        'createdDate': '2026-12-01T10:00:00Z', 'comment': 'Splash looks cut off', 'email': TESTER_EMAIL,
+        'deviceModel': 'iPhone15,2', 'osVersion': '26.1'},
+        'relationships': {'build': {'data': {'type': 'builds', 'id': 'b5'}}}}],
+        'links': {}, 'meta': {'paging': {'total': 1}}}
+    crashes = {'data': [{'type': 'betaFeedbackCrashSubmissions', 'id': 'c1', 'attributes': {
+        'createdDate': '2026-12-02T08:00:00Z', 'comment': None, 'email': TESTER_EMAIL,
+        'deviceModel': 'iPhone14,5', 'osVersion': '18.6'},
+        'relationships': {'build': {'data': {'type': 'builds', 'id': 'b3'}}}}],
+        'links': {}, 'meta': {'paging': {'total': 1}}}
     return [
+        ('/v1/builds/b5/metrics/betaBuildUsages', usage(4)),
+        ('/v1/builds/b3/metrics/betaBuildUsages', usage(2)),
+        ('/v1/apps/' + status.APP_ID + '/betaFeedbackScreenshotSubmissions', shots),
+        ('/v1/apps/' + status.APP_ID + '/betaFeedbackCrashSubmissions', crashes),
         ('/v1/builds?', builds),
         ('/v1/betaGroups?', groups),
         ('/v1/betaGroups/g-ext/builds', group_builds),
@@ -97,7 +114,8 @@ class StatusTests(unittest.TestCase):
 
     def test_pagination_rejects_foreign_next_link(self):
         pages = fixture_pages()
-        pages[0][1]['links'] = {'next': 'https://evil.example.com/v1/builds?cursor=x'}
+        builds_page = next(payload for prefix, payload in pages if prefix == '/v1/builds?')
+        builds_page['links'] = {'next': 'https://evil.example.com/v1/builds?cursor=x'}
         code, out = self.run_main(FakeClient(pages))
         self.assertEqual(code, 1)
         self.assertIn('Stopped', out)
@@ -145,6 +163,36 @@ class StatusTests(unittest.TestCase):
     def test_ignored_invite_output_path(self):
         rel = status.INVITE_OUT.relative_to(ROOT)
         self.assertEqual(rel.parts[0], 'build')
+
+    def test_reports_usage_and_latest_feedback_without_tester_identity(self):
+        fake = FakeClient(fixture_pages())
+        code, out = self.run_main(fake)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(all(method == 'GET' for method, _ in fake.calls))
+        report = json.loads(out)
+        build5 = next(b for b in report['builds'] if b['build'] == '5')
+        self.assertEqual(build5['usage'], {'installCount': 5, 'sessionCount': 12,
+                                           'crashCount': 1, 'feedbackCount': 1})
+        feedback = report['feedback']
+        self.assertEqual((feedback['screenshot_total'], feedback['crash_total']), (1, 1))
+        self.assertEqual([f['type'] for f in feedback['latest']], ['crash', 'screenshot'])
+        self.assertEqual(feedback['latest'][1]['build'], '5')
+        self.assertEqual(feedback['latest'][1]['comment'], 'Splash looks cut off')
+        self.assertNotIn(TESTER_EMAIL, out)
+
+    def test_feedback_and_usage_errors_are_non_fatal(self):
+        class NoFeedback(FakeClient):
+            def call(self, method, path, body=None):
+                if '/betaFeedback' in path or '/metrics/' in path:
+                    raise status.upload.UploadError('Apple request returned HTTP 403 (FORBIDDEN_ERROR).')
+                return super().call(method, path, body)
+
+        code, out = self.run_main(NoFeedback(fixture_pages()))
+        self.assertEqual(code, 0, out)
+        report = json.loads(out)
+        self.assertIn('403', report['feedback_error'])
+        self.assertTrue(all('403' in b['usage_error'] for b in report['builds']))
+        self.assertEqual(len(report['beta_groups']), 1)
 
     def test_read_only_client_has_no_write_path(self):
         api = status.ReadOnlyClient(FakeClient(fixture_pages()))

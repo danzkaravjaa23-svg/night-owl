@@ -5,10 +5,14 @@ Reports, without changing anything in App Store Connect:
   * every 1.0.0 build: processing state, expiry, internal/external TestFlight
     state and the Beta App Review submission state;
   * every beta group: internal/external, public-link on/off and limit, which
-    builds it carries, and tester counts by invite type and state.
+    builds it carries, and tester counts by invite type and state;
+  * per-build TestFlight usage (installs, sessions, crashes, feedback) and the
+    newest tester feedback (screenshot and crash submissions: date, build,
+    device, iOS version and the tester's comment).
 
-Tester names/emails and the public join link are never printed: only counts
-and booleans leave this process. The App Store Connect key is the same
+Tester names/emails and the public join link are never printed: groups are
+reported as counts and booleans, and feedback carries only the tester-written
+comment. The App Store Connect key is the same
 owner-approved .p8 the uploader uses (outside Git, mode 0600); the transport
 and JWT signer are reused from scripts/app_store_connect_upload.py.
 
@@ -129,6 +133,54 @@ def build_report(api):
     return rows
 
 
+FEEDBACK_LATEST = 15
+COMMENT_LIMIT = 500
+
+
+def build_usage(api, build_id):
+    """Sum Apple's betaBuildUsages metrics (installs, sessions, crashes, feedback)."""
+    doc = api.get('/v1/builds/' + upload.identifier(build_id) + '/metrics/betaBuildUsages')
+    totals = Counter()
+    for series in doc.get('data', []):
+        for point in series.get('dataPoints', []) or []:
+            for name, value in (point.get('values') or {}).items():
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    totals[name] += value
+    return dict(totals)
+
+
+def _feedback_items(api, kind, path, build_numbers):
+    try:
+        items, _, total = api.get_all(path, limit=50, include='build')
+    except upload.UploadError:
+        items, _, total = api.get_all(path, limit=50)
+    rows = []
+    for item in items:
+        attrs = item.get('attributes') or {}
+        comment = attrs.get('comment')
+        rows.append({
+            'type': kind,
+            'created': attrs.get('createdDate'),
+            'build': build_numbers.get(_rel_id(item, 'build'), _rel_id(item, 'build')),
+            'device': attrs.get('deviceModel'),
+            'os': attrs.get('osVersion'),
+            # Tester-written text only; tester e-mail and name are never copied.
+            'comment': comment[:COMMENT_LIMIT] if isinstance(comment, str) else None,
+        })
+    return rows, (total if isinstance(total, int) else len(rows))
+
+
+def feedback_report(api, build_numbers):
+    base = '/v1/apps/' + APP_ID
+    screenshots, screenshot_total = _feedback_items(
+        api, 'screenshot', base + '/betaFeedbackScreenshotSubmissions', build_numbers)
+    crashes, crash_total = _feedback_items(
+        api, 'crash', base + '/betaFeedbackCrashSubmissions', build_numbers)
+    latest = sorted(screenshots + crashes, key=lambda r: r['created'] or '', reverse=True)
+    return {'screenshot_total': screenshot_total, 'crash_total': crash_total,
+            'latest': latest[:FEEDBACK_LATEST]}
+
+
 def write_invite(groups, template=INVITE_TEMPLATE, out=INVITE_OUT):
     """Fill the tester invitation with the Early Access public link.
 
@@ -198,6 +250,16 @@ def main(argv=None):
         builds = build_report(api)
         numbers = {b['build_id']: b['build'] for b in builds}
         result = {'app_id': APP_ID, 'version': VERSION, 'read_only': True, 'builds': builds}
+        for row in builds:
+            try:
+                row['usage'] = build_usage(api, row['build_id'])
+            except upload.UploadError as error:
+                row['usage_error'] = str(error)
+        try:
+            result['feedback'] = feedback_report(api, numbers)
+        except upload.UploadError as error:
+            # Older keys/roles may not reach the TestFlight feedback endpoints.
+            result['feedback_error'] = str(error)
         try:
             groups, _, _ = api.get_all('/v1/betaGroups', **{'filter[app]': APP_ID, 'limit': 50})
             result['beta_groups'] = group_report(api, numbers, groups)
