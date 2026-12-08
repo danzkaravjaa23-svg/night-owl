@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 
@@ -150,6 +151,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
         overrides: [
+          instantInboxProvider.overrideWith((_) async => const []),
           incomingMessagesProvider.overrideWith((ref) {
             final controller = StreamController<_Rows>();
             ref.onDispose(controller.close);

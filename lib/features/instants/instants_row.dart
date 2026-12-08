@@ -1,0 +1,335 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/image_uploader.dart';
+import '../../core/widgets/app_avatar.dart';
+import 'instants_service.dart';
+
+/// Instants (Instagram-style) at the top of Messages: take a quick photo for
+/// mutual followers, and open friends' photos once.
+class InstantsRow extends ConsumerWidget {
+  /// Test hooks: where the photo comes from.
+  final Future<Uint8List?> Function()? takePhoto;
+  final Future<Uint8List?> Function()? pickPhoto;
+  const InstantsRow({super.key, this.takePhoto, this.pickPhoto});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final senders =
+        ref.watch(instantInboxProvider).valueOrNull ?? const <InstantSender>[];
+    // Grows with the user's text size so the names never clip.
+    final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
+    return SizedBox(
+      height: 84 + labelHeight,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          _Bubble(
+            key: const ValueKey('instant-camera'),
+            label: 'Instant',
+            semantics: 'Instant зураг авах',
+            onTap: () => captureAndSendInstant(context, ref,
+                takePhoto: takePhoto, pickPhoto: pickPhoto),
+            child: Container(
+              width: 62,
+              height: 62,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFFFFC23D),
+                    Color(0xFFFF2D55),
+                    Color(0xFF8A3CFF)
+                  ],
+                ),
+              ),
+              child: const Icon(Icons.camera_alt_rounded,
+                  color: Colors.white, size: 28),
+            ),
+          ),
+          for (final sender in senders)
+            _Bubble(
+              key: ValueKey('instant-from-${sender.userId}'),
+              label: sender.username,
+              semantics:
+                  '${sender.username}-ийн ${sender.instants.length} шинэ Instant',
+              onTap: () => openInstantsFrom(context, ref, sender),
+              child: Stack(clipBehavior: Clip.none, children: [
+                AppAvatar(
+                    imageUrl: sender.avatarUrl,
+                    initial: sender.username.isEmpty
+                        ? '?'
+                        : sender.username[0].toUpperCase(),
+                    size: 62,
+                    showRing: true),
+                if (sender.instants.length > 1)
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF2D55),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: AppColors.bgBase, width: 2),
+                      ),
+                      child: Text('${sender.instants.length}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  final Widget child;
+  final String label;
+  final String semantics;
+  final VoidCallback onTap;
+  const _Bubble(
+      {super.key,
+      required this.child,
+      required this.label,
+      required this.semantics,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: semantics,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            width: 76,
+            child: Column(children: [
+              const SizedBox(height: 6),
+              child,
+              const SizedBox(height: 6),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodyXs
+                      .copyWith(color: AppColors.textSecondary)),
+            ]),
+          ),
+        ),
+      );
+}
+
+void _toast(BuildContext context, String text) {
+  ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Camera -> preview -> send to mutual followers.
+Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
+    {Future<Uint8List?> Function()? takePhoto,
+    Future<Uint8List?> Function()? pickPhoto}) async {
+  Uint8List? bytes;
+  try {
+    bytes = await (takePhoto ?? ImageUploader.pickBytesFromCamera)();
+  } catch (_) {
+    // No camera (simulator) or camera permission refused.
+    if (!context.mounted) return;
+    final useGallery = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Камер нээгдсэнгүй'),
+        content: const Text(
+            'Камерын зөвшөөрлөө iPhone-ий Тохиргооноос шалгана уу. Эсвэл зургийн цомгоос сонгож болно.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Болих')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Цомгоос сонгох')),
+        ],
+      ),
+    );
+    if (useGallery != true) return;
+    try {
+      bytes = await (pickPhoto ?? ImageUploader.pickBytesFromGallery)();
+    } catch (_) {
+      bytes = null;
+    }
+  }
+  if (bytes == null || !context.mounted) return;
+  final photo = bytes;
+  final send = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.black,
+    builder: (sheetContext) => _SendPreview(bytes: photo),
+  );
+  if (send != true || !context.mounted) return;
+  try {
+    await ref.read(instantsServiceProvider).send(photo);
+    HapticFeedback.lightImpact();
+    if (context.mounted) {
+      _toast(context,
+          'Instant илгээгдлээ. Харилцан дагадаг найзууд 24 цагийн дотор нэг удаа харна.');
+    }
+  } on InstantSendException catch (e) {
+    if (context.mounted) _toast(context, e.message);
+  } catch (_) {
+    if (context.mounted) {
+      _toast(context, 'Илгээж чадсангүй. Дахин оролдоно уу.');
+    }
+  }
+}
+
+class _SendPreview extends StatelessWidget {
+  final Uint8List bytes;
+  const _SendPreview({required this.bytes});
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Image.memory(bytes, fit: BoxFit.contain),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+                'Харилцан дагадаг найзууд тань нэг удаа харна. 24 цагийн дараа алга болно.',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodySm.copyWith(color: Colors.white70)),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white24),
+                      minimumSize: const Size.fromHeight(46)),
+                  child: const Text('Дахин авах'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const ValueKey('instant-send'),
+                  onPressed: () => Navigator.pop(context, true),
+                  style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF2D55),
+                      minimumSize: const Size.fromHeight(46)),
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: const Text('Илгээх'),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      );
+}
+
+/// Opens a sender's instants one after another, then refreshes the inbox.
+Future<void> openInstantsFrom(
+    BuildContext context, WidgetRef ref, InstantSender sender) async {
+  final service = ref.read(instantsServiceProvider);
+  for (final preview in sender.instants) {
+    InstantPhoto? photo;
+    try {
+      photo = await service.open(preview.id);
+    } catch (_) {
+      photo = null;
+    }
+    if (!context.mounted) return;
+    if (photo == null) continue; // already opened or expired
+    final next = await Navigator.of(context, rootNavigator: true).push<bool>(
+      PageRouteBuilder<bool>(
+        opaque: true,
+        pageBuilder: (_, __, ___) =>
+            InstantViewer(photo: photo!, sender: sender),
+        transitionsBuilder: (_, a, __, child) =>
+            FadeTransition(opacity: a, child: child),
+      ),
+    );
+    if (next != true) break;
+  }
+  ref.invalidate(instantInboxProvider);
+}
+
+/// Full-screen, one-time view of an instant. Tap to go to the next one.
+class InstantViewer extends StatelessWidget {
+  final InstantPhoto photo;
+  final InstantSender sender;
+  const InstantViewer({super.key, required this.photo, required this.sender});
+
+  String _ago(DateTime at) {
+    final d = DateTime.now().difference(at);
+    if (d.inMinutes < 1) return 'дөнгөж сая';
+    if (d.inHours < 1) return '${d.inMinutes} мин өмнө';
+    return '${d.inHours} цагийн өмнө';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.pop(context, true),
+          child: Stack(fit: StackFit.expand, children: [
+            Center(child: Image.memory(photo.bytes, fit: BoxFit.contain)),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                child: Row(children: [
+                  AppAvatar(
+                      imageUrl: sender.avatarUrl,
+                      initial: sender.username.isEmpty
+                          ? '?'
+                          : sender.username[0].toUpperCase(),
+                      size: 34),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(sender.username,
+                            style: AppTextStyles.labelLg.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700)),
+                        Text('${_ago(photo.createdAt)} · нэг удаа харагдана',
+                            style: AppTextStyles.bodyXs
+                                .copyWith(color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Хаах',
+                    onPressed: () => Navigator.pop(context, false),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      );
+}

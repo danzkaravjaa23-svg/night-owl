@@ -18,6 +18,8 @@ import '../../../core/services/legacy_rpc_fallback.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../notifications/activity_chime.dart';
 import '../widgets/notes_row.dart';
+import '../../instants/instants_row.dart';
+import '../../instants/instants_service.dart';
 import '../widgets/create_group_sheet.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
@@ -395,12 +397,15 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
       Padding(
           padding: EdgeInsets.fromLTRB(20, top, 20, 10),
           child: Row(children: [
-            Text(t,
-                style: AppTextStyles.labelLg.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16)),
-            const Spacer(),
+            Expanded(
+              child: Text(t,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.labelLg.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16)),
+            ),
             if (trailing != null)
               Text(trailing,
                   style: AppTextStyles.bodySm.copyWith(
@@ -519,7 +524,10 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
             child: RefreshIndicator(
           color: AppColors.accentStart,
           backgroundColor: AppColors.bgElevated,
-          onRefresh: _load,
+          onRefresh: () {
+            ref.invalidate(instantInboxProvider);
+            return _load();
+          },
           child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
@@ -527,7 +535,8 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                 if (_search.isEmpty) ...[
                   // Notes rail sits right under search, no heading
                   // (Instagram Direct); pull down to refresh.
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
+                  const InstantsRow(),
                   NotesRow(key: _notesKey),
                 ] else
                   Padding(

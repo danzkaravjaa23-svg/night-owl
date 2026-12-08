@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/core/theme/app_text_styles.dart';
 import 'package:night_owl_ub/features/notifications/activity_chime.dart';
@@ -116,6 +117,7 @@ void main() {
     // The inbox listens for live messages; no fixture opens a realtime stream.
     await tester.pumpWidget(ProviderScope(
         overrides: [
+          instantInboxProvider.overrideWith((_) async => const []),
           incomingMessagesProvider.overrideWith((_) => const Stream.empty())
         ],
         child: MaterialApp.router(
