@@ -1,4 +1,5 @@
-// Postgres (PGlite) fixture for supabase/migrations/202612010001_push_notifications.sql.
+// Postgres (PGlite) fixture for supabase/migrations/202612010001_push_notifications.sql
+// as it stands after the follow-up 202612080001 (which re-creates push_claim).
 // Run: deno test -A tools/deployment/tests/push_notifications_fixture.test.ts
 import { PGlite } from "npm:@electric-sql/pglite@0.2.17";
 import {
@@ -9,6 +10,10 @@ import {
 
 const MIGRATION = new URL(
   "../../../supabase/migrations/202612010001_push_notifications.sql",
+  import.meta.url,
+);
+const FOLLOW_UP = new URL(
+  "../../../supabase/migrations/202612080001_push_delivery_log_and_self_test.sql",
   import.meta.url,
 );
 const A = "00000000-0000-4000-8000-00000000000a"; // sender / actor
@@ -56,6 +61,7 @@ async function setup(): Promise<PGlite> {
   const sql = (await Deno.readTextFile(MIGRATION))
     .replace(/create extension if not exists pg_net;\n/, ""); // pg_net is stubbed above
   await db.exec(sql);
+  await db.exec(await Deno.readTextFile(FOLLOW_UP));
   return db;
 }
 

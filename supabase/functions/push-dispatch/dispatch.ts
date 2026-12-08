@@ -1,4 +1,5 @@
-// push-dispatch: sends one APNs alert for a new message or notification.
+// push-dispatch: sends one APNs alert for a new message, notification or
+// self-test.
 //
 // Called by the push_dispatch_enqueue() trigger through pg_net with only
 // {kind, id}. All decisions (once-only claim, freshness, rate limit, blocks,
@@ -7,8 +8,20 @@
 // call can never produce a second or different push. Gateway JWT checks are
 // off for this function only (see supabase/config.toml); the trigger has no
 // user session. Responses never echo tokens or message text.
+//
+// Apple's answer for every device is written to admin_private.push_log
+// through public.push_record (status, reason, last 6 token characters) and
+// printed as one JSON line, so delivery can be verified. The HTTP answer to
+// the unauthenticated caller stays a constant 202 {}.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.118.0";
-import { ApnsClient, apnsConfiguration, type ApnsEnvironment, tokenIsGone } from "./apns.ts";
+import {
+  ApnsClient,
+  apnsConfiguration,
+  ApnsConfigurationError,
+  type ApnsEnvironment,
+  type ApnsResult,
+  tokenIsGone,
+} from "./apns.ts";
 
 export interface Claim {
   title: string;
@@ -18,12 +31,28 @@ export interface Claim {
   tokens: { token: string; environment: ApnsEnvironment }[];
 }
 
+/** What happened for one device. Never contains the token or any text. */
+export interface DeviceResult {
+  tail: string; // last 6 hex characters of the device token
+  environment: ApnsEnvironment;
+  status: number; // Apple's HTTP status; 0 = nothing reached Apple
+  reason?: string; // Apple's reason, or "network" | "timeout" | "key"
+  attempts: number;
+}
+
 export interface Dependencies {
   claim(kind: string, id: string): Promise<Claim | null>;
   dropToken(token: string): Promise<void>;
   send(token: string, environment: ApnsEnvironment, payload: unknown): ReturnType<ApnsClient["send"]>;
+  record(kind: string, id: string, results: DeviceResult[]): Promise<void>;
+  /** Forget the cached provider token (Apple answered ExpiredProviderToken). */
+  renewProviderToken?(): void;
+  wait?(milliseconds: number): Promise<void>;
+  log?(line: string): void;
 }
 
+const KINDS = new Set(["message", "notification", "test"]);
+const RETRY_DELAY_MS = 500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROUTE = /^\/(dm|post|creator)\/[0-9a-f-]{36}$|^\/notifications$/;
 
@@ -62,26 +91,90 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
   }
   const kind = input?.kind;
   const id = input?.id;
-  if ((kind !== "message" && kind !== "notification") || typeof id !== "string" || !UUID.test(id)) {
+  if (typeof kind !== "string" || !KINDS.has(kind) || typeof id !== "string" || !UUID.test(id)) {
     return json({ error: "invalid_request" }, 400);
   }
 
   // The caller is unauthenticated (database trigger), so every accepted
   // request gets the same answer: nothing about devices or delivery leaks.
   const accepted = () => json({}, 202);
+  const log = (entry: Record<string, unknown>) => {
+    try {
+      deps.log?.(JSON.stringify({ fn: "push-dispatch", kind, id, ...entry }));
+    } catch {
+      // Logging is best effort.
+    }
+  };
   const claim = await deps.claim(kind, id);
-  if (!claim || !Array.isArray(claim.tokens) || claim.tokens.length === 0) return accepted();
+  if (!claim || !Array.isArray(claim.tokens) || claim.tokens.length === 0) {
+    // Not claimed, or claimed and skipped: push_claim logs the skip reason.
+    log({ claimed: false });
+    return accepted();
+  }
 
   const payload = apnsPayload(claim);
-  await Promise.all(claim.tokens.slice(0, 10).map(async ({ token, environment }) => {
-    try {
-      const result = await deps.send(token, environment, payload);
-      if (result.status !== 200 && tokenIsGone(result)) await deps.dropToken(token);
-    } catch {
-      // One unreachable device must not stop the others.
-    }
-  }));
+  const results = await Promise.all(
+    claim.tokens.slice(0, 10).map(({ token, environment }) => deliver(deps, token, environment, payload)),
+  );
+  let recorded = true;
+  try {
+    await deps.record(kind, id, results);
+  } catch {
+    recorded = false; // The push itself is not affected.
+  }
+  log({ claimed: true, recorded, results });
   return accepted();
+}
+
+/** Why nothing reached Apple, from the error type only (never its text). */
+function failureReason(error: unknown): string {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "TimeoutError" || name === "AbortError") return "timeout";
+  if (error instanceof ApnsConfigurationError || name === "DataError" || name === "InvalidCharacterError" ||
+    name === "OperationError") {
+    return "key"; // APNS_PRIVATE_KEY could not be parsed or used for signing
+  }
+  return "network";
+}
+
+/** Only failures that a second try can fix: never a 400, 410 or a bad key. */
+function retryable(result: ApnsResult): boolean {
+  if (result.status === 0) return result.reason !== "key";
+  if (result.status === 429 || result.status >= 500) return true;
+  return result.status === 403 && result.reason === "ExpiredProviderToken";
+}
+
+const sleep = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+/** One device: at most two attempts; one unreachable device never stops the others. */
+async function deliver(
+  deps: Dependencies,
+  token: string,
+  environment: ApnsEnvironment,
+  payload: unknown,
+): Promise<DeviceResult> {
+  let last: ApnsResult = { status: 0, reason: "network" };
+  let attempts = 0;
+  while (attempts < 2) {
+    attempts++;
+    try {
+      last = await deps.send(token, environment, payload);
+    } catch (error) {
+      last = { status: 0, reason: failureReason(error) };
+    }
+    if (attempts === 2 || !retryable(last)) break;
+    if (last.status === 403) deps.renewProviderToken?.();
+    await (deps.wait ?? sleep)(RETRY_DELAY_MS);
+  }
+  if (last.status !== 200 && tokenIsGone(last)) {
+    try {
+      await deps.dropToken(token);
+    } catch {
+      // Apple will say so again on the next push.
+    }
+  }
+  const tail = /^[0-9a-f]{6,}$/.test(token) ? token.slice(-6) : "";
+  return { tail, environment, status: last.status, reason: last.reason, attempts };
 }
 
 export function liveDependencies(): Dependencies {
@@ -99,5 +192,11 @@ export function liveDependencies(): Dependencies {
       await db.rpc("push_drop_token", { p_token: token });
     },
     send: (token, environment, payload) => apns.send(token, environment, payload),
+    async record(kind, id, results) {
+      const { error } = await db.rpc("push_record", { p_kind: kind, p_id: id, p_results: results });
+      if (error) throw new Error("record_failed");
+    },
+    renewProviderToken: () => apns.resetProviderToken(),
+    log: (line) => console.log(line),
   };
 }

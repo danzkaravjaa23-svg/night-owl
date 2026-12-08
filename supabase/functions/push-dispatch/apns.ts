@@ -45,6 +45,8 @@ export function apnsConfiguration(env: (name: string) => string | undefined): Ap
 
 /** Tokens must be reused (Apple throttles new ones) and renewed within an hour. */
 const TOKEN_LIFETIME_SECONDS = 50 * 60;
+/** One attempt is short so that a retry still fits inside the trigger's 15 s wait. */
+export const ATTEMPT_TIMEOUT_MS = 4000;
 
 export class ApnsClient {
   private cached?: { jwt: string; issuedAt: number };
@@ -81,6 +83,11 @@ export class ApnsClient {
     return this.cached.jwt;
   }
 
+  /** Apple said the provider token expired: sign a new one on the next send. */
+  resetProviderToken(): void {
+    this.cached = undefined;
+  }
+
   async send(deviceToken: string, environment: ApnsEnvironment, payload: unknown): Promise<ApnsResult> {
     if (!/^[0-9a-f]{64,200}$/.test(deviceToken)) return { status: 400, reason: "BadDeviceToken" };
     const host = HOSTS[environment];
@@ -96,7 +103,7 @@ export class ApnsClient {
         "content-type": "application/json",
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
     });
     let reason: string | undefined;
     if (response.status !== 200) {

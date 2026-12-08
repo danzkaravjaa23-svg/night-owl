@@ -1,7 +1,7 @@
 // Run: deno test -A supabase/functions/push-dispatch/tests/dispatch_test.ts
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1.0.13";
 import { ApnsClient, ApnsConfigurationError, apnsConfiguration, tokenIsGone } from "../apns.ts";
-import { apnsPayload, type Claim, type Dependencies, handle } from "../dispatch.ts";
+import { apnsPayload, type Claim, type Dependencies, type DeviceResult, handle } from "../dispatch.ts";
 
 const TOKEN = "a".repeat(64);
 const SENDER = "00000000-0000-4000-8000-00000000000a";
@@ -54,6 +54,8 @@ function deps(over: Partial<Dependencies> = {}, log: string[] = []): Dependencie
       log.push(`send ${token.slice(0, 4)} ${environment}`);
       return Promise.resolve({ status: 200 });
     },
+    record: () => Promise.resolve(),
+    wait: () => Promise.resolve(), // no real 500 ms pauses in tests
     ...over,
   };
 }
@@ -111,6 +113,50 @@ Deno.test("configuration must be complete and well-formed", () => {
   assertEquals(ok.topic, "com.nightowl.ub.nightOwlUb");
 });
 
+Deno.test("a key that cannot be parsed fails every send without calling Apple", async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = () => {
+    calls++;
+    return Promise.resolve(new Response(null, { status: 200 }));
+  };
+  for (const privateKey of ["k", "-----BEGIN PRIVATE KEY-----\nbm90IGEga2V5\n-----END PRIVATE KEY-----"]) {
+    const client = new ApnsClient(
+      { teamId: "DAVM2JZ4NN", keyId: "ABCDE12345", privateKey, topic: "com.nightowl.ub.nightOwlUb" },
+      fetcher,
+    );
+    const recorded: DeviceResult[] = [];
+    await handle(request({ kind: "message", id: ID }), deps({
+      claim: () => Promise.resolve({ ...claim, tokens: [claim.tokens[0]] }),
+      send: (token, environment, payload) => client.send(token, environment, payload),
+      record: (_kind, _id, results) => {
+        recorded.push(...results);
+        return Promise.resolve();
+      },
+    }));
+    assertEquals([recorded[0].status, recorded[0].reason], [0, "key"], privateKey.slice(0, 12));
+  }
+  assertEquals(calls, 0);
+});
+
+Deno.test("an expired provider token can be dropped so the next send signs a new one", async () => {
+  const { pem } = await testKey();
+  let now = 1_800_000_000_000;
+  const auth: string[] = [];
+  const client = new ApnsClient(
+    { teamId: "DAVM2JZ4NN", keyId: "ABCDE12345", privateKey: pem, topic: "com.nightowl.ub.nightOwlUb" },
+    (_input, init) => {
+      auth.push(new Headers(init?.headers).get("authorization")!);
+      return Promise.resolve(new Response(null, { status: 200 }));
+    },
+    () => now,
+  );
+  await client.send(TOKEN, "production", {});
+  now += 1000;
+  client.resetProviderToken();
+  await client.send(TOKEN, "production", {});
+  assert(auth[0] !== auth[1]);
+});
+
 Deno.test("tokenIsGone only for permanent failures", () => {
   assert(tokenIsGone({ status: 410, reason: "Unregistered" }));
   assert(tokenIsGone({ status: 400, reason: "BadDeviceToken" }));
@@ -163,7 +209,154 @@ Deno.test("nothing to send when the claim is empty; one failing device does not 
     },
   }));
   assertEquals([flaky.status, await flaky.text()], [202, "{}"], "same answer whatever happened");
-  assertEquals(sentTo, ["aaaa", "cccc"], "the failing device did not stop the next one");
+  assertEquals(sentTo.filter((t) => t === "cccc"), ["cccc"], "the failing device did not stop the next one");
+  assertEquals(sentTo.filter((t) => t === "aaaa").length, 2, "the unreachable device got exactly one retry");
+});
+
+Deno.test("accepts the self-test kind and nothing else new", async () => {
+  const log: string[] = [];
+  assertEquals((await handle(request({ kind: "test", id: ID }), deps({}, log))).status, 202);
+  assertEquals(log[0], `claim test ${ID}`);
+  assertEquals((await handle(request({ kind: "tests", id: ID }), deps({}, log))).status, 400);
+});
+
+Deno.test("records Apple's answer per device without the token or the text", async () => {
+  const recorded: { kind: string; id: string; results: DeviceResult[] }[] = [];
+  const lines: string[] = [];
+  const response = await handle(request({ kind: "message", id: ID }), deps({
+    send: (token) =>
+      Promise.resolve(token === TOKEN ? { status: 200 } : { status: 403, reason: "InvalidProviderToken" }),
+    record: (kind, id, results) => {
+      recorded.push({ kind, id, results });
+      return Promise.resolve();
+    },
+    log: (line) => lines.push(line),
+  }));
+  assertEquals([response.status, await response.text()], [202, "{}"]);
+  assertEquals(recorded, [{
+    kind: "message",
+    id: ID,
+    results: [
+      { tail: "aaaaaa", environment: "production", status: 200, reason: undefined, attempts: 1 },
+      { tail: "cccccc", environment: "development", status: 403, reason: "InvalidProviderToken", attempts: 1 },
+    ],
+  }]);
+  assertEquals(lines.length, 1);
+  const line = JSON.parse(lines[0]);
+  assertEquals([line.fn, line.kind, line.id, line.claimed, line.recorded], ["push-dispatch", "message", ID, true, true]);
+  for (const text of [lines[0], JSON.stringify(recorded)]) {
+    assert(!text.includes(TOKEN), "full device token must never be logged");
+    assert(!text.includes("c".repeat(64)));
+    assert(!text.includes("Орой"), "message text must never be logged");
+    assert(!text.includes("alice"));
+  }
+});
+
+Deno.test("retries once on a throw, 5xx or 429, never on a permanent answer", async () => {
+  const cases: { first: unknown; attempts: number; status: number; reason?: string }[] = [
+    { first: { status: 503 }, attempts: 2, status: 200 },
+    { first: { status: 429, reason: "TooManyRequests" }, attempts: 2, status: 200 },
+    { first: new Error("connection reset"), attempts: 2, status: 200 },
+    { first: { status: 400, reason: "BadTopic" }, attempts: 1, status: 400, reason: "BadTopic" },
+    { first: { status: 410, reason: "Unregistered" }, attempts: 1, status: 410, reason: "Unregistered" },
+    { first: { status: 403, reason: "InvalidProviderToken" }, attempts: 1, status: 403, reason: "InvalidProviderToken" },
+  ];
+  for (const c of cases) {
+    let calls = 0;
+    let waited = 0;
+    const recorded: DeviceResult[] = [];
+    await handle(request({ kind: "notification", id: ID }), deps({
+      claim: () => Promise.resolve({ ...claim, tokens: [claim.tokens[0]] }),
+      send: () => {
+        calls++;
+        if (calls > 1) return Promise.resolve({ status: 200 });
+        return c.first instanceof Error ? Promise.reject(c.first) : Promise.resolve(c.first as { status: number });
+      },
+      wait: () => {
+        waited++;
+        return Promise.resolve();
+      },
+      record: (_kind, _id, results) => {
+        recorded.push(...results);
+        return Promise.resolve();
+      },
+    }));
+    assertEquals(calls, c.attempts, JSON.stringify(c.first));
+    assertEquals(waited, c.attempts - 1);
+    assertEquals([recorded[0].status, recorded[0].reason, recorded[0].attempts], [c.status, c.reason, c.attempts]);
+  }
+});
+
+Deno.test("an expired provider token is renewed before the single retry", async () => {
+  let renewed = 0;
+  let calls = 0;
+  const recorded: DeviceResult[] = [];
+  await handle(request({ kind: "message", id: ID }), deps({
+    claim: () => Promise.resolve({ ...claim, tokens: [claim.tokens[0]] }),
+    send: () => Promise.resolve(++calls === 1 ? { status: 403, reason: "ExpiredProviderToken" } : { status: 200 }),
+    renewProviderToken: () => {
+      renewed++;
+    },
+    record: (_kind, _id, results) => {
+      recorded.push(...results);
+      return Promise.resolve();
+    },
+  }));
+  assertEquals([calls, renewed, recorded[0].status, recorded[0].attempts], [2, 1, 200, 2]);
+});
+
+Deno.test("failures that never reached Apple are named: key, timeout, network", async () => {
+  const named = async (error: Error) => {
+    const recorded: DeviceResult[] = [];
+    let calls = 0;
+    await handle(request({ kind: "test", id: ID }), deps({
+      claim: () => Promise.resolve({ ...claim, tokens: [claim.tokens[0]] }),
+      send: () => {
+        calls++;
+        return Promise.reject(error);
+      },
+      record: (_kind, _id, results) => {
+        recorded.push(...results);
+        return Promise.resolve();
+      },
+    }));
+    return [recorded[0].status, recorded[0].reason, calls];
+  };
+  assertEquals(await named(new ApnsConfigurationError("apns_not_configured")), [0, "key", 1], "a bad key is not retried");
+  assertEquals(await named(new DOMException("expected valid PKCS#8 data", "DataError")), [0, "key", 1]);
+  assertEquals(await named(new DOMException("timed out", "TimeoutError")), [0, "timeout", 2]);
+  assertEquals(await named(new TypeError("error sending request")), [0, "network", 2]);
+});
+
+Deno.test("a failing log write never changes the answer or stops the push", async () => {
+  const lines: string[] = [];
+  const sent: string[] = [];
+  const response = await handle(request({ kind: "message", id: ID }), deps({
+    send: (token) => {
+      sent.push(token.slice(0, 4));
+      return Promise.resolve({ status: 200 });
+    },
+    record: () => Promise.reject(new Error("record_failed")),
+    log: (line) => lines.push(line),
+  }));
+  assertEquals([response.status, await response.text()], [202, "{}"]);
+  assertEquals(sent, ["aaaa", "cccc"]);
+  assertEquals(JSON.parse(lines[0]).recorded, false);
+});
+
+Deno.test("an unclaimed row is logged as such and nothing is recorded", async () => {
+  const lines: string[] = [];
+  let recorded = 0;
+  await handle(request({ kind: "notification", id: ID }), deps({
+    claim: () => Promise.resolve(null),
+    record: () => {
+      recorded++;
+      return Promise.resolve();
+    },
+    log: (line) => lines.push(line),
+  }));
+  assertEquals(recorded, 0);
+  assertEquals(JSON.parse(lines[0]), { fn: "push-dispatch", kind: "notification", id: ID, claimed: false });
 });
 
 Deno.test("responses never echo message text or tokens", async () => {
