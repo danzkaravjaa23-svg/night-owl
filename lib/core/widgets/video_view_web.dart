@@ -36,6 +36,9 @@ class VideoView extends StatefulWidget {
   /// Хүрээг дүүргэж тайрах (IG feed шиг 4:5 хайрцагт хар зурвасгүй).
   /// false бол бүтэн видео харагдана (contain) — пост дэлгэрэнгүйд.
   final bool cover;
+
+  /// Active but silent (feed autoplay).
+  final bool muted;
   const VideoView({
     super.key,
     required this.url,
@@ -47,6 +50,7 @@ class VideoView extends StatefulWidget {
     this.progress,
     this.showControls = false,
     this.cover = false,
+    this.muted = false,
   });
 
   @override
@@ -101,7 +105,7 @@ class _VideoViewState extends State<VideoView> {
           _renewalSub?.cancel();
         });
       }
-      final reelMuted = widget.autoplay && !widget.active;
+      final reelMuted = widget.muted || (widget.autoplay && !widget.active);
       v
         ..src = widget.url
         ..controls = false
@@ -118,10 +122,11 @@ class _VideoViewState extends State<VideoView> {
       if (!renewal && widget.autoplay && widget.active) v.play();
     }
     // Reel идэвхжих/идэвхгүйжихэд — идэвхтэй нь дуутай тоглож, бусад нь зогсоно
+    if (widget.muted != old.muted && widget.active) v.muted = widget.muted;
     if (!widget.autoplay) return;
     if (widget.active != old.active) {
       if (widget.active) {
-        v.muted = false;
+        v.muted = widget.muted;
         v.play();
       } else {
         v.pause();
@@ -142,7 +147,7 @@ class _VideoViewState extends State<VideoView> {
     if (widget.autoplay) {
       _gestureSub = html.document.onClick.listen((_) {
         final v = _video;
-        if (v == null || !mounted || !widget.active) return;
+        if (v == null || !mounted || !widget.active || widget.muted) return;
         // Дээр нь өөр route нээлттэй (comments, profile) үед дуу гаргахгүй
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         if (v.paused) {
@@ -155,7 +160,7 @@ class _VideoViewState extends State<VideoView> {
 
   html.VideoElement _createElement() {
     // Reel: зөвхөн идэвхтэй нь дуутай. Poster (grid) үргэлж дуугүй.
-    final reelMuted = widget.autoplay && !widget.active;
+    final reelMuted = widget.muted || (widget.autoplay && !widget.active);
     final v = html.VideoElement()
       ..src = widget.url
       ..controls = false

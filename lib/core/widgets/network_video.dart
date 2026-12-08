@@ -37,6 +37,9 @@ class NetworkVideo extends StatelessWidget {
 
   /// Keep a keyboard-accessible play/pause control visible during playback.
   final bool showControls;
+
+  /// Play without sound even while active (feed autoplay; tap unmutes).
+  final bool muted;
   const NetworkVideo({
     super.key,
     required this.url,
@@ -48,6 +51,7 @@ class NetworkVideo extends StatelessWidget {
     this.progress,
     this.cover = false,
     this.showControls = true,
+    this.muted = false,
   });
 
   @override
@@ -62,5 +66,6 @@ class NetworkVideo extends StatelessWidget {
           active: active,
           progress: progress,
           cover: cover,
-          showControls: showControls));
+          showControls: showControls,
+          muted: muted));
 }

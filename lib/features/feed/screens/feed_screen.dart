@@ -512,9 +512,16 @@ class _PostCardState extends ConsumerState<_PostCard>
   bool _hidden = false;
   bool _captionOpen = false; // урт тайлбарыг тэр дор нь дэлгэсэн эсэх
 
+  void _onFeedSoundChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _toggleFeedSound() => _feedMuted.value = !_feedMuted.value;
+
   @override
   void initState() {
     super.initState();
+    _feedMuted.addListener(_onFeedSoundChanged);
     _heartCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 850),
@@ -609,6 +616,7 @@ class _PostCardState extends ConsumerState<_PostCard>
 
   @override
   void dispose() {
+    _feedMuted.removeListener(_onFeedSoundChanged);
     _heartCtrl.dispose();
     super.dispose();
   }
@@ -642,11 +650,9 @@ class _PostCardState extends ConsumerState<_PostCard>
     void openPost() => context.push('/post/${widget.post.id}');
     void openAuthor() => context.push('/creator/${widget.post.userId}');
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      padding: const EdgeInsets.only(top: 4, bottom: 14),
-      decoration: PremiumSurface.card(),
-      clipBehavior: Clip.antiAlias,
+    // Instagram-style: full-width media, no card frame around the post.
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // ── Зохиогч: нэр · хугацаа / газар ──
         Padding(
@@ -788,54 +794,42 @@ class _PostCardState extends ConsumerState<_PostCard>
             borderRadius: BorderRadius.zero,
             child: GestureDetector(
               onDoubleTap: _doubleTapLike,
-              onTap: openPost,
+              // Video: tap toggles sound like Instagram; photos open the post.
+              onTap: isVideo ? _toggleFeedSound : openPost,
               child: Stack(children: [
                 if (widget.post.mediaUrls.length > 1)
                   _PostCarousel(urls: widget.post.mediaUrls)
                 else if (mediaUrl != null)
                   isVideo
-                      // Reference media frame; full media is available in post detail.
-                      // Бүтэн кадр нь пост дэлгэрэнгүй дээр харагдана.
-                      ? AspectRatio(
-                          aspectRatio: 4 / 3,
-                          child: NetworkVideo(url: mediaUrl, cover: true),
-                        )
-                      // 4:3 харьцаанд түгжинэ — зураг ачаалахад пост хэмжээгээ
-                      // өөрчилж фийд үсрэхгүй (placeholder ч мөн адил хайрцагт)
-                      : AspectRatio(
-                          aspectRatio: 4 / 3,
-                          child: AuthorizedImage(
-                            imageUrl: mediaUrl,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            memCacheWidth:
-                                900, // feed зураг — дэлгэцийн өргөнөөр decode
-                            fadeInDuration: const Duration(milliseconds: 180),
-                            placeholder: (_, __) =>
-                                Container(color: AppColors.bgSurface),
-                            errorWidget: (_, __, ___) => Container(
-                              color: AppColors.bgSurface,
-                              child: const Center(
-                                  child: Text('📸',
-                                      style: TextStyle(fontSize: 48))),
-                            ),
-                          ),
-                        )
+                      ? _FeedVideo(url: mediaUrl, muted: _feedMuted.value)
+                      : _FeedImage(url: mediaUrl)
                 else
                   const SizedBox.shrink(),
 
                 // Видео тэмдэг — медиа дээр тул цагаан + сүүдэр (хоёр горимд)
                 if (isVideo)
-                  const Positioned(
-                    top: 12,
-                    right: 12,
-                    child: IgnorePointer(
-                      child: Icon(Icons.videocam_rounded,
-                          size: 18,
-                          color: Colors.white,
-                          shadows: [
-                            Shadow(color: Color(0x99000000), blurRadius: 6)
-                          ]),
+                  Positioned(
+                    right: 10,
+                    bottom: 10,
+                    child: Semantics(
+                      button: true,
+                      label: _feedMuted.value ? 'Дуу асаах' : 'Дуу хаах',
+                      child: GestureDetector(
+                        onTap: _toggleFeedSound,
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              shape: BoxShape.circle),
+                          child: Icon(
+                              _feedMuted.value
+                                  ? Icons.volume_off_rounded
+                                  : Icons.volume_up_rounded,
+                              size: 16,
+                              color: Colors.white),
+                        ),
+                      ),
                     ),
                   ),
 
@@ -1088,6 +1082,114 @@ List<InlineSpan> _captionSpans(String s, TextStyle base) {
   return out;
 }
 
+/// One sound choice for the whole feed, like Instagram: videos start muted,
+/// tapping one turns sound on for every feed video until tapped again.
+final ValueNotifier<bool> _feedMuted = ValueNotifier<bool>(true);
+
+/// Natural image ratios already seen, so a recycled card keeps its height.
+final Map<String, double> _feedImageRatios = <String, double>{};
+
+/// Instagram clamps feed media between 4:5 (portrait) and 1.91:1 (landscape).
+double _clampFeedRatio(double r) => r.clamp(0.8, 1.91).toDouble();
+
+/// Whether at least [share] of this widget's height is inside the viewport.
+bool _mostlyVisible(BuildContext context, {double share = 0.6}) {
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.hasSize || !box.attached) return false;
+  final screen = MediaQuery.sizeOf(context).height;
+  final top = box.localToGlobal(Offset.zero).dy;
+  final bottom = top + box.size.height;
+  final visible = (bottom.clamp(0.0, screen) - top.clamp(0.0, screen));
+  return box.size.height > 0 && visible / box.size.height >= share;
+}
+
+/// Feed photo at its own shape (clamped like Instagram), never cropped to 4:3.
+class _FeedImage extends StatefulWidget {
+  final String url;
+  const _FeedImage({required this.url});
+  @override
+  State<_FeedImage> createState() => _FeedImageState();
+}
+
+class _FeedImageState extends State<_FeedImage> {
+  @override
+  Widget build(BuildContext context) {
+    final ratio = _feedImageRatios[widget.url] ?? 0.8;
+    return AspectRatio(
+      aspectRatio: ratio,
+      child: AuthorizedImage(
+        imageUrl: widget.url,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        memCacheWidth: 1080,
+        fadeInDuration: const Duration(milliseconds: 180),
+        onSize: (size) {
+          final next = _clampFeedRatio(size.width / size.height);
+          if ((_feedImageRatios[widget.url] ?? -1) == next) return;
+          _feedImageRatios[widget.url] = next;
+          if (mounted) setState(() {});
+        },
+        placeholder: (_, __) => Container(color: AppColors.bgSurface),
+        errorWidget: (_, __, ___) => Container(
+          color: AppColors.bgSurface,
+          child:
+              const Center(child: Text('📸', style: TextStyle(fontSize: 48))),
+        ),
+      ),
+    );
+  }
+}
+
+/// Feed video: 4:5 frame, plays silently while mostly on screen (Instagram).
+class _FeedVideo extends StatefulWidget {
+  final String url;
+  final bool muted;
+  const _FeedVideo({required this.url, required this.muted});
+  @override
+  State<_FeedVideo> createState() => _FeedVideoState();
+}
+
+class _FeedVideoState extends State<_FeedVideo> {
+  ScrollPosition? _position;
+  bool _visible = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = Scrollable.maybeOf(context)?.position;
+    if (next != _position) {
+      _position?.removeListener(_check);
+      _position = next?..addListener(_check);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  void _check() {
+    if (!mounted) return;
+    final visible = _mostlyVisible(context);
+    if (visible != _visible) setState(() => _visible = visible);
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+        aspectRatio: 4 / 5,
+        child: NetworkVideo(
+          url: widget.url,
+          cover: true,
+          autoplay: true,
+          active: _visible,
+          muted: widget.muted,
+          showControls: false,
+        ),
+      );
+}
+
 // ─── Олон зурагтай пост carousel ───
 class _PostCarousel extends StatefulWidget {
   final List<String> urls;
@@ -1108,9 +1210,9 @@ class _PostCarouselState extends State<_PostCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    // Ганц зурагтай посттой ижил 4:3 хайрцаг — фийд үсрэхгүй
+    // Instagram carousels use one fixed portrait frame.
     return AspectRatio(
-      aspectRatio: 4 / 3,
+      aspectRatio: 4 / 5,
       child: Stack(children: [
         // Веб дээр хулганаар чирж гүйлгэнэ (анхдагч нь зөвхөн touch —
         // desktop дээр 2 дахь зураг руу хүрэх боломжгүй байсан)

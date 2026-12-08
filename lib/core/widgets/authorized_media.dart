@@ -213,6 +213,9 @@ class AuthorizedImage extends StatelessWidget {
   final Duration fadeInDuration;
   final Widget Function(BuildContext, String)? placeholder;
   final Widget Function(BuildContext, String, Object)? errorWidget;
+
+  /// Reports the decoded image's pixel size once it is known (feed layout).
+  final ValueChanged<Size>? onSize;
   const AuthorizedImage(
       {super.key,
       required this.imageUrl,
@@ -222,7 +225,8 @@ class AuthorizedImage extends StatelessWidget {
       this.memCacheWidth,
       this.fadeInDuration = const Duration(milliseconds: 150),
       this.placeholder,
-      this.errorWidget});
+      this.errorWidget,
+      this.onSize});
   @override
   Widget build(BuildContext context) {
     Widget image(String url) => cached.CachedNetworkImage(
@@ -233,7 +237,15 @@ class AuthorizedImage extends StatelessWidget {
         memCacheWidth: memCacheWidth,
         fadeInDuration: fadeInDuration,
         placeholder: placeholder,
-        errorWidget: errorWidget);
+        errorWidget: errorWidget,
+        imageBuilder: onSize == null
+            ? null
+            : (_, provider) => _SizeReportingImage(
+                provider: provider,
+                width: width,
+                height: height,
+                fit: fit,
+                onSize: onSize!));
     if (protectedStorageObject(imageUrl) == null) return image(imageUrl);
     return AuthorizedMedia(
         url: imageUrl,
@@ -246,4 +258,70 @@ class AuthorizedImage extends StatelessWidget {
             const Icon(Icons.lock_outline),
         builder: image);
   }
+}
+
+/// Draws [provider] and reports its decoded size once per provider.
+class _SizeReportingImage extends StatefulWidget {
+  final ImageProvider provider;
+  final double? width, height;
+  final BoxFit? fit;
+  final ValueChanged<Size> onSize;
+  const _SizeReportingImage(
+      {required this.provider,
+      required this.onSize,
+      this.width,
+      this.height,
+      this.fit});
+  @override
+  State<_SizeReportingImage> createState() => _SizeReportingImageState();
+}
+
+class _SizeReportingImageState extends State<_SizeReportingImage> {
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SizeReportingImage old) {
+    super.didUpdateWidget(old);
+    if (old.provider != widget.provider) _resolve();
+  }
+
+  void _resolve() {
+    final stream =
+        widget.provider.resolve(createLocalImageConfiguration(context));
+    if (_stream?.key == stream.key) return;
+    _stop();
+    _listener = ImageStreamListener((info, _) {
+      final size =
+          Size(info.image.width.toDouble(), info.image.height.toDouble());
+      info.dispose();
+      if (mounted && size.width > 0 && size.height > 0) widget.onSize(size);
+    });
+    _stream = stream..addListener(_listener!);
+  }
+
+  void _stop() {
+    if (_listener != null) _stream?.removeListener(_listener!);
+    _stream = null;
+    _listener = null;
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Image(
+      image: widget.provider,
+      width: widget.width,
+      height: widget.height,
+      fit: widget.fit);
 }

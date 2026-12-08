@@ -17,9 +17,13 @@ class VideoView extends StatelessWidget {
   /// Веб хувилбартай ижил гарын үсэг — native контрол харуулах эсэх
   /// (энэ fallback дээр жинхэнэ плейер байхгүй тул зөвхөн API-гийн нэгдэл).
   final bool showControls;
+
   /// Хүрээг дүүргэж тайрах (IG feed шиг 4:5 хайрцагт хар зурвасгүй).
   /// false бол бүтэн видео харагдана (contain) — пост дэлгэрэнгүйд.
   final bool cover;
+
+  /// Active but silent (feed autoplay).
+  final bool muted;
 
   const VideoView({
     super.key,
@@ -32,6 +36,7 @@ class VideoView extends StatelessWidget {
     this.progress,
     this.showControls = false,
     this.cover = false,
+    this.muted = false,
   });
 
   @override

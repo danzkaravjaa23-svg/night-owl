@@ -21,6 +21,9 @@ class VideoView extends StatefulWidget {
 
   /// Хүрээг дүүргэж тайрах (cover); false бол бүтэн видео (contain).
   final bool cover;
+
+  /// Active but silent (feed autoplay).
+  final bool muted;
   const VideoView({
     super.key,
     required this.url,
@@ -32,6 +35,7 @@ class VideoView extends StatefulWidget {
     this.progress,
     this.showControls = false,
     this.cover = false,
+    this.muted = false,
   });
 
   @override
@@ -69,7 +73,8 @@ class _VideoViewState extends State<VideoView> {
   bool _restoringPosition = false;
 
   // Reel: зөвхөн идэвхтэй нь дуутай. Poster (grid) controller-гүй.
-  bool get _startMuted => widget.autoplay && !widget.active;
+  bool get _startMuted => widget.muted || (widget.autoplay && !widget.active);
+  double get _activeVolume => widget.muted ? 0 : 1;
 
   @override
   void initState() {
@@ -114,11 +119,14 @@ class _VideoViewState extends State<VideoView> {
     if (widget.autoplay != old.autoplay) {
       _run(() => c.setLooping(widget.autoplay));
     }
+    if (widget.muted != old.muted && widget.active) {
+      _run(() => c.setVolume(_activeVolume));
+    }
     if (!widget.autoplay) return;
     if (widget.active != old.active || widget.autoplay != old.autoplay) {
       if (widget.active) {
         _run(() async {
-          await c.setVolume(1);
+          await c.setVolume(_activeVolume);
           if (_onstage && identical(_ctrl, c)) await c.play();
         });
       } else {
@@ -174,7 +182,7 @@ class _VideoViewState extends State<VideoView> {
     setState(() => _ready = true);
     if ((resumePlaying ?? widget.autoplay) && widget.active && _onstage) {
       _run(() async {
-        await c.setVolume(1);
+        await c.setVolume(_activeVolume);
         if (mounted && gen == _gen && _onstage && widget.active) await c.play();
       });
     }
@@ -217,7 +225,7 @@ class _VideoViewState extends State<VideoView> {
       _run(c.pause);
     } else {
       _run(() async {
-        await c.setVolume(1);
+        await c.setVolume(_activeVolume);
         await c.play();
       });
     }
