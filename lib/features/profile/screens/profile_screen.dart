@@ -465,6 +465,23 @@ class _PostsGridState extends State<_PostsGrid> {
   /// Ids pinned to the top of this profile (at most three), newest pin first.
   List<String> _pinnedIds = const [];
 
+  /// Videos the owner keeps only in the Reels tab (Instagram's
+  /// "Show in main profile grid" switched off).
+  Set<String> _gridHidden = const {};
+
+  Future<Set<String>> _loadGridHidden(String userId) async {
+    try {
+      final rows = await SupabaseService.client.rpc('grid_hidden_post_ids',
+          params: {'p_user': userId}).timeout(const Duration(seconds: 8));
+      return {
+        for (final row in (rows is List ? rows : const []))
+          if (row is String) row
+      };
+    } catch (_) {
+      return const {}; // older backends have no grid setting
+    }
+  }
+
   Future<List<String>> _loadPinnedIds(String userId) async {
     try {
       final rows = await SupabaseService.client.rpc('pinned_post_ids',
@@ -479,8 +496,9 @@ class _PostsGridState extends State<_PostsGrid> {
   }
 
   /// Long press on my own post: pin / unpin, or delete.
-  Future<void> _tileMenu(String id) async {
+  Future<void> _tileMenu(String id, {bool isVideo = false}) async {
     final pinned = _pinnedIds.contains(id);
+    final hidden = _gridHidden.contains(id);
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.bgElevated,
@@ -493,6 +511,19 @@ class _PostsGridState extends State<_PostsGrid> {
             title: Text(
                 pinned ? 'Pin-ийг болиулах' : 'Профайлын дээд талд pin хийх'),
             onTap: () => Navigator.pop(sheet, 'pin')),
+        if (isVideo)
+          ListTile(
+              key: const ValueKey('grid-visibility'),
+              leading: Icon(hidden
+                  ? Icons.grid_on_rounded
+                  : Icons.video_library_outlined),
+              title: Text(hidden
+                  ? 'Үндсэн хэсэгт харуулах'
+                  : 'Зөвхөн Бичлэг хэсэгт харуулах'),
+              subtitle: Text(hidden
+                  ? 'Постуудын жагсаалтад буцааж гаргана'
+                  : 'Постуудын жагсаалтаас нуугдана'),
+              onTap: () => Navigator.pop(sheet, 'grid')),
         ListTile(
             leading: const Icon(Icons.delete_outline_rounded),
             title: const Text('Устгах'),
@@ -501,6 +532,21 @@ class _PostsGridState extends State<_PostsGrid> {
     );
     if (!mounted || action == null) return;
     if (action == 'delete') return _confirmDeleteTile(id);
+    if (action == 'grid') {
+      setState(() => _gridHidden =
+          hidden ? ({..._gridHidden}..remove(id)) : {..._gridHidden, id});
+      try {
+        await SupabaseService.client.rpc('set_post_grid_hidden',
+            params: {'p_post': id, 'p_hidden': !hidden});
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _gridHidden =
+            hidden ? {..._gridHidden, id} : ({..._gridHidden}..remove(id)));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Хадгалж чадсангүй. Дахин оролдоно уу.')));
+      }
+      return;
+    }
     try {
       await SupabaseService.client
           .rpc('set_post_pin', params: {'p_post': id, 'p_pinned': !pinned});
@@ -669,6 +715,7 @@ class _PostsGridState extends State<_PostsGrid> {
           await query.order('created_at', ascending: false).limit(limit);
       var rows = (data as List).cast<Map<String, dynamic>>();
       if (cursor == null) {
+        _gridHidden = await _loadGridHidden(userId);
         _pinnedIds = await _loadPinnedIds(userId);
         if (_pinnedIds.isNotEmpty) {
           // Pinned posts lead the grid even when they are older than page 1.
@@ -827,7 +874,9 @@ class _PostsGridState extends State<_PostsGrid> {
   Widget build(BuildContext context) {
     final shown = widget.reelsOnly
         ? _posts.where((p) => _isVid(p['media_url'] as String?)).toList()
-        : _posts;
+        : widget.savedOnly || _gridHidden.isEmpty
+            ? _posts
+            : _posts.where((p) => !_gridHidden.contains(p['id'])).toList();
 
     // Эхний хуудас алдаа өгсөн бөгөөд хоосон бол — retry (хоосон төлөвтэй андуурахгүй)
     if (shown.isEmpty && _error && !_loading) {
@@ -920,7 +969,7 @@ class _PostsGridState extends State<_PostsGrid> {
             ? null
             : widget.savedOnly
                 ? () => _confirmDeleteTile(id)
-                : () => _tileMenu(id),
+                : () => _tileMenu(id, isVideo: isVideo),
         // Desktop web — баруун товчоор устгах
         onSecondaryTap: canDelete ? () => _confirmDeleteTile(id) : null,
         child: ClipRRect(
