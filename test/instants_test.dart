@@ -74,11 +74,11 @@ void main() {
     ]));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('instant-camera')), findsOneWidget);
-    expect(find.text('Instant'), findsOneWidget);
+    expect(find.text('Яг Одоо'), findsOneWidget);
     expect(find.byKey(const ValueKey('instant-from-bat')), findsOneWidget);
     expect(find.byKey(const ValueKey('instant-from-saraa')), findsOneWidget);
     expect(find.text('2'), findsOneWidget, reason: 'bat has two waiting');
-    expect(find.bySemanticsLabel('bat-ийн 2 шинэ Instant'), findsOneWidget);
+    expect(find.bySemanticsLabel('bat-ийн 2 шинэ Яг Одоо'), findsOneWidget);
   });
 
   testWidgets('camera photo is previewed and only sent after "Илгээх"',
@@ -98,20 +98,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('instant-send')));
     await tester.pumpAndSettle();
     expect(service.sent, hasLength(1));
-    expect(find.textContaining('Instant илгээгдлээ'), findsOneWidget);
+    expect(find.textContaining('Яг Одоо илгээгдлээ'), findsOneWidget);
   });
 
   testWidgets('a send error is explained', (tester) async {
     final service = _FakeService()
       ..sendError =
-          const InstantSendException('Өнөөдөр хэт олон Instant илгээлээ.');
+          const InstantSendException('Өнөөдөр хэт олон Яг Одоо илгээлээ.');
     await tester
         .pumpWidget(_app(service, const [], takePhoto: () async => _png));
     await tester.tap(find.byKey(const ValueKey('instant-camera')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('instant-send')));
     await tester.pumpAndSettle();
-    expect(find.text('Өнөөдөр хэт олон Instant илгээлээ.'), findsOneWidget);
+    expect(find.text('Өнөөдөр хэт олон Яг Одоо илгээлээ.'), findsOneWidget);
   });
 
   testWidgets('without a camera the photo can come from the library',

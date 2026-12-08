@@ -117,7 +117,7 @@ class InstantsService {
       }).timeout(_timeout);
     } on PostgrestException catch (e) {
       throw InstantSendException(e.code == '54000'
-          ? 'Өнөөдөр хэт олон Instant илгээлээ. Маргааш дахин оролдоорой.'
+          ? 'Өнөөдөр хэт олон "Яг Одоо" илгээлээ. Маргааш дахин оролдоорой.'
           : 'Илгээж чадсангүй. Дахин оролдоно уу.');
     } on TimeoutException {
       throw const InstantSendException(

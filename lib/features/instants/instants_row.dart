@@ -30,8 +30,8 @@ class InstantsRow extends ConsumerWidget {
         children: [
           _Bubble(
             key: const ValueKey('instant-camera'),
-            label: 'Instant',
-            semantics: 'Instant зураг авах',
+            label: 'Яг Одоо',
+            semantics: 'Яг Одоо зураг авах',
             onTap: () => captureAndSendInstant(context, ref,
                 takePhoto: takePhoto, pickPhoto: pickPhoto),
             child: Container(
@@ -58,7 +58,7 @@ class InstantsRow extends ConsumerWidget {
               key: ValueKey('instant-from-${sender.userId}'),
               label: sender.username,
               semantics:
-                  '${sender.username}-ийн ${sender.instants.length} шинэ Instant',
+                  '${sender.username}-ийн ${sender.instants.length} шинэ Яг Одоо',
               onTap: () => openInstantsFrom(context, ref, sender),
               child: Stack(clipBehavior: Clip.none, children: [
                 AppAvatar(
@@ -185,7 +185,7 @@ Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
     HapticFeedback.lightImpact();
     if (context.mounted) {
       _toast(context,
-          'Instant илгээгдлээ. Харилцан дагадаг найзууд 24 цагийн дотор нэг удаа харна.');
+          'Яг Одоо илгээгдлээ. Харилцан дагадаг найзууд 24 цагийн дотор нэг удаа харна.');
     }
   } on InstantSendException catch (e) {
     if (context.mounted) _toast(context, e.message);
