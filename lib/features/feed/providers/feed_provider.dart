@@ -8,6 +8,10 @@ import '../../discovery/services/discovery_service.dart';
 import '../../post/services/content_publication.dart'
     show savedModerationStatus;
 
+/// Bumped when the "Нийтлэл" tab is tapped while the feed is already shown:
+/// the feed scrolls to the top and refreshes (Instagram home tap).
+final feedTabReselectProvider = StateProvider<int>((_) => 0);
+
 // ─── Feed posts (paginated, RPC-based for correct isLikedByMe) ───────────────
 class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
   final bool followingOnly;

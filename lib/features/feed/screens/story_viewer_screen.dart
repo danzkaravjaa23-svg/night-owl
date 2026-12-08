@@ -136,6 +136,73 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   // ── Түр зогсоох / үргэлжлүүлэх (progress + хөгжим + видео хамт) ──
+  /// Sheet listing the people who saw [storyId], newest first.
+  Future<void> _showViewers(String storyId) async {
+    final future = SupabaseService.client
+        .rpc('story_viewers', params: {'p_story': storyId})
+        .timeout(const Duration(seconds: 10))
+        .then((rows) => (rows as List).cast<Map<String, dynamic>>());
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.bgElevated,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .6),
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: future,
+            builder: (_, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()));
+              }
+              final rows = snap.data ?? const [];
+              return Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Row(children: [
+                    const Icon(Icons.visibility_outlined, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                        snap.hasError
+                            ? 'Ачаалж чадсангүй'
+                            : '${rows.length} хүн үзсэн',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 16)),
+                  ]),
+                ),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: rows.length,
+                    itemBuilder: (_, i) {
+                      final r = rows[i];
+                      final name = r['username'] as String? ?? '';
+                      return ListTile(
+                        leading: AppAvatar(
+                            imageUrl: r['avatar_url'] as String?,
+                            initial: name.isEmpty ? '?' : name[0].toUpperCase(),
+                            size: 40),
+                        title: Text(name),
+                        onTap: () {
+                          Navigator.pop(sheet);
+                          context.push('/creator/${r['viewer_id']}');
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ]);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   void _pause() {
     _progressCtrl.stop();
     _musicPlayer.pause();
@@ -649,6 +716,24 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                 blurRadius: 8,
                                                 color: Colors.black54)
                                           ]))),
+                            // Own story: who saw it (Instagram "Activity").
+                            if (story.userId == _myId)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  key: const ValueKey('story-viewers'),
+                                  style: TextButton.styleFrom(
+                                      foregroundColor: Colors.white),
+                                  onPressed: () async {
+                                    _pause();
+                                    await _showViewers(story.id);
+                                    if (mounted && !_closed) _resume();
+                                  },
+                                  icon: const Icon(Icons.visibility_outlined,
+                                      size: 20),
+                                  label: const Text('Хэн үзсэн'),
+                                ),
+                              ),
                             // ── Түргэн реакц — Instagram маягийн emoji мөр
                             //    (reply талбар фокустай үед л гарч ирнэ; _sendReply-г
                             //     хэвээр ашиглана → DM болж илгээгдэнэ) ──

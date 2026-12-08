@@ -94,6 +94,9 @@ void main() {
               },
             });
           }
+          if (path == '/rest/v1/rpc/my_chat_state') {
+            return _reply(request, const <Object>[]);
+          }
           if (path == '/rest/v1/rpc/dm_conversations') {
             conversationRequests++;
             final reply = _reply(request, conversations);

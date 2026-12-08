@@ -111,6 +111,9 @@ void main() {
               }
             ]);
           }
+          if (path == '/rest/v1/rpc/my_chat_state') {
+            return _reply(request, const <Object>[]);
+          }
           if (path == '/rest/v1/rpc/get_relationship') {
             final body = jsonDecode(request.body) as Map<String, dynamic>;
             relationshipTargets.add(body['p_target'] as String);

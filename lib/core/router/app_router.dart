@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/cupertino.dart' show CupertinoPage;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -180,7 +183,15 @@ CustomTransitionPage<void> _fadePage(
     );
 
 /// Дэлгэрэнгүй дэлгэц — баруунаас гулсаж орох (iOS-маяг) + fade
-CustomTransitionPage<void> _slidePage(
+/// Detail pages. On iPhone they use the native page, so a swipe from the
+/// left edge goes back (no need to press the back arrow).
+Page<void> _slidePage(
+        BuildContext context, GoRouterState state, Widget child) =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+        ? CupertinoPage<void>(key: state.pageKey, child: child)
+        : _customSlidePage(context, state, child);
+
+CustomTransitionPage<void> _customSlidePage(
         BuildContext context, GoRouterState state, Widget child) =>
     CustomTransitionPage(
       key: state.pageKey,

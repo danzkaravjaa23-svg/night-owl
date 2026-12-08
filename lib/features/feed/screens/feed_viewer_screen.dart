@@ -21,7 +21,7 @@ class FeedViewerScreen extends StatefulWidget {
   final void Function(Post post) onOpenAuthor;
 
   /// Likes or unlikes a post in place; returns true when the server accepted.
-  final Future<bool> Function(Post post)? onLike;
+  final Future<bool> Function(Post post, bool wasLiked)? onLike;
 
   const FeedViewerScreen({
     super.key,
@@ -74,7 +74,7 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
                 _leaveThen(widget.onOpenAuthor, widget.posts[i]),
             onLike: widget.onLike == null
                 ? null
-                : () => widget.onLike!(widget.posts[i]),
+                : (wasLiked) => widget.onLike!(widget.posts[i], wasLiked),
           ),
         ),
         Positioned(
@@ -106,7 +106,7 @@ class _ViewerPage extends StatefulWidget {
   final bool muted;
   final VoidCallback onOpenPost;
   final VoidCallback onOpenAuthor;
-  final Future<bool> Function()? onLike;
+  final Future<bool> Function(bool wasLiked)? onLike;
   const _ViewerPage({
     super.key,
     required this.post,
@@ -138,7 +138,7 @@ class _ViewerPageState extends State<_ViewerPage> {
       _likes += was ? -1 : 1;
     });
     if (!was) _burst();
-    final ok = await onLike();
+    final ok = await onLike(was);
     if (!ok && mounted) {
       setState(() {
         _liked = was;

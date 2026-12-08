@@ -22,6 +22,8 @@ import '../../../core/widgets/sculpted_icon.dart';
 import '../../../models/story.dart';
 import '../../../models/user_profile.dart';
 import '../../feed/providers/feed_provider.dart';
+import '../../feed/screens/feed_viewer_screen.dart';
+import '../../../models/post.dart';
 import '../../feed/providers/stories_provider.dart';
 import '../../feed/screens/story_viewer_screen.dart';
 import '../../../core/router/app_router.dart';
@@ -877,6 +879,7 @@ class _PostsGridState extends State<_PostsGrid> {
         : widget.savedOnly || _gridHidden.isEmpty
             ? _posts
             : _posts.where((p) => !_gridHidden.contains(p['id'])).toList();
+    _shown = shown;
 
     // Эхний хуудас алдаа өгсөн бөгөөд хоосон бол — retry (хоосон төлөвтэй андуурахгүй)
     if (shown.isEmpty && _error && !_loading) {
@@ -945,6 +948,84 @@ class _PostsGridState extends State<_PostsGrid> {
                 _retryRefresh ? _refreshInPlace(notify: false) : _loadMore();
               })));
 
+  List<Map<String, dynamic>> _shown = const [];
+  bool _opening = false;
+
+  Future<void> _openViewer(String id) async {
+    if (_opening) return;
+    final ids = [for (final p in _shown) p['id'] as String];
+    final start = ids.indexOf(id);
+    if (start < 0) {
+      await context.push('/post/$id');
+      return;
+    }
+    _opening = true;
+    try {
+      // The grid row has only a few columns; load the full posts once.
+      final from = (start - 30).clamp(0, ids.length);
+      final window = ids.sublist(from, (start + 30).clamp(0, ids.length));
+      final client = SupabaseService.client;
+      final rows =
+          ((await client.from('posts').select().inFilter('id', window)) as List)
+              .cast<Map<String, dynamic>>();
+      final authors = {for (final r in rows) r['user_id'] as String};
+      final profiles = {
+        for (final p in ((await client
+                .from('profiles')
+                .select('id, username, avatar_url, is_verified')
+                .inFilter('id', authors.toList())) as List)
+            .cast<Map<String, dynamic>>())
+          p['id']: p
+      };
+      final me = SupabaseService.currentUser?.id;
+      final liked = me == null
+          ? <String>{}
+          : {
+              for (final l in ((await client
+                      .from('likes')
+                      .select('post_id')
+                      .eq('user_id', me)
+                      .inFilter('post_id', window)) as List)
+                  .cast<Map<String, dynamic>>())
+                l['post_id'] as String
+            };
+      final byId = {for (final r in rows) r['id']: r};
+      final posts = [
+        for (final pid in window)
+          if (byId[pid] != null &&
+              (byId[pid]!['media_url'] != null ||
+                  (byId[pid]!['media_urls'] as List?)?.isNotEmpty == true))
+            Post.fromJson({
+              ...byId[pid]!,
+              'profiles': profiles[byId[pid]!['user_id']],
+              'is_liked_by_me': liked.contains(pid),
+            }),
+      ];
+      final index = posts.indexWhere((p) => p.id == id);
+      if (!mounted) return;
+      if (index < 0) {
+        await context.push('/post/$id');
+        return;
+      }
+      final feed = ProviderScope.containerOf(context, listen: false)
+          .read(feedProvider.notifier);
+      await Navigator.of(context, rootNavigator: true)
+          .push(MaterialPageRoute<void>(
+              builder: (_) => FeedViewerScreen(
+                    posts: posts,
+                    initialIndex: index,
+                    onOpenPost: (p) => context.push('/post/${p.id}'),
+                    onOpenAuthor: (p) => context.push('/creator/${p.userId}'),
+                    onLike: (p, wasLiked) =>
+                        feed.toggleLikeById(p.id, wasLiked),
+                  )));
+    } catch (_) {
+      if (mounted) await context.push('/post/$id');
+    } finally {
+      _opening = false;
+    }
+  }
+
   Widget _tile(Map<String, dynamic> post) {
     final mediaUrl = post['media_url'] as String?;
     final likes = post['likes_count'] as int? ?? 0;
@@ -959,10 +1040,10 @@ class _PostsGridState extends State<_PostsGrid> {
       },
       onExit: (_) => _setBrowserMenu(true),
       child: GestureDetector(
+        // Instagram: a tapped post opens full screen and you scroll on
+        // through the rest of this grid.
         onTap: () async {
-          await context.push('/post/$id');
-          // Detail-аас буцахад зөвхөн энэ tile-ийг шинэчилнэ
-          // (устгал/засварыг тусгана, гулгалт хадгалагдана)
+          await _openViewer(id);
           if (mounted) _refreshOne(id);
         },
         onLongPress: !canDelete

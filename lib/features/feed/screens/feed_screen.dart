@@ -62,6 +62,16 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
+    // Tapping "Нийтлэл" again: back to the top, then fresh posts.
+    ref.listenManual(feedTabReselectProvider, (_, __) {
+      if (!mounted) return;
+      if (_scrollCtrl.hasClients && _scrollCtrl.offset > 0) {
+        _scrollCtrl.animateTo(0,
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOutCubic);
+      }
+      _refresh();
+    });
     _introTimer =
         Timer(const Duration(milliseconds: 900), () => _introDone = true);
   }
@@ -189,7 +199,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                                     context.push('/post/${p.id}'),
                                 onOpenAuthor: (p) =>
                                     context.push('/creator/${p.userId}'),
-                                onLike: (p) => notifier.toggleLike(p.id),
+                                onLike: (p, wasLiked) => notifier
+                                    .toggleLike(p.id, currentlyLiked: wasLiked),
                               ),
                             )),
                             onLike: () async {
@@ -264,8 +275,8 @@ class _FeedToolbar extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                             letterSpacing: -.5)))),
             IconButton(
-              tooltip: 'Хүн, газар нээх',
-              onPressed: () => context.push('/discovery'),
+              tooltip: 'Хүн, газар хайх',
+              onPressed: () => context.push('/search'),
               icon: SculptedIcon(Icons.search_rounded,
                   color: AppColors.textSecondary, size: 22),
             ),

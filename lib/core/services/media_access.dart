@@ -20,7 +20,7 @@ import 'supabase_service.dart';
   if (parts.length < 6 ||
       parts.take(3).join('/') != 'storage/v1/object' ||
       !{'public', 'sign', 'authenticated'}.contains(parts[3]) ||
-      !{'posts', 'stories', 'avatars', 'venues'}.contains(parts[4]) ||
+      !{'posts', 'stories', 'avatars', 'venues', 'chat'}.contains(parts[4]) ||
       parts.skip(5).any((part) =>
           part.isEmpty ||
           part == '.' ||

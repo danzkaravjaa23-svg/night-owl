@@ -17,6 +17,11 @@ import '../../discovery/services/discovery_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/widgets/authorized_media.dart';
+import '../../../core/widgets/photo_viewer.dart';
+import '../../../core/services/clipboard_image.dart';
+import '../../../core/utils/image_uploader.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 class DmThreadScreen extends ConsumerStatefulWidget {
   final String threadId; // partner's user_id
@@ -133,6 +138,154 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
+  /// Message being answered (Instagram swipe/long-press reply).
+  Map<String, dynamic>? _replyTo;
+
+  /// "Delete chat" for me: older messages stay hidden on every device.
+  DateTime? _hiddenAt;
+  bool _pinned = false;
+  bool _sendingPhoto = false;
+
+  static const photoLabel = '📷 Зураг';
+
+  Future<void> _loadChatState() async {
+    try {
+      final rows = await SupabaseService.client
+          .rpc('my_chat_state')
+          .timeout(const Duration(seconds: 10));
+      for (final r in (rows as List).cast<Map<String, dynamic>>()) {
+        if (r['partner_id'] != widget.threadId) continue;
+        final hidden = DateTime.tryParse(r['hidden_at'] as String? ?? '');
+        if (!mounted) return;
+        setState(() {
+          _hiddenAt = hidden;
+          _pinned = r['pinned_at'] != null;
+          if (hidden != null) {
+            _msgs = _msgs.where(_visibleAfterHide).toList();
+          }
+        });
+      }
+    } catch (_) {/* older backend: nothing hidden or pinned */}
+  }
+
+  bool _visibleAfterHide(Map<String, dynamic> m) {
+    final hidden = _hiddenAt;
+    if (hidden == null) return true;
+    final at = DateTime.tryParse(m['created_at'] as String? ?? '');
+    return at == null || at.isAfter(hidden);
+  }
+
+  Future<void> _setChatState({bool? pinned, bool hide = false}) async {
+    try {
+      await SupabaseService.client.rpc('set_chat_state', params: {
+        'p_partner': widget.threadId,
+        'p_pinned': pinned,
+        'p_hide': hide,
+      }).timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      if (hide) {
+        context.canPop() ? context.pop() : context.go('/dm');
+        return;
+      }
+      setState(() => _pinned = pinned ?? _pinned);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_pinned ? 'Чатыг дээр pin хийлээ' : 'Pin-ийг болиулав'),
+          duration: const Duration(seconds: 2)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.toString().contains('Pin limit')
+              ? 'Дээд тал нь 3 чат pin хийж болно.'
+              : 'Амжилтгүй боллоо. Дахин оролдоно уу.'),
+          backgroundColor: AppColors.error));
+    }
+  }
+
+  Future<void> _confirmDeleteChat() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: AppColors.bgElevated,
+        title: Text('Чатыг устгах уу?', style: AppTextStyles.h3),
+        content: const Text(
+            'Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Болих')),
+          TextButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Устгах',
+                  style: TextStyle(color: AppColors.error))),
+        ],
+      ),
+    );
+    if (ok == true) await _setChatState(hide: true);
+  }
+
+  String? _photoUrl(Map<String, dynamic> m) {
+    final path = m['media_path'] as String?;
+    if (path == null || path.isEmpty) return null;
+    return SupabaseService.client.storage.from('chat').getPublicUrl(path);
+  }
+
+  void _startReply(Map<String, dynamic> m) {
+    HapticFeedback.selectionClick();
+    setState(() => _replyTo = m);
+  }
+
+  /// Uploads a picture to the private chat bucket and sends it.
+  Future<void> _sendPhoto(Uint8List bytes) async {
+    final me = _myId;
+    if (!_isCurrent || _sendingPhoto || !_relationship.canSend) {
+      return;
+    }
+    setState(() => _sendingPhoto = true);
+    try {
+      final path = '$me/${DateTime.now().microsecondsSinceEpoch}.jpg';
+      await SupabaseService.client.storage.from('chat').uploadBinary(
+          path, bytes,
+          fileOptions:
+              const FileOptions(contentType: 'image/jpeg', upsert: false));
+      final caption = _ctrl.text.trim();
+      await SupabaseService.client.rpc('send_chat_message', params: {
+        'p_receiver': widget.threadId,
+        'p_body': caption,
+        'p_media_path': path,
+        'p_reply': _replyTo?['id'],
+      }).timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      if (caption.isNotEmpty && _ctrl.text.trim() == caption) _ctrl.clear();
+      setState(() => _replyTo = null);
+      await _loadPartner(force: true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Зураг илгээж чадсангүй. Дахин оролдоно уу.'),
+            backgroundColor: AppColors.error));
+      }
+    } finally {
+      if (mounted) setState(() => _sendingPhoto = false);
+    }
+  }
+
+  Future<void> _pickPhoto() async {
+    final bytes = await ImageUploader.pickBytesFromGallery(maxWidth: 1600);
+    if (bytes != null) await _sendPhoto(bytes);
+  }
+
+  Future<void> _pastePhoto() async {
+    final bytes = await ClipboardImage.read();
+    if (bytes == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Хуулсан зураг олдсонгүй')));
+      }
+      return;
+    }
+    await _sendPhoto(bytes);
+  }
+
   // Messages I unsent in this session; hidden even if the stream replays them.
   final Set<String> _unsent = {};
   static final _postLink = RegExp(
@@ -199,6 +352,16 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     ),
                 ]),
           ),
+          ListTile(
+            key: const ValueKey('reply-message'),
+            leading: const Icon(Icons.reply_rounded),
+            title: const Text('Хариулах'),
+            onTap: () {
+              Navigator.pop(sheet);
+              final m = _msgs.where((x) => x['id'] == messageId).firstOrNull;
+              if (m != null) _startReply(m);
+            },
+          ),
           if (isMe)
             ListTile(
               key: const ValueKey('unsend-message'),
@@ -257,6 +420,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _ctrl.addListener(_syncCanSend);
     _loadPartner();
     _subscribe();
+    _loadChatState();
     _relationshipTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       final lifecycle = WidgetsBinding.instance.lifecycleState;
       if (_isCurrent &&
@@ -365,6 +529,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               : (data as List)
                   .cast<Map<String, dynamic>>()
                   .where((m) => !_unsent.contains(m['id']))
+                  .where(_visibleAfterHide)
                   .toList())
             ..sort((a, b) => (a['created_at'] as String? ?? '')
                 .compareTo(b['created_at'] as String? ?? ''));
@@ -532,6 +697,29 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               context.push('/creator/${widget.threadId}');
             }),
         ListTile(
+            key: const ValueKey('thread-pin'),
+            leading: SculptedIcon(
+                _pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                color: AppColors.textSecondary,
+                size: 22),
+            title: Text(_pinned ? 'Pin-ийг болиулах' : 'Чатыг дээр pin хийх',
+                style: AppTextStyles.bodyMd
+                    .copyWith(color: AppColors.textPrimary)),
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              _setChatState(pinned: !_pinned);
+            }),
+        ListTile(
+            key: const ValueKey('thread-delete'),
+            leading: const Icon(Icons.delete_outline_rounded,
+                color: AppColors.error),
+            title: Text('Чатыг устгах',
+                style: AppTextStyles.bodyMd.copyWith(color: AppColors.error)),
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              _confirmDeleteChat();
+            }),
+        ListTile(
             leading: SculptedIcon(Icons.mark_chat_unread_outlined,
                 color: AppColors.textSecondary, size: 22),
             title: Text('Уншаагүй болгох',
@@ -568,8 +756,18 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       _sending = true;
     });
     try {
-      await DiscoveryService().send(widget.threadId, text, note: noteRef);
+      final reply = _replyTo?['id'] as String?;
+      if (reply != null && noteRef == null) {
+        await SupabaseService.client.rpc('send_chat_message', params: {
+          'p_receiver': widget.threadId,
+          'p_body': text,
+          'p_reply': reply,
+        }).timeout(const Duration(seconds: 15));
+      } else {
+        await DiscoveryService().send(widget.threadId, text, note: noteRef);
+      }
       if (!_isCurrent) return;
+      if (mounted && reply != null) setState(() => _replyTo = null);
       // Keep the draft until the server accepts it. Stickers must not erase
       // independently typed text, and a newer programmatic draft is retained.
       if (fromComposer && _ctrl.text.trim() == text) _ctrl.clear();
@@ -634,6 +832,16 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         presenceLabel: _presenceLabel,
         onBack: () => context.canPop() ? context.pop() : context.go('/dm'),
         onTapPeer: () => context.push('/creator/${widget.threadId}'),
+        onTapAvatar: () {
+          final url = avatarUrl;
+          if (url == null || url.isEmpty || url.startsWith('nightowl://')) {
+            context.push('/creator/${widget.threadId}');
+            return;
+          }
+          showPhotoViewer(context, url,
+              actionLabel: 'Профайл харах',
+              onAction: () => context.push('/creator/${widget.threadId}'));
+        },
         onMore: _showThreadOptions,
       ),
       body: Stack(children: [
@@ -752,26 +960,41 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                       ? null
                                                       : () => context.push(
                                                           '/post/$sharedPost'),
+                                                  onHorizontalDragEnd: (d) {
+                                                    if ((d.primaryVelocity ??
+                                                            0) >
+                                                        250) {
+                                                      _startReply(m);
+                                                    }
+                                                  },
                                                   onDoubleTap: () => _react(
                                                       m['id'] as String, '❤️'),
-                                                  onLongPress: () =>
-                                                      _messageMenu(
-                                                          m['id'] as String,
-                                                          isMe),
+                                                  onLongPress: () => _messageMenu(
+                                                      m['id'] as String, isMe),
                                                   child: _Bubble(
-                                                      text: text,
+                                                      text: _photoUrl(m) != null &&
+                                                              text == photoLabel
+                                                          ? ''
+                                                          : text,
+                                                      photoUrl: _photoUrl(m),
+                                                      onPhotoTap: _photoUrl(m) == null
+                                                          ? null
+                                                          : () => showPhotoViewer(
+                                                              context,
+                                                              _photoUrl(m)!),
+                                                      replyText: m['reply_to'] == null
+                                                          ? null
+                                                          : (_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body']
+                                                                  as String? ??
+                                                              'Мессеж устсан'),
                                                       isMe: isMe,
                                                       time: _timeStr(time),
-                                                      storyMediaUrl:
-                                                          m['story_media_url']
-                                                              as String?,
-                                                      noteText: m['note_text']
-                                                          as String?,
+                                                      storyMediaUrl: m['story_media_url'] as String?,
+                                                      noteText: m['note_text'] as String?,
                                                       isFirstInGroup: !prevSame,
                                                       isLastInGroup: !nextSame,
                                                       avatarUrl: avatarUrl,
-                                                      senderInitial:
-                                                          initial)))),
+                                                      senderInitial: initial)))),
                                       if ((_reactions[m['id']] ?? const {})
                                           .isNotEmpty)
                                         Align(
@@ -937,6 +1160,47 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                   size: 18, color: AppColors.textTertiary)),
                         ]),
                       ),
+                    if (_replyTo != null)
+                      Container(
+                        key: const ValueKey('reply-preview'),
+                        margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                        decoration: BoxDecoration(
+                            color: AppColors.bgSurface.withValues(alpha: .8),
+                            borderRadius: BorderRadius.circular(14)),
+                        child: Row(children: [
+                          Container(
+                              width: 3,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                  color: AppColors.neonCyan,
+                                  borderRadius: BorderRadius.circular(2))),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                      _replyTo!['sender_id'] == _myId
+                                          ? 'Өөртөө хариулж байна'
+                                          : '$username-д хариулж байна',
+                                      style: AppTextStyles.bodyXs.copyWith(
+                                          color: AppColors.neonCyan,
+                                          fontWeight: FontWeight.w600)),
+                                  Text(_replyTo!['body'] as String? ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.bodyXs.copyWith(
+                                          color: AppColors.textSecondary)),
+                                ]),
+                          ),
+                          IconButton(
+                              tooltip: 'Хариултыг болих',
+                              onPressed: () => setState(() => _replyTo = null),
+                              icon: SculptedIcon(Icons.close,
+                                  size: 18, color: AppColors.textTertiary)),
+                        ]),
+                      ),
                     // ── Messenger input: шилэн pill 52 + тусдаа gradient send FAB 44 ──
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -997,8 +1261,41 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                             isDense: true,
                                             border: InputBorder.none,
                                             enabledBorder: InputBorder.none,
-                                            focusedBorder: InputBorder.none))),
-                                const SizedBox(width: 14),
+                                            focusedBorder: InputBorder.none),
+                                        contextMenuBuilder: (ctx, editable) =>
+                                            AdaptiveTextSelectionToolbar
+                                                .buttonItems(
+                                              anchors:
+                                                  editable.contextMenuAnchors,
+                                              buttonItems: [
+                                                ...editable
+                                                    .contextMenuButtonItems,
+                                                ContextMenuButtonItem(
+                                                  label: 'Зураг буулгах',
+                                                  onPressed: () {
+                                                    ContextMenuController
+                                                        .removeAny();
+                                                    _pastePhoto();
+                                                  },
+                                                ),
+                                              ],
+                                            ))),
+                                IconButton(
+                                    key: const ValueKey('chat-photo'),
+                                    onPressed: _sendingPhoto || _sending
+                                        ? null
+                                        : _pickPhoto,
+                                    tooltip: 'Зураг илгээх',
+                                    icon: _sendingPhoto
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2))
+                                        : SculptedIcon(Icons.image_outlined,
+                                            size: 22,
+                                            color: AppColors.textSecondary)),
+                                const SizedBox(width: 6),
                               ]),
                             )),
                             const SizedBox(width: 10),
@@ -1186,6 +1483,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String presenceLabel;
   final VoidCallback onBack;
   final VoidCallback onTapPeer;
+  final VoidCallback? onTapAvatar;
   final VoidCallback onMore;
   const _GlassAppBar({
     required this.height,
@@ -1196,6 +1494,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.presenceLabel,
     required this.onBack,
     required this.onTapPeer,
+    this.onTapAvatar,
     required this.onMore,
   });
 
@@ -1225,7 +1524,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           const SizedBox(width: 6),
           // avatar in neon ring + жинхэнэ presence-ээр цэг
           GestureDetector(
-            onTap: onTapPeer,
+            onTap: onTapAvatar ?? onTapPeer,
             child: AppAvatar(
                 imageUrl: avatarUrl,
                 initial: initial,
@@ -1553,6 +1852,9 @@ bool _isEmojiOnly(String s) {
 }
 
 class _Bubble extends StatelessWidget {
+  final String? photoUrl;
+  final VoidCallback? onPhotoTap;
+  final String? replyText;
   final String text, time;
   final bool isMe;
   final String? storyMediaUrl;
@@ -1563,7 +1865,10 @@ class _Bubble extends StatelessWidget {
   final String? avatarUrl; // партнёрын avatar (группийн сүүлийн bubble дээр)
   final String senderInitial;
   const _Bubble(
-      {required this.text,
+      {this.photoUrl,
+      this.onPhotoTap,
+      this.replyText,
+      required this.text,
       required this.isMe,
       required this.time,
       this.storyMediaUrl,
@@ -1651,6 +1956,58 @@ class _Bubble extends StatelessWidget {
   // Мессежийн агуулга — төрлөөс (note/story/sticker/энгийн) хамаарна
   Widget _buildBody(BuildContext context) {
     final maxW = MediaQuery.of(context).size.width * kBubbleMaxWidthFactor;
+    final photo = photoUrl;
+    if (photo == null && replyText == null) return _buildCore(context, maxW);
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment:
+            isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          if (replyText != null)
+            Container(
+              constraints: BoxConstraints(maxWidth: maxW),
+              margin: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                  color: AppColors.bgSurface.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border(
+                      left: BorderSide(color: AppColors.neonCyan, width: 3))),
+              child: Text(replyText!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodyXs
+                      .copyWith(color: AppColors.textSecondary)),
+            ),
+          if (photo != null)
+            GestureDetector(
+              onTap: onPhotoTap,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: ConstrainedBox(
+                  constraints:
+                      BoxConstraints(maxWidth: maxW * .85, maxHeight: 320),
+                  child: AuthorizedImage(
+                      imageUrl: photo,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 900,
+                      errorWidget: (_, __, ___) => Container(
+                          width: 160,
+                          height: 120,
+                          color: AppColors.bgSurface,
+                          child: Icon(Icons.broken_image_outlined,
+                              color: AppColors.textTertiary))),
+                ),
+              ),
+            ),
+          if (text.isNotEmpty) ...[
+            if (photo != null) const SizedBox(height: 4),
+            _buildCore(context, maxW),
+          ],
+        ]);
+  }
+
+  Widget _buildCore(BuildContext context, double maxW) {
     // 📝 Note-д хариулсан → note ишлэл + хариу bubble
     if (noteText != null && noteText!.trim().isNotEmpty) {
       return Column(

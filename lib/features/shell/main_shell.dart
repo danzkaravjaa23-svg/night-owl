@@ -8,6 +8,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/router/app_router.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/providers/user_settings_provider.dart';
+import '../feed/providers/feed_provider.dart' show feedTabReselectProvider;
 import '../../core/widgets/night_owl_brand.dart';
 import '../../core/widgets/sculpted_icon.dart';
 import '../../core/widgets/app_motion.dart';
@@ -197,7 +198,14 @@ class _BottomNav extends ConsumerWidget {
                           activeIcon: Icons.people_rounded,
                           label: 'Нийтлэл',
                           isActive: index == 0,
-                          onTap: () => context.go(AppRoutes.feed)),
+                          onTap: () {
+                            if (index == 0) {
+                              ref
+                                  .read(feedTabReselectProvider.notifier)
+                                  .state++;
+                            }
+                            context.go(AppRoutes.feed);
+                          }),
                       _NavItem(
                           icon: Icons.location_on_outlined,
                           activeIcon: Icons.location_on_rounded,

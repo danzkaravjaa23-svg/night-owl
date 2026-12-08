@@ -20,6 +20,9 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlSystemSound") {
       NightOwlSystemSound.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlClipboard") {
+      NightOwlClipboard.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlPush") {
       NightOwlPushHub.shared.attach(registrar)
     }
@@ -246,6 +249,38 @@ final class NightOwlSystemSound: NSObject, FlutterPlugin {
   deinit {
     for soundId in soundIds.values {
       AudioServicesDisposeSystemSoundID(soundId)
+    }
+  }
+}
+
+/// Lets Dart paste a copied picture into a chat (channel "night_owl/clipboard").
+/// Only reads the general pasteboard when Dart asks, after the user chose Paste.
+final class NightOwlClipboard: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "night_owl/clipboard", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(NightOwlClipboard(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "hasImage":
+      result(UIPasteboard.general.hasImages)
+    case "image":
+      guard let image = UIPasteboard.general.image else {
+        result(nil)
+        return
+      }
+      // Keep chat photos reasonable: longest side 1600 px, JPEG 0.85.
+      let maxSide: CGFloat = 1600
+      let size = image.size
+      let scale = min(1, maxSide / max(size.width, size.height, 1))
+      let target = CGSize(width: size.width * scale, height: size.height * scale)
+      let renderer = UIGraphicsImageRenderer(size: target)
+      let resized = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: target)) }
+      result(resized.jpegData(compressionQuality: 0.85).map { FlutterStandardTypedData(bytes: $0) })
+    default:
+      result(FlutterMethodNotImplemented)
     }
   }
 }

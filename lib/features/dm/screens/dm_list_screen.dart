@@ -315,6 +315,37 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
       final shown = shownRequests[c['partner_id']];
       if (shown != null) c['dm_request'] = shown;
     }
+    // Pinned chats first; a chat deleted for me stays hidden until a newer
+    // message arrives.
+    try {
+      final rows = await SupabaseService.client
+          .rpc('my_chat_state')
+          .timeout(const Duration(seconds: 8));
+      final state = {
+        for (final r in (rows as List).cast<Map<String, dynamic>>())
+          r['partner_id']: r
+      };
+      conversations = [
+        for (final c in conversations)
+          if (() {
+            final hidden = DateTime.tryParse(
+                state[c['partner_id']]?['hidden_at'] as String? ?? '');
+            final last = DateTime.tryParse(c['created_at'] as String? ?? '');
+            return hidden == null || last == null || last.isAfter(hidden);
+          }())
+            {...c, 'pinned': state[c['partner_id']]?['pinned_at'] != null},
+      ];
+      final pinned = [
+        for (final c in conversations)
+          if (c['pinned'] == true) c
+      ];
+      conversations = [
+        ...pinned,
+        for (final c in conversations)
+          if (c['pinned'] != true) c,
+      ];
+    } catch (_) {/* older backend: no pins or hidden chats */}
+    if (!_active) return;
     setState(() {
       _convos = conversations;
       _groups = groups;
@@ -674,6 +705,25 @@ class _ConvoTileState extends State<_ConvoTile> {
     }
   }
 
+  Future<void> _chatState(BuildContext context, String partnerId,
+      {bool? pinned, bool hide = false}) async {
+    try {
+      await SupabaseService.client.rpc('set_chat_state', params: {
+        'p_partner': partnerId,
+        'p_pinned': pinned,
+        'p_hide': hide,
+      }).timeout(const Duration(seconds: 10));
+      if (context.mounted && _active) onChanged();
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.toString().contains('Pin limit')
+              ? 'Дээд тал нь 3 чат pin хийж болно.'
+              : 'Амжилтгүй боллоо. Дахин оролдоно уу.'),
+          backgroundColor: AppColors.error));
+    }
+  }
+
   void _showOptions(
       BuildContext context, String partnerId, String username, bool isRead) {
     if (!_active || _readInFlight) return;
@@ -727,6 +777,44 @@ class _ConvoTileState extends State<_ConvoTile> {
               Navigator.pop(sheetCtx);
               if (context.mounted && _active) {
                 context.push('/creator/$partnerId');
+              }
+            }),
+        _OptTile(
+            icon: convo['pinned'] == true
+                ? Icons.push_pin_outlined
+                : Icons.push_pin_rounded,
+            label:
+                convo['pinned'] == true ? 'Pin-ийг болиулах' : 'Дээр pin хийх',
+            onTap: () async {
+              Navigator.pop(sheetCtx);
+              await _chatState(context, partnerId,
+                  pinned: convo['pinned'] != true);
+            }),
+        _OptTile(
+            icon: Icons.delete_outline_rounded,
+            label: 'Чатыг устгах',
+            onTap: () async {
+              Navigator.pop(sheetCtx);
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (d) => AlertDialog(
+                  backgroundColor: AppColors.bgElevated,
+                  title: Text('Чатыг устгах уу?', style: AppTextStyles.h3),
+                  content: const Text(
+                      'Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(d, false),
+                        child: const Text('Болих')),
+                    TextButton(
+                        onPressed: () => Navigator.pop(d, true),
+                        child: const Text('Устгах',
+                            style: TextStyle(color: AppColors.error))),
+                  ],
+                ),
+              );
+              if (ok == true && context.mounted) {
+                await _chatState(context, partnerId, hide: true);
               }
             }),
         const SizedBox(height: 12),
@@ -820,6 +908,13 @@ class _ConvoTileState extends State<_ConvoTile> {
                                               fontWeight: isRead
                                                   ? FontWeight.w600
                                                   : FontWeight.w700))),
+                                  if (convo['pinned'] == true) ...[
+                                    const SizedBox(width: 4),
+                                    Icon(Icons.push_pin_rounded,
+                                        size: 13,
+                                        semanticLabel: 'Pin хийсэн',
+                                        color: AppColors.textTertiary),
+                                  ],
                                   if (request == 'incoming' ||
                                       request == 'requested') ...[
                                     const SizedBox(width: 6),
