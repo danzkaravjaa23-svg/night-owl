@@ -82,6 +82,111 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   final _canSend = ValueNotifier<bool>(false);
 
   List<Map<String, dynamic>> _msgs = [];
+
+  /// messageId -> userId -> emoji (Instagram-style reactions).
+  Map<String, Map<String, String>> _reactions = {};
+  int _reactionsFor = -1;
+  static const _reactionChoices = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+
+  Future<void> _loadReactions() async {
+    if (!_isCurrent) return;
+    try {
+      final rows = await SupabaseService.client.rpc('conversation_reactions',
+          params: {
+            'p_partner': widget.threadId
+          }).timeout(const Duration(seconds: 10));
+      if (!mounted || !_isCurrent || rows is! List) return;
+      final next = <String, Map<String, String>>{};
+      for (final row in rows) {
+        if (row is! Map) continue;
+        final m = row['message_id'], u = row['user_id'], e = row['emoji'];
+        if (m is String && u is String && e is String) {
+          next.putIfAbsent(m, () => {})[u] = e;
+        }
+      }
+      setState(() => _reactions = next);
+    } catch (_) {
+      // Reactions are optional (older backends do not have them).
+    }
+  }
+
+  Future<void> _react(String messageId, String? emoji) async {
+    final me = _myId;
+    final previous = _reactions;
+    final mine = previous[messageId]?[me];
+    final next = emoji == mine ? null : emoji; // same emoji again removes it
+    setState(() {
+      final copy = {
+        for (final e in previous.entries) e.key: {...e.value}
+      };
+      final forMessage = copy.putIfAbsent(messageId, () => {});
+      next == null ? forMessage.remove(me) : forMessage[me] = next;
+      _reactions = copy;
+    });
+    try {
+      await SupabaseService.client.rpc('react_to_message', params: {
+        'p_message': messageId,
+        'p_emoji': next
+      }).timeout(const Duration(seconds: 10));
+    } catch (_) {
+      if (mounted) setState(() => _reactions = previous);
+    }
+  }
+
+  Future<void> _messageMenu(String messageId, bool isMe) async {
+    final mine = _reactions[messageId]?[_myId];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.bgElevated,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final emoji in _reactionChoices)
+                    Semantics(
+                      button: true,
+                      selected: mine == emoji,
+                      label: 'Хариу үйлдэл $emoji',
+                      child: InkWell(
+                        key: ValueKey('reaction-$emoji'),
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () {
+                          Navigator.pop(sheet);
+                          _react(messageId, emoji);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: mine == emoji
+                                  ? AppColors.silver.withValues(alpha: .18)
+                                  : Colors.transparent),
+                          child:
+                              Text(emoji, style: const TextStyle(fontSize: 28)),
+                        ),
+                      ),
+                    ),
+                ]),
+          ),
+          if (!isMe)
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Мессежийг мэдээлэх'),
+              onTap: () {
+                Navigator.pop(sheet);
+                showReportSheet(context,
+                    targetType: 'message', targetId: messageId);
+              },
+            ),
+        ]),
+      ),
+    );
+  }
+
   Map<String, dynamic>? _partner;
   bool _loading = true;
   bool _sending = false;
@@ -234,6 +339,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             _loading = false;
             _streamError = false;
           });
+          if (_reactionsFor != msgs.length) {
+            _reactionsFor = msgs.length;
+            _loadReactions();
+          }
           // Уншиж байх үед (дээшээ гүйлгэсэн) read-receipt эсвэл ирсэн мессеж
           // хэрэглэгчийг доош "татахгүй" — зөвхөн шинэ мессеж нэмэгдсэн бөгөөд
           // хэрэглэгч аль хэдийн доор байгаа, эсвэл шинэ мессеж минийх бол гүйлгэнэ.
@@ -577,7 +686,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                       Tooltip(
                                           message: isMe
                                               ? ''
-                                              : 'Удаан дараад мессежийг мэдээлэх',
+                                              : 'Удаан дараад хариу үйлдэл эсвэл мэдээлэх',
                                           child: Semantics(
                                               customSemanticsActions: isMe
                                                   ? null
@@ -593,13 +702,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                   as String),
                                                     },
                                               child: GestureDetector(
-                                                  onLongPress: isMe
-                                                      ? null
-                                                      : () => showReportSheet(
-                                                          context,
-                                                          targetType: 'message',
-                                                          targetId: m['id']
-                                                              as String),
+                                                  onDoubleTap: () => _react(
+                                                      m['id'] as String, '❤️'),
+                                                  onLongPress: () =>
+                                                      _messageMenu(
+                                                          m['id'] as String,
+                                                          isMe),
                                                   child: _Bubble(
                                                       text: text,
                                                       isMe: isMe,
@@ -614,6 +722,41 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                       avatarUrl: avatarUrl,
                                                       senderInitial:
                                                           initial)))),
+                                      if ((_reactions[m['id']] ?? const {})
+                                          .isNotEmpty)
+                                        Align(
+                                          alignment: isMe
+                                              ? Alignment.centerRight
+                                              : Alignment.centerLeft,
+                                          child: Padding(
+                                            padding: EdgeInsets.only(
+                                                left: isMe ? 0 : 44,
+                                                right: isMe ? 8 : 0,
+                                                bottom: 6),
+                                            child: Container(
+                                              key: ValueKey(
+                                                  'reactions-${m['id']}'),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2),
+                                              decoration: BoxDecoration(
+                                                  color: AppColors.bgElevated,
+                                                  borderRadius:
+                                                      BorderRadius.circular(99),
+                                                  border: Border.all(
+                                                      color:
+                                                          AppColors.hairline2)),
+                                              child: Text(
+                                                  _reactions[m['id']]!
+                                                      .values
+                                                      .toSet()
+                                                      .join(' '),
+                                                  style: const TextStyle(
+                                                      fontSize: 13)),
+                                            ),
+                                          ),
+                                        ),
                                       // "Үзсэн" — зөвхөн өөрийн сүүлийн мессеж уншигдсан үед
                                       if (isMe &&
                                           i == lastMineIdx &&
