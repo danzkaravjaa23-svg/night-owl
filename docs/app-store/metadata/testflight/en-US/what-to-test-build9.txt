@@ -1,0 +1,11 @@
+Build 9 - what is new and what to try
+
+1. Feed: posts fill the screen width, videos start on their own (muted) when you scroll to them. Tap a post to open the full-screen viewer and swipe up for the next one.
+2. Share: the paper-plane button under a post opens a sheet. Send the post to a chat or copy its link. In the chat, tap the shared post to open it.
+3. Repost: the repeat button under someone else's post. Your reposts appear in the fourth tab of your profile.
+4. Profile: new layout with icon tabs. Long-press one of your posts to pin it (up to three).
+5. Messages: new look. Double-tap a message for a heart, long-press for more reactions. Long-press your own message and choose "Butsaaj avah" to unsend it for both sides.
+6. Yag Odoo: at the top of Messages, send a photo that a friend can open once.
+7. Places: a Featured places row under the map.
+
+Please report anything that looks wrong, overlaps, or does not open.
