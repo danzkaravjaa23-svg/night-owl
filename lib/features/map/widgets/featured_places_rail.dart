@@ -16,18 +16,33 @@ class FeaturedPlacesRail extends StatelessWidget {
     // Cards grow with the user's text size so nothing overflows.
     final growth =
         (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(0.0, 40.0);
-    final cardHeight = 96.0 + growth * 4;
+    final cardHeight = 124.0 + growth * 4;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
-          child: Text('Онцлох газрууд',
-              style: AppTextStyles.labelLg.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16)),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+          child: Row(children: [
+            const Icon(Icons.local_fire_department_rounded,
+                color: Color(0xFFFF2D55), size: 22),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Онцлох газрууд',
+                      style: AppTextStyles.labelLg.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17)),
+                  Text('Night Owl-ын сонголт · энэ долоо хоног',
+                      style: AppTextStyles.bodyXs
+                          .copyWith(color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+          ]),
         ),
         SizedBox(
           height: cardHeight,
@@ -45,71 +60,175 @@ class FeaturedPlacesRail extends StatelessWidget {
   }
 }
 
-class _FeaturedCard extends StatelessWidget {
+/// Neon card: the glow pulses a few times when it appears, then stays lit
+/// (finite, so tests and reduced-motion users get a still card).
+class _FeaturedCard extends StatefulWidget {
   final FeaturedPlace place;
   const _FeaturedCard({required this.place});
+  @override
+  State<_FeaturedCard> createState() => _FeaturedCardState();
+}
+
+class _FeaturedCardState extends State<_FeaturedCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _glow = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100), value: 1);
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: '${place.name}, онцлох газар',
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_glow.isAnimating && !MediaQuery.disableAnimationsOf(context)) {
+      _pulse(3);
+    }
+  }
+
+  Future<void> _pulse(int times) async {
+    for (var n = 0; n < times && mounted; n++) {
+      try {
+        await _glow.reverse(from: 1).orCancel;
+        await _glow.forward().orCancel;
+      } on TickerCanceled {
+        return;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _glow.dispose();
+    super.dispose();
+  }
+
+  static const _neon = Color(0xFFFF2D55);
+  static const _violet = Color(0xFF6A5CFF);
+
+  @override
+  Widget build(BuildContext context) {
+    final place = widget.place;
+    return Semantics(
+      button: true,
+      label: '${place.name}, онцлох газар',
+      child: AnimatedBuilder(
+        animation: _glow,
+        builder: (context, child) {
+          final t = 0.45 + 0.55 * _glow.value;
+          return Container(
+            width: 300,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                  colors: [_neon, Color(0xFFB54385), _violet]),
+              boxShadow: [
+                BoxShadow(
+                    color: _neon.withValues(alpha: 0.45 * t),
+                    blurRadius: 22 * t,
+                    spreadRadius: 1),
+                BoxShadow(
+                    color: _violet.withValues(alpha: 0.30 * t),
+                    blurRadius: 30 * t,
+                    offset: const Offset(6, 6)),
+              ],
+            ),
+            padding: const EdgeInsets.all(1.6),
+            child: child,
+          );
+        },
         child: Material(
           color: const Color(0xFF0B0A0E),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(18.4),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: ValueKey('featured-place-${place.id}'),
             onTap: () => showFeaturedPlaceSheet(context, place),
-            child: Container(
-              width: 280,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0x66FF2D55), width: 1),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF1A0B10), Color(0xFF0B0A0E)],
-                ),
-              ),
-              child: Row(children: [
-                SizedBox(
-                  width: 64,
-                  height: 52,
-                  child: Image.asset(place.logoAsset, fit: BoxFit.contain),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(place.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.labelLg.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text(place.tagline,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.bodyXs
-                              .copyWith(color: const Color(0xFFFF8FA3))),
-                      const SizedBox(height: 2),
-                      Text(place.hours,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.bodyXs
-                              .copyWith(color: Colors.white70)),
-                    ],
+            child: Stack(children: [
+              // Soft neon light behind the logo.
+              const Positioned(
+                left: -30,
+                top: -30,
+                child: IgnorePointer(
+                  child: SizedBox(
+                    width: 140,
+                    height: 140,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(colors: [
+                          Color(0x55FF2D55),
+                          Color(0x00FF2D55),
+                        ]),
+                      ),
+                    ),
                   ),
                 ),
-              ]),
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                child: Row(children: [
+                  SizedBox(
+                    width: 78,
+                    height: 66,
+                    child: Image.asset(place.logoAsset, fit: BoxFit.contain),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(99),
+                            gradient: const LinearGradient(
+                                colors: [_neon, Color(0xFFFF7A3D)]),
+                          ),
+                          child: Text('ОНЦЛОХ',
+                              style: AppTextStyles.bodyXs.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 10,
+                                  letterSpacing: 0.8)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(place.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.labelLg.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 17)),
+                        Text(place.tagline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyXs
+                                .copyWith(color: const Color(0xFFFF8FA3))),
+                        const SizedBox(height: 2),
+                        Row(children: [
+                          const Icon(Icons.nightlife_rounded,
+                              size: 13, color: Colors.white70),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(place.hours,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodyXs
+                                    .copyWith(color: Colors.white70)),
+                          ),
+                        ]),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: Colors.white54),
+                ]),
+              ),
+            ]),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Details sheet: logo, description, address, hours and contact actions.
@@ -166,9 +285,14 @@ Future<void> showFeaturedPlaceSheet(
                       icon: Icons.call_rounded,
                       label: 'Захиалах',
                       uri: Uri(scheme: 'tel', path: place.bookingPhone)),
+                if (place.facebookUri != null)
+                  _Action(
+                      icon: Icons.facebook_rounded,
+                      label: 'Facebook',
+                      uri: place.facebookUri!),
                 if (place.instagram != null)
                   _Action(
-                      icon: Icons.open_in_new_rounded,
+                      icon: Icons.camera_alt_outlined,
                       label: 'Instagram',
                       uri: Uri.https(
                           'www.instagram.com', '/${place.instagram}/')),

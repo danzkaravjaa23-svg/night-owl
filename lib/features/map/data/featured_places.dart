@@ -15,6 +15,9 @@ class FeaturedPlace {
   final String? instagram;
   final String? website;
 
+  /// Facebook page name, searched on Facebook (exact page link not stored).
+  final String? facebook;
+
   /// Bundled logo (light artwork on a transparent background).
   final String logoAsset;
 
@@ -34,7 +37,12 @@ class FeaturedPlace {
     this.bookingPhone,
     this.instagram,
     this.website,
+    this.facebook,
   });
+
+  Uri? get facebookUri => facebook == null
+      ? null
+      : Uri.https('www.facebook.com', '/search/top/', {'q': facebook});
 
   Uri get directionsUri => Uri.https(
       'www.google.com', '/maps/search/', {'api': '1', 'query': mapsQuery});
@@ -55,6 +63,7 @@ const kFeaturedPlaces = <FeaturedPlace>[
     bookingPhone: '80088056',
     instagram: 'sugarlounge.ub',
     website: 'sugarlounge.mn',
+    facebook: 'Sugar Lounge UB',
     logoAsset: 'assets/images/featured/sugar_lounge_logo.png',
     mapsQuery: 'Sugar Lounge Mega Centro Ulaanbaatar',
   ),
