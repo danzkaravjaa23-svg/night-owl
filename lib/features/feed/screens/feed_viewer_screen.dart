@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../models/post.dart';
+import '../widgets/comments_sheet.dart';
 
 /// Full-screen viewer for the feed: opens at the tapped post and swipes up
 /// through the following posts (photos and videos), like Instagram.
@@ -18,12 +20,16 @@ class FeedViewerScreen extends StatefulWidget {
   /// Opens an author's profile from the feed's context.
   final void Function(Post post) onOpenAuthor;
 
+  /// Likes or unlikes a post in place; returns true when the server accepted.
+  final Future<bool> Function(Post post)? onLike;
+
   const FeedViewerScreen({
     super.key,
     required this.posts,
     required this.initialIndex,
     required this.onOpenPost,
     required this.onOpenAuthor,
+    this.onLike,
   });
 
   @override
@@ -66,6 +72,9 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
             onOpenPost: () => _leaveThen(widget.onOpenPost, widget.posts[i]),
             onOpenAuthor: () =>
                 _leaveThen(widget.onOpenAuthor, widget.posts[i]),
+            onLike: widget.onLike == null
+                ? null
+                : () => widget.onLike!(widget.posts[i]),
           ),
         ),
         Positioned(
@@ -97,6 +106,7 @@ class _ViewerPage extends StatefulWidget {
   final bool muted;
   final VoidCallback onOpenPost;
   final VoidCallback onOpenAuthor;
+  final Future<bool> Function()? onLike;
   const _ViewerPage({
     super.key,
     required this.post,
@@ -104,6 +114,7 @@ class _ViewerPage extends StatefulWidget {
     required this.muted,
     required this.onOpenPost,
     required this.onOpenAuthor,
+    this.onLike,
   });
 
   @override
@@ -112,6 +123,36 @@ class _ViewerPage extends StatefulWidget {
 
 class _ViewerPageState extends State<_ViewerPage> {
   bool _captionOpen = false;
+  late bool _liked = widget.post.isLikedByMe;
+  late int _likes = widget.post.likesCount;
+  bool _heart = false;
+
+  Future<void> _like({bool onlyLike = false}) async {
+    final onLike = widget.onLike;
+    if (onLike == null) return widget.onOpenPost();
+    if (onlyLike && _liked) return _burst();
+    final was = _liked;
+    HapticFeedback.lightImpact();
+    setState(() {
+      _liked = !was;
+      _likes += was ? -1 : 1;
+    });
+    if (!was) _burst();
+    final ok = await onLike();
+    if (!ok && mounted) {
+      setState(() {
+        _liked = was;
+        _likes += was ? 1 : -1;
+      });
+    }
+  }
+
+  void _burst() {
+    setState(() => _heart = true);
+    Future.delayed(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _heart = false);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,6 +171,7 @@ class _ViewerPageState extends State<_ViewerPage> {
             active: widget.active,
             muted: widget.muted,
             showControls: false,
+            showPlayBadge: false,
           )
         : InteractiveViewer(
             minScale: 1,
@@ -145,12 +187,27 @@ class _ViewerPageState extends State<_ViewerPage> {
           );
 
     return Stack(fit: StackFit.expand, children: [
-      if (urls.isEmpty)
-        const SizedBox.shrink()
-      else if (urls.length == 1)
-        media(urls.first)
-      else
-        PageView(children: [for (final u in urls) media(u)]),
+      GestureDetector(
+        onDoubleTap: () => _like(onlyLike: true),
+        child: urls.isEmpty
+            ? const SizedBox.shrink()
+            : urls.length == 1
+                ? media(urls.first)
+                : PageView(children: [for (final u in urls) media(u)]),
+      ),
+      IgnorePointer(
+        child: Center(
+          child: AnimatedScale(
+            scale: _heart ? 1 : 0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            child: const Icon(Icons.favorite_rounded,
+                color: Colors.white,
+                size: 96,
+                shadows: [Shadow(color: Color(0x66000000), blurRadius: 12)]),
+          ),
+        ),
+      ),
       // Readable text over any media.
       const Positioned(
         left: 0,
@@ -217,18 +274,18 @@ class _ViewerPageState extends State<_ViewerPage> {
         bottom: bottom + 24,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           _SideAction(
-            icon: post.isLikedByMe
-                ? Icons.favorite_rounded
-                : Icons.favorite_border_rounded,
-            label: post.likesCount > 0 ? post.formattedLikes : 'Лайк',
-            onTap: widget.onOpenPost,
+            icon:
+                _liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            color: _liked ? const Color(0xFFFF3B5C) : Colors.white,
+            label: _likes > 0 ? '$_likes' : 'Лайк',
+            onTap: _like,
           ),
           const SizedBox(height: 18),
           _SideAction(
             icon: Icons.chat_bubble_outline_rounded,
             label:
                 post.commentsCount > 0 ? post.formattedComments : 'Сэтгэгдэл',
-            onTap: widget.onOpenPost,
+            onTap: () => showCommentsSheet(context, post.id),
           ),
         ]),
       ),
@@ -240,8 +297,12 @@ class _SideAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color color;
   const _SideAction(
-      {required this.icon, required this.label, required this.onTap});
+      {required this.icon,
+      required this.label,
+      required this.onTap,
+      this.color = Colors.white});
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -253,7 +314,7 @@ class _SideAction extends StatelessWidget {
           child: SizedBox(
             width: 56,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, color: Colors.white, size: 30, shadows: const [
+              Icon(icon, color: color, size: 30, shadows: const [
                 Shadow(color: Color(0x99000000), blurRadius: 6)
               ]),
               const SizedBox(height: 4),

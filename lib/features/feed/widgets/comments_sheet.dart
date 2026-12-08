@@ -1,0 +1,343 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/services/supabase_service.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/content_review_notice.dart';
+import '../../../models/comment.dart';
+import '../providers/comment_provider.dart';
+
+/// Instagram-style comments sheet: the list and the input in one place, the
+/// keyboard opens straight away so you can type without leaving the feed.
+Future<void> showCommentsSheet(BuildContext context, String postId,
+    {bool focusInput = true}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.bgElevated,
+    showDragHandle: true,
+    builder: (_) => CommentsSheet(postId: postId, focusInput: focusInput),
+  );
+}
+
+class CommentsSheet extends ConsumerStatefulWidget {
+  final String postId;
+  final bool focusInput;
+  const CommentsSheet(
+      {super.key, required this.postId, this.focusInput = true});
+
+  @override
+  ConsumerState<CommentsSheet> createState() => _CommentsSheetState();
+}
+
+class _CommentsSheetState extends ConsumerState<CommentsSheet> {
+  final _ctrl = TextEditingController();
+  final _focus = FocusNode();
+  final _scroll = ScrollController();
+  final Map<String, bool> _likedOverride = {};
+  Comment? _replyTo;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focusInput) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _focus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _ctrl.text.trim();
+    if (text.isEmpty || _sending) return;
+    if (SupabaseService.currentUser == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Нэвтэрнэ үү')));
+      return;
+    }
+    setState(() => _sending = true);
+    final parentId =
+        _replyTo == null ? null : (_replyTo!.parentId ?? _replyTo!.id);
+    final result = await CommentService.addComment(
+        postId: widget.postId, body: text, parentId: parentId);
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (result.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(result.error!), backgroundColor: AppColors.error));
+      return;
+    }
+    _ctrl.clear();
+    setState(() => _replyTo = null);
+    HapticFeedback.lightImpact();
+    if (result.status != 'approved') {
+      showPublicationFeedback(context, SavedContentKind.comment, result.status);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(_scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+    });
+  }
+
+  Future<void> _toggleLike(Comment c) async {
+    final was = _likedOverride[c.id] ?? c.isLikedByMe;
+    setState(() => _likedOverride[c.id] = !was);
+    HapticFeedback.selectionClick();
+    final err = await CommentService.toggleLike(c.id, was);
+    if (err != null && mounted) setState(() => _likedOverride[c.id] = was);
+  }
+
+  void _reply(Comment c) {
+    setState(() => _replyTo = c);
+    final name = c.author?.username;
+    if (name != null && !_ctrl.text.startsWith('@$name')) {
+      _ctrl.text = '@$name ';
+      _ctrl.selection = TextSelection.collapsed(offset: _ctrl.text.length);
+    }
+    _focus.requestFocus();
+  }
+
+  /// Top-level comments followed by their replies, Instagram order.
+  List<Comment> _ordered(List<Comment> all) {
+    final visible = all.where((c) => c.moderationStatus != 'rejected').toList();
+    final ids = {for (final c in visible) c.id};
+    final roots =
+        visible.where((c) => c.parentId == null || !ids.contains(c.parentId));
+    return [
+      for (final r in roots) ...[
+        r,
+        ...visible.where((c) => c.parentId == r.id),
+      ]
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final comments = ref.watch(commentsProvider(widget.postId));
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final height = MediaQuery.sizeOf(context).height;
+    return Padding(
+      padding: EdgeInsets.only(bottom: inset),
+      child: SizedBox(
+        height: (height * .72).clamp(320.0, height),
+        child: Column(children: [
+          Text('Сэтгэгдэл', style: AppTextStyles.labelLg),
+          const SizedBox(height: 8),
+          Divider(height: 1, color: AppColors.hairline),
+          Expanded(
+            child: comments.when(
+              loading: () => const Center(
+                  child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2))),
+              error: (_, __) => Center(
+                  child: Text('Сэтгэгдэл ачаалж чадсангүй',
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.textSecondary))),
+              data: (all) {
+                final list = _ordered(all);
+                if (list.isEmpty) {
+                  return Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('Сэтгэгдэл алга байна', style: AppTextStyles.h3),
+                      const SizedBox(height: 6),
+                      Text('Эхний сэтгэгдлийг та бичээрэй.',
+                          style: AppTextStyles.bodySm
+                              .copyWith(color: AppColors.textSecondary)),
+                    ]),
+                  );
+                }
+                return ListView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final c = list[i];
+                    final liked = _likedOverride[c.id] ?? c.isLikedByMe;
+                    final likes = c.likesCount +
+                        (liked == c.isLikedByMe ? 0 : (liked ? 1 : -1));
+                    return _CommentTile(
+                      comment: c,
+                      isReply: c.parentId != null,
+                      liked: liked,
+                      likes: likes < 0 ? 0 : likes,
+                      onLike: () => _toggleLike(c),
+                      onReply: () => _reply(c),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          if (_replyTo != null)
+            Container(
+              color: AppColors.bgSurface,
+              padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                      '${_replyTo!.author?.username ?? ''}-д хариулж байна',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.textSecondary)),
+                ),
+                IconButton(
+                  tooltip: 'Болих',
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: () => setState(() {
+                    _replyTo = null;
+                    _ctrl.clear();
+                  }),
+                ),
+              ]),
+            ),
+          Divider(height: 1, color: AppColors.hairline),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+              child: Row(children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('comment-sheet-input'),
+                    controller: _ctrl,
+                    focusNode: _focus,
+                    minLines: 1,
+                    maxLines: 4,
+                    maxLength: 500,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _send(),
+                    decoration: InputDecoration(
+                      hintText: 'Сэтгэгдэл бичих…',
+                      counterText: '',
+                      isDense: true,
+                      filled: true,
+                      fillColor: AppColors.bgSurface,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(22),
+                          borderSide: BorderSide.none),
+                    ),
+                  ),
+                ),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _ctrl,
+                  builder: (_, v, __) => TextButton(
+                    key: const ValueKey('comment-sheet-send'),
+                    onPressed: v.text.trim().isEmpty || _sending ? null : _send,
+                    child: _sending
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Илгээх'),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _CommentTile extends StatelessWidget {
+  final Comment comment;
+  final bool isReply, liked;
+  final int likes;
+  final VoidCallback onLike, onReply;
+  const _CommentTile({
+    required this.comment,
+    required this.isReply,
+    required this.liked,
+    required this.likes,
+    required this.onLike,
+    required this.onReply,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = comment.author;
+    final name = a?.username ?? '';
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isReply ? 56 : 16, 8, 4, 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        AppAvatar(
+            imageUrl: a?.avatarUrl,
+            initial: name.isEmpty ? '?' : name[0].toUpperCase(),
+            size: isReply ? 26 : 34),
+        const SizedBox(width: 10),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: '$name  ',
+                    style: AppTextStyles.bodySm
+                        .copyWith(fontWeight: FontWeight.w700)),
+                TextSpan(
+                    text: comment.timeAgo,
+                    style: AppTextStyles.bodyXs
+                        .copyWith(color: AppColors.textTertiary)),
+              ]),
+            ),
+            const SizedBox(height: 2),
+            Text(comment.body, style: AppTextStyles.bodyMd),
+            const SizedBox(height: 4),
+            GestureDetector(
+              onTap: onReply,
+              child: Text('Хариулах',
+                  style: AppTextStyles.bodyXs.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+        Semantics(
+          button: true,
+          label: liked ? 'Лайкаа болиулах' : 'Лайк',
+          child: InkWell(
+            onTap: onLike,
+            borderRadius: BorderRadius.circular(20),
+            child: SizedBox(
+              width: 44,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(height: 6),
+                Icon(
+                    liked
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    size: 16,
+                    color: liked ? AppColors.like : AppColors.textSecondary),
+                if (likes > 0)
+                  Text('$likes',
+                      style: AppTextStyles.bodyXs
+                          .copyWith(color: AppColors.textSecondary)),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}

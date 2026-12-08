@@ -30,6 +30,7 @@ import '../../discovery/services/discovery_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../widgets/live_story_bar.dart';
 import 'feed_viewer_screen.dart';
+import '../widgets/comments_sheet.dart';
 import '../../notifications/providers/notification_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../profile/utils/app_links.dart' show appOrigin;
@@ -188,6 +189,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                                     context.push('/post/${p.id}'),
                                 onOpenAuthor: (p) =>
                                     context.push('/creator/${p.userId}'),
+                                onLike: (p) => notifier.toggleLike(p.id),
                               ),
                             )),
                             onLike: () async {
@@ -1083,7 +1085,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                       label: inlineCounts ? likes : '',
                     ),
                     _ActionBtn(
-                      onTap: openPost,
+                      onTap: () => showCommentsSheet(context, widget.post.id),
                       icon: Icons.chat_bubble_outline_rounded,
                       color: AppColors.textPrimary,
                       label: inlineCounts ? comments : '',
