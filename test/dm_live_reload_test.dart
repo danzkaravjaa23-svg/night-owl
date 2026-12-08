@@ -143,6 +143,9 @@ void main() {
       GoRoute(
           path: '/', builder: (_, __) => const Scaffold(body: Text('Feed'))),
       GoRoute(path: '/dm', builder: (_, __) => const DmListScreen()),
+      GoRoute(
+          path: '/dm/:id',
+          builder: (_, __) => const Scaffold(body: Text('Thread'))),
     ]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
@@ -406,6 +409,39 @@ void main() {
     await emit(tester, _rows(['m3', 'm2', 'm1']));
     await settle(tester);
     expect(conversationRequests, 2);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'Closing a thread during a live reload in flight reloads once more',
+      (tester) async {
+    final router = await pumpApp(tester);
+    await emit(tester, _rows(['m1']));
+    await settle(tester);
+    await tester.tap(find.text('fixture_friend'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thread'), findsOneWidget);
+    expect(conversationRequests, 1);
+
+    // A message arrives under the thread; its reload waits for the server.
+    final held = gate = Completer<void>();
+    await emit(tester, _rows(['m2', 'm1']));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(conversationRequests, 2);
+
+    // The thread closes (it may have sent or read messages meanwhile).
+    router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(conversationRequests, 2, reason: 'never two loads at once');
+    conversations = [_conversation('After the thread')];
+    gate = null;
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(conversationRequests, 3,
+        reason: 'the reload in flight predates what the thread changed');
+    expect(find.text('After the thread'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

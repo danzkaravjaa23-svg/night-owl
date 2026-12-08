@@ -112,6 +112,8 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   }
 
   /// Reloads now, or exactly once more after the load already in flight.
+  /// Also used after a thread closes or a row action: a live reload may be
+  /// in flight then, and its rows predate the change.
   void _reloadLive() {
     if (!_active) return;
     if (_loadInFlight) {
@@ -417,7 +419,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
           .push(
               '/group/$gid${name != null && name.isNotEmpty ? '?name=${Uri.encodeComponent(name)}' : ''}')
           .then((_) {
-        if (_active) _load();
+        if (_active) _reloadLive();
       });
     }
   }
@@ -559,7 +561,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                         trailing: '${_filteredGroups.length}'),
                     _SectionCard(children: [
                       for (final g in _filteredGroups)
-                        _GroupTile(group: g, onChanged: _load),
+                        _GroupTile(group: g, onChanged: _reloadLive),
                     ]),
                   ],
                   if (_filtered.isNotEmpty) ...[
@@ -571,7 +573,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                             key: ValueKey(c['partner_id']),
                             convo: c,
                             ownerId: widget.ownerId!,
-                            onChanged: _load),
+                            onChanged: _reloadLive),
                     ]),
                   ],
                 ],
