@@ -5,6 +5,8 @@ import 'dart:html' as html;
 /// MissingPluginException гарахгүй, autoplay бодлогод нийцнэ.
 class WebAudio {
   html.AudioElement? _el;
+  // Kept across tracks, so one started while muted is silent too.
+  bool _muted = false;
 
   void play(String url, {bool loop = true, double volume = 1.0}) {
     stop();
@@ -16,6 +18,7 @@ class WebAudio {
       ..src = src
       ..loop = loop
       ..volume = volume
+      ..muted = _muted
       ..autoplay = true
       ..setAttribute('playsinline', '')
       ..setAttribute('preload', 'auto');
@@ -32,6 +35,14 @@ class WebAudio {
 
   void resume() {
     try { _el?.play().catchError((_) {}); } catch (_) {}
+  }
+
+  /// Silences or restores the sound without pausing the track.
+  void setMuted(bool muted) {
+    _muted = muted;
+    try {
+      _el?.muted = muted;
+    } catch (_) {}
   }
 
   void stop() {

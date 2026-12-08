@@ -404,6 +404,56 @@ void main() {
           throwsA(isA<PublicationFailure>().having((e) => e.message,
               'uncertainty', contains('Нийтлэгдсэн байж болно'))));
     });
+
+    for (final (status, body) in [
+      (400, jsonEncode({'code': 'P0001', 'message': 'content guard'})),
+      (401, jsonEncode({'message': 'JWT expired'})),
+      (403, jsonEncode({'code': '42501', 'message': 'row-level security'})),
+      (409, jsonEncode({'code': '23503', 'message': 'foreign key'})),
+      (413, '<html>Payload Too Large</html>'),
+    ]) {
+      test('a $status refusal is a definite failure with no row lookup',
+          () async {
+        respond = (_) async => http.Response(body, status);
+        final scope = service.captureSession();
+        addTearDown(scope.close);
+        await expectLater(
+            service.publish(scope, 'stories', row()),
+            throwsA(isA<PublicationRejected>().having((e) => e.message,
+                'neutral message', 'Нийтэлж чадсангүй. Ноорог хэвээр байна.')));
+        expect(requests.single.method, 'POST');
+      });
+    }
+
+    for (final status in [408, 429, 500, 502, 503]) {
+      test('a $status answer keeps the "maybe published" failure', () async {
+        respond = (_) async => jsonResponse({'message': 'fixture'}, status);
+        final scope = service.captureSession();
+        addTearDown(scope.close);
+        await expectLater(
+            service.publish(scope, 'posts', row()),
+            throwsA(isA<PublicationFailure>()
+                .having(
+                    (e) => e, 'not definite', isNot(isA<PublicationRejected>()))
+                .having((e) => e.message, 'uncertainty',
+                    contains('Нийтлэгдсэн байж болно'))));
+        expect(requests.single.method, 'POST');
+      });
+    }
+
+    test('a failed duplicate lookup stays "maybe published", even on 4xx',
+        () async {
+      respond = (request) async => request.method == 'POST'
+          ? jsonResponse({'code': '23505', 'message': 'duplicate'}, 409)
+          : jsonResponse({'message': 'forbidden'}, 403);
+      final scope = service.captureSession();
+      addTearDown(scope.close);
+      await expectLater(
+          service.publish(scope, 'posts', row()),
+          throwsA(isA<PublicationFailure>().having(
+              (e) => e, 'not definite', isNot(isA<PublicationRejected>()))));
+      expect(requests, hasLength(2));
+    });
   });
 
   test('image MIME identifies actual bytes and rejects unsupported data', () {

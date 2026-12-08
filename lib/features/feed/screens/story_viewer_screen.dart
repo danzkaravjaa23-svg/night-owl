@@ -1,6 +1,7 @@
 import '../../../core/widgets/content_review_notice.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../discovery/services/discovery_service.dart';
@@ -45,10 +46,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   // Видео удирдлага
   final ValueNotifier<bool> _videoPaused = ValueNotifier<bool>(false);
-  // Browser дуутай autoplay-г блоклодог тул muted эхэлж, эхний gesture дээр нээнэ
-  final ValueNotifier<bool> _videoMuted = ValueNotifier<bool>(true);
+  // Browsers block autoplay with sound, so only the web starts muted and
+  // unlocks on the first gesture; the app plays a video's sound right away.
+  final ValueNotifier<bool> _videoMuted = ValueNotifier<bool>(kIsWeb);
   bool _userMuted = false; // хэрэглэгч speaker-ээр өөрөө хаасан
-  bool _soundUnlocked = false;
+  bool _soundUnlocked = !kIsWeb;
 
   // Doube-tap лайкийн том зүрх
   bool _bigHeart = false;
@@ -107,6 +109,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   int get _totalStories => _currentRing.stories.length;
   bool get _isVideoStory =>
       _currentStory.mediaType == 'video' || isVideoUrl(_currentStory.mediaUrl);
+  bool get _hasMusic =>
+      storyMusicSource(
+          musicUrl: _currentStory.musicUrl,
+          musicTitle: _currentStory.musicTitle,
+          musicArtist: _currentStory.musicArtist) !=
+      null;
 
   // Идэвхтэй story-ийн хөгжмийг тааруулж тоглуулна
   void _syncMusic() {
@@ -149,9 +157,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   void _toggleMute() {
     _soundUnlocked = true;
-    final nowMuted = !_videoMuted.value;
+    // Music is not held back by the web autoplay mute, so on a photo the
+    // button flips the user's own choice.
+    final nowMuted = !(_isVideoStory ? _videoMuted.value : _userMuted);
     _videoMuted.value = nowMuted;
-    _userMuted = nowMuted;
+    // Kept by the player, so the next story's track starts muted too.
+    _musicPlayer.setMuted(nowMuted);
+    setState(() => _userMuted = nowMuted);
   }
 
   Future<void> _sendReply(String body) async {
@@ -494,8 +506,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                             targetType: 'story', targetId: story.id);
                         if (mounted && !_closed) _resume();
                       }),
-                // Дуу асаах/хаах (зөвхөн видео story)
-                if (isVideo)
+                // Sound on/off: a video's own sound or a photo's music.
+                if (isVideo || _hasMusic)
                   _Pressable(
                       onTap: _toggleMute,
                       child: Padding(
@@ -503,7 +515,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         child: ValueListenableBuilder<bool>(
                             valueListenable: _videoMuted,
                             builder: (_, m, __) => Icon(
-                                m
+                                (isVideo ? m : _userMuted)
                                     ? Icons.volume_off_rounded
                                     : Icons.volume_up_rounded,
                                 color: Colors.white,

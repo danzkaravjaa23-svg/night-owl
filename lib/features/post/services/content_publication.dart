@@ -36,6 +36,13 @@ class PublicationFailure implements Exception {
   String toString() => message;
 }
 
+/// The server refused the row, so this request saved nothing. Unlike the
+/// "maybe published" failure, the draft can be edited and sent again.
+class PublicationRejected extends PublicationFailure {
+  const PublicationRejected()
+      : super('Нийтэлж чадсангүй. Ноорог хэвээр байна.');
+}
+
 abstract class PublicationSession {
   String? get ownerId;
   String get token;
@@ -276,10 +283,19 @@ class ContentPublicationService {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         status = savedModerationStatus(response.body);
       } else {
-        final error = jsonDecode(response.body);
-        if (response.statusCode != 409 ||
-            error is! Map ||
-            error['code'] != '23505') {
+        final code = response.statusCode;
+        Object? error;
+        try {
+          error = jsonDecode(response.body);
+        } on FormatException {
+          error = null;
+        }
+        if (code != 409 || error is! Map || error['code'] != '23505') {
+          // PostgREST answers 4xx only when the insert did not commit. 408
+          // and 429 are transient, so like 5xx they keep the row for a retry.
+          if (code >= 400 && code < 500 && code != 408 && code != 429) {
+            throw const PublicationRejected();
+          }
           throw const FormatException('Publication failed');
         }
         session.check();

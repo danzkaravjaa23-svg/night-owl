@@ -56,6 +56,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   bool _choosingVenue = false;
   bool _allowExit = false;
   Map<String, dynamic>? _pendingRow;
+  // Message of a publish attempt for _pendingRow that got no answer: that
+  // insert may have committed, so a later refusal must not unlock the draft.
+  String? _unconfirmed;
   double? _uploadProgress;
   int _uploadIndex = 0;
 
@@ -317,11 +320,22 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         }
       });
     } catch (error) {
-      if (mounted) {
-        setState(() => _error = error is PublicationFailure
-            ? error.message
-            : 'Илгээж чадсангүй. Ноорог хэвээр байна; дахин оролдоно уу.');
+      var message = error is PublicationFailure
+          ? error.message
+          : 'Илгээж чадсангүй. Ноорог хэвээр байна; дахин оролдоно уу.';
+      if (error is PublicationRejected) {
+        // This request saved nothing, so the draft is editable again and the
+        // next attempt uploads it under a new id. After an unanswered attempt
+        // the row stays frozen instead, with that attempt's message.
+        if (_unconfirmed == null) {
+          _pendingRow = null;
+        } else {
+          message = _unconfirmed!;
+        }
+      } else if (_pendingRow != null) {
+        _unconfirmed ??= message;
       }
+      if (mounted) setState(() => _error = message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }

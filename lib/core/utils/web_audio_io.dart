@@ -10,9 +10,13 @@ class WebAudio {
   // stop()/play() бүрт нэмэгдэнэ — хуучирсан initialize-ийн үргэлжлэлийг таслана
   int _gen = 0;
   bool _wantPlaying = false;
+  // Kept across tracks, so one started while muted is silent too.
+  bool _muted = false;
+  double _volume = 1.0;
 
   void play(String url, {bool loop = true, double volume = 1.0}) {
     stop();
+    _volume = volume;
     final gen = _gen;
     final VideoPlayerController c;
     try {
@@ -42,7 +46,7 @@ class WebAudio {
       if (gen != _gen) return;
       await c.setLooping(loop);
       if (gen != _gen) return;
-      await c.setVolume(volume);
+      await c.setVolume(_muted ? 0 : volume);
       if (gen != _gen || !_wantPlaying) return;
       await c.play();
     } catch (e) {
@@ -66,6 +70,15 @@ class WebAudio {
     if (c == null) return;
     _wantPlaying = true;
     if (c.value.isInitialized) unawaited(_guard(c.play));
+  }
+
+  /// Silences or restores the sound without pausing the track.
+  void setMuted(bool muted) {
+    _muted = muted;
+    final c = _ctrl;
+    if (c != null && c.value.isInitialized) {
+      unawaited(_guard(() => c.setVolume(muted ? 0 : _volume)));
+    }
   }
 
   void stop() {

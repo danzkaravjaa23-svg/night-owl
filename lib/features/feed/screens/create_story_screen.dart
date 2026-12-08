@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import '../../discovery/widgets/venue_picker.dart';
 import '../../map/providers/venue_story_activity_provider.dart';
@@ -294,6 +294,31 @@ class _DrawPainter extends CustomPainter {
   bool shouldRepaint(_DrawPainter old) => true;
 }
 
+/// The media and music columns of a story row. Music is photo-only: the
+/// viewer would play a video's own sound and the track at once.
+@visibleForTesting
+Map<String, dynamic> storyMediaFields(
+    {required bool video,
+    required int videoSeconds,
+    String? songUrl,
+    String? songTitle,
+    String? songArtist}) {
+  final music = !video && songTitle != null;
+  return {
+    'media_type': video ? 'video' : 'image',
+    // A photo with a track stays up long enough to hear it (viewer: 5..30s).
+    'duration': video ? videoSeconds : (music ? 15 : 5),
+    if (music) ...{
+      // Bundled tracks travel as title + artist; the server only accepts
+      // music_url values inside our own Storage.
+      if (songUrl != null && !songUrl.startsWith(kBundledAudioPrefix))
+        'music_url': songUrl,
+      'music_title': songTitle,
+      if (songArtist != null) 'music_artist': songArtist,
+    },
+  };
+}
+
 class CreateStoryScreen extends ConsumerStatefulWidget {
   final ContentPublicationService? publicationService;
   final Future<Uint8List?> Function()? imagePicker;
@@ -334,6 +359,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   bool _picking = false;
   bool _allowExit = false;
   Map<String, dynamic>? _pendingRow;
+  // Message of a publish attempt for _pendingRow that got no answer: that
+  // insert may have committed, so a later refusal must not unlock the draft.
+  String? _unconfirmed;
   String _progressLabel = 'Медиа бэлдэж байна…';
   bool _busy = false;
   String? _error;
@@ -522,6 +550,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         _videoExt = video.ext.toLowerCase();
         _videoDurationSecs = seconds.ceil();
         _videoPreviewUrl = createBlobUrl(video.bytes, mime);
+        // Music is photo-only: a track picked earlier never rides on a video.
+        _clearSong();
       });
     } on VideoTooLargeException catch (error) {
       if (mounted) {
@@ -805,16 +835,16 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                   ]))),
     );
     if (picked == null || !mounted || !_canEdit) return;
-    if (picked < 0) {
-      _previewPlayer.stop();
-      setState(() {
-        _songTitle = null;
-        _songArtist = null;
-        _songUrl = null;
-        _songPos = null;
-      });
-    }
+    if (picked < 0) setState(_clearSong);
     // picked >= 0 үед сонголт _previewSong дотор хийгдсэн
+  }
+
+  void _clearSong() {
+    _previewPlayer.stop();
+    _songTitle = null;
+    _songArtist = null;
+    _songUrl = null;
+    _songPos = null;
   }
 
   // Сонгосон дууг давталттайгаар тоглуулж сонсгоно
@@ -840,19 +870,17 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     final caption = _text.trim();
     final metadata = <String, dynamic>{
       'user_id': _session.ownerId,
-      'media_type': video ? 'video' : 'image',
-      'duration': video ? _videoDurationSecs : 5,
+      ...storyMediaFields(
+          video: video,
+          videoSeconds: _videoDurationSecs,
+          songUrl: _songUrl,
+          songTitle: _songTitle,
+          songArtist: _songArtist),
       if (_venueId != null) 'venue_id': _venueId,
       if (_venueRef != null) 'venue_ref': _venueRef,
       if (_mentions.isNotEmpty)
         'mentions':
             _mentions.map((m) => m['id'] as String).toList(growable: false),
-      // Bundled tracks travel as title + artist; the server only accepts
-      // music_url values inside our own Storage.
-      if (_songUrl != null && !_songUrl!.startsWith(kBundledAudioPrefix))
-        'music_url': _songUrl,
-      if (_songTitle != null) 'music_title': _songTitle,
-      if (_songArtist != null) 'music_artist': _songArtist,
     };
     setState(() {
       _drawMode = false;
@@ -929,11 +957,22 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         }
       });
     } catch (error) {
-      if (mounted) {
-        setState(() => _error = error is PublicationFailure
-            ? error.message
-            : 'Нийтэлж чадсангүй. Засварууд хэвээр байна; дахин оролдоно уу.');
+      var message = error is PublicationFailure
+          ? error.message
+          : 'Нийтэлж чадсангүй. Засварууд хэвээр байна; дахин оролдоно уу.';
+      if (error is PublicationRejected) {
+        // This request saved nothing, so the draft is editable again and the
+        // next attempt uploads it under a new id. After an unanswered attempt
+        // the row stays frozen instead, with that attempt's message.
+        if (_unconfirmed == null) {
+          _pendingRow = null;
+        } else {
+          message = _unconfirmed!;
+        }
+      } else if (_pendingRow != null) {
+        _unconfirmed ??= message;
       }
+      if (mounted) setState(() => _error = message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1179,8 +1218,11 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                           ],
                           _toolBtn(Icons.emoji_emotions_outlined, _pickSticker),
                           if (!_isVideo)
-                            _toolBtn(Icons.music_note_rounded, _musicSheet,
-                                active: _songTitle != null),
+                            Tooltip(
+                                message: 'Хөгжим',
+                                child: _toolBtn(
+                                    Icons.music_note_rounded, _musicSheet,
+                                    active: _songTitle != null)),
                           _toolBtn(Icons.alternate_email_rounded, _pickMentions),
                           if (!_isVideo)
                             _toolBtn(Icons.auto_awesome_rounded,
@@ -1363,7 +1405,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                             : const SizedBox(width: double.infinity)),
                     Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(children: [
+                        child: LayoutBuilder(
+                            builder: (context, row) => Row(children: [
                           Expanded(
                               child: TextButton.icon(
                                   key: const ValueKey('story-location-picker'),
@@ -1397,7 +1440,34 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                         }),
                                 icon: const Icon(Icons.close_rounded,
                                     color: Colors.white)),
-                        ])),
+                          // Music is photo-only. At most half the row, so the
+                          // location button keeps its share on narrow phones.
+                          if (!_isVideo) ...[
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxWidth:
+                                        math.max(0.0, row.maxWidth / 2 - 4)),
+                                child: TextButton.icon(
+                                    key: const ValueKey('story-music-picker'),
+                                    onPressed: _canEdit ? _musicSheet : null,
+                                    style: TextButton.styleFrom(
+                                        foregroundColor: Colors.white,
+                                        disabledForegroundColor: Colors.white54,
+                                        backgroundColor: Colors.black54,
+                                        alignment: Alignment.centerLeft,
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 10)),
+                                    icon: Icon(
+                                        _songTitle == null
+                                            ? Icons.music_note_outlined
+                                            : Icons.music_note_rounded,
+                                        size: 20),
+                                    label: Text(_songTitle ?? 'Хөгжим нэмэх',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis))),
+                          ],
+                        ]))),
                     if (_venueRef != null)
                       const Padding(
                           padding: EdgeInsets.only(bottom: 8),

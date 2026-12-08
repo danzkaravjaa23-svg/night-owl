@@ -1,0 +1,289 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as image;
+import 'package:night_owl_ub/core/constants/story_music.dart';
+import 'package:night_owl_ub/core/theme/app_fonts.dart';
+import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
+import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
+import 'package:night_owl_ub/features/post/services/content_publication.dart';
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+const _owner = '10000000-0000-0000-0000-000000000001';
+const _venue = '10000000-0000-0000-0000-000000000002';
+
+class _Session extends PublicationSession {
+  @override
+  String get ownerId => _owner;
+  @override
+  String get token => 'captured-token';
+  @override
+  bool get isCurrent => true;
+  @override
+  void close() {}
+}
+
+/// Records the story row; the save then fails so the composer stays open.
+class _Publisher extends ContentPublicationService {
+  final rows = <Map<String, dynamic>>[];
+  @override
+  PublicationSession captureSession() => _Session();
+  @override
+  Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  @override
+  Future<String> uploadStory(PublicationSession session, Uint8List bytes,
+          {required String path, required String contentType}) async =>
+      'https://fixture.test/$path';
+  @override
+  Future<String?> publish(PublicationSession session, String table,
+      Map<String, dynamic> row) async {
+    rows.add(jsonDecode(jsonEncode(row)) as Map<String, dynamic>);
+    throw const PublicationFailure('fixture publish error');
+  }
+}
+
+/// Stands in for the native player the track preview runs on.
+class _PreviewPlatform extends VideoPlayerPlatform {
+  final _streams = <int, StreamController<VideoEvent>>{};
+  final assets = <String?>[];
+  int _nextId = 0;
+
+  @override
+  Future<void> init() async {}
+  @override
+  Future<int?> create(DataSource dataSource) async {
+    assets.add(dataSource.asset);
+    final id = ++_nextId;
+    _streams[id] = StreamController<VideoEvent>()
+      ..add(VideoEvent(
+          eventType: VideoEventType.initialized,
+          duration: const Duration(seconds: 30),
+          size: Size.zero));
+    return id;
+  }
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => _streams[playerId]!.stream;
+  @override
+  Future<void> dispose(int playerId) async {
+    await _streams[playerId]!.close();
+  }
+
+  @override
+  Future<void> play(int playerId) async {}
+  @override
+  Future<void> pause(int playerId) async {}
+  @override
+  Future<void> setLooping(int playerId, bool looping) async {}
+  @override
+  Future<void> setVolume(int playerId, double volume) async {}
+  @override
+  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+  @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async {}
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {}
+  @override
+  Future<Duration> getPosition(int playerId) async => Duration.zero;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  AppFonts.configure();
+  final png =
+      Uint8List.fromList(image.encodePng(image.Image(width: 8, height: 8)));
+  final song = kStorySongs.first;
+  const musicPicker = ValueKey('story-music-picker');
+
+  group('story row media and music columns', () {
+    test('a photo with a bundled track names it and stays up 15 seconds', () {
+      expect(
+          storyMediaFields(
+              video: false,
+              videoSeconds: 5,
+              songUrl: song.url,
+              songTitle: song.title,
+              songArtist: song.artist),
+          {
+            'media_type': 'image',
+            'duration': 15,
+            'music_title': song.title,
+            'music_artist': song.artist,
+          });
+    });
+
+    test('a photo without a track keeps the 5 second default', () {
+      expect(storyMediaFields(video: false, videoSeconds: 42),
+          {'media_type': 'image', 'duration': 5});
+    });
+
+    test('a video never carries a track picked for an earlier photo', () {
+      expect(
+          storyMediaFields(
+              video: true,
+              videoSeconds: 42,
+              songUrl: song.url,
+              songTitle: song.title,
+              songArtist: song.artist),
+          {'media_type': 'video', 'duration': 42});
+    });
+
+    test('only music stored outside the app bundle is sent as music_url', () {
+      const uploaded =
+          'https://x.supabase.co/storage/v1/object/public/stories/a.m4a';
+      expect(
+          storyMediaFields(
+              video: false,
+              videoSeconds: 5,
+              songUrl: uploaded,
+              songTitle: 'Own track',
+              songArtist: 'Someone'),
+          {
+            'media_type': 'image',
+            'duration': 15,
+            'music_url': uploaded,
+            'music_title': 'Own track',
+            'music_artist': 'Someone',
+          });
+    });
+  });
+
+  group('story composer music control', () {
+    late _Publisher publisher;
+    late _PreviewPlatform player;
+    setUp(() => publisher = _Publisher());
+
+    Future<List<JsonRow>> venues(
+            {required String query,
+            required int offset,
+            required int limit}) async =>
+        [
+          {'ref': _venue, 'venue_id': _venue, 'name': 'Community газар'}
+        ];
+
+    Future<void> openPhotoEditor(WidgetTester tester) async {
+      final previous = VideoPlayerPlatform.instance;
+      VideoPlayerPlatform.instance = player = _PreviewPlatform();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        VideoPlayerPlatform.instance = previous;
+      });
+      await tester.pumpWidget(ProviderScope(
+          child: MaterialApp(
+              home: CreateStoryScreen(
+                  publicationService: publisher,
+                  imagePicker: () async => png,
+                  venueLoader: venues))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Зургийн сан'));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pickTrack(WidgetTester tester, String title) async {
+      await tester.tap(find.byKey(musicPicker));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> share(WidgetTester tester) async {
+      await tester.tap(find.text('Story-д хуваалцах'));
+      await tester.pumpAndSettle();
+    }
+
+    Finder onMusicPicker(String label) => find.descendant(
+        of: find.byKey(musicPicker), matching: find.text(label));
+
+    testWidgets('a picked bundled track is saved by title and artist',
+        (tester) async {
+      await openPhotoEditor(tester);
+      expect(onMusicPicker('Хөгжим нэмэх'), findsOneWidget);
+      expect(find.byTooltip('Хөгжим'), findsOneWidget);
+
+      await pickTrack(tester, song.title);
+      expect(onMusicPicker(song.title), findsOneWidget);
+      expect(onMusicPicker('Хөгжим нэмэх'), findsNothing);
+      // The preview plays the copy bundled with the app.
+      expect(player.assets, [song.url.substring(kBundledAudioPrefix.length)]);
+
+      await share(tester);
+      final row = publisher.rows.single;
+      expect(row['media_type'], 'image');
+      expect(row['music_title'], song.title);
+      expect(row['music_artist'], kNightOwlMusicArtist);
+      expect(row.containsKey('music_url'), isFalse);
+      expect(row['duration'], 15);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a photo without music keeps 5 seconds and no music columns',
+        (tester) async {
+      await openPhotoEditor(tester);
+      await share(tester);
+      final row = publisher.rows.single;
+      expect(row['duration'], 5);
+      expect(row.keys.where((key) => key.startsWith('music_')), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('removing the track restores the label and the plain row',
+        (tester) async {
+      await openPhotoEditor(tester);
+      await pickTrack(tester, song.title);
+      await pickTrack(tester, 'Хасах');
+      expect(onMusicPicker('Хөгжим нэмэх'), findsOneWidget);
+
+      await share(tester);
+      final row = publisher.rows.single;
+      expect(row['duration'], 5);
+      expect(row.keys.where((key) => key.startsWith('music_')), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the bottom panel fits a 320x568 phone with every row shown',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await openPhotoEditor(tester);
+      expect(tester.takeException(), isNull);
+
+      // Longest title, a venue with its remove button, and the filter strip.
+      final longest = kStorySongs
+          .reduce((a, b) => a.title.length >= b.title.length ? a : b);
+      await pickTrack(tester, longest.title);
+      await tester.tap(find.byKey(const ValueKey('story-location-picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Community газар'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.auto_awesome_rounded));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final location =
+          tester.getRect(find.byKey(const ValueKey('story-location-picker')));
+      final music = tester.getRect(find.byKey(musicPicker));
+      final remove = tester.getRect(find.byTooltip('Байршлыг хасах'));
+      expect(location.left, greaterThanOrEqualTo(14));
+      expect(location.width, greaterThan(48));
+      expect(remove.left, greaterThanOrEqualTo(location.right));
+      expect(music.left, greaterThanOrEqualTo(remove.right));
+      expect(music.right, lessThanOrEqualTo(320 - 14));
+      expect(tester.getRect(find.text('Story-д хуваалцах')).bottom,
+          lessThanOrEqualTo(568));
+      expect(tester.getRect(find.text('Original')).top, greaterThan(0));
+    });
+  });
+}

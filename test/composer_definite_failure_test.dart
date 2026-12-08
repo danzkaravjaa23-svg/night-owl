@@ -1,0 +1,247 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image/image.dart' as image;
+import 'package:night_owl_ub/core/theme/app_fonts.dart';
+import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
+import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
+import 'package:night_owl_ub/features/post/screens/create_post_screen.dart';
+import 'package:night_owl_ub/features/post/services/content_publication.dart';
+import 'package:night_owl_ub/features/post/utils/post_media.dart';
+
+const _owner = '10000000-0000-0000-0000-000000000001';
+const _venue = '10000000-0000-0000-0000-000000000002';
+const _refused = 'Нийтэлж чадсангүй. Ноорог хэвээр байна.';
+const _unanswered = 'Нийтлэгдсэн байж болно. Дахин шалгана уу.';
+
+class _Session extends PublicationSession {
+  @override
+  String get ownerId => _owner;
+  @override
+  String get token => 'captured-token';
+  @override
+  bool get isCurrent => true;
+  @override
+  void close() {}
+}
+
+/// Records what the composers send; [failure] is what the save answers.
+class _Publisher extends ContentPublicationService {
+  final Uint8List imageBytes;
+  final rows = <Map<String, dynamic>>[];
+  int uploads = 0;
+  Object? failure;
+  _Publisher(this.imageBytes);
+
+  @override
+  PublicationSession captureSession() => _Session();
+  @override
+  Future<Object> preparePostImage(PickedMediaFile media) async => imageBytes;
+  @override
+  Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  @override
+  Future<String> uploadPost(PublicationSession session, Object blob,
+      {required String path,
+      required String contentType,
+      void Function(double)? onProgress}) async {
+    uploads++;
+    return 'https://fixture.test/$path';
+  }
+
+  @override
+  Future<String> uploadStory(PublicationSession session, Uint8List bytes,
+      {required String path, required String contentType}) async {
+    uploads++;
+    return 'https://fixture.test/$path';
+  }
+
+  @override
+  Future<String?> publish(PublicationSession session, String table,
+      Map<String, dynamic> row) async {
+    rows.add(jsonDecode(jsonEncode(row)) as Map<String, dynamic>);
+    if (failure != null) throw failure!;
+    return 'approved';
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  AppFonts.configure();
+  final png =
+      Uint8List.fromList(image.encodePng(image.Image(width: 8, height: 8)));
+
+  late Directory temp;
+  late PickedMediaFile media;
+  late _Publisher publisher;
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp('nightowl-refused-test-');
+    final path = '${temp.path}/photo.png';
+    await File(path).writeAsBytes(png);
+    media = PickedMediaFile(null, path, false);
+    publisher = _Publisher(png);
+  });
+  tearDown(() async {
+    await temp.delete(recursive: true);
+  });
+
+  Future<List<JsonRow>> venues(
+          {required String query,
+          required int offset,
+          required int limit}) async =>
+      [
+        {'ref': _venue, 'venue_id': _venue, 'name': 'Community газар'}
+      ];
+
+  Future<void> pump(WidgetTester tester, Widget composer) async {
+    final router = GoRouter(initialLocation: '/compose', routes: [
+      GoRoute(path: '/compose', builder: (_, __) => composer),
+      GoRoute(
+          path: '/feed',
+          builder: (_, __) => const Scaffold(body: Text('Feed fixture'))),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+        ProviderScope(child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpPost(WidgetTester tester) async {
+    await pump(
+        tester,
+        CreatePostScreen(
+            publicationService: publisher,
+            mediaPicker: ({bool multiple = true}) async => [media]));
+    await tester.tap(find.text('Зураг (10 хүртэл) эсвэл видео сонгох'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpStory(WidgetTester tester) async {
+    await pump(
+        tester,
+        CreateStoryScreen(
+            publicationService: publisher,
+            imagePicker: () async => png,
+            venueLoader: venues));
+    await tester.tap(find.text('Зургийн сан'));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+  }
+
+  // The error banner pushes the caption out of the lazy list's built range.
+  Future<TextField> caption(WidgetTester tester) async {
+    await tester.scrollUntilVisible(find.byType(TextField), 100,
+        scrollable: find.byType(Scrollable).first);
+    return tester.widget<TextField>(find.byType(TextField));
+  }
+
+  TextButton storyLocation(WidgetTester tester) => tester
+      .widget<TextButton>(find.byKey(const ValueKey('story-location-picker')));
+
+  testWidgets('a refused post is editable again and publishes as a new row',
+      (tester) async {
+    publisher.failure = const PublicationRejected();
+    await pumpPost(tester);
+    await tester.enterText(find.byType(TextField).first, 'refused caption');
+    await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_refused), findsOneWidget);
+    expect(find.text('Дахин шалгах'), findsNothing);
+    expect(find.widgetWithText(TextButton, 'Хуваалцах'), findsOneWidget);
+    expect((await caption(tester)).enabled, isTrue);
+
+    await tester.enterText(find.byType(TextField).first, 'fixed caption');
+    publisher.failure = null;
+    await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+    await tester.pumpAndSettle();
+
+    expect(publisher.rows, hasLength(2));
+    expect(publisher.rows[0]['caption'], 'refused caption');
+    expect(publisher.rows[1]['caption'], 'fixed caption');
+    expect(publisher.rows[1]['id'], isNot(publisher.rows[0]['id']));
+    expect(publisher.uploads, 2);
+    expect(find.text('Feed fixture'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a refusal after an unanswered post attempt keeps the same row',
+      (tester) async {
+    publisher.failure = const PublicationFailure(_unanswered);
+    await pumpPost(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, 'Дахин шалгах'), findsOneWidget);
+
+    // The first insert may have committed, so this refusal proves nothing.
+    publisher.failure = const PublicationRejected();
+    await tester.tap(find.widgetWithText(TextButton, 'Дахин шалгах'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextButton, 'Дахин шалгах'), findsOneWidget);
+    expect(find.text(_unanswered), findsOneWidget);
+    expect(find.text(_refused), findsNothing);
+    expect((await caption(tester)).enabled, isFalse);
+    expect(publisher.rows, hasLength(2));
+    expect(publisher.rows[1], publisher.rows[0]);
+    expect(publisher.uploads, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a refused story is editable again and publishes as a new row',
+      (tester) async {
+    publisher.failure = const PublicationRejected();
+    await pumpStory(tester);
+    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_refused), findsOneWidget);
+    expect(find.text('Дахин шалгах'), findsNothing);
+    expect(find.text('Story-д хуваалцах'), findsOneWidget);
+    expect(storyLocation(tester).onPressed, isNotNull);
+
+    await tester.tap(find.byKey(const ValueKey('story-location-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Community газар'));
+    await tester.pumpAndSettle();
+    publisher.failure = null;
+    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.pumpAndSettle();
+
+    expect(publisher.rows, hasLength(2));
+    expect(publisher.rows[0].containsKey('venue_ref'), isFalse);
+    expect(publisher.rows[1]['venue_ref'], _venue);
+    expect(publisher.rows[1]['id'], isNot(publisher.rows[0]['id']));
+    expect(publisher.uploads, 2);
+    expect(find.text('Feed fixture'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a refusal after an unanswered story attempt keeps the same row',
+      (tester) async {
+    publisher.failure = const PublicationFailure(_unanswered);
+    await pumpStory(tester);
+    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.pumpAndSettle();
+    expect(find.text('Дахин шалгах'), findsOneWidget);
+
+    publisher.failure = const PublicationRejected();
+    await tester.tap(find.text('Дахин шалгах'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Дахин шалгах'), findsOneWidget);
+    expect(find.text(_unanswered), findsOneWidget);
+    expect(find.text(_refused), findsNothing);
+    expect(storyLocation(tester).onPressed, isNull);
+    expect(publisher.rows, hasLength(2));
+    expect(publisher.rows[1], publisher.rows[0]);
+    expect(publisher.uploads, 1);
+    expect(tester.takeException(), isNull);
+  });
+}
