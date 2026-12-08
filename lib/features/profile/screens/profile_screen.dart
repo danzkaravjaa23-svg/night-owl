@@ -762,11 +762,12 @@ class _PostsGridState extends State<_PostsGrid> {
 
     return SliverMainAxisGroup(slivers: [
       SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        // Instagram: 3:4 posts, tall 9:16 Reels.
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
             crossAxisSpacing: 1.5,
             mainAxisSpacing: 1.5,
-            childAspectRatio: 3 / 4),
+            childAspectRatio: widget.reelsOnly ? 9 / 16 : 3 / 4),
         delegate: SliverChildBuilderDelegate(
           (ctx, i) => _tile(shown[i]),
           childCount: shown.length,
@@ -857,26 +858,41 @@ class _PostsGridState extends State<_PostsGrid> {
                       child: SculptedIcon(Icons.image_outlined,
                           color: AppColors.textTertiary))),
 
-            // Видео дээрх badge — медиа дээр тул горимоос үл хамааран харанхуй
-            if (isVideo)
-              Positioned(
+            // Instagram: a small reels mark on video covers in the posts
+            // grid; the Reels tab itself needs no mark.
+            if (isVideo && !widget.reelsOnly)
+              const Positioned(
                 top: 6,
                 right: 6,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    color: AppColors.bgBaseDark.withValues(alpha: 0.5),
-                    border: Border.all(color: AppColors.hairline2Dark),
-                  ),
-                  child: const Center(
-                      child: SculptedIcon(Icons.videocam_rounded,
-                          color: Colors.white, size: 14, onDark: true)),
+                child: IgnorePointer(
+                  child: Icon(Icons.slow_motion_video_rounded,
+                      color: Colors.white,
+                      size: 18,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 6)]),
                 ),
               ),
 
-            if (likes > 0)
+            if (widget.reelsOnly)
+              Positioned(
+                bottom: 6,
+                left: 6,
+                child: Row(children: [
+                  const Icon(Icons.play_arrow_outlined,
+                      color: Colors.white,
+                      size: 16,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 4)]),
+                  const SizedBox(width: 2),
+                  Text('$likes',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          shadows: [
+                            Shadow(blurRadius: 4, color: Colors.black54)
+                          ])),
+                ]),
+              )
+            else if (likes > 0)
               Positioned(
                 bottom: 6,
                 left: 6,

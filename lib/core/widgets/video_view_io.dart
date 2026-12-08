@@ -73,13 +73,35 @@ class _VideoViewState extends State<VideoView> {
   bool _restoringPosition = false;
 
   // Reel: зөвхөн идэвхтэй нь дуутай. Poster (grid) controller-гүй.
-  bool get _startMuted => widget.muted || (widget.autoplay && !widget.active);
+  bool get _startMuted =>
+      widget.posterOnly || widget.muted || (widget.autoplay && !widget.active);
+
+  /// Grid posters keep a paused player on the first frame. Only this many at
+  /// once, so a long grid cannot exhaust the device's video decoders; the
+  /// rest show the plain backdrop until a slot frees up on scroll.
+  static const _maxPosterPlayers = 18;
+  static int _posterPlayers = 0;
+  bool _holdsPosterSlot = false;
+
+  void _createPoster() {
+    if (!_holdsPosterSlot) {
+      if (_posterPlayers >= _maxPosterPlayers) return;
+      _posterPlayers++;
+      _holdsPosterSlot = true;
+    }
+    _create();
+  }
+
   double get _activeVolume => widget.muted ? 0 : 1;
 
   @override
   void initState() {
     super.initState();
-    if (!widget.posterOnly) _create();
+    if (widget.posterOnly) {
+      _createPoster();
+    } else {
+      _create();
+    }
   }
 
   @override
@@ -111,6 +133,8 @@ class _VideoViewState extends State<VideoView> {
       if (!renewal && widget.url != old.url) widget.progress?.value = 0;
       if (!widget.posterOnly) {
         _create(resumePosition: position, resumePlaying: playing);
+      } else {
+        _createPoster();
       }
       return;
     }
@@ -207,6 +231,10 @@ class _VideoViewState extends State<VideoView> {
 
   void _release() {
     _gen++;
+    if (_holdsPosterSlot) {
+      _holdsPosterSlot = false;
+      _posterPlayers--;
+    }
     final c = _ctrl;
     _ctrl = null;
     _ready = false;
@@ -241,8 +269,22 @@ class _VideoViewState extends State<VideoView> {
   Widget build(BuildContext context) {
     // Grid олон нүдтэй — нүд бүрт ExoPlayer үүсгэвэл hardware decoder дуусна
     if (widget.posterOnly) {
+      final c = _ctrl;
+      final frame = c != null && _ready && !_failed && c.value.isInitialized;
       return Stack(fit: StackFit.expand, children: [
-        const _Backdrop(),
+        if (frame)
+          // First frame as the cover, cropped to fill (Instagram grid).
+          ClipRect(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                  width: c.value.size.width > 0 ? c.value.size.width : 1,
+                  height: c.value.size.height > 0 ? c.value.size.height : 1,
+                  child: VideoPlayer(c)),
+            ),
+          )
+        else
+          const _Backdrop(),
         if (widget.showPosterIcon) ...[
           const IgnorePointer(
               child: Center(
@@ -254,7 +296,7 @@ class _VideoViewState extends State<VideoView> {
               child: IgnorePointer(
                   child: Icon(Icons.videocam_rounded,
                       color: Colors.white70, size: 16))),
-        ] else
+        ] else if (!frame)
           const IgnorePointer(
               child: Center(
                   child: Icon(Icons.play_arrow_rounded,
