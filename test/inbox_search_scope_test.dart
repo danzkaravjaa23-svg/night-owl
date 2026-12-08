@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/core/theme/app_text_styles.dart';
+import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 import 'package:night_owl_ub/features/notifications/screens/notifications_screen.dart';
 import 'package:night_owl_ub/features/search/screens/search_screen.dart';
 
@@ -112,7 +113,11 @@ void main() {
           AppTextStyles.labelMd,
           AppTextStyles.displayMd,
         ]));
+    // The inbox listens for live messages; no fixture opens a realtime stream.
     await tester.pumpWidget(ProviderScope(
+        overrides: [
+          incomingMessagesProvider.overrideWith((_) => const Stream.empty())
+        ],
         child: MaterialApp.router(
             routerConfig: router,
             builder: (context, child) => MediaQuery(

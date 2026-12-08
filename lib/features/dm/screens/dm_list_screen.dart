@@ -16,6 +16,7 @@ import '../../../core/widgets/empty_state.dart' as states;
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/legacy_rpc_fallback.dart';
 import '../../discovery/services/discovery_service.dart';
+import '../../notifications/activity_chime.dart';
 import '../widgets/notes_row.dart';
 import '../widgets/create_group_sheet.dart';
 import '../widgets/search_field.dart';
@@ -31,14 +32,15 @@ class DmListScreen extends ConsumerWidget {
   }
 }
 
-class _AccountDmList extends StatefulWidget {
+class _AccountDmList extends ConsumerStatefulWidget {
   final String? ownerId;
   const _AccountDmList({super.key, required this.ownerId});
   @override
-  State<_AccountDmList> createState() => _DmListScreenState();
+  ConsumerState<_AccountDmList> createState() => _DmListScreenState();
 }
 
-class _DmListScreenState extends State<_AccountDmList> {
+class _DmListScreenState extends ConsumerState<_AccountDmList>
+    with WidgetsBindingObserver {
   bool get _active =>
       mounted && SupabaseService.currentUser?.id == widget.ownerId;
   bool _groupSheetOpen = false;
@@ -54,16 +56,69 @@ class _DmListScreenState extends State<_AccountDmList> {
   bool _loadInFlight = false;
   final _notesKey = GlobalKey<NotesRowState>();
 
+  /// Live reload: a new or newly (un)read incoming message refreshes the
+  /// open list. Bursts wait [_liveDelay] and collapse into one reload.
+  static const _liveDelay = Duration(milliseconds: 500);
+  Timer? _liveTimer;
+  String? _liveSeen; // Null until the first snapshot, which is the baseline.
+  bool _reloadQueued = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Rows already there (or the first to arrive) only set the baseline:
+    // the load below covers them.
+    ref.listenManual(incomingMessagesProvider, (_, next) => _onIncoming(next),
+        fireImmediately: true);
     _load();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _liveTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // Group threads are not in the live stream; this reload covers them.
+    _liveTimer?.cancel();
+    _reloadLive();
+  }
+
+  /// The newest incoming row and the unread rows. A resubscribe or an
+  /// unrelated row update re-emits the same rows and must not reload.
+  static String _incomingSignature(List<Map<String, dynamic>> rows) {
+    final unread = [
+      for (final row in rows)
+        if (row['is_read'] == false) '${row['id']}',
+    ]..sort();
+    return '${rows.isEmpty ? '' : rows.first['id']}|${unread.join(',')}';
+  }
+
+  void _onIncoming(AsyncValue<List<Map<String, dynamic>>> rows) {
+    // A resubscribe passes through loading or error; only settled data counts.
+    if (rows.isLoading || rows.hasError || !rows.hasValue) return;
+    final signature = _incomingSignature(rows.requireValue);
+    final seen = _liveSeen;
+    _liveSeen = signature;
+    if (seen == null || seen == signature) return;
+    _liveTimer?.cancel();
+    _liveTimer = Timer(_liveDelay, _reloadLive);
+  }
+
+  /// Reloads now, or exactly once more after the load already in flight.
+  void _reloadLive() {
+    if (!_active) return;
+    if (_loadInFlight) {
+      _reloadQueued = true;
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -142,6 +197,10 @@ class _DmListScreenState extends State<_AccountDmList> {
       });
     } finally {
       _loadInFlight = false;
+      if (_reloadQueued) {
+        _reloadQueued = false;
+        unawaited(_load());
+      }
     }
   }
 

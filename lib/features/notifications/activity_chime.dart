@@ -123,6 +123,17 @@ final unreadDmCountProvider = Provider<int>((ref) {
       rows.requireValue.where((row) => row['is_read'] == false).length;
 });
 
+final _threadPath = RegExp(r'^/dm/([0-9a-fA-F-]{36})$');
+
+/// The partner whose direct thread is the top-most screen of [router], or
+/// null. Threads are opened with `push`, which keeps the base tab's uri, so
+/// the top-most match (not the uri) names the screen in front.
+String? openThreadPartnerId(GoRouter router) {
+  final top = router.routerDelegate.currentConfiguration.lastOrNull;
+  if (top == null) return null; // Nothing matched yet, or an error page.
+  return _threadPath.firstMatch(top.matchedLocation)?.group(1);
+}
+
 /// Chimes (see [NotificationSound]) for new notifications and incoming
 /// messages while the app is open. Wraps the signed-in shell.
 class ActivityChimeListener extends ConsumerStatefulWidget {
@@ -137,13 +148,9 @@ class ActivityChimeListener extends ConsumerStatefulWidget {
 class _ActivityChimeListenerState extends ConsumerState<ActivityChimeListener> {
   final _tracker = ActivityChimeTracker();
 
-  static final _threadPath = RegExp(r'^/dm/([0-9a-fA-F-]{36})$');
-
   String? _openThreadPartner() {
     try {
-      final path =
-          GoRouter.of(context).routerDelegate.currentConfiguration.uri.path;
-      return _threadPath.firstMatch(path)?.group(1);
+      return openThreadPartnerId(GoRouter.of(context));
     } catch (_) {
       return null; // No router above (tests, previews): nothing is open.
     }

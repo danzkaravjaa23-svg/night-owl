@@ -13,6 +13,7 @@ import 'package:night_owl_ub/core/services/legacy_rpc_fallback.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/features/dm/providers/group_provider.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
+import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 
 const _me = '00000000-0000-4000-8000-000000000001';
 const _partner = '00000000-0000-4000-8000-000000000002';
@@ -48,8 +49,10 @@ Future<void> _pumpDm(WidgetTester tester) async {
     GoRoute(path: '/', builder: (_, __) => const DmListScreen()),
   ]);
   addTearDown(router.dispose);
-  await tester.pumpWidget(
-      ProviderScope(child: MaterialApp.router(routerConfig: router)));
+  // The list listens for live messages; no fixture opens a realtime stream.
+  await tester.pumpWidget(ProviderScope(overrides: [
+    incomingMessagesProvider.overrideWith((_) => const Stream.empty())
+  ], child: MaterialApp.router(routerConfig: router)));
   await tester.pumpAndSettle();
 }
 

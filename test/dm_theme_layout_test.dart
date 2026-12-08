@@ -14,6 +14,7 @@ import 'package:night_owl_ub/core/theme/theme_provider.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
+import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 
 class _ThemeFixture extends ConsumerWidget {
   final GoRouter router;
@@ -112,7 +113,10 @@ void main() {
         GoRoute(path: '/', builder: (_, __) => const DmListScreen()),
       ]);
       addTearDown(router.dispose);
-      await tester.pumpWidget(ProviderScope(child: _ThemeFixture(router)));
+      // The list listens for live messages; no fixture opens a realtime stream.
+      await tester.pumpWidget(ProviderScope(overrides: [
+        incomingMessagesProvider.overrideWith((_) => const Stream.empty())
+      ], child: _ThemeFixture(router)));
       await tester.runAsync(() => GoogleFonts.pendingFonts([
             AppTextStyles.h2,
             AppTextStyles.bodyXs,

@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
+import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 
 const _me = '00000000-0000-4000-8000-000000000001';
 const _partner = '00000000-0000-4000-8000-000000000002';
@@ -44,7 +45,11 @@ Future<void> _pumpDm(WidgetTester tester,
             const Scaffold(body: Text('Fixture people search'))),
   ]);
   addTearDown(router.dispose);
+  // The list listens for live messages; no fixture opens a realtime stream.
   await tester.pumpWidget(ProviderScope(
+      overrides: [
+        incomingMessagesProvider.overrideWith((_) => const Stream.empty())
+      ],
       child: MaterialApp.router(
           routerConfig: router,
           builder: (context, child) => MediaQuery(
