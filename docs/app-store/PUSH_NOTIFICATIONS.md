@@ -109,7 +109,9 @@ Added by `202612080001_push_delivery_log_and_self_test.sql` (2026-12-08):
 - A self-test row for the owner account was claimed 2 s after insert and
   Apple answered **200 for both registered devices** (production, token tails
   `738261` and `a85297`, one attempt each). The APNs key, team, topic and
-  token environment are therefore correct end to end.
+  token environment are therefore correct end to end. A second self-test at
+  13:37 UTC (app fully closed, phone locked) was confirmed by the owner as a
+  banner on the lock screen.
 - Still open: only that one account has devices; other testers need build 7
   or later and to allow notifications. A direct-message push between two real
   accounts has not been observed yet.
