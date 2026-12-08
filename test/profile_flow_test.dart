@@ -284,6 +284,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Устгах'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Устгах').last);
+    await tester.pumpAndSettle();
     expect(requests.where((r) => r.method == 'DELETE').length, 1);
     pending.complete(response(refreshRequest!, [original]));
     await refresh;
@@ -329,6 +331,8 @@ void main() {
     await render(tester);
     await tester.longPress(tiles().first);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Устгах'));
+    await tester.pumpAndSettle();
     await signIn('second-owner');
     posts = [];
     await tester.pumpAndSettle();
@@ -356,6 +360,8 @@ void main() {
     await tester.longPress(tiles().first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Устгах'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Устгах').last);
     await tester.pumpAndSettle();
     await tester.longPress(tiles().first);
     await tester.pumpAndSettle();

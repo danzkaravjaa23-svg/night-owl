@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../../core/widgets/content_review_notice.dart';
 import 'dart:async';
 
@@ -458,6 +459,58 @@ class _PostsGridState extends State<_PostsGrid> {
   }
 
   // Профайлын постыг (live/reel/зураг) шууд устгах (удаан дарах / баруун товч)
+  /// Ids pinned to the top of this profile (at most three), newest pin first.
+  List<String> _pinnedIds = const [];
+
+  Future<List<String>> _loadPinnedIds(String userId) async {
+    try {
+      final rows = await SupabaseService.client.rpc('pinned_post_ids',
+          params: {'p_user': userId}).timeout(const Duration(seconds: 8));
+      return [
+        for (final row in (rows is List ? rows : const []))
+          if (row is String) row
+      ];
+    } catch (_) {
+      return const []; // older backends have no pins
+    }
+  }
+
+  /// Long press on my own post: pin / unpin, or delete.
+  Future<void> _tileMenu(String id) async {
+    final pinned = _pinnedIds.contains(id);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.bgElevated,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+            leading:
+                Icon(pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded),
+            title: Text(
+                pinned ? 'Pin-ийг болиулах' : 'Профайлын дээд талд pin хийх'),
+            onTap: () => Navigator.pop(sheet, 'pin')),
+        ListTile(
+            leading: const Icon(Icons.delete_outline_rounded),
+            title: const Text('Устгах'),
+            onTap: () => Navigator.pop(sheet, 'delete')),
+      ])),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'delete') return _confirmDeleteTile(id);
+    try {
+      await SupabaseService.client
+          .rpc('set_post_pin', params: {'p_post': id, 'p_pinned': !pinned});
+      if (mounted) await _refreshInPlace(notify: false);
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.code == '54000'
+              ? 'Дээд тал нь 3 пост pin хийж болно.'
+              : 'Pin хийж чадсангүй. Дахин оролдоно уу.')));
+    } catch (_) {}
+  }
+
   Future<void> _confirmDeleteTile(String id) async {
     final owner = SupabaseService.currentUser?.id;
     if (owner == null || owner != widget.userId || !_deleting.add(id)) return;
@@ -611,7 +664,40 @@ class _PostsGridState extends State<_PostsGrid> {
       }
       final data =
           await query.order('created_at', ascending: false).limit(limit);
-      final rows = (data as List).cast<Map<String, dynamic>>();
+      var rows = (data as List).cast<Map<String, dynamic>>();
+      if (cursor == null) {
+        _pinnedIds = await _loadPinnedIds(userId);
+        if (_pinnedIds.isNotEmpty) {
+          // Pinned posts lead the grid even when they are older than page 1.
+          final missing = _pinnedIds
+              .where((id) => !rows.any((row) => row['id'] == id))
+              .toList();
+          var extra = <Map<String, dynamic>>[];
+          if (missing.isNotEmpty) {
+            try {
+              extra = ((await SupabaseService.client
+                      .from('posts')
+                      .select(columns)
+                      .inFilter('id', missing)) as List)
+                  .cast<Map<String, dynamic>>();
+            } catch (_) {}
+          }
+          final byId = {
+            for (final row in [...rows, ...extra]) row['id']: row
+          };
+          rows = [
+            for (final id in _pinnedIds)
+              if (byId[id] != null) byId[id]!,
+            for (final row in rows)
+              if (!_pinnedIds.contains(row['id'])) row,
+          ];
+        }
+      } else if (_pinnedIds.isNotEmpty) {
+        rows = [
+          for (final row in rows)
+            if (!_pinnedIds.contains(row['id'])) row
+        ];
+      }
       return (
         rows: rows,
         cursor: rows.isEmpty
@@ -827,7 +913,11 @@ class _PostsGridState extends State<_PostsGrid> {
           // (устгал/засварыг тусгана, гулгалт хадгалагдана)
           if (mounted) _refreshOne(id);
         },
-        onLongPress: canDelete ? () => _confirmDeleteTile(id) : null,
+        onLongPress: !canDelete
+            ? null
+            : widget.savedOnly
+                ? () => _confirmDeleteTile(id)
+                : () => _tileMenu(id),
         // Desktop web — баруун товчоор устгах
         onSecondaryTap: canDelete ? () => _confirmDeleteTile(id) : null,
         child: ClipRRect(
@@ -858,6 +948,17 @@ class _PostsGridState extends State<_PostsGrid> {
                       child: SculptedIcon(Icons.image_outlined,
                           color: AppColors.textTertiary))),
 
+            if (!widget.savedOnly && _pinnedIds.contains(id))
+              const Positioned(
+                top: 6,
+                left: 6,
+                child: IgnorePointer(
+                  child: Icon(Icons.push_pin_rounded,
+                      color: Colors.white,
+                      size: 16,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 6)]),
+                ),
+              ),
             // Instagram: a small reels mark on video covers in the posts
             // grid; the Reels tab itself needs no mark.
             if (isVideo && !widget.reelsOnly)
