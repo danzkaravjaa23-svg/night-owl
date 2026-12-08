@@ -1,0 +1,19 @@
+Build 10 - fixes from your feedback
+
+Messages
+1. Send a photo: the picture button inside the message box. Only the two of you can see it. Tap a photo to see it full screen.
+2. Paste a copied picture: touch and hold the message box, choose "Zurag buulgah".
+3. Reply to a message: swipe it to the right, or touch and hold and choose "Hariulah".
+4. Tap the person's picture at the top to see it full screen; tap the name to open their profile.
+5. Pin a chat on top (up to 3) or delete a chat for yourself: touch and hold a chat in the list, or use the menu inside the chat.
+
+Feed and profiles
+6. Search people: the magnifier next to "Niitlel" now finds everyone by name.
+7. Your story: "Hen uzsen" shows who saw it.
+8. On any profile, tap a post and swipe up to see the rest of their posts. Double tap to like.
+9. Swipe from the left edge of the screen to go back.
+10. Tap "Niitlel" at the bottom again to jump to the top and refresh.
+11. Comments open at the bottom of the screen so you can write right away.
+12. Events and places you add are public at once unless they contain a link or phone number.
+
+Please report anything that looks wrong.
