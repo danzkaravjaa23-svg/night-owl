@@ -14,6 +14,7 @@ import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/premium_surface.dart';
 import '../../../core/services/supabase_service.dart';
 import '../providers/notification_provider.dart';
+import '../push_nudge.dart';
 import '../../auth/providers/auth_provider.dart';
 
 class NotificationsScreen extends ConsumerWidget {
@@ -302,6 +303,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
                   ]),
           ]),
         )),
+        // Shown only while closed-app notifications cannot reach this phone.
+        const PushNudgeCard(),
         Expanded(
           child: _loading
               ? const _SkeletonList()

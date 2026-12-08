@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +16,7 @@ import '../../../core/providers/user_settings_provider.dart';
 import '../../../core/widgets/policy_links.dart';
 import '../../auth/services/account_metadata_service.dart';
 import '../../../core/services/push_service.dart';
+import '../../notifications/push_nudge.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   final AccountMetadataService? metadataService;
@@ -37,6 +40,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   @override
   void dispose() {
+    _testPushTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -132,19 +136,74 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         return;
       }
     }
-    if (!value) return;
-    final push = ref.read(pushChannelProvider);
-    final status = await push.status();
-    if (status == 'notDetermined') {
-      await push.request();
-    } else if (status == 'denied') {
-      if (mounted) {
-        _toast(
-            'iPhone-ий Тохиргоо → Night Owl UB → Мэдэгдэл хэсгээс зөвшөөрнө үү');
-      }
-      await push.openSettings();
+    if (!value || !mounted) return;
+    final status = await turnPushOn(ref, toast: (message) {
+      if (mounted) _toast(message);
+    });
+    if (mounted && status != _pushStatus) setState(() => _pushStatus = status);
+  }
+
+  bool _testingPush = false;
+  Timer? _testPushTimer;
+
+  /// Sends a real push to this account's devices and says what Apple answered.
+  Future<void> _sendTestPush() async {
+    if (_testingPush) return;
+    final registration = ref.read(pushRegistrationProvider);
+    setState(() => _testingPush = true);
+    String message;
+    try {
+      message = await _runPushTest(registration);
+    } catch (_) {
+      message = 'Одоогоор шалгах боломжгүй байна.';
     }
-    await _refreshPushStatus();
+    if (!mounted) return;
+    setState(() => _testingPush = false);
+    _toast(message);
+  }
+
+  Future<String> _runPushTest(PushRegistration registration) async {
+    final request = await registration.requestTest();
+    if (request['ok'] != true) {
+      return switch (request['reason']) {
+        'no_device' => 'Энэ утас бүртгэгдээгүй байна. '
+            'Push мэдэгдлийг унтраагаад дахин асаана уу.',
+        'rate_limited' => 'Түр хүлээгээд дахин оролдоно уу.',
+        'disabled' => 'Push одоогоор идэвхгүй байна.',
+        _ => 'Одоогоор шалгах боломжгүй байна.',
+      };
+    }
+    final id = request['id'];
+    if (id is! String) throw const FormatException('Test push has no id');
+    for (var poll = 0; poll < 12 && mounted; poll++) {
+      // Cancelled with the screen: the wait then never ends, nor the polling.
+      final gap = Completer<void>();
+      _testPushTimer = Timer(const Duration(seconds: 1), gap.complete);
+      await gap.future;
+      final result = await registration.testResult(id);
+      switch (result['state']) {
+        case 'accepted':
+          return 'Apple хүлээн авлаа. Мэдэгдэл хэдхэн секундэд ирнэ.';
+        case 'failed':
+          final detail = _pushTestFailure(result['results']);
+          return detail == null
+              ? 'Илгээж чадсангүй.'
+              : 'Илгээж чадсангүй ($detail).';
+      }
+    }
+    return 'Хариу хүлээгдэж байна. Мэдэгдэл ирэх эсэхийг харна уу.';
+  }
+
+  /// Apple's first stated reason, else the first HTTP status.
+  static Object? _pushTestFailure(Object? results) {
+    final rows = results is List ? results.whereType<Map>() : const <Map>[];
+    for (final key in ['reason', 'status']) {
+      for (final row in rows) {
+        final value = row[key];
+        if (value is num || (value is String && value.isNotEmpty)) return value;
+      }
+    }
+    return null;
   }
 
   Future<void> _setActivityStatus(bool value) async {
@@ -178,6 +237,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final notifSound = preferences.sound;
     final pushOn = preferences.push && _pushStatus == 'authorized';
     final pushSupported = ref.read(pushChannelProvider).supported;
+    final pushRegistration = ref.watch(pushRegistrationStateProvider);
     final activityStatus = preferences.activity;
     final themeMode = ref.watch(themeModeProvider);
 
@@ -271,6 +331,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                             onTap: () => _setPush(!pushOn),
                             trailing: _NeonSwitch(
                                 value: pushOn, onChanged: _setPush)),
+                        if (pushOn) ...[
+                          if (pushRegistration != PushRegistrationState.unknown)
+                            _PushStatusLine(
+                                failed: pushRegistration ==
+                                    PushRegistrationState.failed,
+                                onRetry: () => ref
+                                    .read(pushSyncRequestProvider.notifier)
+                                    .state++),
+                          const _RowDivider(),
+                          _SettingRow(
+                              icon: Icons.send_outlined,
+                              label: 'Туршилтын мэдэгдэл илгээх',
+                              sub: 'Энэ утсанд push ирж байгааг шалгана',
+                              disabled: _testingPush,
+                              onTap: _sendTestPush,
+                              trailing: _testingPush
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2))
+                                  : null),
+                        ],
                         const _RowDivider(),
                       ],
                       _SettingRow(
@@ -860,6 +943,55 @@ class _SettingRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Under the push row: whether this phone's token reached the server. A
+/// failed registration is retried by tapping the line.
+class _PushStatusLine extends StatelessWidget {
+  final bool failed;
+  final VoidCallback onRetry;
+  const _PushStatusLine({required this.failed, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = failed ? AppColors.error : AppColors.success;
+    // Same rule as _SettingRow: no icon column at larger text sizes.
+    final largeText = MediaQuery.sizeOf(context).width < 380 &&
+        MediaQuery.textScalerOf(context).scale(14) > 19;
+    final line = Padding(
+      padding: EdgeInsets.fromLTRB(largeText ? 10 : 58, 0, 10, 12),
+      child: Row(children: [
+        Icon(
+            failed
+                ? Icons.error_outline_rounded
+                : Icons.check_circle_outline_rounded,
+            size: 15,
+            color: color),
+        const SizedBox(width: 6),
+        Expanded(
+            child: Text(
+                failed
+                    ? 'Бүртгэж чадсангүй. Дарж дахин оролдоно уу.'
+                    : 'Энэ утас бүртгэгдсэн',
+                style:
+                    AppTextStyles.bodySm.copyWith(color: color, height: 1.45))),
+      ]),
+    );
+    if (!failed) return line;
+    return Semantics(
+        button: true,
+        child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+                onTap: onRetry,
+                borderRadius: BorderRadius.circular(14),
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Align(
+                        alignment: Alignment.topLeft,
+                        heightFactor: 1,
+                        child: line)))));
   }
 }
 

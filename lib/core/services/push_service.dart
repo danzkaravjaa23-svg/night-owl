@@ -45,6 +45,9 @@ class PushTokenEvent extends PushEvent {
 /// A notification was tapped; fetch it with [PushChannel.takeRoute].
 class PushOpenedEvent extends PushEvent {}
 
+/// APNs refused to hand out a device token (no network, bad entitlement).
+class PushTokenErrorEvent extends PushEvent {}
+
 /// Routes a push may open (mirrors the server and native allow-lists).
 final pushRoutePattern = RegExp(
     r'^(/(dm|post|creator)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|/notifications)$');
@@ -76,6 +79,8 @@ class PushChannel {
               lastToken = token;
               _events.add(PushTokenEvent(token));
             }
+          case 'onTokenError':
+            _events.add(PushTokenErrorEvent());
           case 'onOpen':
             _events.add(PushOpenedEvent());
         }
@@ -113,6 +118,14 @@ class PushChannel {
   }
 
   Future<void> openSettings() => _call<void>('openSettings');
+
+  static final _buildNumber = RegExp(r'^[0-9]{1,12}$');
+
+  /// CFBundleVersion of this install ("8"); null when it cannot be read.
+  Future<String?> build() async {
+    final value = await _call<String>('build');
+    return value != null && _buildNumber.hasMatch(value) ? value : null;
+  }
 
   /// Stop this install accepting pushes (sign-out / push off). Registering
   /// again later restores it.
@@ -152,6 +165,35 @@ class PushTokenStore {
       (await SharedPreferences.getInstance()).setBool(_pending, value);
 }
 
+/// Answers to the soft permission sheet, per account. Only a tapped button
+/// counts; the sheet is offered again every [interval] up to [maxAsks] times.
+class PushPromptStore {
+  static const maxAsks = 3;
+  static const interval = Duration(days: 3);
+
+  static String _count(String user) => 'push_prompt_v2.$user.count';
+  static String _last(String user) => 'push_prompt_v2.$user.last';
+
+  /// How many times this account has answered the sheet.
+  static Future<int> count(String user) async =>
+      (await SharedPreferences.getInstance()).getInt(_count(user)) ?? 0;
+
+  static Future<bool> due(String user, DateTime now) async {
+    final prefs = await SharedPreferences.getInstance();
+    final count = prefs.getInt(_count(user)) ?? 0;
+    if (count == 0) return true;
+    if (count >= maxAsks) return false;
+    final last = prefs.getInt(_last(user)) ?? 0;
+    return now.millisecondsSinceEpoch - last >= interval.inMilliseconds;
+  }
+
+  static Future<void> recordAnswer(String user, DateTime now) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_count(user), (prefs.getInt(_count(user)) ?? 0) + 1);
+    await prefs.setInt(_last(user), now.millisecondsSinceEpoch);
+  }
+}
+
 /// Server side of the device registration (RPCs in
 /// supabase/migrations/202612010001_push_notifications.sql).
 class PushRegistration {
@@ -166,6 +208,31 @@ class PushRegistration {
   Future<void> unregister(PushToken token) =>
       SupabaseService.client.rpc('unregister_push_token',
           params: {'p_token': token.token}).timeout(const Duration(seconds: 5));
+
+  /// Tells the server what this phone can receive right now ([permission]:
+  /// authorized | denied | not_determined | off | register_failed). The RPCs
+  /// below may be missing on a backend; callers treat every error as "no".
+  Future<void> reportState({required String permission, String? build}) =>
+      SupabaseService.client.rpc('report_push_state', params: {
+        'p_platform': 'ios',
+        'p_permission': permission,
+        'p_build': build
+      }).timeout(const Duration(seconds: 5));
+
+  /// Asks for a test push to this account's devices:
+  /// {ok: true, id, devices} or {ok: false, reason}.
+  Future<Map<String, dynamic>> requestTest() async =>
+      _json(await SupabaseService.client
+          .rpc('request_push_test')
+          .timeout(const Duration(seconds: 15)));
+
+  /// {state: pending | accepted | failed | unknown, results: [{status, reason}]}.
+  Future<Map<String, dynamic>> testResult(String id) async =>
+      _json(await SupabaseService.client.rpc('push_test_result',
+          params: {'p_id': id}).timeout(const Duration(seconds: 5)));
+
+  static Map<String, dynamic> _json(Object? value) =>
+      value is Map ? Map<String, dynamic>.from(value) : const {};
 }
 
 Future<void>? _pushQueue;

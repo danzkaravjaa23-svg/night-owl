@@ -93,8 +93,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('onboarded', true);
       if (!mounted) return;
-      // Ask for location in context from the map. Browser notification
-      // permission cannot enable the app's unimplemented push delivery.
+      // Ask for location in context from the map. Push permission is asked
+      // after sign-in by PushNotificationsListener.
       context.go(AppRoutes.authLanding);
     }
   }

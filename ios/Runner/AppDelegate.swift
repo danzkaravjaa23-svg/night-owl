@@ -40,14 +40,19 @@ import UserNotifications
   }
 
   // While the app is open the in-app chime and live lists already show new
-  // activity, so no system banner is added on top.
+  // activity, so no system banner is added on top. A test push from Settings
+  // (thread "test") is the exception: the tester is looking at the app.
   override func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     willPresent notification: UNNotification,
     withCompletionHandler completionHandler:
       @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    completionHandler([])
+    if notification.request.content.threadIdentifier == "test" {
+      completionHandler([.banner, .sound, .list])
+    } else {
+      completionHandler([])
+    }
   }
 
   override func userNotificationCenter(
@@ -134,6 +139,8 @@ final class NightOwlPushHub: NSObject {
         UIApplication.shared.open(url)
       }
       result(nil)
+    case "build":
+      result(Bundle.main.infoDictionary?["CFBundleVersion"] as? String)
     default:
       result(FlutterMethodNotImplemented)
     }
