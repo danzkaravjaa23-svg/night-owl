@@ -51,6 +51,7 @@ import '../../features/feed/screens/saved_posts_screen.dart';
 import '../../features/admin/screens/admin_reports_screen.dart';
 import '../../features/admin/screens/admin_panel_screen.dart';
 import '../../features/admin/screens/admin_featured_events_screen.dart';
+import '../../features/admin/screens/admin_featured_venues_screen.dart';
 import '../../features/admin/screens/admin_users_screen.dart';
 import '../../features/admin/screens/admin_audit_screen.dart';
 import '../../features/admin/screens/admin_content_screen.dart';
@@ -113,6 +114,7 @@ abstract class AppRoutes {
   static const saved = '/saved';
   static const adminPanel = '/admin';
   static const adminFeaturedEvents = '/admin/featured-events';
+  static const adminFeaturedVenues = '/admin/featured-venues';
   static const adminReports = '/admin/reports';
   static const adminUsers = '/admin/users';
   static const adminAudit = '/admin/audit';
@@ -485,6 +487,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: AppRoutes.adminFeaturedEvents,
           pageBuilder: (ctx, s) => _slidePage(
               ctx, s, const AdminGate(child: AdminFeaturedEventsScreen()))),
+      GoRoute(
+          path: AppRoutes.adminFeaturedVenues,
+          pageBuilder: (ctx, s) => _slidePage(
+              ctx, s, const AdminGate(child: AdminFeaturedVenuesScreen()))),
       GoRoute(
           path: AppRoutes.adminPanel,
           pageBuilder: (ctx, s) =>

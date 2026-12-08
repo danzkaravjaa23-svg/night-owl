@@ -214,6 +214,22 @@ class EventService extends ContentPublicationService {
     }
   }
 
+  /// The saved event's moderation_status ('approved' = public now,
+  /// 'pending' = waiting for a moderator), or null when it cannot be read.
+  Future<String?> publishedStatus(String eventId) async {
+    try {
+      final row = await client
+          .from('events')
+          .select('moderation_status')
+          .eq('id', eventId)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 6));
+      return row?['moderation_status'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> publishEvent(
       PublicationSession session, Map<String, dynamic> row) async {
     session.check();

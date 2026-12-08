@@ -18,8 +18,15 @@ class FeaturedPlace {
   /// Facebook page name, searched on Facebook (exact page link not stored).
   final String? facebook;
 
-  /// Bundled logo (light artwork on a transparent background).
+  /// Bundled logo (light artwork on a transparent background). Empty for
+  /// places that come from the server; those use [coverUrl].
   final String logoAsset;
+
+  /// Server venue id when an admin featured this place in the app.
+  final String? venueId;
+
+  /// Cover photo of a server venue.
+  final String? coverUrl;
 
   /// Text searched in Google Maps for directions.
   final String mapsQuery;
@@ -38,6 +45,8 @@ class FeaturedPlace {
     this.instagram,
     this.website,
     this.facebook,
+    this.venueId,
+    this.coverUrl,
   });
 
   Uri? get facebookUri => facebook == null

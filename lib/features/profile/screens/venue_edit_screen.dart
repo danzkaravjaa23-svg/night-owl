@@ -9,7 +9,9 @@ import '../../../core/utils/image_uploader.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/router/app_router.dart';
+import 'package:latlong2/latlong.dart';
 import '../../map/providers/venue_provider.dart';
+import '../../map/widgets/location_picker.dart';
 import '../../../models/venue.dart';
 import '../../post/services/content_publication.dart';
 import '../services/venue_editor_service.dart';
@@ -374,6 +376,35 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                           const SizedBox(height: 14),
                           _field(_descCtrl, 'Тайлбар', lines: 3),
                           const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            key: const ValueKey('pick-location'),
+                            style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48)),
+                            onPressed: !_canEdit
+                                ? null
+                                : () async {
+                                    final lat =
+                                        double.tryParse(_latCtrl.text.trim());
+                                    final lng =
+                                        double.tryParse(_lngCtrl.text.trim());
+                                    final picked = await pickLocation(context,
+                                        initial: lat != null && lng != null
+                                            ? LatLng(lat, lng)
+                                            : null);
+                                    if (picked == null || !mounted) return;
+                                    setState(() {
+                                      _latCtrl.text =
+                                          picked.latitude.toStringAsFixed(6);
+                                      _lngCtrl.text =
+                                          picked.longitude.toStringAsFixed(6);
+                                    });
+                                  },
+                            icon: const Icon(Icons.place_outlined),
+                            label: Text(_latCtrl.text.trim().isEmpty
+                                ? 'Газрын зураг дээр байршил сонгох'
+                                : 'Байршил сонгогдсон · өөрчлөх'),
+                          ),
+                          const SizedBox(height: 10),
                           Row(children: [
                             Expanded(
                                 child: _field(_latCtrl, 'Өргөрөг (lat)',

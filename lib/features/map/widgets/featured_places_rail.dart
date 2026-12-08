@@ -1,17 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/widgets/authorized_media.dart';
+import '../providers/featured_venues_provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../data/featured_places.dart';
 
 /// "Онцлох газрууд": a horizontal rail of highlighted places above the map.
-class FeaturedPlacesRail extends StatelessWidget {
-  final List<FeaturedPlace> places;
-  const FeaturedPlacesRail({super.key, this.places = kFeaturedPlaces});
+class FeaturedPlacesRail extends ConsumerWidget {
+  /// Bundled places; admin-featured venues from the server follow them.
+  final List<FeaturedPlace> bundled;
+  const FeaturedPlacesRail({super.key, this.bundled = kFeaturedPlaces});
+
+  static String _key(String name) =>
+      name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u0400-\u04ff]'), '');
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final server = ref.watch(featuredVenuesProvider).valueOrNull ?? const [];
+    final known = {for (final p in bundled) _key(p.name)};
+    final places = [
+      ...bundled,
+      for (final p in server)
+        if (!known.contains(_key(p.name))) p,
+    ];
     if (places.isEmpty) return const SizedBox.shrink();
     // Cards grow with the user's text size so nothing overflows.
     final growth =
@@ -139,7 +155,9 @@ class _FeaturedCardState extends State<_FeaturedCard>
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: ValueKey('featured-place-${place.id}'),
-            onTap: () => showFeaturedPlaceSheet(context, place),
+            onTap: () => place.venueId != null
+                ? context.push('/venue/reviews/${place.venueId}')
+                : showFeaturedPlaceSheet(context, place),
             child: Stack(children: [
               // Soft neon light behind the logo.
               const Positioned(
@@ -167,7 +185,7 @@ class _FeaturedCardState extends State<_FeaturedCard>
                   SizedBox(
                     width: 78,
                     height: 66,
-                    child: Image.asset(place.logoAsset, fit: BoxFit.contain),
+                    child: _FeaturedArt(place: place),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -248,9 +266,7 @@ Future<void> showFeaturedPlaceSheet(
             mainAxisSize: MainAxisSize.min,
             children: [
               Center(
-                child: SizedBox(
-                    height: 120,
-                    child: Image.asset(place.logoAsset, fit: BoxFit.contain)),
+                child: SizedBox(height: 120, child: _FeaturedArt(place: place)),
               ),
               const SizedBox(height: 12),
               Text(place.name,
@@ -343,4 +359,28 @@ class _Action extends StatelessWidget {
         icon: Icon(icon, size: 18),
         label: Text(label),
       );
+}
+
+/// Bundled logo, the venue's cover photo, or a neon placeholder.
+class _FeaturedArt extends StatelessWidget {
+  final FeaturedPlace place;
+  const _FeaturedArt({required this.place});
+
+  @override
+  Widget build(BuildContext context) {
+    if (place.logoAsset.isNotEmpty) {
+      return Image.asset(place.logoAsset, fit: BoxFit.contain);
+    }
+    final cover = place.coverUrl;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: cover != null && cover.isNotEmpty
+          ? AuthorizedImage(imageUrl: cover, fit: BoxFit.cover)
+          : const ColoredBox(
+              color: Color(0xFF1A1420),
+              child: Center(
+                  child: Icon(Icons.nightlife_rounded,
+                      color: Color(0xFFFF2D55), size: 34))),
+    );
+  }
 }

@@ -136,6 +136,11 @@ class _DashboardState extends ConsumerState<_Dashboard> {
                 const SizedBox(height: 12),
                 _navigation(Icons.auto_awesome_outlined, 'Онцгой эвентүүд',
                     'Онцлох эвентүүдийг сонгох', '/admin/featured-events'),
+                _navigation(
+                    Icons.local_fire_department_outlined,
+                    'Онцлох газрууд',
+                    'Газар нэмэх, онцлохыг сонгох',
+                    '/admin/featured-venues'),
                 _navigation(Icons.insights_outlined, 'Эхний туршилт',
                     'Creator, газар, контент ба үр дүн', '/admin/pilot'),
                 const SizedBox(height: 16),

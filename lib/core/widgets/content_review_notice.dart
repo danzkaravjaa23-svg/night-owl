@@ -64,6 +64,7 @@ class ContentReviewStrings {
   String get commentAdded => _t('Comment added', 'Сэтгэгдэл нэмэгдлээ');
   String get reviewPublished => _t('Review published', 'Үнэлгээ нийтлэгдлээ');
   String get profileSaved => _t('Profile saved', 'Профайл хадгалагдлаа');
+
   /// Neutral on purpose: 'pending' means a hold under publish-immediately
   /// moderation, but it is also every save's normal result when the backend
   /// runs review-before-publish (publish_immediately=false or no config row),
@@ -74,6 +75,10 @@ class ContentReviewStrings {
   String get eventInReview => _t(
       'Event sent for review. Others will see it after a moderator approves it.',
       'Эвентийг шалгалтад илгээлээ. Модератор баталсны дараа бусдад харагдана.');
+  String get eventPublished => _t('Event published', 'Эвент нийтлэгдлээ');
+  String get eventSaved => _t(
+      'Event saved. It is usually public at once; if it needs a check, it appears after a moderator approves it.',
+      'Эвент хадгалагдлаа. Ихэвчлэн шууд нийтлэгдэнэ; шалгах шаардлагатай бол модератор баталсны дараа харагдана.');
   String get saved => _t('Saved', 'Хадгалагдлаа');
 
   String _t(String en, String mn) => locale == 'mn' ? mn : en;
@@ -87,12 +92,20 @@ enum SavedContentKind { post, story, note, comment, review, profile, event }
 /// Ordinary content is public as soon as it is saved unless the server keeps
 /// it in review ('pending'), so the server's answer decides the message.
 /// 'pending' gets one neutral sentence because it is either a hold or the
-/// normal result while the backend reviews before publishing. Events (like
-/// venues) are always reviewed before anyone else sees them. When the status
-/// is unknown the message only says the save worked.
+/// normal result while the backend reviews before publishing. Events follow
+/// the same rule since 202612090008; when their status is unknown the message
+/// says both outcomes are possible. For other kinds an unknown status only
+/// says the save worked.
 String publicationFeedback(SavedContentKind kind, String? status,
     {ContentReviewStrings strings = ContentReviewStrings.mn}) {
-  if (kind == SavedContentKind.event) return strings.eventInReview;
+  if (kind == SavedContentKind.event) {
+    return switch (status) {
+      'approved' => strings.eventPublished,
+      'pending' => strings.eventInReview,
+      'rejected' => strings.rejected,
+      _ => strings.eventSaved,
+    };
+  }
   return switch (status) {
     'approved' => switch (kind) {
         SavedContentKind.comment => strings.commentAdded,

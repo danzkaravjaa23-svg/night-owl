@@ -4,7 +4,8 @@ import 'package:night_owl_ub/core/widgets/content_review_notice.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
 
 void main() {
-  const inReview = 'Шалгалтад байна. Модератор баталсны дараа бусдад харагдана.';
+  const inReview =
+      'Шалгалтад байна. Модератор баталсны дараа бусдад харагдана.';
   const rejected =
       'Зөвшөөрөөгүй. Дүрмээ шалгаж, агуулгаа засварлан дахин илгээгээрэй.';
   const profileRejected =
@@ -62,11 +63,13 @@ void main() {
       }
     });
 
-    test('events are always pre-moderated', () {
-      for (final status in ['approved', 'pending', 'rejected', null]) {
-        expect(
-            publicationFeedback(SavedContentKind.event, status), eventReview);
-      }
+    test('events follow the server status', () {
+      expect(publicationFeedback(SavedContentKind.event, 'approved'),
+          'Эвент нийтлэгдлээ');
+      expect(
+          publicationFeedback(SavedContentKind.event, 'pending'), eventReview);
+      expect(publicationFeedback(SavedContentKind.event, null),
+          startsWith('Эвент хадгалагдлаа'));
     });
 
     test('English wording is kept alongside', () {
@@ -90,7 +93,7 @@ void main() {
       expect(publicationFeedback(SavedContentKind.post, null, strings: en),
           'Saved');
       expect(
-          publicationFeedback(SavedContentKind.event, 'approved', strings: en),
+          publicationFeedback(SavedContentKind.event, 'pending', strings: en),
           startsWith('Event sent for review'));
     });
   });

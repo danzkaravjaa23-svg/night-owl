@@ -64,6 +64,9 @@ class FakeEventService extends EventService {
   @override
   Stream<void> get sessionChanges => changes.stream;
   String account = owner;
+  String? savedStatus = 'pending';
+  @override
+  Future<String?> publishedStatus(String eventId) async => savedStatus;
   int generation = 0;
   final rows = <Map<String, dynamic>>[];
   int uploads = 0, mutations = 0, loads = 0;
@@ -473,8 +476,7 @@ void main() {
         tester.widget<TextField>(find.byType(TextField).first).enabled, isTrue);
   });
 
-  testWidgets(
-      'published event says it is in review and never claims it is public',
+  testWidgets('a held event says it is in review and never claims it is public',
       (tester) async {
     final png =
         Uint8List.fromList(image.encodePng(image.Image(width: 4, height: 4)));
@@ -494,12 +496,10 @@ void main() {
               service: service, coverPicker: () async => png)),
     ]);
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(
-        overrides: [
-          sessionUserIdProvider.overrideWithValue(owner),
-          eventServiceProvider.overrideWithValue(service),
-        ],
-        child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      sessionUserIdProvider.overrideWithValue(owner),
+      eventServiceProvider.overrideWithValue(service),
+    ], child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open composer'));
     await tester.pumpAndSettle();

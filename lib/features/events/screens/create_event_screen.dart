@@ -247,8 +247,11 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       await _service.publishEvent(_session, _pendingRow!);
       if (!mounted) return;
       _session.check();
-      // Events stay pre-moderated: never claim they are already public.
-      showPublicationFeedback(context, SavedContentKind.event, null);
+      // The server decides: clean events are public at once, others wait.
+      final saved =
+          await _service.publishedStatus(_pendingRow!['id'] as String);
+      if (!mounted) return;
+      showPublicationFeedback(context, SavedContentKind.event, saved);
       ref.invalidate(upcomingEventsProvider);
       setState(() => _allowExit = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
