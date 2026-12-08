@@ -794,8 +794,12 @@ class _PostCardState extends ConsumerState<_PostCard>
             borderRadius: BorderRadius.zero,
             child: GestureDetector(
               onDoubleTap: _doubleTapLike,
-              // Video: tap toggles sound like Instagram; photos open the post.
-              onTap: isVideo ? _toggleFeedSound : openPost,
+              // Video: tap opens the full-screen Reels player at this video
+              // (swipe up for the next one); photos open the post.
+              onTap: isVideo
+                  ? () => context.go(
+                      '${AppRoutes.reels}?id=${Uri.encodeQueryComponent(widget.post.id)}')
+                  : openPost,
               child: Stack(children: [
                 if (widget.post.mediaUrls.length > 1)
                   _PostCarousel(urls: widget.post.mediaUrls)
