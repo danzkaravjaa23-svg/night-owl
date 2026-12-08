@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/featured_places_rail.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -64,6 +65,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: Column(children: [
               SizedBox(
                   height: mapHeight, child: const MapScreen(embedded: true)),
+              const FeaturedPlacesRail(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
                 child: Material(
