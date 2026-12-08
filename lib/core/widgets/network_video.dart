@@ -40,6 +40,9 @@ class NetworkVideo extends StatelessWidget {
 
   /// Play without sound even while active (feed autoplay; tap unmutes).
   final bool muted;
+
+  /// Draw the round play badge while paused. Off in the feed (Instagram).
+  final bool showPlayBadge;
   const NetworkVideo({
     super.key,
     required this.url,
@@ -52,6 +55,7 @@ class NetworkVideo extends StatelessWidget {
     this.cover = false,
     this.showControls = true,
     this.muted = false,
+    this.showPlayBadge = true,
   });
 
   @override
@@ -67,5 +71,6 @@ class NetworkVideo extends StatelessWidget {
           progress: progress,
           cover: cover,
           showControls: showControls,
-          muted: muted));
+          muted: muted,
+          showPlayBadge: showPlayBadge));
 }

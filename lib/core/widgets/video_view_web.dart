@@ -39,6 +39,9 @@ class VideoView extends StatefulWidget {
 
   /// Active but silent (feed autoplay).
   final bool muted;
+
+  /// Round play badge while paused (off in the feed).
+  final bool showPlayBadge;
   const VideoView({
     super.key,
     required this.url,
@@ -51,6 +54,7 @@ class VideoView extends StatefulWidget {
     this.showControls = false,
     this.cover = false,
     this.muted = false,
+    this.showPlayBadge = true,
   });
 
   @override

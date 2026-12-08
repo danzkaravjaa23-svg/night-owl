@@ -1190,6 +1190,15 @@ class _FeedVideoState extends State<_FeedVideo> {
       _position = next?..addListener(_check);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    // The first post is laid out before images above it settle; look again
+    // so the top video starts without needing a scroll.
+    Future<void>.delayed(const Duration(milliseconds: 400), _check);
+  }
+
+  @override
+  void didUpdateWidget(covariant _FeedVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
 
   void _check() {
@@ -1214,6 +1223,7 @@ class _FeedVideoState extends State<_FeedVideo> {
           active: _visible,
           muted: widget.muted,
           showControls: false,
+          showPlayBadge: false,
         ),
       );
 }
