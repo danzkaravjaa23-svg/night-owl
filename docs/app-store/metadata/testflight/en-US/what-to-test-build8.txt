@@ -1,0 +1,23 @@
+Build 8-д шинээр:
+- Мэдэгдлийн зөвшөөрөл асуух цонх санамсаргүй хаагдахгүй болсон. "Одоо биш" гэвэл хэдэн өдрийн дараа дахин асууна.
+- Мэдэгдэл хэсгийн дээд талд мэдэгдэл унтраалттай үед "Асаах" товч гарна.
+- Тохиргоо > "Туршилтын мэдэгдэл илгээх": өөрийн утас руу туршилтын мэдэгдэл явуулж, Apple хүлээн авсан эсэхийг шууд харуулна. Энэ мэдэгдэл апп нээлттэй үед ч харагдана.
+- Тохиргоонд энэ утас бүртгэгдсэн эсэх харагдана.
+- Story: зураг дээр "Хөгжим нэмэх" товч тод болсон, хөгжимтэй зураг 15 секунд үргэлжилнэ. Видео story дуутайгаа эхэлнэ, хөгжмийг дуугүй болгож болно.
+- Мессежийн жагсаалт шинэ мессеж ирэхэд өөрөө шинэчлэгдэнэ. Нээлттэй байгаа ярианы мессежэд дуу гарахгүй.
+- Засвар: пост, story нийтлэхэд сервер татгалзвал ноорог дахин засах боломжтой болсон.
+- Засвар: таныг дагадаг хүн мессежийн хүсэлт илгээхэд "Зөвшөөрөх / Татгалзах" товч харагдахгүй байсныг зассан.
+Шалгах зүйл: Тохиргоо > Туршилтын мэдэгдэл илгээх; аппаа бүрэн хаагаад өөр хүнээр мессеж бичүүлэх; story-д хөгжим нэмэх.
+
+New in build 8:
+- The notification permission sheet can no longer be dismissed by accident; "Not now" is asked again after a few days.
+- A "Turn on" card appears on the Notifications screen when notifications are off.
+- Settings > "Send a test notification" sends a push to this phone and shows whether Apple accepted it. It shows even while the app is open.
+- Settings shows whether this phone is registered for notifications.
+- Stories: a clear "Add music" button on photo stories; photo stories with music last 15 seconds. Video stories start with sound, and music can be muted.
+- The Messages list updates by itself when a message arrives; no chime for the conversation you have open.
+- Fixed: if the server refuses a post or story, the draft can be edited again.
+- Fixed: Accept / Decline now shows for a message request from someone who follows you.
+Please check: Settings > Send a test notification; close the app completely and have someone message you; add music to a story.
+
+Sign in with Apple. Include your device model, iOS version and build number in feedback.
