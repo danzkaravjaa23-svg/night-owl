@@ -27,6 +27,7 @@ import '../providers/stories_provider.dart';
 import '../providers/saved_provider.dart';
 import '../../../core/services/supabase_service.dart';
 import '../widgets/live_story_bar.dart';
+import 'feed_viewer_screen.dart';
 import '../../notifications/providers/notification_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../profile/utils/app_links.dart' show appOrigin;
@@ -165,6 +166,28 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                             key: ValueKey(post.id),
                             post: post,
                             isLast: postIdx == visiblePosts.length - 1,
+                            onOpenFull: () =>
+                                Navigator.of(context, rootNavigator: true)
+                                    .push(MaterialPageRoute<void>(
+                              builder: (_) => FeedViewerScreen(
+                                posts: [
+                                  for (final p in visiblePosts)
+                                    if (p.mediaUrl != null ||
+                                        p.mediaUrls.isNotEmpty)
+                                      p
+                                ],
+                                initialIndex: [
+                                  for (final p in visiblePosts)
+                                    if (p.mediaUrl != null ||
+                                        p.mediaUrls.isNotEmpty)
+                                      p.id
+                                ].indexOf(post.id).clamp(0, 1 << 20),
+                                onOpenPost: (p) =>
+                                    context.push('/post/${p.id}'),
+                                onOpenAuthor: (p) =>
+                                    context.push('/creator/${p.userId}'),
+                              ),
+                            )),
                             onLike: () async {
                               final ok = await notifier.toggleLike(post.id);
                               if (ok && mounted) {
@@ -492,11 +515,15 @@ class _PostCard extends ConsumerStatefulWidget {
   final bool isLast;
   final VoidCallback onLike;
 
+  /// Opens the full-screen viewer at this post (swipe for the next posts).
+  final VoidCallback? onOpenFull;
+
   const _PostCard(
       {super.key,
       required this.post,
       this.isLast = false,
-      required this.onLike});
+      required this.onLike,
+      this.onOpenFull});
 
   @override
   ConsumerState<_PostCard> createState() => _PostCardState();
@@ -794,12 +821,9 @@ class _PostCardState extends ConsumerState<_PostCard>
             borderRadius: BorderRadius.zero,
             child: GestureDetector(
               onDoubleTap: _doubleTapLike,
-              // Video: tap opens the full-screen Reels player at this video
-              // (swipe up for the next one); photos open the post.
-              onTap: isVideo
-                  ? () => context.go(
-                      '${AppRoutes.reels}?id=${Uri.encodeQueryComponent(widget.post.id)}')
-                  : openPost,
+              // Tap opens the full-screen viewer at this post; swiping up
+              // shows the following feed posts (Instagram-style).
+              onTap: widget.onOpenFull ?? openPost,
               child: Stack(children: [
                 if (widget.post.mediaUrls.length > 1)
                   _PostCarousel(urls: widget.post.mediaUrls)
