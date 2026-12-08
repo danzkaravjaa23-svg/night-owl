@@ -26,6 +26,7 @@ import '../providers/feed_provider.dart';
 import '../providers/stories_provider.dart';
 import '../providers/saved_provider.dart';
 import '../providers/repost_provider.dart';
+import '../../discovery/services/discovery_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../widgets/live_story_bar.dart';
 import 'feed_viewer_screen.dart';
@@ -553,6 +554,107 @@ class _PostCardState extends ConsumerState<_PostCard>
       (ref.watch(repostIdsProvider).valueOrNull?.contains(widget.post.id) ??
           false);
 
+  /// Instagram-style share sheet: send the post to a chat, or copy its link.
+  Future<void> _sharePost() async {
+    final link = '${appOrigin()}/#/post/${widget.post.id}';
+    final messenger = ScaffoldMessenger.of(context);
+    Future<List<Map<String, dynamic>>> chats() async {
+      try {
+        final rows = await SupabaseService.client
+            .rpc('dm_conversations')
+            .timeout(const Duration(seconds: 10));
+        return (rows as List).cast<Map<String, dynamic>>().take(30).toList();
+      } catch (_) {
+        return const [];
+      }
+    }
+
+    final future = chats();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.bgElevated,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) {
+        final sent = <String>{};
+        return SafeArea(
+          child: StatefulBuilder(
+            builder: (_, setSheet) => ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(sheet).height * .6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Хуваалцах', style: AppTextStyles.h3)),
+                ),
+                Flexible(
+                  child: FutureBuilder<List<Map<String, dynamic>>>(
+                    future: future,
+                    builder: (_, snap) {
+                      final list = snap.data ?? const [];
+                      if (list.isEmpty) return const SizedBox.shrink();
+                      return ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: list.length,
+                        itemBuilder: (_, i) {
+                          final id = list[i]['partner_id'] as String? ?? '';
+                          final name =
+                              list[i]['partner_username'] as String? ?? '';
+                          final done = sent.contains(id);
+                          return ListTile(
+                            leading: AppAvatar(
+                                imageUrl:
+                                    list[i]['partner_avatar_url'] as String?,
+                                initial:
+                                    name.isEmpty ? '?' : name[0].toUpperCase(),
+                                size: 40),
+                            title: Text(name,
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                            trailing: FilledButton.tonal(
+                              onPressed: done || id.isEmpty
+                                  ? null
+                                  : () async {
+                                      setSheet(() => sent.add(id));
+                                      try {
+                                        await DiscoveryService()
+                                            .send(id, 'Пост хуваалцлаа: $link');
+                                      } catch (_) {
+                                        setSheet(() => sent.remove(id));
+                                        messenger.showSnackBar(const SnackBar(
+                                            content: Text('Илгээж чадсангүй')));
+                                      }
+                                    },
+                              child: Text(done ? 'Илгээсэн' : 'Илгээх'),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+                ListTile(
+                  key: const ValueKey('share-copy-link'),
+                  leading: const Icon(Icons.link_rounded),
+                  title: const Text('Холбоос хуулах'),
+                  onTap: () async {
+                    Navigator.pop(sheet);
+                    // Deploy хийсэн домэйноо ашиглана — үхмэл линк өгөхгүй
+                    await Clipboard.setData(ClipboardData(text: link));
+                    messenger.showSnackBar(const SnackBar(
+                        content: Text('Холбоос хуулагдлаа 🔗'),
+                        duration: Duration(seconds: 2)));
+                  },
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _toggleRepost() async {
     if (_reposting) return;
     _reposting = true;
@@ -987,17 +1089,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                       label: inlineCounts ? comments : '',
                     ),
                     _ActionBtn(
-                      onTap: () async {
-                        // Deploy хийсэн домэйноо ашиглана — үхмэл линк өгөхгүй
-                        final link = '${appOrigin()}/#/post/${widget.post.id}';
-                        await Clipboard.setData(ClipboardData(text: link));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Холбоос хуулагдлаа 🔗'),
-                                  duration: Duration(seconds: 2)));
-                        }
-                      },
+                      onTap: _sharePost,
                       icon: Icons.send_outlined,
                       color: AppColors.textPrimary,
                       label: '',

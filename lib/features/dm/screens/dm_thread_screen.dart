@@ -133,6 +133,33 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
+  // Messages I unsent in this session; hidden even if the stream replays them.
+  final Set<String> _unsent = {};
+  static final _postLink = RegExp(
+      r'/#/post/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})');
+
+  Future<void> _unsend(String messageId) async {
+    final before = _msgs;
+    setState(() {
+      _unsent.add(messageId);
+      _msgs = _msgs.where((m) => m['id'] != messageId).toList();
+    });
+    try {
+      await SupabaseService.client.rpc('unsend_message', params: {
+        'p_message': messageId
+      }).timeout(const Duration(seconds: 10));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _unsent.remove(messageId);
+        _msgs = before;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Мессежийг буцааж авч чадсангүй'),
+          backgroundColor: AppColors.error));
+    }
+  }
+
   Future<void> _messageMenu(String messageId, bool isMe) async {
     final mine = _reactions[messageId]?[_myId];
     await showModalBottomSheet<void>(
@@ -172,6 +199,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     ),
                 ]),
           ),
+          if (isMe)
+            ListTile(
+              key: const ValueKey('unsend-message'),
+              leading: const Icon(Icons.undo_rounded),
+              title: const Text('Буцааж авах'),
+              subtitle: const Text('Хоёр талаас устана'),
+              onTap: () {
+                Navigator.pop(sheet);
+                _unsend(messageId);
+              },
+            ),
           if (!isMe)
             ListTile(
               leading: const Icon(Icons.flag_outlined),
@@ -324,7 +362,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           if (!_isCurrent) return;
           final msgs = (_relationship.blocked
               ? <Map<String, dynamic>>[]
-              : (data as List).cast<Map<String, dynamic>>().toList())
+              : (data as List)
+                  .cast<Map<String, dynamic>>()
+                  .where((m) => !_unsent.contains(m['id']))
+                  .toList())
             ..sort((a, b) => (a['created_at'] as String? ?? '')
                 .compareTo(b['created_at'] as String? ?? ''));
           final prevLen = _msgs.length;
@@ -655,7 +696,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                               itemBuilder: (_, i) {
                                 final m = _msgs[i];
                                 final isMe = m['sender_id'] == _myId;
-                                final text = m['body'] as String? ?? '';
+                                final rawText = m['body'] as String? ?? '';
+                                final sharedPost =
+                                    _postLink.firstMatch(rawText)?.group(1);
+                                final text = sharedPost == null
+                                    ? rawText
+                                    : '📷 Хуваалцсан пост\nДарж үзнэ үү ›';
                                 final time = m['created_at'] as String?;
                                 // Date separator
                                 final showDate = i == 0 ||
@@ -702,6 +748,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                   as String),
                                                     },
                                               child: GestureDetector(
+                                                  onTap: sharedPost == null
+                                                      ? null
+                                                      : () => context.push(
+                                                          '/post/$sharedPost'),
                                                   onDoubleTap: () => _react(
                                                       m['id'] as String, '❤️'),
                                                   onLongPress: () =>
