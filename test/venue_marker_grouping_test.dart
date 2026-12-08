@@ -108,7 +108,7 @@ void main() {
     }
   });
 
-  test('real catalog overview groups density without hiding any of270 venues',
+  test('real catalog overview groups density without hiding any of the 924 venues',
       () async {
     final catalog = jsonDecode(await rootBundle
         .loadString('assets/data/ulaanbaatar_osm_venues.json')) as Map;
@@ -123,8 +123,8 @@ void main() {
                 (row['lat'] as num).toDouble(), (row['lng'] as num).toDouble()))
     ];
     final groups = VenueMarkerGrouping.group(markers, zoom: 14);
-    expect(markers, hasLength(270));
-    expect(groups.length, lessThan(35));
+    expect(markers, hasLength(924));
+    expect(groups.length, lessThan(markers.length ~/ 4));
     final ids = groups.expand((g) => g.members).map((v) => v.id).toList();
     expect(ids, hasLength(markers.length));
     expect(ids.toSet(), markers.map((v) => v.id).toSet());

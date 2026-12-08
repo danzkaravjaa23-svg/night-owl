@@ -25,14 +25,18 @@ ENDPOINTS = (
     "https://overpass.private.coffee/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
+    "https://overpass.openstreetmap.fr/api/interpreter",
 )
 ENDPOINT = ENDPOINTS[0]
 BOUNDS = (47.80, 106.70, 48.02, 107.10)
 API_BOUNDS = (47.912, 106.908, 47.925, 106.925)
 API_URL = 'https://api.openstreetmap.org/api/0.6/map.json?bbox=106.908,47.912,106.925,47.925'
-QUERY = '[out:json][timeout:25][maxsize:16777216];nwr["amenity"~"^(bar|pub|nightclub|restaurant|cafe)$"](47.80,106.70,48.02,107.10);out center tags 1000;'
+QUERY = '[out:json][timeout:25][maxsize:134217728];nwr["amenity"~"^(bar|pub|nightclub|restaurant|cafe|karaoke_box|hookah_lounge|biergarten)$"](47.80,106.70,48.02,107.10);out center tags 4000;'
 LICENSE_URL = "https://opendatacommons.org/licenses/odbl/1-0/"
-AMENITIES = {"bar": "bar", "pub": "pub", "nightclub": "nightclub", "restaurant": "restaurant", "cafe": "cafe"}
+AMENITIES = {"bar": "bar", "pub": "pub", "nightclub": "nightclub", "restaurant": "restaurant", "cafe": "cafe",
+             "karaoke_box": "karaoke", "hookah_lounge": "lounge", "biergarten": "pub"}
+MAX_VENUES = 1500
+MAX_ELEMENTS = 4000
 MAX_BYTES = 4 * 1024 * 1024
 
 
@@ -96,16 +100,16 @@ def website(tags):
     return value if parsed.scheme in ("http", "https") and parsed.netloc and not parsed.username and not parsed.password else None
 
 
-def convert(raw, retrieved_at, limit=300, endpoint=ENDPOINT, input_format='overpass'):
+def convert(raw, retrieved_at, limit=MAX_VENUES, endpoint=ENDPOINT, input_format='overpass'):
     api_map = input_format == 'osm-api-map'
     max_bytes = 8 * 1024 * 1024 if api_map else MAX_BYTES
-    if not 1 <= limit <= 300 or len(raw) > max_bytes:
+    if not 1 <= limit <= MAX_VENUES or len(raw) > max_bytes:
         raise CatalogError("Catalog size bound is invalid.")
     source = json.loads(raw)
     if not isinstance(source, dict):
         raise CatalogError('Expected a public OSM JSON object.')
     elements = source.get("elements")
-    if not isinstance(elements, list) or len(elements) > (75000 if api_map else 1000) or source.get("remark") or source.get("remarks") or source.get('error'):
+    if not isinstance(elements, list) or len(elements) > (75000 if api_map else MAX_ELEMENTS) or source.get("remark") or source.get("remarks") or source.get('error'):
         raise CatalogError("The OSM response is invalid or incomplete.")
     if not all(isinstance(element, dict) and isinstance(element.get('tags', {}), dict) for element in elements):
         raise CatalogError('The OSM response contains a malformed element or tag object.')
@@ -192,7 +196,7 @@ def convert(raw, retrieved_at, limit=300, endpoint=ENDPOINT, input_format='overp
                 if key not in match and key in candidate:
                     match[key] = candidate[key]
             merges.append({"kept": match["id"], "merged": candidate["id"]})
-    priority = {"bar": 0, "pub": 1, "nightclub": 2, "restaurant": 3, "cafe": 4}
+    priority = {"bar": 0, "pub": 1, "nightclub": 2, "lounge": 2, "karaoke": 2, "restaurant": 3, "cafe": 4}
     deduped.sort(key=lambda v: (priority[v["venue_type"]], -sum(k in v for k in ("address", "phone", "website_url", "source_opening_hours")), normalized_name(v["name"]), v["id"]))
     selected = deduped[:limit]
     osm_metadata = source.get('osm3s', {})
@@ -203,7 +207,7 @@ def convert(raw, retrieved_at, limit=300, endpoint=ENDPOINT, input_format='overp
             "inputFormat": input_format, "sourceSha256": hashlib.sha256(raw).hexdigest(), "bounds": list(bounds), "license": "ODbL-1.0", "licenseUrl": LICENSE_URL,
             "attribution": "© OpenStreetMap contributors", "attributionUrl": "https://www.openstreetmap.org/copyright",
             "sourceObjectCount": source_object_count, "namedLocatedCount": len(candidates), "deduplicatedCount": len(deduped), "venueCount": len(selected),
-            "coverageComplete": not api_map and len(elements) < 1000 and len(deduped) <= limit, "skipped": dict(skipped), "deduplication": merges,
+            "coverageComplete": not api_map and len(elements) < MAX_ELEMENTS and len(deduped) <= limit, "skipped": dict(skipped), "deduplication": merges,
             "communityEnabled": False, "businessStatusVerified": False, "venues": selected}
 
 
@@ -214,12 +218,12 @@ def main(argv=None):
     parser.add_argument('--input-format', choices=('overpass', 'osm-api-map'), default='overpass')
     parser.add_argument("--raw-output", type=Path, help="Optional new raw response file, never overwritten")
     parser.add_argument("--output", type=Path, required=True, help="New public ODbL catalog JSON, never overwritten")
-    parser.add_argument("--limit", type=int, default=300)
+    parser.add_argument("--limit", type=int, default=MAX_VENUES)
     parser.add_argument("--endpoint", choices=ENDPOINTS, default=ENDPOINT)
     parser.add_argument("--retrieved-at", help="Only for an offline saved response")
     args = parser.parse_args(argv)
     try:
-        if not 1 <= args.limit <= 300 or (args.retrieved_at and not args.input) or (args.input_format != 'overpass' and not args.input):
+        if not 1 <= args.limit <= MAX_VENUES or (args.retrieved_at and not args.input) or (args.input_format != 'overpass' and not args.input):
             raise CatalogError("Invalid result limit or retrieval timestamp configuration.")
         if not args.execute:
             print(json.dumps({"status": "planned", "networkRequests": 0, "executionRequests": 0 if args.input else 1, "endpoint": args.endpoint, "query": QUERY, "maxVenues": args.limit, "noDatabaseWrites": True, "source": "OpenStreetMap", "license": "ODbL-1.0"}, indent=2))

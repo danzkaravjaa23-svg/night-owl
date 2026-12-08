@@ -53,8 +53,8 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final venues = await container.read(osmVenueCatalogProvider.future);
-    expect(venues, hasLength(270));
-    expect(venues.map((v) => v.id).toSet(), hasLength(270));
+    expect(venues, hasLength(924));
+    expect(venues.map((v) => v.id).toSet(), hasLength(924));
     expect(
         venues.every((v) =>
             v.hasLocation &&
