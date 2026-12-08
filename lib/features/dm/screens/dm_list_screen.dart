@@ -5,10 +5,10 @@ import '../../auth/providers/auth_provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/sculpted_icon.dart';
-import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/glass_icon_button.dart';
+import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/premium_surface.dart';
@@ -396,7 +396,10 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
           padding: EdgeInsets.fromLTRB(20, top, 20, 10),
           child: Row(children: [
             Text(t,
-                style: AppTextStyles.h3.copyWith(color: AppColors.textPrimary)),
+                style: AppTextStyles.labelLg.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16)),
             const Spacer(),
             if (trailing != null)
               Text(trailing,
@@ -472,24 +475,29 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Instagram Direct: one compact bold title, no tagline.
                 Text('Мессеж',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.h1),
-                Text(
-                    unreadCount > 0
-                        ? '$unreadCount шинэ'
-                        : 'Яриагаа үргэлжлүүлээрэй',
-                    style: AppTextStyles.bodySm.copyWith(
-                        color: AppColors.neonCyan,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 12)),
+                    style: AppTextStyles.h2.copyWith(
+                        fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+                if (unreadCount > 0)
+                  Text('$unreadCount шинэ',
+                      style: AppTextStyles.bodySm.copyWith(
+                          color: AppColors.neonCyan,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12)),
               ],
             )),
+            IconButton(
+                tooltip: 'Дахин ачаалах',
+                onPressed: _load,
+                icon: Icon(Icons.refresh_rounded,
+                    size: 22, color: AppColors.textSecondary)),
             const ThemeToggleButton(),
             const SizedBox(width: 4),
             GlassIconButton(
-                icon: Icons.group_add_outlined,
+                icon: Icons.edit_square,
                 iconSize: 21,
                 tooltip: 'Групп чат үүсгэх',
                 onTap: _newGroup),
@@ -517,19 +525,9 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               children: [
                 // Notes / online rail — контенттой хамт гүйлгэгдэнэ (Instagram-маяг)
                 if (_search.isEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 16, 4),
-                    child: Row(children: [
-                      Expanded(
-                          child: Text('Найзуудын тэмдэглэл',
-                              style: AppTextStyles.h3)),
-                      IconButton(
-                          tooltip: 'Дахин ачаалах',
-                          onPressed: _load,
-                          icon: Icon(Icons.refresh_rounded,
-                              size: 20, color: AppColors.textSecondary)),
-                    ]),
-                  ),
+                  // Notes rail sits right under search, no heading
+                  // (Instagram Direct); pull down to refresh.
+                  const SizedBox(height: 10),
                   NotesRow(key: _notesKey),
                 ] else
                   Padding(
@@ -565,8 +563,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                     ]),
                   ],
                   if (_filtered.isNotEmpty) ...[
-                    _sectionHeader('Ярианууд',
-                        trailing: '${_filtered.length} чат'),
+                    _sectionHeader('Мессежүүд', top: 12),
                     _SectionCard(children: [
                       for (final c in _filtered)
                         _ConvoTile(

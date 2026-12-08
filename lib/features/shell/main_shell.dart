@@ -209,8 +209,8 @@ class _BottomNav extends ConsumerWidget {
                               child: _CreateFab(
                                   onTap: () => _showCreateSheet(context)))),
                       _NavItem(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          activeIcon: Icons.chat_bubble_rounded,
+                          icon: Icons.send_outlined,
+                          activeIcon: Icons.send_rounded,
                           label: 'Мессеж',
                           isActive: index == 3,
                           badge: unread,
@@ -525,7 +525,7 @@ class _DesktopNavigation extends StatelessWidget {
       (AppRoutes.feed, Icons.people_outline_rounded, 'Нийтлэл'),
       (AppRoutes.explore, Icons.location_on_outlined, 'Газрууд'),
       (AppRoutes.reels, Icons.smart_display_outlined, 'Богино видео'),
-      (AppRoutes.dmList, Icons.chat_bubble_outline_rounded, 'Мессеж'),
+      (AppRoutes.dmList, Icons.send_outlined, 'Мессеж'),
       (AppRoutes.profile, Icons.person_outline_rounded, 'Профайл'),
       (AppRoutes.saved, Icons.bookmark_border_rounded, 'Хадгалсан'),
     ];

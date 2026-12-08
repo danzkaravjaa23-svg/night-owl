@@ -409,7 +409,7 @@ class _FeedTopBar extends ConsumerWidget {
         _TopIconBtn(
           tooltip: 'Мессеж',
           bare: false,
-          icon: SculptedIcon(Icons.chat_bubble_rounded,
+          icon: SculptedIcon(Icons.send_rounded,
               color: AppColors.textPrimary, size: 22),
           onTap: () => context.push(AppRoutes.dmList),
         ),
