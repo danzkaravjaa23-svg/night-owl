@@ -101,6 +101,19 @@ Added by `202612080001_push_delivery_log_and_self_test.sql` (2026-12-08):
   set to the staging `push-dispatch` URL (30 per sender per hour, 15-minute
   freshness). At that moment 0 devices had registered a token.
 
+## Verified delivery (2026-12-08)
+
+- `202612080001_push_delivery_log_and_self_test.sql` applied on staging and
+  `push-dispatch` redeployed from `build/push-dispatch/index.ts` (SHA-256
+  prefix `96f58f73b53430d9`, JWT verification still off).
+- A self-test row for the owner account was claimed 2 s after insert and
+  Apple answered **200 for both registered devices** (production, token tails
+  `738261` and `a85297`, one attempt each). The APNs key, team, topic and
+  token environment are therefore correct end to end.
+- Still open: only that one account has devices; other testers need build 7
+  or later and to allow notifications. A direct-message push between two real
+  accounts has not been observed yet.
+
 ## Verify and troubleshoot (staging SQL Editor, read-only)
 
 ```sql
