@@ -283,7 +283,7 @@ class ProfileContentTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
-        const labels = ['Нийтлэл', 'Хадгалсан', 'Бичлэг'];
+        const labels = ['Нийтлэл', 'Хадгалсан', 'Бичлэг', 'Repost'];
         final labelStyle = AppTextStyles.labelLg.copyWith(fontSize: 13);
         final labelWidth = constraints.maxWidth / labels.length - 8;
         final stacked = labels.any((label) {
@@ -304,7 +304,8 @@ class ProfileContentTabs extends StatelessWidget {
               [
                 Icons.grid_on_rounded,
                 Icons.bookmark_border_rounded,
-                Icons.play_circle_outline_rounded
+                Icons.play_circle_outline_rounded,
+                Icons.repeat_rounded
               ][index],
               size: 21,
               color: active ? AppColors.silver : AppColors.textTertiary);
@@ -332,7 +333,8 @@ class ProfileContentTabs extends StatelessWidget {
                                     [
                                       Icons.grid_on_rounded,
                                       Icons.bookmark_border_rounded,
-                                      Icons.play_circle_outline_rounded
+                                      Icons.play_circle_outline_rounded,
+                                      Icons.repeat_rounded
                                     ][index],
                                     size: 24,
                                     color: active
@@ -402,12 +404,13 @@ class ProfileContentTabs extends StatelessWidget {
                 right: 0,
                 child: IgnorePointer(
                   child: AnimatedAlign(
-                    alignment: Alignment(selected - 1.0, 0),
+                    alignment:
+                        Alignment(selected * 2 / (labels.length - 1) - 1.0, 0),
                     duration: AppMotion.duration(
                         context, const Duration(milliseconds: 380)),
                     curve: Curves.easeOutCubic,
                     child: FractionallySizedBox(
-                        widthFactor: 1 / 3,
+                        widthFactor: 1 / labels.length,
                         child: Container(
                           height: 1.5,
                           color: AppColors.textPrimary,

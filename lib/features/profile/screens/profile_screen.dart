@@ -1,3 +1,4 @@
+import '../../feed/providers/repost_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../../core/widgets/content_review_notice.dart';
 import 'dart:async';
@@ -277,13 +278,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           setState(() => _tab = tab)))),
                           SliverPadding(
                               padding: const EdgeInsets.only(top: 2),
-                              sliver: _PostsGrid(
-                                  key: _gridKey,
-                                  userId: profile.id,
-                                  savedOnly: _tab == 1,
-                                  reelsOnly: _tab == 2,
-                                  version: ref.watch(postsVersionProvider),
-                                  onChanged: _onGridChanged)),
+                              sliver: _tab == 3
+                                  ? _RepostsGrid(userId: profile.id)
+                                  : _PostsGrid(
+                                      key: _gridKey,
+                                      userId: profile.id,
+                                      savedOnly: _tab == 1,
+                                      reelsOnly: _tab == 2,
+                                      version: ref.watch(postsVersionProvider),
+                                      onChanged: _onGridChanged)),
                           const SliverToBoxAdapter(
                               child: SizedBox(height: AppSpacing.x4)),
                         ],
@@ -1019,6 +1022,99 @@ class _PostsGridState extends State<_PostsGrid> {
 }
 
 enum ProfileContentKind { posts, saved, videos }
+
+/// Posts this account reposted (Instagram's Reposts tab).
+class _RepostsGrid extends StatefulWidget {
+  final String userId;
+  const _RepostsGrid({required this.userId});
+  @override
+  State<_RepostsGrid> createState() => _RepostsGridState();
+}
+
+class _RepostsGridState extends State<_RepostsGrid> {
+  late Future<List<Map<String, dynamic>>> _rows =
+      RepostService.of(widget.userId);
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: _rows,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const SliverToBoxAdapter(
+                child: Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(
+                        child: OwlLoading(
+                            size: 40, message: 'Repost-уудыг ачаалж байна'))));
+          }
+          final rows = snap.data ?? const [];
+          if (snap.hasError || rows.isEmpty) {
+            return SliverToBoxAdapter(
+                child: Padding(
+              padding: const EdgeInsets.fromLTRB(32, 48, 32, 48),
+              child: Column(children: [
+                Icon(Icons.repeat_rounded,
+                    size: 40, color: AppColors.textTertiary),
+                const SizedBox(height: 12),
+                Text(
+                    snap.hasError
+                        ? 'Repost-уудыг ачаалж чадсангүй'
+                        : 'Repost хийсэн пост алга',
+                    style: AppTextStyles.labelLg),
+                const SizedBox(height: 6),
+                Text(
+                    snap.hasError
+                        ? 'Доош татаж дахин оролдоно уу.'
+                        : 'Нийтлэл дээрх ⟲ товчоор таалагдсан постоо энд хуваалцана.',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodySm
+                        .copyWith(color: AppColors.textSecondary)),
+                if (snap.hasError)
+                  TextButton(
+                      onPressed: () => setState(
+                          () => _rows = RepostService.of(widget.userId)),
+                      child: const Text('Дахин оролдох')),
+              ]),
+            ));
+          }
+          return SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 1.5,
+                mainAxisSpacing: 1.5,
+                childAspectRatio: 3 / 4),
+            delegate: SliverChildBuilderDelegate((context, i) {
+              final url = rows[i]['media_url'] as String?;
+              final video = isVideoUrl(url?.split('?').first);
+              return GestureDetector(
+                onTap: () => context.push('/post/${rows[i]['id']}'),
+                child: Stack(fit: StackFit.expand, children: [
+                  if (url == null)
+                    Container(color: AppColors.bgSurface)
+                  else if (video)
+                    NetworkVideo(
+                        url: url, posterOnly: true, showPosterIcon: false)
+                  else
+                    AuthorizedImage(
+                        imageUrl: url, fit: BoxFit.cover, memCacheWidth: 400),
+                  const Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Icon(Icons.repeat_rounded,
+                        color: Colors.white,
+                        size: 16,
+                        shadows: [
+                          Shadow(color: Colors.black54, blurRadius: 6)
+                        ]),
+                  ),
+                ]),
+              );
+            }, childCount: rows.length),
+          );
+        },
+      );
+}
 
 class _ProfileLibraryLink extends StatelessWidget {
   final VoidCallback onPressed;

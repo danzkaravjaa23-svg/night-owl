@@ -25,6 +25,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../providers/feed_provider.dart';
 import '../providers/stories_provider.dart';
 import '../providers/saved_provider.dart';
+import '../providers/repost_provider.dart';
 import '../../../core/services/supabase_service.dart';
 import '../widgets/live_story_bar.dart';
 import 'feed_viewer_screen.dart';
@@ -545,6 +546,38 @@ class _PostCardState extends ConsumerState<_PostCard>
 
   void _toggleFeedSound() => _feedMuted.value = !_feedMuted.value;
 
+  bool? _repostOverride;
+  bool _reposting = false;
+  bool get _reposted =>
+      _repostOverride ??
+      (ref.watch(repostIdsProvider).valueOrNull?.contains(widget.post.id) ??
+          false);
+
+  Future<void> _toggleRepost() async {
+    if (_reposting) return;
+    _reposting = true;
+    final before = _reposted;
+    setState(() => _repostOverride = !before);
+    HapticFeedback.lightImpact();
+    final now = await RepostService.toggle(widget.post.id);
+    _reposting = false;
+    if (!mounted) return;
+    if (now == null) {
+      setState(() => _repostOverride = before);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Repost хийж чадсангүй. Дахин оролдоно уу.')));
+      return;
+    }
+    setState(() => _repostOverride = now);
+    ref.invalidate(repostIdsProvider);
+    if (now) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content:
+              Text('Repost хийлээ. Таны профайлын Repost хэсэгт харагдана.'),
+          duration: Duration(seconds: 2)));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -922,9 +955,15 @@ class _PostCardState extends ConsumerState<_PostCard>
               return width < 44 ? 44 : width;
             }
 
-            final inlineCounts =
-                actionWidth(likes) + actionWidth(comments) + 88 <=
-                    constraints.maxWidth;
+            // Repost is offered on other people's posts when five 44px
+            // targets fit; its width counts toward the inline decision.
+            final showRepost = constraints.maxWidth >= 220 &&
+                widget.post.userId != SupabaseService.currentUser?.id;
+            final inlineCounts = actionWidth(likes) +
+                    actionWidth(comments) +
+                    88 +
+                    (showRepost ? 44 : 0) <=
+                constraints.maxWidth;
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -963,6 +1002,19 @@ class _PostCardState extends ConsumerState<_PostCard>
                       color: AppColors.textPrimary,
                       label: '',
                     ),
+                    // Repost (not on my own posts), Instagram-style.
+                    if (showRepost)
+                      Tooltip(
+                        message: _reposted ? 'Repost-ийг болиулах' : 'Repost',
+                        child: _ActionBtn(
+                          onTap: _toggleRepost,
+                          icon: Icons.repeat_rounded,
+                          color: _reposted
+                              ? const Color(0xFF34C759)
+                              : AppColors.textPrimary,
+                          label: '',
+                        ),
+                      ),
                     const Spacer(),
                     // Хадгалах — баруун талд ганцаараа
                     Tooltip(
