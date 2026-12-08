@@ -1,3 +1,4 @@
+import 'secure_session_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_constants.dart';
@@ -44,9 +45,12 @@ class SupabaseService {
       authOptions: FlutterAuthClientOptions(
         authFlowType: AuthFlowType.pkce,
         detectSessionInUri: !kIsWeb,
-        localStorage: SharedPreferencesLocalStorage(
-          persistSessionKey: backend.sessionStorageKey,
-        ),
+        // Native: Keychain. Web keeps the SDK default (browser storage).
+        localStorage: kIsWeb
+            ? SharedPreferencesLocalStorage(
+                persistSessionKey: backend.sessionStorageKey)
+            : SecureSessionStorage(
+                persistSessionKey: backend.sessionStorageKey),
         pkceAsyncStorage: backend.mode == BackendMode.postgres
             ? ScopedPkceStorage(backend.sessionStorageKey,
                 SharedPreferencesGotrueAsyncStorage())
