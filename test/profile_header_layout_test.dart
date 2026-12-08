@@ -144,12 +144,12 @@ void main() {
           'followers',
           'following'
         ]);
-        await tester.ensureVisible(find.text('Хадгалсан'));
-        await tester.tap(find.text('Хадгалсан'));
+        await tester.ensureVisible(find.byTooltip('Хадгалсан'));
+        await tester.tap(find.byTooltip('Хадгалсан'));
         await tester.pumpAndSettle();
         expect(selected, 1);
-        await tester.ensureVisible(find.text('Бичлэг'));
-        await tester.tap(find.text('Бичлэг'));
+        await tester.ensureVisible(find.byTooltip('Бичлэг'));
+        await tester.tap(find.byTooltip('Бичлэг'));
         await tester.pumpAndSettle();
         expect(selected, 2);
         expect(tester.takeException(), isNull);
@@ -168,7 +168,7 @@ void main() {
       await tester.pumpWidget(_identityFixture(identity.$1));
       await tester.pumpAndSettle();
       expect(find.text(identity.$2), findsOneWidget);
-      expect(tester.widget<Text>(find.text(identity.$2)).style?.fontSize, 26);
+      expect(tester.widget<Text>(find.text(identity.$2)).style?.fontSize, 15);
       expect(find.text('@@actual_username'), findsNothing);
       expect(tester.takeException(), isNull);
     });

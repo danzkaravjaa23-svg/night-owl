@@ -269,14 +269,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           '/collections/${profile.id}')))),
                           SliverToBoxAdapter(
                               child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 20),
+                                  padding: EdgeInsets.zero,
                                   child: ProfileContentTabs(
                                       selected: _tab,
                                       onChanged: (tab) =>
                                           setState(() => _tab = tab)))),
                           SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                              padding: const EdgeInsets.only(top: 2),
                               sliver: _PostsGrid(
                                   key: _gridKey,
                                   userId: profile.id,
@@ -764,7 +763,10 @@ class _PostsGridState extends State<_PostsGrid> {
     return SliverMainAxisGroup(slivers: [
       SliverGrid(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3, crossAxisSpacing: 6, mainAxisSpacing: 6),
+            crossAxisCount: 3,
+            crossAxisSpacing: 1.5,
+            mainAxisSpacing: 1.5,
+            childAspectRatio: 3 / 4),
         delegate: SliverChildBuilderDelegate(
           (ctx, i) => _tile(shown[i]),
           childCount: shown.length,
@@ -828,7 +830,7 @@ class _PostsGridState extends State<_PostsGrid> {
         // Desktop web — баруун товчоор устгах
         onSecondaryTap: canDelete ? () => _confirmDeleteTile(id) : null,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.zero,
           child: Stack(fit: StackFit.expand, children: [
             if (mediaUrl != null && !isVideo)
               AuthorizedImage(

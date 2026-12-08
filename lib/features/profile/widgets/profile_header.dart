@@ -140,7 +140,7 @@ class ProfileHeader extends StatelessWidget {
                               Expanded(child: stats)
                             ]);
                           }),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                           Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -148,10 +148,9 @@ class ProfileHeader extends StatelessWidget {
                                     child: Text(title,
                                         style: TextStyle(
                                             color: AppColors.textPrimary,
-                                            fontSize: 26,
+                                            fontSize: 15,
                                             fontWeight: FontWeight.w700,
-                                            letterSpacing: -0.6,
-                                            height: 1.18))),
+                                            height: 1.3))),
                                 if (profile.isVerified) ...[
                                   const SizedBox(width: 6),
                                   const Padding(
@@ -199,28 +198,27 @@ class ProfileHeader extends StatelessWidget {
                                             height: 1.3))),
                             ]),
                           ],
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 14),
                           LayoutBuilder(builder: (context, constraints) {
                             final edit = PressFeedback(
                                 child: FilledButton.icon(
                                     onPressed: onEdit,
                                     style: FilledButton.styleFrom(
-                                        backgroundColor: AppColors.accentStart,
-                                        foregroundColor: Colors.white,
-                                        minimumSize: const Size.fromHeight(48),
+                                        backgroundColor: AppColors.silver
+                                            .withValues(alpha: .14),
+                                        foregroundColor: AppColors.textPrimary,
+                                        elevation: 0,
+                                        minimumSize: const Size.fromHeight(36),
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 14),
+                                            horizontal: 12, vertical: 8),
                                         shape: RoundedRectangleBorder(
                                             borderRadius:
-                                                BorderRadius.circular(12)),
+                                                BorderRadius.circular(8)),
                                         textStyle: AppTextStyles.btnSm.copyWith(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600)),
-                                    icon: const SculptedIcon(
-                                        Icons.edit_outlined,
-                                        size: 17,
-                                        color: Colors.white,
-                                        onDark: true),
+                                    icon: SculptedIcon(Icons.edit_outlined,
+                                        size: 16, color: AppColors.textPrimary),
                                     label: const Text('Профайл засах',
                                         textAlign: TextAlign.center)));
                             final share = PressFeedback(
@@ -228,19 +226,20 @@ class ProfileHeader extends StatelessWidget {
                                     onPressed: onShare,
                                     style: OutlinedButton.styleFrom(
                                         foregroundColor: AppColors.textPrimary,
-                                        minimumSize: const Size.fromHeight(48),
+                                        backgroundColor: AppColors.silver
+                                            .withValues(alpha: .14),
+                                        minimumSize: const Size.fromHeight(36),
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 14),
-                                        side: BorderSide(
-                                            color: AppColors.hairline2),
+                                            horizontal: 12, vertical: 8),
+                                        side: BorderSide.none,
                                         shape: RoundedRectangleBorder(
                                             borderRadius:
-                                                BorderRadius.circular(12)),
+                                                BorderRadius.circular(8)),
                                         textStyle: AppTextStyles.btnSm.copyWith(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600)),
                                     icon: SculptedIcon(Icons.ios_share_rounded,
-                                        size: 17, color: AppColors.textPrimary),
+                                        size: 16, color: AppColors.textPrimary),
                                     label: const Text('Хуваалцах',
                                         textAlign: TextAlign.center)));
                             if (constraints.maxWidth < 360 &&
@@ -257,7 +256,7 @@ class ProfileHeader extends StatelessWidget {
                             }
                             return Row(children: [
                               Expanded(child: edit),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 6),
                               Expanded(child: share)
                             ]);
                           }),
@@ -315,42 +314,70 @@ class ProfileContentTabs extends StatelessWidget {
                   color: active
                       ? AppColors.textPrimary
                       : AppColors.textSecondary));
+          if (!stacked) {
+            // Instagram: icons only, the name is the tooltip/semantics.
+            return Semantics(
+                button: true,
+                selected: active,
+                label: labels[index],
+                excludeSemantics: true,
+                child: Tooltip(
+                    message: labels[index],
+                    child: InkWell(
+                        onTap: () => onChanged(index),
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Center(
+                                child: SculptedIcon(
+                                    [
+                                      Icons.grid_on_rounded,
+                                      Icons.bookmark_border_rounded,
+                                      Icons.play_circle_outline_rounded
+                                    ][index],
+                                    size: 24,
+                                    color: active
+                                        ? AppColors.textPrimary
+                                        : AppColors.textTertiary))))));
+          }
           return Semantics(
               button: true,
               selected: active,
-              child: PressFeedback(
-                  child: InkWell(
-                      borderRadius: BorderRadius.circular(stacked ? 12 : 0),
-                      onTap: () => onChanged(index),
-                      child: AnimatedContainer(
-                          duration:
-                              AppMotion.duration(context, AppMotion.release),
-                          padding: EdgeInsets.symmetric(
-                              horizontal: stacked ? 14 : 4, vertical: 14),
-                          decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              color: stacked && active
-                                  ? AppColors.silver.withValues(alpha: .08)
-                                  : Colors.transparent),
-                          child: stacked
-                              ? Row(children: [
-                                  icon,
-                                  const SizedBox(width: 12),
-                                  Expanded(child: label),
-                                  const SizedBox(width: 12),
-                                  if (active)
-                                    Icon(Icons.check_rounded,
-                                        size: 20, color: AppColors.silver)
-                                  else
-                                    const SizedBox(width: 20),
-                                ])
-                              : Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
+              child: Tooltip(
+                  message: labels[index],
+                  excludeFromSemantics: true,
+                  child: PressFeedback(
+                      child: InkWell(
+                          borderRadius: BorderRadius.circular(stacked ? 12 : 0),
+                          onTap: () => onChanged(index),
+                          child: AnimatedContainer(
+                              duration: AppMotion.duration(
+                                  context, AppMotion.release),
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: stacked ? 14 : 4, vertical: 14),
+                              decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  color: stacked && active
+                                      ? AppColors.silver.withValues(alpha: .08)
+                                      : Colors.transparent),
+                              child: stacked
+                                  ? Row(children: [
                                       icon,
-                                      const SizedBox(height: 4),
-                                      label,
-                                    ])))));
+                                      const SizedBox(width: 12),
+                                      Expanded(child: label),
+                                      const SizedBox(width: 12),
+                                      if (active)
+                                        Icon(Icons.check_rounded,
+                                            size: 20, color: AppColors.silver)
+                                      else
+                                        const SizedBox(width: 20),
+                                    ])
+                                  : Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                          icon,
+                                          const SizedBox(height: 4),
+                                          label,
+                                        ]))))));
         }
 
         if (stacked) {
@@ -382,11 +409,8 @@ class ProfileContentTabs extends StatelessWidget {
                     child: FractionallySizedBox(
                         widthFactor: 1 / 3,
                         child: Container(
-                          height: 3,
-                          margin: const EdgeInsets.symmetric(horizontal: 18),
-                          decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: AppColors.silver),
+                          height: 1.5,
+                          color: AppColors.textPrimary,
                         )),
                   ),
                 )),

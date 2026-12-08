@@ -386,10 +386,10 @@ void main() {
       await tester.tap(cover());
       await tester.pumpAndSettle();
       expect(picked, 1);
-      await tester.scrollUntilVisible(find.text('Хадгалсан'), 150,
+      await tester.scrollUntilVisible(find.byTooltip('Хадгалсан'), 150,
           scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Хадгалсан'));
+      await tester.tap(find.byTooltip('Хадгалсан'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Постууд үзэх'), 150,
           scrollable: find.byType(Scrollable).first);
