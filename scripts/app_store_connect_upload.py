@@ -122,6 +122,50 @@ def identifier(value):
     return value
 
 
+# BuildUpload.Attributes.State carries Apple's processing messages (for example
+# the ITMS-9xxxx upload warnings) as errors/warnings/infos lists of StateDetail
+# {code, description}. The names follow Apple's published schema and are not
+# yet confirmed against a live response, so they are parsed defensively.
+NOTE_LISTS = ('errors', 'warnings', 'infos')
+NOTE_FIELDS = ('code', 'description', 'message', 'detail', 'title')
+MAX_NOTES, MAX_NOTE_FIELDS, MAX_NOTE_CHARS = 20, 5, 1000
+
+
+def upload_notes(details):
+    """Short code/description texts from a build upload's attributes.state.
+
+    Best effort and never raises: an unexpected shape yields fewer notes, not
+    a stopped upload. Only lists of objects are read, only string (or integer
+    code) fields with code/description-like names are kept, and counts and
+    lengths are capped.
+    """
+    notes = {}
+    try:
+        for kind in NOTE_LISTS:
+            items = details.get(kind) if isinstance(details, dict) else None
+            kept = []
+            for item in items[:MAX_NOTES] if isinstance(items, list) else []:
+                entry = {}
+                for key, value in item.items() if isinstance(item, dict) else []:
+                    if not (isinstance(key, str) and re.fullmatch(r'[A-Za-z0-9_]{1,40}', key)
+                            and key.lower().endswith(NOTE_FIELDS)):
+                        continue
+                    if type(value) is int:
+                        value = str(value)
+                    if not isinstance(value, str):
+                        continue
+                    text = ''.join(c if c.isprintable() else ' ' for c in value).strip()
+                    if text and len(entry) < MAX_NOTE_FIELDS:
+                        entry[key] = text[:MAX_NOTE_CHARS]
+                if entry:
+                    kept.append(entry)
+            if kept:
+                notes[kind] = kept
+    except Exception:
+        return {}
+    return notes
+
+
 def validate_artifact(path):
     require(path.is_file() and not path.is_symlink(), 'IPA must be a regular file.')
     raw = path.read_bytes()
@@ -336,7 +380,8 @@ class Journal:
             require(set(self.data) <= set(identity) | {
                 'phase', 'upload_id', 'file_id', 'updated_at_unix', 'apple_upload_state',
                 'build_id', 'build_audience', 'processing_state', 'app_store_uploaded',
-                'encryption_attestation_unchanged', 'app_review_submitted', 'publicly_released'},
+                'encryption_attestation_unchanged', 'app_review_submitted', 'publicly_released',
+                'apple_upload_notes'},
                 'Unexpected fields in upload state; reconcile manually.')
             for key in ('upload_id', 'file_id', 'build_id'):
                 if key in self.data:
@@ -436,6 +481,11 @@ def run_upload(client, transport, journal, raw, file_name, poll_seconds=900, sle
         state = upload.get('attributes', {}).get('state', {}).get('state')
         require(state in ('AWAITING_UPLOAD', 'PROCESSING', 'FAILED', 'COMPLETE'),
                 'Unknown Apple upload state; reconcile before retry.')
+        # Keep Apple's errors/warnings/infos (also for a failed upload); an
+        # earlier non-empty set is not erased by a later empty answer.
+        notes = upload_notes(upload_attributes.get('state'))
+        if notes:
+            journal.save(apple_upload_notes=notes)
         require(state != 'FAILED', 'Apple build processing failed; inspect App Store Connect.')
         journal.save(apple_upload_state=state)
         linked = upload.get('relationships', {}).get('build', {}).get('data')

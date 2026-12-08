@@ -21,6 +21,21 @@ upload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(upload)
 
 
+# Shape of BuildUpload.Attributes.State in Apple's published schema. The texts
+# are synthetic; the real ITMS sentences are not recorded in this repository.
+STATE_WITH_NOTES = json.loads("""
+{
+  "state": "COMPLETE",
+  "errors": [],
+  "warnings": [
+    {"code": "90725", "description": "ITMS-90725: synthetic SDK version warning.",
+     "url": "https://example.invalid/?signature=DUMMY_ONLY", "extra": {"nested": true}}
+  ],
+  "infos": [{"code": "INFO_1", "description": "Synthetic info line\\nwith a line break."}]
+}
+""")
+
+
 def operation(offset=0, length=6):
     return {'offset': offset, 'length': length, 'method': 'PUT',
             'url': 'https://store-037.blobstore.apple.com/object?signature=DUMMY_ONLY',
@@ -38,8 +53,10 @@ class FakeTransport:
 
 class FakeClient:
     def __init__(self, audience='INTERNAL_ONLY', fail_create=False, existing=False,
-                 upload_ids=None, file_ids=None, processing=None, app_id=None, version=None):
+                 upload_ids=None, file_ids=None, processing=None, app_id=None, version=None,
+                 upload_state=None):
         self.calls = []
+        self.upload_state = upload_state or {'state': 'COMPLETE'}
         self.audience, self.fail_create, self.existing = audience, fail_create, existing
         self.upload_ids, self.file_ids = upload_ids or [], file_ids if file_ids is not None else ['file-1']
         self.processing = processing or ['VALID']
@@ -71,7 +88,7 @@ class FakeClient:
             return {'data': {'id': 'file-1'}}
         if path.startswith('/v1/buildUploads/upload-1?'):
             return {'data': {'attributes': {'cfBundleShortVersionString': upload.VERSION,
-                'cfBundleVersion': upload.BUILD, 'platform': 'IOS', 'state': {'state': 'COMPLETE'}},
+                'cfBundleVersion': upload.BUILD, 'platform': 'IOS', 'state': self.upload_state},
                 'relationships': {'build': {'data': {'id': 'build-1'}}}}}
         if path.startswith('/v1/builds/build-1?'):
             processing = self.processing.pop(0) if len(self.processing) > 1 else self.processing[0]
@@ -240,6 +257,70 @@ class WorkflowTests(unittest.TestCase):
             with self.assertRaises(upload.UploadError):
                 with upload.exclusive_state(self.path):
                     self.fail('Second process acquired lock')
+
+    def test_apple_warnings_and_infos_are_saved_in_state(self):
+        result = upload.run_upload(FakeClient(upload_state=STATE_WITH_NOTES), FakeTransport(),
+                                   upload.Journal(self.path), self.raw, 'test.ipa', poll_seconds=0)
+        self.assertEqual(result['phase'], 'complete')
+        self.assertEqual(result['apple_upload_notes'], {
+            'warnings': [{'code': '90725',
+                          'description': 'ITMS-90725: synthetic SDK version warning.'}],
+            'infos': [{'code': 'INFO_1',
+                       'description': 'Synthetic info line with a line break.'}]})
+        state_text = self.path.read_text()
+        self.assertNotIn('signature=', state_text)
+        self.assertNotIn('nested', state_text)
+        # The saved file is still accepted when the same candidate is resumed.
+        self.assertEqual(upload.Journal(self.path).data['apple_upload_notes'],
+                         result['apple_upload_notes'])
+
+    def test_unexpected_note_shapes_never_stop_the_upload(self):
+        odd = {'state': 'COMPLETE', 'errors': 'not a list', 'warnings': [None, 7, 'text', []],
+               'infos': {'code': 'not-a-list'}}
+        result = upload.run_upload(FakeClient(upload_state=odd), FakeTransport(),
+                                   upload.Journal(self.path), self.raw, 'test.ipa', poll_seconds=0)
+        self.assertEqual(result['phase'], 'complete')
+        self.assertNotIn('apple_upload_notes', result)
+
+    def test_failed_upload_keeps_apple_errors_in_state(self):
+        failed = {'state': 'FAILED', 'errors': [
+            {'code': '90000', 'description': 'ITMS-90000: synthetic processing error.'}]}
+        with self.assertRaises(upload.UploadError):
+            upload.run_upload(FakeClient(upload_state=failed), FakeTransport(),
+                              upload.Journal(self.path), self.raw, 'test.ipa', poll_seconds=0)
+        saved = json.loads(self.path.read_text())
+        self.assertNotEqual(saved['phase'], 'complete')
+        self.assertEqual(saved['apple_upload_notes'], {'errors': [
+            {'code': '90000', 'description': 'ITMS-90000: synthetic processing error.'}]})
+
+
+class UploadNotesTests(unittest.TestCase):
+    def test_keeps_only_code_and_description_like_strings(self):
+        notes = upload.upload_notes({'state': 'COMPLETE', 'warnings': [
+            {'code': 90725, 'description': '  spaced  ', 'localizedDescription': 'x\x00y',
+             'detail': '', 'flag': True, 'count': 3, 'bad key!': 'dropped', 7: 'dropped',
+             'url': 'https://example.invalid/', 'description_list': ['dropped']},
+            {'unrelated': 'dropped'}]})
+        self.assertEqual(notes, {'warnings': [
+            {'code': '90725', 'description': 'spaced', 'localizedDescription': 'x y'}]})
+
+    def test_counts_and_lengths_are_capped(self):
+        many = [{'code': str(n), 'description': 'd' * 5000} for n in range(100)]
+        wide = {name + 'Code': 'v' for name in 'abcdefghij'}
+        notes = upload.upload_notes({'errors': many, 'infos': [wide]})
+        self.assertEqual(len(notes['errors']), upload.MAX_NOTES)
+        self.assertEqual(len(notes['errors'][0]['description']), upload.MAX_NOTE_CHARS)
+        self.assertEqual(len(notes['infos'][0]), upload.MAX_NOTE_FIELDS)
+
+    def test_any_other_shape_yields_no_notes_and_no_exception(self):
+        class Hostile(dict):
+            def get(self, *args):
+                raise RuntimeError('unexpected')
+
+        for value in [None, 'COMPLETE', 7, [], [{'code': 'x'}], {}, {'state': 'COMPLETE'},
+                      {'warnings': None}, {'warnings': [[{'code': 'x'}]]}, Hostile()]:
+            with self.subTest(value=value):
+                self.assertEqual(upload.upload_notes(value), {})
 
 
 class JWTTests(unittest.TestCase):

@@ -4,7 +4,7 @@
   "source_commit": "c9652d2ab9cd0ed814e8bb1b196c8f8fb333fb1f",
   "app": "Night Owl UB",
   "apple_id": "6830714135",
-  "status": "All 16 App Privacy types and their per-type purposes/linkage/tracking details are saved and verified in Connect; no Set Up prompts remain. Publish is available but was not clicked. Final owner attestation and publication remain pending.",
+  "status": "All 16 App Privacy types and their per-type purposes/linkage/tracking details are saved and verified in Connect; no Set Up prompts remain. Publish is available but was not clicked. Final owner attestation and publication remain pending. Update 2026-12-08: Device ID (APNs device token; App Functionality, linked to the user, not used for tracking) must be added to the draft before it is published, and the privacy page has a new push-notification item that is not yet published; both are owner actions (app_privacy.technical_items_to_resolve_before_publish).",
   "scope": "iOS 1.0.0 free social nightlife release; actual production configuration and final signed archive must match these answers.",
   "app_privacy": {
     "data_collected": "Yes",
@@ -250,13 +250,33 @@
         ],
         "reason": "No advertising/IDFA/ATT SDK or cross-company advertising use was found in app code; eleven embedded framework/plugin manifests declare tracking false. JA4 TLS/bot and IP context are populated in both the owned staging and anonymous production request logs. Staging also has authenticated account/session context; production authenticated linkage is not tested. These observations do not alone establish a unique device identifier or Apple-defined tracking.",
         "next_action": "Tracking No is saved in the unpublished draft based on audited source and the Supabase DPA restrictions recorded in draft_classification_review. Reconcile actual operator/provider practices before owner attestation/publication. No configured Log Drain was visible and the feature was unavailable on the current plan; this is not an exhaustive handling guarantee. Do not equate JA4 presence with unique Device ID."
+      },
+      {
+        "data_types": [
+          "Device ID"
+        ],
+        "recorded_on": "2026-12-08",
+        "status": "To declare: Device ID (APNs device token), App Functionality, linked to the user, not used for tracking. Not yet added to the App Privacy draft in App Store Connect.",
+        "proposed_purpose": "App Functionality (delivering push notifications)",
+        "proposed_linked_to_user": "Yes",
+        "tracking_source_answer": "No",
+        "reason": "Since build 1.0.0 (7) the iPhone app registers the Apple-issued APNs device token for the signed-in account when the user allows notifications. The token is stored with the account (at most 10 devices per account), is used only to deliver that account's notifications through Apple Push Notification service, and is deleted when Settings > \"Push мэдэгдэл\" is turned off, on log-out and on account deletion. It is not an advertising identifier and is not used or shared for tracking. The delivery log being added on 2026-12-08 keeps Apple's answer per push (status and reason, last 6 characters of the token, no message text) for 30 days. This replaces the earlier \"do not select Device ID\" answer, which was written before push existed.",
+        "evidence": [
+          "supabase/migrations/202612010001_push_notifications.sql",
+          "lib/core/services/push_service.dart",
+          "lib/features/notifications/push_listener.dart",
+          "docs/app-store/PUSH_NOTIFICATIONS.md",
+          "web/privacy.html"
+        ],
+        "environment_note": "Push dispatch is enabled on the staging (TestFlight) backend only as of 2026-12-08; production is untouched. Declare Device ID before push is enabled for App Store users.",
+        "next_action": "Owner actions, not done by committing this file: (1) add Device ID with the answers above to the App Privacy draft in App Store Connect; the draft then holds 17 types. (2) Approve publishing the updated privacy page (web/privacy.html and legal/PRIVACY_POLICY.md, \"Push мэдэгдэл\" item). The public site deploys from another branch, so the page is not published from this branch."
       }
     ],
     "do_not_select_without_new_evidence": [
       "Payment Info, Credit Info, Other Financial Info or Purchase History: payments are deferred",
       "Health or Fitness: no HealthKit/wellness collection identified",
       "Sensitive Info: no dedicated sensitive-traits field or inference identified; arbitrary UGC is disclosed as content",
-      "Device ID: no advertising/device identifier found in app source. JA4 TLS/bot signal is populated in observed staging and production logs, but persistent unique-device identification is not established. Classify from actual persistence/use/linkage, not JA4 presence alone.",
+      "Device ID: to declare: Device ID (APNs device token), App Functionality, linked to the user, not used for tracking (changed 2026-12-08; new evidence is the push token stored with the account since build 7; details and owner actions are in technical_items_to_resolve_before_publish). The earlier limits still hold: no advertising identifier is collected, and the JA4 TLS/bot signal in request logs does not by itself establish a Device ID.",
       "Browsing History: no in-app web browsing tracker identified",
       "Advertising Data: no paid advertising SDK or delivery measurement identified",
       "Crash Data: no crash-reporting SDK found; normal server errors alone do not establish native crash-log collection",
@@ -466,7 +486,7 @@
           "email_unknown_resolved_on": "2026-11-05"
         }
       ],
-      "next_action": "Keep the saved 16-type draft unpublished pending final owner review and resolution of remaining retention/provider, support/map and release configuration questions. Preserve the distinction between anonymous production evidence and authenticated production linkage inferred from staging."
+      "next_action": "Keep the saved 16-type draft unpublished pending final owner review and resolution of remaining retention/provider, support/map and release configuration questions. Preserve the distinction between anonymous production evidence and authenticated production linkage inferred from staging. 2026-12-08: before publishing, add Device ID (APNs device token) as described in technical_items_to_resolve_before_publish."
     },
     "staging_log_observation": {
       "evidence": "docs/app-store/evidence/staging-log-field-presence.json",
@@ -581,7 +601,7 @@
       },
       "linkage_limit": "Authenticated staging linkage is directly observed; authenticated production linkage remains an inference. The production probe was anonymous.",
       "tracking_basis": "Audited app/native source showed no advertising, IDFA/ATT or cross-company advertising use. Supabase DPA section 3.3 restricts sale, cross-context behavioral advertising, use outside permitted purposes and certain combining; section 6.2 requires substantially equivalent subprocessor protections. The empty unavailable Log Drains UI is supporting context, not proof of all provider/operator behavior. Actual operations and final owner attestation remain review items.",
-      "device_id_limit": "A populated JA4 TLS/bot signal alone does not establish a persistent unique Device ID or Apple-defined tracking.",
+      "device_id_limit": "A populated JA4 TLS/bot signal alone does not establish a persistent unique Device ID or Apple-defined tracking. Separately, since build 7 the APNs device token stored with the account is a Device ID to declare (recorded 2026-12-08).",
       "official_sources": [
         {
           "url": "https://developer.apple.com/app-store/app-privacy-details/",

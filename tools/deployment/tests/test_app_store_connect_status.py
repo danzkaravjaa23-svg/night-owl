@@ -1,8 +1,9 @@
 import importlib.util
 import io
 import json
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -13,6 +14,43 @@ spec.loader.exec_module(status)
 
 SECRET_LINK = 'https://testflight.apple.com/join/SECRET123'
 TESTER_EMAIL = 'tester@example.com'
+
+# GET /v1/buildUploads/{id} in the shape of Apple's published schema. The
+# texts are synthetic; the real ITMS sentences are not recorded here.
+BUILD_UPLOAD = json.loads("""
+{
+  "data": {
+    "type": "buildUploads",
+    "id": "up-7",
+    "attributes": {
+      "cfBundleShortVersionString": "1.0.0",
+      "cfBundleVersion": "7",
+      "platform": "IOS",
+      "uploadedDate": "2026-11-30T09:00:00Z",
+      "state": {
+        "state": "COMPLETE",
+        "errors": [],
+        "warnings": [{"code": "90725", "description": "ITMS-90725: synthetic SDK version warning."}],
+        "infos": []
+      }
+    }
+  }
+}
+""")
+# A layout this script does not know: only key names may be printed.
+BUILD_UPLOAD_UNKNOWN = json.loads("""
+{
+  "data": {
+    "type": "buildUploads",
+    "id": "up-7",
+    "attributes": {
+      "cfBundleVersion": "7",
+      "processingMessages": [{"text": "SYNTHETIC-VALUE-1"}],
+      "state": {"state": "COMPLETE", "warnings": [{"text": "SYNTHETIC-VALUE-2", "level": 2}]}
+    }
+  }
+}
+""")
 
 
 class FakeClient:
@@ -82,13 +120,14 @@ def fixture_pages():
 
 
 class StatusTests(unittest.TestCase):
-    def run_main(self, fake):
+    def run_main(self, fake, *extra):
         out = io.StringIO()
         with patch.object(status.upload, 'JWTSigner', lambda *a, **k: object()), \
                 patch.object(status.upload, 'CurlTransport', lambda: object()), \
                 patch.object(status.upload, 'Client', lambda transport, signer: fake), \
                 redirect_stdout(out):
-            code = status.main(['--key', '/nonexistent.p8', '--key-id', 'KEY', '--issuer', 'ISS'])
+            code = status.main(['--key', '/nonexistent.p8', '--key-id', 'KEY', '--issuer', 'ISS',
+                                *extra])
         return code, out.getvalue()
 
     def test_reports_review_state_and_groups_read_only(self):
@@ -202,6 +241,118 @@ class StatusTests(unittest.TestCase):
     def test_read_only_client_has_no_write_path(self):
         api = status.ReadOnlyClient(FakeClient(fixture_pages()))
         self.assertFalse(hasattr(api, 'post') or hasattr(api, 'patch') or hasattr(api, 'delete'))
+
+
+class BuildUploadNotesTests(unittest.TestCase):
+    run_main = StatusTests.run_main
+
+    def pages(self, payload=BUILD_UPLOAD):
+        return [('/v1/buildUploads/up-7', payload)] + fixture_pages()
+
+    def state_file(self, **values):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / 'direct-upload-state.json'
+        path.write_text(json.dumps({'app_id': status.APP_ID, 'build_number': '7',
+                                    'phase': 'complete', 'upload_id': 'up-7', **values}))
+        return path
+
+    def test_prints_apple_warnings_for_a_build_upload_id_read_only(self):
+        fake = FakeClient(self.pages())
+        code, out = self.run_main(fake, '--build-upload-id', 'up-7')
+        self.assertEqual(code, 0, out)
+        self.assertTrue(all(method == 'GET' for method, _ in fake.calls))
+        self.assertEqual([path for _, path in fake.calls if 'buildUploads' in path],
+                         ['/v1/buildUploads/up-7'])
+        report = json.loads(out)
+        self.assertEqual(report['build_upload'], {
+            'id': 'up-7', 'version': '1.0.0', 'build': '7', 'uploaded': '2026-11-30T09:00:00Z',
+            'state': 'COMPLETE', 'errors': [], 'infos': [],
+            'warnings': [{'code': '90725',
+                          'description': 'ITMS-90725: synthetic SDK version warning.'}]})
+        self.assertEqual(len(report['builds']), 2)
+
+    def test_reads_the_build_upload_id_from_the_uploader_state_file(self):
+        fake = FakeClient(self.pages())
+        path = self.state_file()
+        before = path.read_bytes()
+        code, out = self.run_main(fake, '--upload-state', str(path))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)['build_upload']['warnings'][0]['code'], '90725')
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_unknown_layout_prints_key_names_only(self):
+        code, out = self.run_main(FakeClient(self.pages(BUILD_UPLOAD_UNKNOWN)),
+                                  '--build-upload-id', 'up-7')
+        self.assertEqual(code, 0, out)
+        row = json.loads(out)['build_upload']
+        self.assertEqual((row['errors'], row['warnings'], row['infos']), ([], [], []))
+        self.assertEqual(row['state_keys'], ['state', 'warnings'])
+        self.assertEqual(row['attribute_keys'], ['cfBundleVersion', 'processingMessages', 'state'])
+        self.assertEqual(row['unparsed_item_keys'], {'warnings': ['level', 'text']})
+        self.assertNotIn('SYNTHETIC-VALUE', out)
+
+    def test_no_notes_reported_still_shows_where_they_would_be(self):
+        empty = json.loads(json.dumps(BUILD_UPLOAD))
+        empty['data']['attributes']['state']['warnings'] = []
+        code, out = self.run_main(FakeClient(self.pages(empty)), '--build-upload-id', 'up-7')
+        self.assertEqual(code, 0, out)
+        row = json.loads(out)['build_upload']
+        self.assertEqual(row['state_keys'], ['errors', 'infos', 'state', 'warnings'])
+        self.assertNotIn('unparsed_item_keys', row)
+
+    def test_odd_payloads_do_not_break_the_report(self):
+        for payload in [{}, {'data': None}, {'data': {'attributes': None}},
+                        {'data': {'attributes': {'state': 'COMPLETE'}}}, []]:
+            with self.subTest(payload=payload):
+                code, out = self.run_main(FakeClient(self.pages(payload)),
+                                          '--build-upload-id', 'up-7')
+                self.assertEqual(code, 0, out)
+                row = json.loads(out)['build_upload']
+                self.assertEqual((row['errors'], row['warnings'], row['infos']), ([], [], []))
+                self.assertEqual(row['state_keys'], [])
+
+    def test_bad_state_file_or_id_stops_before_any_request(self):
+        missing = Path(tempfile.gettempdir()) / 'night-owl-no-such-upload-state.json'
+        garbled = self.state_file()
+        garbled.write_text('not json')
+        for extra in [('--upload-state', str(self.state_file(app_id='999'))),
+                      ('--upload-state', str(self.state_file(upload_id=None))),
+                      ('--upload-state', str(self.state_file(upload_id='../apps'))),
+                      ('--upload-state', str(garbled)), ('--upload-state', str(missing)),
+                      ('--build-upload-id', 'up-7/../../apps')]:
+            with self.subTest(extra=extra):
+                fake = FakeClient(self.pages())
+                code, out = self.run_main(fake, *extra)
+                self.assertEqual(code, 1)
+                self.assertIn('Stopped', out)
+                self.assertEqual(fake.calls, [])
+
+    def test_build_upload_error_is_non_fatal(self):
+        class Forbidden(FakeClient):
+            def call(self, method, path, body=None):
+                if path.startswith('/v1/buildUploads/'):
+                    raise status.upload.UploadError('Apple request returned HTTP 403 (FORBIDDEN_ERROR).')
+                return super().call(method, path, body)
+
+        code, out = self.run_main(Forbidden(fixture_pages()), '--build-upload-id', 'up-7')
+        self.assertEqual(code, 0, out)
+        report = json.loads(out)
+        self.assertIn('403', report['build_upload_error'])
+        self.assertEqual(len(report['builds']), 2)
+
+    def test_default_run_does_not_request_build_uploads(self):
+        fake = FakeClient(fixture_pages())
+        code, out = self.run_main(fake)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('build_upload', json.loads(out))
+        self.assertFalse(any('buildUploads' in path for _, path in fake.calls))
+
+    def test_the_two_build_upload_options_are_mutually_exclusive(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as result:
+            self.run_main(FakeClient(self.pages()), '--build-upload-id', 'up-7',
+                          '--upload-state', str(self.state_file()))
+        self.assertEqual(result.exception.code, 2)
 
 
 if __name__ == '__main__':

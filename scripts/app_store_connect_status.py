@@ -8,7 +8,10 @@ Reports, without changing anything in App Store Connect:
     builds it carries, and tester counts by invite type and state;
   * per-build TestFlight usage (installs, sessions, crashes, feedback) and the
     newest tester feedback (screenshot and crash submissions: date, build,
-    device, iOS version and the tester's comment).
+    device, iOS version and the tester's comment);
+  * optionally, Apple's errors/warnings/infos for one build upload (the
+    ITMS-9xxxx messages shown after an upload): pass --build-upload-id, or
+    --upload-state with the uploader's direct-upload-state.json.
 
 Tester names/emails and the public join link are never printed: groups are
 reported as counts and booleans, and feedback carries only the tester-written
@@ -18,7 +21,8 @@ and JWT signer are reused from scripts/app_store_connect_upload.py.
 
 Usage:
   python3 scripts/app_store_connect_status.py \
-    --key "$HOME/<private folder>/AuthKey_<KEYID>.p8" --key-id <KEYID> --issuer <ISSUER>
+    --key "$HOME/<private folder>/AuthKey_<KEYID>.p8" --key-id <KEYID> --issuer <ISSUER> \
+    [--upload-state build/ios-signing/<candidate>/direct-upload-state.json]
 """
 import argparse
 from collections import Counter
@@ -181,6 +185,54 @@ def feedback_report(api, build_numbers):
             'latest': latest[:FEEDBACK_LATEST]}
 
 
+def upload_id_from_state(path):
+    """The build-upload id saved by the uploader in a direct-upload-state.json."""
+    upload.require(path.is_file() and not path.is_symlink(),
+                   'Upload state must be a regular file.')
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        raise upload.UploadError('Upload state is not readable JSON.') from None
+    upload.require(isinstance(data, dict) and data.get('app_id') == APP_ID,
+                   'Upload state belongs to a different app.')
+    upload.require(data.get('upload_id'), 'Upload state has no build-upload id yet.')
+    return upload.identifier(data['upload_id'])
+
+
+def _key_names(value):
+    return sorted(str(key)[:60] for key in value)[:40] if isinstance(value, dict) else []
+
+
+def build_upload_report(api, upload_id):
+    """Apple's errors/warnings/infos for one build upload (ITMS-9xxxx messages)."""
+    doc = api.get('/v1/buildUploads/' + upload.identifier(upload_id))
+    data = doc.get('data') if isinstance(doc, dict) else None
+    attrs = data.get('attributes') if isinstance(data, dict) else None
+    attrs = attrs if isinstance(attrs, dict) else {}
+    details = attrs.get('state')
+    notes = upload.upload_notes(details)
+    row = {
+        'id': upload_id,
+        'version': attrs.get('cfBundleShortVersionString'),
+        'build': attrs.get('cfBundleVersion'),
+        'uploaded': attrs.get('uploadedDate'),
+        'state': details.get('state') if isinstance(details, dict) else (
+            details if isinstance(details, str) else None),
+        **{kind: notes.get(kind, []) for kind in upload.NOTE_LISTS},
+    }
+    if not notes:
+        # Nothing recognised (or nothing reported): show only the key names
+        # Apple returned, so a different layout can be found without values.
+        row['state_keys'] = _key_names(details)
+        row['attribute_keys'] = _key_names(attrs)
+        for kind in upload.NOTE_LISTS:
+            items = details.get(kind) if isinstance(details, dict) else None
+            for item in items[:upload.MAX_NOTES] if isinstance(items, list) else []:
+                if isinstance(item, dict) and item:
+                    row.setdefault('unparsed_item_keys', {}).setdefault(kind, _key_names(item))
+    return row
+
+
 def write_invite(groups, template=INVITE_TEMPLATE, out=INVITE_OUT):
     """Fill the tester invitation with the Early Access public link.
 
@@ -262,8 +314,17 @@ def main(argv=None):
     parser.add_argument('--write-invite', action='store_true',
                         help='Write the tester invitation with the public link to '
                              'build/tester-invite-with-link.txt (git-ignored; link not printed).')
+    notes = parser.add_mutually_exclusive_group()
+    notes.add_argument('--build-upload-id',
+                       help="Also print Apple's errors/warnings/infos for this build upload.")
+    notes.add_argument('--upload-state', type=Path,
+                       help='Same, taking the build-upload id from a direct-upload-state.json '
+                            'written by the uploader (the file is only read).')
     args = parser.parse_args(argv)
     try:
+        # Resolve the requested build upload before the key is read or Apple is contacted.
+        upload_id = (upload_id_from_state(args.upload_state) if args.upload_state
+                     else upload.identifier(args.build_upload_id) if args.build_upload_id else None)
         signer = upload.JWTSigner(args.key, args.key_id, args.issuer, args.individual)
         api = ReadOnlyClient(upload.Client(upload.CurlTransport(), signer))
         builds = build_report(api)
@@ -288,6 +349,11 @@ def main(argv=None):
         except upload.UploadError as error:
             # A key whose role cannot list groups/testers still reports builds.
             result['beta_groups_error'] = str(error)
+        if upload_id:
+            try:
+                result['build_upload'] = build_upload_report(api, upload_id)
+            except upload.UploadError as error:
+                result['build_upload_error'] = str(error)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
     except upload.UploadError as error:
