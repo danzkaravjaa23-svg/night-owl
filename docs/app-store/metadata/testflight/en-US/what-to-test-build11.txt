@@ -1,0 +1,11 @@
+Build 11 - fixes from your feedback
+
+1. Chat: when the keyboard opens, the newest message stays visible right above it.
+2. Chat list: pinning or deleting a chat shows at once.
+3. Story: pinch a photo with two fingers to make it bigger or smaller, drag to move it.
+4. Add a place: the + button now has "Gazar". Fill the form and pick the spot on the map.
+5. Sign up by e-mail: the confirmation link now opens the app. If it says the e-mail is confirmed, sign in with your e-mail and password.
+6. Videos: new videos upload smaller and faster. A video you already watched plays again without loading.
+7. Photos load once and stay, so scrolling back is instant.
+
+Please report anything that looks wrong, especially a video that does not play or looks blurry.
