@@ -380,6 +380,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   final _boundaryKey = GlobalKey();
 
+  /// Pinch to zoom in or out and drag to place the photo; baked on share.
+  final _photoFrame = TransformationController();
+
   bool get _canEdit =>
       !_busy && !_picking && _pendingRow == null && _session.isCurrent;
 
@@ -438,6 +441,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       _bytes = bytes;
       _isVideo = false;
       _error = null;
+      _photoFrame.value = Matrix4.identity();
       _clearVideoPreview();
     });
   }
@@ -446,6 +450,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   void dispose() {
     _session.close();
     _previewPlayer.dispose();
+    _photoFrame.dispose();
     if (_videoPreviewUrl != null) revokeBlobUrl(_videoPreviewUrl!);
     super.dispose();
   }
@@ -894,8 +899,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         var ext = _videoExt;
         var mime = _videoContentType(ext);
         if (!video) {
-          final hasOverlay =
-              caption.isNotEmpty || _strokes.isNotEmpty || _filter != 0;
+          final hasOverlay = caption.isNotEmpty ||
+              _strokes.isNotEmpty ||
+              _filter != 0 ||
+              !_photoFrame.value.isIdentity();
           if (hasOverlay) {
             await WidgetsBinding.instance.endOfFrame;
             await GoogleFonts.pendingFonts()
@@ -1034,10 +1041,23 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                             key: _boundaryKey,
                             child: Stack(fit: StackFit.expand, children: [
                               Positioned.fill(
-                                  child: _filtered(
-                                      _filter,
-                                      Image.memory(_bytes!,
-                                          fit: BoxFit.cover))),
+                                  child: ColoredBox(
+                                      color: Colors.black,
+                                      child: InteractiveViewer(
+                                          transformationController: _photoFrame,
+                                          panEnabled: _canEdit && !_drawMode,
+                                          scaleEnabled: _canEdit && !_drawMode,
+                                          minScale: 0.4,
+                                          maxScale: 5,
+                                          boundaryMargin: const EdgeInsets.all(
+                                              double.infinity),
+                                          child: SizedBox(
+                                              width: w,
+                                              height: h,
+                                              child: _filtered(
+                                                  _filter,
+                                                  Image.memory(_bytes!,
+                                                      fit: BoxFit.cover)))))),
                               // Зурсан зураас
                               if (_strokes.isNotEmpty)
                                 Positioned.fill(
@@ -1198,47 +1218,48 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                             0.0, safe.maxHeight - 8 - _bottomPanelHeight - 8)),
                     child: SingleChildScrollView(
                         child: Column(children: [
-                          _toolBtn(Icons.text_fields_rounded, _editText),
-                          if (hasText && !_isVideo) ...[
-                            _toolBtnChild(
-                                Text('Aa',
-                                    style:
-                                        _textStyle(15).copyWith(color: Colors.white)),
-                                () => setState(() => _font = (_font + 1) % 4)),
-                            _toolBtnChild(
-                                Container(
-                                    width: 18,
-                                    height: 18,
-                                    decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: _kTextColors[_color],
-                                        border: Border.all(color: Colors.white54))),
-                                () => setState(() =>
-                                    _color = (_color + 1) % _kTextColors.length)),
-                          ],
-                          _toolBtn(Icons.emoji_emotions_outlined, _pickSticker),
-                          if (!_isVideo)
-                            Tooltip(
-                                message: 'Хөгжим',
-                                child: _toolBtn(
-                                    Icons.music_note_rounded, _musicSheet,
-                                    active: _songTitle != null)),
-                          _toolBtn(Icons.alternate_email_rounded, _pickMentions),
-                          if (!_isVideo)
-                            _toolBtn(Icons.auto_awesome_rounded,
-                                () => setState(() => _filterBar = !_filterBar),
-                                active: _filterBar || _filter != 0),
-                          if (!_isVideo)
-                            _toolBtn(Icons.brush_rounded,
-                                () => setState(() => _drawMode = !_drawMode),
-                                active: _drawMode),
-                          Tooltip(
-                              message: _venueRef == null
-                                  ? 'Байршил нэмэх'
-                                  : 'Байршил солих',
-                              child: _toolBtn(Icons.location_on_outlined, _pickVenue,
-                                  active: _venueRef != null)),
-                        ])),
+                      _toolBtn(Icons.text_fields_rounded, _editText),
+                      if (hasText && !_isVideo) ...[
+                        _toolBtnChild(
+                            Text('Aa',
+                                style: _textStyle(15)
+                                    .copyWith(color: Colors.white)),
+                            () => setState(() => _font = (_font + 1) % 4)),
+                        _toolBtnChild(
+                            Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: _kTextColors[_color],
+                                    border: Border.all(color: Colors.white54))),
+                            () => setState(() =>
+                                _color = (_color + 1) % _kTextColors.length)),
+                      ],
+                      _toolBtn(Icons.emoji_emotions_outlined, _pickSticker),
+                      if (!_isVideo)
+                        Tooltip(
+                            message: 'Хөгжим',
+                            child: _toolBtn(
+                                Icons.music_note_rounded, _musicSheet,
+                                active: _songTitle != null)),
+                      _toolBtn(Icons.alternate_email_rounded, _pickMentions),
+                      if (!_isVideo)
+                        _toolBtn(Icons.auto_awesome_rounded,
+                            () => setState(() => _filterBar = !_filterBar),
+                            active: _filterBar || _filter != 0),
+                      if (!_isVideo)
+                        _toolBtn(Icons.brush_rounded,
+                            () => setState(() => _drawMode = !_drawMode),
+                            active: _drawMode),
+                      Tooltip(
+                          message: _venueRef == null
+                              ? 'Байршил нэмэх'
+                              : 'Байршил солих',
+                          child: _toolBtn(
+                              Icons.location_on_outlined, _pickVenue,
+                              active: _venueRef != null)),
+                    ])),
                   ),
                 ),
               ),
@@ -1295,8 +1316,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                               behavior: HitTestBehavior.opaque,
                               onTap: _strokes.isEmpty
                                   ? null
-                                  : () =>
-                                      setState(() => _strokes.removeLast()),
+                                  : () => setState(() => _strokes.removeLast()),
                               child: SizedBox(
                                   height: 44,
                                   child: Padding(
@@ -1336,209 +1356,233 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               child: _HeightReporter(
                   onHeight: _onBottomPanelHeight,
                   child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    // ── Filter сонгох зурвас (зөөлөн нээгдэж/хаагдана) ──
-                    AnimatedSize(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOut,
-                        child: (!_isVideo &&
-                                _filterBar &&
-                                !_drawMode &&
-                                _bytes != null)
-                            ? Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: SizedBox(
-                                  height: 86,
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: _kFilters.length,
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(width: 10),
-                                    itemBuilder: (_, i) {
-                                      final sel = _filter == i;
-                                      return _Pressable(
-                                        onTap: () =>
-                                            setState(() => _filter = i),
-                                        child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 52, height: 64,
-                                                clipBehavior: Clip.antiAlias,
-                                                decoration: BoxDecoration(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            10),
-                                                    border: Border.all(
-                                                        color: sel
-                                                            ? AppColors
-                                                                .accentStart
-                                                            : Colors.white24,
-                                                        width: sel ? 2.5 : 1)),
-                                                // cacheWidth — том зургийг thumbnail бүрт бүтэн
-                                                // хэмжээгээр нь 9 удаа decode хийхгүй
-                                                child: _filtered(
-                                                    i,
-                                                    Image.memory(_bytes!,
-                                                        fit: BoxFit.cover,
-                                                        width: 52,
-                                                        height: 64,
-                                                        cacheWidth: 104)),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text(_kFilters[i].name,
-                                                  style: TextStyle(
-                                                      color: sel
-                                                          ? Colors.white
-                                                          : Colors.white60,
-                                                      fontSize: 11,
-                                                      fontWeight: sel
-                                                          ? FontWeight.w700
-                                                          : FontWeight.w400)),
-                                            ]),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              )
-                            : const SizedBox(width: double.infinity)),
-                    Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: LayoutBuilder(
-                            builder: (context, row) => Row(children: [
-                          Expanded(
-                              child: TextButton.icon(
-                                  key: const ValueKey('story-location-picker'),
-                                  onPressed: _canEdit ? _pickVenue : null,
-                                  style: TextButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      disabledForegroundColor: Colors.white54,
-                                      backgroundColor: Colors.black54,
-                                      alignment: Alignment.centerLeft,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 10)),
-                                  icon: Icon(
-                                      _venueRef == null
-                                          ? Icons.add_location_alt_outlined
-                                          : Icons.location_on_rounded,
-                                      size: 20),
-                                  label: Text(
-                                      _venueName ??
-                                          'Байршил нэмэх (сонголтоор)',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis))),
-                          if (_venueRef != null)
-                            IconButton(
-                                tooltip: 'Байршлыг хасах',
-                                onPressed: !_canEdit
-                                    ? null
-                                    : () => setState(() {
-                                          _venueId = null;
-                                          _venueRef = null;
-                                          _venueName = null;
-                                        }),
-                                icon: const Icon(Icons.close_rounded,
-                                    color: Colors.white)),
-                          // Music is photo-only. At most half the row, so the
-                          // location button keeps its share on narrow phones.
-                          if (!_isVideo) ...[
-                            const SizedBox(width: 8),
-                            ConstrainedBox(
-                                constraints: BoxConstraints(
-                                    maxWidth:
-                                        math.max(0.0, row.maxWidth / 2 - 4)),
-                                child: TextButton.icon(
-                                    key: const ValueKey('story-music-picker'),
-                                    onPressed: _canEdit ? _musicSheet : null,
-                                    style: TextButton.styleFrom(
-                                        foregroundColor: Colors.white,
-                                        disabledForegroundColor: Colors.white54,
-                                        backgroundColor: Colors.black54,
-                                        alignment: Alignment.centerLeft,
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 10)),
-                                    icon: Icon(
-                                        _songTitle == null
-                                            ? Icons.music_note_outlined
-                                            : Icons.music_note_rounded,
-                                        size: 20),
-                                    label: Text(_songTitle ?? 'Хөгжим нэмэх',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis))),
-                          ],
-                        ]))),
-                    if (_venueRef != null)
-                      const Padding(
-                          padding: EdgeInsets.only(bottom: 8),
-                          child: Text(
-                              'Өнөөдрийн газрын зурагт story-гийн идэвх нэмэгдэнэ',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  color: Colors.white70, fontSize: 11))),
-                    if (_mentions.isNotEmpty)
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              alignment: WrapAlignment.center,
-                              children: [
-                                ..._mentions.map((m) => _selChip(
-                                    Icons.alternate_email_rounded,
-                                    (m['username'] as String)
-                                        .replaceAll('@', ''),
-                                    () => setState(() => _mentions.remove(m)))),
-                              ])),
-                    if (_busy)
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(_progressLabel,
-                              style: AppTextStyles.bodyXs
-                                  .copyWith(color: Colors.white))),
-                    if (_error != null)
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(_error!,
-                              style: AppTextStyles.bodyXs
-                                  .copyWith(color: AppColors.error))),
-                    _Pressable(
-                      onTap: _busy ? null : _share,
-                      child: AnimatedOpacity(
-                          opacity: _busy ? 0.75 : 1,
-                          duration: const Duration(milliseconds: 150),
-                          child: Container(
-                              height: 50,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                  gradient: AppColors.accentGradient,
-                                  borderRadius: BorderRadius.circular(16)),
-                              alignment: Alignment.center,
-                              child: _busy
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                          color: Colors.white, strokeWidth: 2))
-                                  : Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                          Text(
-                                              _pendingRow == null
-                                                  ? 'Story-д хуваалцах'
-                                                  : 'Дахин шалгах',
-                                              style: AppTextStyles.btn.copyWith(
-                                                  color: Colors.white)),
-                                          const SizedBox(width: 8),
-                                          const Icon(Icons.send_rounded,
-                                              color: Colors.white, size: 18),
-                                        ]))),
-                    ),
-                    const SizedBox(height: 6),
-                    Text('24 цагийн дараа харагдахаа болино',
-                        style: AppTextStyles.bodyXs
-                            .copyWith(color: Colors.white54)),
-                  ])))),
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        // ── Filter сонгох зурвас (зөөлөн нээгдэж/хаагдана) ──
+                        AnimatedSize(
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOut,
+                            child: (!_isVideo &&
+                                    _filterBar &&
+                                    !_drawMode &&
+                                    _bytes != null)
+                                ? Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: SizedBox(
+                                      height: 86,
+                                      child: ListView.separated(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount: _kFilters.length,
+                                        separatorBuilder: (_, __) =>
+                                            const SizedBox(width: 10),
+                                        itemBuilder: (_, i) {
+                                          final sel = _filter == i;
+                                          return _Pressable(
+                                            onTap: () =>
+                                                setState(() => _filter = i),
+                                            child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Container(
+                                                    width: 52, height: 64,
+                                                    clipBehavior:
+                                                        Clip.antiAlias,
+                                                    decoration: BoxDecoration(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(10),
+                                                        border: Border.all(
+                                                            color: sel
+                                                                ? AppColors
+                                                                    .accentStart
+                                                                : Colors
+                                                                    .white24,
+                                                            width:
+                                                                sel ? 2.5 : 1)),
+                                                    // cacheWidth — том зургийг thumbnail бүрт бүтэн
+                                                    // хэмжээгээр нь 9 удаа decode хийхгүй
+                                                    child: _filtered(
+                                                        i,
+                                                        Image.memory(_bytes!,
+                                                            fit: BoxFit.cover,
+                                                            width: 52,
+                                                            height: 64,
+                                                            cacheWidth: 104)),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(_kFilters[i].name,
+                                                      style: TextStyle(
+                                                          color: sel
+                                                              ? Colors.white
+                                                              : Colors.white60,
+                                                          fontSize: 11,
+                                                          fontWeight: sel
+                                                              ? FontWeight.w700
+                                                              : FontWeight
+                                                                  .w400)),
+                                                ]),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox(width: double.infinity)),
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: LayoutBuilder(
+                                builder: (context, row) => Row(children: [
+                                      Expanded(
+                                          child: TextButton.icon(
+                                              key: const ValueKey(
+                                                  'story-location-picker'),
+                                              onPressed:
+                                                  _canEdit ? _pickVenue : null,
+                                              style: TextButton.styleFrom(
+                                                  foregroundColor: Colors.white,
+                                                  disabledForegroundColor:
+                                                      Colors.white54,
+                                                  backgroundColor:
+                                                      Colors.black54,
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  padding: const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 10)),
+                                              icon: Icon(
+                                                  _venueRef == null
+                                                      ? Icons
+                                                          .add_location_alt_outlined
+                                                      : Icons
+                                                          .location_on_rounded,
+                                                  size: 20),
+                                              label: Text(
+                                                  _venueName ?? 'Байршил нэмэх (сонголтоор)',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis))),
+                                      if (_venueRef != null)
+                                        IconButton(
+                                            tooltip: 'Байршлыг хасах',
+                                            onPressed: !_canEdit
+                                                ? null
+                                                : () => setState(() {
+                                                      _venueId = null;
+                                                      _venueRef = null;
+                                                      _venueName = null;
+                                                    }),
+                                            icon: const Icon(
+                                                Icons.close_rounded,
+                                                color: Colors.white)),
+                                      // Music is photo-only. At most half the row, so the
+                                      // location button keeps its share on narrow phones.
+                                      if (!_isVideo) ...[
+                                        const SizedBox(width: 8),
+                                        ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                                maxWidth: math.max(
+                                                    0.0, row.maxWidth / 2 - 4)),
+                                            child: TextButton.icon(
+                                                key: const ValueKey(
+                                                    'story-music-picker'),
+                                                onPressed: _canEdit
+                                                    ? _musicSheet
+                                                    : null,
+                                                style: TextButton.styleFrom(
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    disabledForegroundColor:
+                                                        Colors.white54,
+                                                    backgroundColor:
+                                                        Colors.black54,
+                                                    alignment:
+                                                        Alignment.centerLeft,
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                            horizontal: 12,
+                                                            vertical: 10)),
+                                                icon:
+                                                    Icon(_songTitle == null ? Icons.music_note_outlined : Icons.music_note_rounded,
+                                                        size: 20),
+                                                label: Text(
+                                                    _songTitle ?? 'Хөгжим нэмэх',
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis))),
+                                      ],
+                                    ]))),
+                        if (_venueRef != null)
+                          const Padding(
+                              padding: EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                  'Өнөөдрийн газрын зурагт story-гийн идэвх нэмэгдэнэ',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      color: Colors.white70, fontSize: 11))),
+                        if (_mentions.isNotEmpty)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    ..._mentions.map((m) => _selChip(
+                                        Icons.alternate_email_rounded,
+                                        (m['username'] as String)
+                                            .replaceAll('@', ''),
+                                        () => setState(
+                                            () => _mentions.remove(m)))),
+                                  ])),
+                        if (_busy)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(_progressLabel,
+                                  style: AppTextStyles.bodyXs
+                                      .copyWith(color: Colors.white))),
+                        if (_error != null)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(_error!,
+                                  style: AppTextStyles.bodyXs
+                                      .copyWith(color: AppColors.error))),
+                        _Pressable(
+                          onTap: _busy ? null : _share,
+                          child: AnimatedOpacity(
+                              opacity: _busy ? 0.75 : 1,
+                              duration: const Duration(milliseconds: 150),
+                              child: Container(
+                                  height: 50,
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                      gradient: AppColors.accentGradient,
+                                      borderRadius: BorderRadius.circular(16)),
+                                  alignment: Alignment.center,
+                                  child: _busy
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 2))
+                                      : Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                              Text(
+                                                  _pendingRow == null
+                                                      ? 'Story-д хуваалцах'
+                                                      : 'Дахин шалгах',
+                                                  style: AppTextStyles.btn
+                                                      .copyWith(
+                                                          color: Colors.white)),
+                                              const SizedBox(width: 8),
+                                              const Icon(Icons.send_rounded,
+                                                  color: Colors.white,
+                                                  size: 18),
+                                            ]))),
+                        ),
+                        const SizedBox(height: 6),
+                        Text('24 цагийн дараа харагдахаа болино',
+                            style: AppTextStyles.bodyXs
+                                .copyWith(color: Colors.white54)),
+                      ])))),
         ),
       ]),
     );
@@ -1588,7 +1632,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                 child: Text(_error!,
                     textAlign: TextAlign.center,
-                    style: AppTextStyles.bodyXs.copyWith(color: AppColors.error))),
+                    style:
+                        AppTextStyles.bodyXs.copyWith(color: AppColors.error))),
         ])),
       );
 
