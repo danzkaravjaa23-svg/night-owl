@@ -305,11 +305,33 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
     return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
   }
 
+  /// A small JPEG of an early frame, so grids never download the video.
+  private static func poster(_ path: String, result: @escaping FlutterResult) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      let generator = AVAssetImageGenerator(asset: AVURLAsset(url: URL(fileURLWithPath: path)))
+      generator.appliesPreferredTrackTransform = true
+      generator.maximumSize = CGSize(width: 480, height: 480)
+      let time = CMTime(seconds: 0.3, preferredTimescale: 600)
+      let jpeg = (try? generator.copyCGImage(at: time, actualTime: nil))
+        .flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.72) }
+      DispatchQueue.main.async {
+        result(jpeg.map { FlutterStandardTypedData(bytes: $0) })
+      }
+    }
+  }
+
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "compress",
-      let arguments = call.arguments as? [String: Any],
+    guard let arguments = call.arguments as? [String: Any],
       let path = arguments["path"] as? String
     else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    if call.method == "poster" {
+      NightOwlVideo.poster(path, result: result)
+      return
+    }
+    guard call.method == "compress" else {
       result(FlutterMethodNotImplemented)
       return
     }

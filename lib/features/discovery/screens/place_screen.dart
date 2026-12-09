@@ -13,6 +13,7 @@ import '../../profile/utils/app_links.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../map/providers/venue_bookmarks_provider.dart';
 import '../../map/widgets/venue_operating_review.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 
 class PlaceScreen extends ConsumerStatefulWidget {
   final String venueRef;
@@ -290,9 +291,13 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                   child: post['media_url'] == null
                                       ? const Icon(Icons.image_outlined)
                                       : isVideoUrl(post['media_url'] as String)
-                                          ? NetworkVideo(
+                                          ? PostGridThumbnail(
                                               url: post['media_url'] as String,
-                                              posterOnly: true)
+                                              playIcon: true,
+                                              fallback: NetworkVideo(
+                                                  url: post['media_url']
+                                                      as String,
+                                                  posterOnly: true))
                                           : AuthorizedImage(
                                               imageUrl:
                                                   post['media_url'] as String,

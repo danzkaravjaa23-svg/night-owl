@@ -49,3 +49,24 @@ Future<String> authorizedMediaUrl(String url) async {
       .from(object.bucket)
       .createSignedUrl(object.path, 300);
 }
+
+/// Suffix of the small grid picture stored next to a post's first media
+/// file (`<id>_0.jpg` → `<id>_0.jpg.thumb.jpg`). Storage lets a viewer read
+/// it exactly when the viewer may read the original.
+const postThumbnailSuffix = '.thumb.jpg';
+
+/// The grid thumbnail URL for a post media [url], or null when [url] is not
+/// a post upload (other buckets, external links, already a thumbnail).
+String? postThumbnailUrl(String? url,
+    {String backend = AppConstants.backendUrl}) {
+  if (url == null) return null;
+  final object = protectedStorageObject(url, backend: backend);
+  if (object == null ||
+      object.bucket != 'posts' ||
+      !RegExp(r'^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}_\d+\.[A-Za-z0-9]{2,5}$')
+          .hasMatch(object.path)) {
+    return null;
+  }
+  return '${Uri.parse(backend).origin}/storage/v1/object/public/posts/'
+      '${object.path}$postThumbnailSuffix';
+}

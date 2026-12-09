@@ -1,5 +1,6 @@
 // ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
 // Веб хэрэгжилт — dart:html энд л амьдарна (conditional import загвар).
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:html' as html;
 
@@ -173,3 +174,8 @@ Future<({Object blob, String ext, String mime})> preparePostVideo(
       ext: media.name.split('.').last.toLowerCase(),
       mime: media.mimeType
     );
+
+/// Web uploads keep the full picture in grids.
+Future<Uint8List?> postThumbnailJpeg(
+        PickedMediaFile media, Object blob) async =>
+    null;

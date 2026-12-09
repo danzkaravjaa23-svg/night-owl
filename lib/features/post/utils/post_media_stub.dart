@@ -56,3 +56,7 @@ VideoPlayerController previewVideoController(PickedMediaFile m) =>
 Future<({Object blob, String ext, String mime})> preparePostVideo(
         PickedMediaFile media) async =>
     (blob: Object(), ext: 'mp4', mime: media.mimeType);
+
+Future<Uint8List?> postThumbnailJpeg(
+        PickedMediaFile media, Object blob) async =>
+    null;

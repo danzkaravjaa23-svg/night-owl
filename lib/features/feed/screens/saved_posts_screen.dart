@@ -10,6 +10,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 
 class SavedPostsScreen extends ConsumerStatefulWidget {
   const SavedPostsScreen({super.key});
@@ -238,20 +239,25 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
               width: double.infinity,
               child: Stack(fit: StackFit.expand, children: [
                 if (url != null && !isVideo)
-                  AuthorizedImage(
-                      imageUrl: url,
-                      fit: BoxFit.cover,
-                      memCacheWidth: 500,
-                      fadeInDuration: const Duration(milliseconds: 150),
-                      placeholder: (_, __) =>
-                          Container(color: AppColors.bgSurface),
-                      errorWidget: (_, __, ___) => Container(
-                          color: AppColors.bgSurface,
-                          child: Icon(Icons.image_not_supported_outlined,
-                              color: AppColors.textTertiary)))
+                  PostGridThumbnail(
+                      url: url,
+                      fallback: AuthorizedImage(
+                          imageUrl: url,
+                          fit: BoxFit.cover,
+                          memCacheWidth: 500,
+                          fadeInDuration: const Duration(milliseconds: 150),
+                          placeholder: (_, __) =>
+                              Container(color: AppColors.bgSurface),
+                          errorWidget: (_, __, ___) => Container(
+                              color: AppColors.bgSurface,
+                              child: Icon(Icons.image_not_supported_outlined,
+                                  color: AppColors.textTertiary))))
                 else if (isVideo && url != null)
                   // Видеоны эхний кадрыг cover болгож харуулна (+ play icon)
-                  NetworkVideo(url: url, posterOnly: true)
+                  PostGridThumbnail(
+                      url: url,
+                      playIcon: true,
+                      fallback: NetworkVideo(url: url, posterOnly: true))
                 else
                   Container(color: AppColors.bgSurface),
                 // Видео badge — баруун дээд

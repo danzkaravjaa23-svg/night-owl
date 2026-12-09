@@ -18,6 +18,7 @@ import '../../../core/widgets/network_video.dart';
 import '../../../core/services/supabase_service.dart';
 // Хайлтын талбар нь DM-тэй нэг л хувилбар байхаар хуваалцсан widget
 import '../../dm/widgets/search_field.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 
 class SearchScreen extends ConsumerWidget {
   const SearchScreen({super.key});
@@ -503,20 +504,26 @@ class _SearchScreenState extends State<_AccountSearch> {
             borderRadius: BorderRadius.circular(14),
             child: Stack(fit: StackFit.expand, children: [
               if (url != null && !isVideo)
-                AuthorizedImage(
-                    imageUrl: url,
-                    fit: BoxFit.cover,
-                    memCacheWidth: 400, // grid thumbnail — жижиг decode, хурдан
-                    fadeInDuration: const Duration(milliseconds: 150),
-                    placeholder: (_, __) =>
-                        Container(color: AppColors.bgSurface),
-                    errorWidget: (_, __, ___) => Container(
-                        color: AppColors.bgSurface,
-                        child: Icon(Icons.image_not_supported_outlined,
-                            color: AppColors.textTertiary)))
+                PostGridThumbnail(
+                    url: url,
+                    fallback: AuthorizedImage(
+                        imageUrl: url,
+                        fit: BoxFit.cover,
+                        memCacheWidth:
+                            400, // grid thumbnail — жижиг decode, хурдан
+                        fadeInDuration: const Duration(milliseconds: 150),
+                        placeholder: (_, __) =>
+                            Container(color: AppColors.bgSurface),
+                        errorWidget: (_, __, ___) => Container(
+                            color: AppColors.bgSurface,
+                            child: Icon(Icons.image_not_supported_outlined,
+                                color: AppColors.textTertiary))))
               else if (isVideo && url != null)
                 // Видеоны эхний кадрыг cover болгож харуулна (+ play icon)
-                NetworkVideo(url: url, posterOnly: true)
+                PostGridThumbnail(
+                    url: url,
+                    playIcon: true,
+                    fallback: NetworkVideo(url: url, posterOnly: true))
               else
                 Container(color: AppColors.bgSurface),
               // Доод scrim + лайкийн тоолуур (татсан likes_count-оо ашиглана)

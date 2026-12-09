@@ -131,6 +131,10 @@ class ContentPublicationService {
       resizeImageForUpload(media);
   Future<Uint8List> prepareStoryImage(Uint8List bytes) => compressToJpeg(bytes);
 
+  /// The small grid picture for a post's first file; null to skip it.
+  Future<Uint8List?> preparePostThumbnail(PickedMediaFile media, Object blob) =>
+      postThumbnailJpeg(media, blob);
+
   static ({String ext, String mime}) imageType(Uint8List bytes) {
     if (bytes.length >= 3 &&
         bytes[0] == 255 &&

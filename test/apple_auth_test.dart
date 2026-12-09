@@ -186,7 +186,7 @@ void main() {
     test(
         'an e-mail link opened without its verifier asks for a password sign-in',
         () {
-      final missing =
+      const missing =
           AuthException('Code verifier could not be found in local storage.');
       expect(authCallbackCode(missing), 'bad_code_verifier');
       expect(oauthCallbackErrorMessage(authCallbackCode(missing)),

@@ -20,6 +20,7 @@ import '../../profile/services/block_report_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../providers/feed_provider.dart';
 import '../../discovery/services/discovery_service.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 
 class CreatorScreen extends ConsumerStatefulWidget {
   final String creatorId;
@@ -835,16 +836,22 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
             if (isVid)
               // Видеоны эхний кадрыг cover болгож харуулна
               // (профайлын grid-тэй ижил — posterOnly дарагдана)
-              NetworkVideo(url: url, posterOnly: true, showPosterIcon: false)
+              PostGridThumbnail(
+                  url: url,
+                  fallback: NetworkVideo(
+                      url: url, posterOnly: true, showPosterIcon: false))
             else if (url != null)
-              AuthorizedImage(
-                  imageUrl: url,
-                  fit: BoxFit.cover,
-                  memCacheWidth: 400,
-                  fadeInDuration: const Duration(milliseconds: 150),
-                  placeholder: (_, __) => Container(color: AppColors.bgSurface),
-                  errorWidget: (_, __, ___) =>
-                      Container(color: AppColors.bgSurface))
+              PostGridThumbnail(
+                  url: url,
+                  fallback: AuthorizedImage(
+                      imageUrl: url,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 400,
+                      fadeInDuration: const Duration(milliseconds: 150),
+                      placeholder: (_, __) =>
+                          Container(color: AppColors.bgSurface),
+                      errorWidget: (_, __, ___) =>
+                          Container(color: AppColors.bgSurface)))
             else
               Container(color: AppColors.bgSurface),
             // Видео badge — баруун дээд (профайлтай ижил)

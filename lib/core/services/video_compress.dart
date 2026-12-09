@@ -18,3 +18,16 @@ Future<String?> compressVideoForUpload(String path) async {
     return null;
   }
 }
+
+/// A small JPEG of an early frame of the video at [path] (iOS), used as the
+/// grid thumbnail. Null when the platform or the file cannot provide one.
+Future<Uint8List?> videoPosterJpeg(String path) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
+  try {
+    return await _channel.invokeMethod<Uint8List>(
+        'poster', {'path': path}).timeout(const Duration(seconds: 20));
+  } catch (error) {
+    debugPrint('videoPosterJpeg failed: $error');
+    return null;
+  }
+}

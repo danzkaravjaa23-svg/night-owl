@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/services/media_access.dart' show postThumbnailSuffix;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
@@ -233,6 +234,21 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     });
   }
 
+  /// Best effort: grids load this small picture instead of the full photo
+  /// or the video. Without it they fall back to the original file.
+  Future<void> _uploadThumbnail(
+      PickedMediaFile file, Object blob, String mediaPath) async {
+    try {
+      final jpeg = await _publisher.preparePostThumbnail(file, blob);
+      if (jpeg == null || !mounted) return;
+      _session.check();
+      await _publisher.uploadPost(_session, jpeg,
+          path: '$mediaPath$postThumbnailSuffix', contentType: 'image/jpeg');
+    } catch (error) {
+      debugPrint('thumbnail upload skipped: $error');
+    }
+  }
+
   // ─── Хуваалцах ───
   Future<void> _post() async {
     if (_loading || _picking || _choosingVenue) return;
@@ -283,6 +299,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               setState(() => _uploadProgress = progress.clamp(0, 1));
             }
           }));
+          if (i == 0) {
+            await _uploadThumbnail(
+                file, blob, '${_session.ownerId}/${id}_0.$ext');
+          }
         }
         _session.check();
         if (!mounted) return;

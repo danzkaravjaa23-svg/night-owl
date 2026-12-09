@@ -35,6 +35,8 @@ import '../../../core/utils/web_media_picker.dart';
 import '../widgets/invite_sheet.dart';
 import '../widgets/profile_header.dart';
 import '../utils/app_links.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
+import '../../../core/services/media_access.dart' show postThumbnailUrl;
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final Future<Uint8List?> Function()? coverPicker;
@@ -639,6 +641,10 @@ class _PostsGridState extends State<_PostsGrid> {
             u.substring(i + marker.length).split('?').first);
         if (p.startsWith('$owner/')) paths.add(p);
       }
+      // The grid thumbnail sits next to the first file (missing is fine).
+      final first = postThumbnailUrl(r['media_url'] as String?);
+      final i = first?.indexOf(marker) ?? -1;
+      if (i >= 0) paths.add(first!.substring(i + marker.length));
     }
     if (paths.isEmpty || SupabaseService.currentUser?.id != owner) return;
     try {
@@ -1057,23 +1063,29 @@ class _PostsGridState extends State<_PostsGrid> {
           borderRadius: BorderRadius.zero,
           child: Stack(fit: StackFit.expand, children: [
             if (mediaUrl != null && !isVideo)
-              AuthorizedImage(
-                imageUrl: mediaUrl,
-                fit: BoxFit.cover,
-                memCacheWidth: 400, // grid thumbnail — жижиг decode, хурдан
-                fadeInDuration: const Duration(milliseconds: 150),
-                placeholder: (_, __) => Container(color: AppColors.bgSurface),
-                errorWidget: (_, __, ___) => Container(
-                    color: AppColors.bgSurface,
-                    child: Center(
-                        child: SculptedIcon(Icons.image_not_supported_outlined,
-                            color: AppColors.textTertiary))),
-              )
+              PostGridThumbnail(
+                  url: mediaUrl,
+                  fallback: AuthorizedImage(
+                    imageUrl: mediaUrl,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 400, // grid thumbnail — жижиг decode, хурдан
+                    fadeInDuration: const Duration(milliseconds: 150),
+                    placeholder: (_, __) =>
+                        Container(color: AppColors.bgSurface),
+                    errorWidget: (_, __, ___) => Container(
+                        color: AppColors.bgSurface,
+                        child: Center(
+                            child: SculptedIcon(
+                                Icons.image_not_supported_outlined,
+                                color: AppColors.textTertiary))),
+                  ))
             else if (isVideo)
               // Видеоны эхний кадрыг cover болгож харуулна (icon-гүй — grid өөрөө
               // videocam badge нэмдэг; posterOnly нь pointerEvents=none тул дарагдана).
-              NetworkVideo(
-                  url: mediaUrl!, posterOnly: true, showPosterIcon: false)
+              PostGridThumbnail(
+                  url: mediaUrl,
+                  fallback: NetworkVideo(
+                      url: mediaUrl!, posterOnly: true, showPosterIcon: false))
             else
               Container(
                   color: AppColors.bgSurface,
@@ -1223,11 +1235,17 @@ class _RepostsGridState extends State<_RepostsGrid> {
                   if (url == null)
                     Container(color: AppColors.bgSurface)
                   else if (video)
-                    NetworkVideo(
-                        url: url, posterOnly: true, showPosterIcon: false)
+                    PostGridThumbnail(
+                        url: url,
+                        fallback: NetworkVideo(
+                            url: url, posterOnly: true, showPosterIcon: false))
                   else
-                    AuthorizedImage(
-                        imageUrl: url, fit: BoxFit.cover, memCacheWidth: 400),
+                    PostGridThumbnail(
+                        url: url,
+                        fallback: AuthorizedImage(
+                            imageUrl: url,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 400)),
                   const Positioned(
                     top: 6,
                     right: 6,

@@ -6,6 +6,7 @@ import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../providers/reels_provider.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 
 /// Lightweight, paused previews within Explore's parent scroll view.
 /// Opening a card passes its real post ID to the vertical reel viewer.
@@ -146,14 +147,16 @@ class _ReelPreview extends StatelessWidget {
             onTap: onTap,
             child: Stack(fit: StackFit.expand, children: [
               IgnorePointer(
-                  child: NetworkVideo(
-                key: ValueKey(reel['media_url']),
-                url: reel['media_url'] as String,
-                posterOnly: true,
-                autoplay: false,
-                active: false,
-                showPosterIcon: false,
-              )),
+                  child: PostGridThumbnail(
+                      url: reel['media_url'] as String?,
+                      fallback: NetworkVideo(
+                        key: ValueKey(reel['media_url']),
+                        url: reel['media_url'] as String,
+                        posterOnly: true,
+                        autoplay: false,
+                        active: false,
+                        showPosterIcon: false,
+                      ))),
               const IgnorePointer(
                   child: DecoratedBox(
                       decoration: BoxDecoration(

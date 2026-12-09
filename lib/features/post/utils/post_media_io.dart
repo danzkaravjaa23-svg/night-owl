@@ -232,3 +232,25 @@ Future<({Object blob, String ext, String mime})> preparePostVideo(
   }
   return (blob: File(compressed), ext: 'mp4', mime: 'video/mp4');
 }
+
+/// A small JPEG (about 480px) for profile/search grids, made from the
+/// prepared upload. Null when none can be made; the grid then falls back to
+/// the full picture, so a failure here never blocks the post.
+Future<Uint8List?> postThumbnailJpeg(PickedMediaFile media, Object blob) async {
+  try {
+    if (media.isVideo) {
+      final path = blob is File
+          ? blob.path
+          : blob is XFile
+              ? blob.path
+              : media.file?.path ?? media.previewUrl;
+      return await videoPosterJpeg(path);
+    }
+    if (blob is Uint8List) {
+      return await compressToJpeg(blob, maxDim: 480, quality: 0.72);
+    }
+  } catch (error) {
+    debugPrint('postThumbnailJpeg failed: $error');
+  }
+  return null;
+}
