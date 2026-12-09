@@ -229,8 +229,13 @@ class AuthorizedImage extends StatelessWidget {
       this.onSize});
   @override
   Widget build(BuildContext context) {
+    // Signed URLs change every few minutes; keying the disk cache on the
+    // storage object keeps one download per picture instead of one per URL.
+    final object = protectedStorageObject(imageUrl);
+    final cacheKey = object == null ? null : '${object.bucket}/${object.path}';
     Widget image(String url) => cached.CachedNetworkImage(
         imageUrl: url,
+        cacheKey: cacheKey,
         width: width,
         height: height,
         fit: fit,
@@ -246,7 +251,7 @@ class AuthorizedImage extends StatelessWidget {
                 height: height,
                 fit: fit,
                 onSize: onSize!));
-    if (protectedStorageObject(imageUrl) == null) return image(imageUrl);
+    if (object == null) return image(imageUrl);
     return AuthorizedMedia(
         url: imageUrl,
         placeholder: () =>
