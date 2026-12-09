@@ -182,6 +182,19 @@ void main() {
       expect(oauthCallbackErrorMessage(null),
           oauthCallbackErrorMessage('unexpected'));
     });
+
+    test(
+        'an e-mail link opened without its verifier asks for a password sign-in',
+        () {
+      final missing =
+          AuthException('Code verifier could not be found in local storage.');
+      expect(authCallbackCode(missing), 'bad_code_verifier');
+      expect(oauthCallbackErrorMessage(authCallbackCode(missing)),
+          contains('баталгаажсан'));
+      expect(oauthCallbackErrorMessage('flow_state_not_found'),
+          contains('нууц үгээрээ'));
+      expect(authCallbackCode(StateError('x')), isNull);
+    });
   });
 
   group('Native OAuth error stream', () {

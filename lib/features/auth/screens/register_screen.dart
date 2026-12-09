@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
@@ -6,6 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/policy_links.dart';
+import '../../../core/utils/auth_callback.dart';
 import '../../../core/constants/community_rules.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
@@ -83,6 +85,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final res = await Supabase.instance.client.auth.signUp(
         email: _emailCtrl.text.trim(),
         password: _pwCtrl.text,
+        // The confirmation link opens the app, which finishes sign-in.
+        emailRedirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
         data: {
           'full_name': _nameCtrl.text.trim(),
           ...CommunityRules.acceptance(DateTime.now()),

@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 /// Preserve web deployment paths while stripping OAuth codes/tokens from the
 /// return URL. Native callbacks match the platform URL scheme registration.
 String oauthRedirectUrl({required bool isWeb, required Uri baseUri}) {
@@ -45,7 +47,22 @@ Uri cleanAuthCallbackUrl(Uri uri) {
       fragment: '/auth');
 }
 
+/// The error code to show for a failed sign-in callback. A missing PKCE
+/// verifier (link opened on another device, or after another sign-in try)
+/// has no server code, so it is named here.
+String? authCallbackCode(Object error) {
+  if (error is! AuthException) return null;
+  if (error.message.contains('Code verifier')) return 'bad_code_verifier';
+  return error.code;
+}
+
 String oauthCallbackErrorMessage(String? code) => switch (code) {
+      // The e-mail link was already verified by the server before it
+      // redirected here; only the automatic sign-in failed.
+      'bad_code_verifier' ||
+      'flow_state_not_found' ||
+      'flow_state_expired' =>
+        'И-мэйл тань баталгаажсан. Одоо и-мэйл, нууц үгээрээ нэвтэрнэ үү.',
       'access_denied' =>
         'Нэвтрэлт цуцлагдлаа. Дахин оролдох эсвэл өөр аргаар нэвтэрнэ үү.',
       'provider_disabled' =>

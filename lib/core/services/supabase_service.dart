@@ -92,7 +92,7 @@ class SupabaseService {
         }
       } on AuthException catch (error) {
         authCallbackError.value = oauthCallbackErrorMessage(
-          uri.queryParameters['error'] ?? error.code,
+          uri.queryParameters['error'] ?? authCallbackCode(error),
         );
       } catch (_) {
         authCallbackError.value = oauthCallbackErrorMessage(null);
@@ -126,9 +126,8 @@ class SupabaseService {
           activeClient.auth.onAuthStateChange.handleError((Object error) {
         if (identical(error, _lastAuthStreamError)) return;
         _lastAuthStreamError = error;
-        authCallbackError.value = oauthCallbackErrorMessage(
-          error is AuthException ? error.code : null,
-        );
+        authCallbackError.value =
+            oauthCallbackErrorMessage(authCallbackCode(error));
       });
     }
     return _authStream!;
