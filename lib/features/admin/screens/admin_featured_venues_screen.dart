@@ -131,7 +131,7 @@ class _State extends ConsumerState<AdminFeaturedVenuesScreen> {
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('admin-add-venue'),
         onPressed: () async {
-          await context.push(AppRoutes.venueEdit);
+          await context.push('${AppRoutes.venueEdit}?new=1');
           if (mounted) _refresh();
         },
         icon: const Icon(Icons.add_location_alt_outlined),

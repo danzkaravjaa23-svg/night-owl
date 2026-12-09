@@ -482,7 +482,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoutes.venueEdit,
           pageBuilder: (ctx, s) => _slidePage(
-              ctx, s, VenueEditScreen(venueId: s.uri.queryParameters['id']))),
+              ctx,
+              s,
+              VenueEditScreen(
+                  venueId: s.uri.queryParameters['id'],
+                  createNew: s.uri.queryParameters['new'] == '1'))),
       GoRoute(
           path: AppRoutes.venueReviews,
           pageBuilder: (ctx, s) => _slidePage(ctx, s,

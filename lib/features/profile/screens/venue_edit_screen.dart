@@ -31,10 +31,17 @@ const _kVenueTypes = <String, String>{
 
 class VenueEditScreen extends ConsumerStatefulWidget {
   final String? venueId;
+
+  /// Opens an empty form for another place instead of the owner's first one.
+  final bool createNew;
   final VenueEditorService? service;
   final Future<Uint8List?> Function()? coverPicker;
   const VenueEditScreen(
-      {super.key, this.venueId, this.service, this.coverPicker});
+      {super.key,
+      this.venueId,
+      this.createNew = false,
+      this.service,
+      this.coverPicker});
   @override
   ConsumerState<VenueEditScreen> createState() => _VenueEditScreenState();
 }
@@ -116,7 +123,9 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
       _loadFailed = false;
     });
     try {
-      final data = await _service.load(_session, venueId: widget.venueId);
+      final data = widget.createNew && widget.venueId == null
+          ? null
+          : await _service.load(_session, venueId: widget.venueId);
       if (!_active) return;
       if (data != null) {
         _venueId = data['id'] as String;
@@ -483,5 +492,6 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
               : TextInputType.text,
           style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
           // Дүрс/хүрээ/дүүргэлтийг апп даяарх InputDecorationTheme-ээс өвлөнө
-          decoration: InputDecoration(hintText: hint));
+          // A floating label keeps the field's name visible once filled.
+          decoration: InputDecoration(labelText: hint));
 }

@@ -315,6 +315,19 @@ class _BottomNav extends ConsumerWidget {
                 context.push(AppRoutes.createEvent);
               },
             ),
+            const SizedBox(height: 12),
+
+            // Газар
+            _CreateOption(
+              icon: Icons.add_location_alt_rounded,
+              label: 'Газар',
+              subtitle: 'Газрын зураг дээр шинэ газар нэмэх',
+              gradient: AppColors.accentGradient,
+              onTap: () {
+                Navigator.pop(context);
+                context.push('${AppRoutes.venueEdit}?new=1');
+              },
+            ),
           ]),
         )),
       ),
