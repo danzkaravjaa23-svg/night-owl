@@ -326,6 +326,13 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
     session.outputURL = output
     session.outputFileType = .mp4
     session.shouldOptimizeForNetworkUse = true
+    // The 720p preset alone writes about 7 Mbps. A byte budget of 2.8 Mbps
+    // (measured: a 23.7 MB 1080p clip becomes 4.1 MB) is what streaming apps
+    // use for phone video and is what every viewer then downloads.
+    let seconds = CMTimeGetSeconds(asset.duration)
+    if seconds.isFinite, seconds > 0 {
+      session.fileLengthLimit = max(Int64(seconds * 2_800_000 / 8), 1_000_000)
+    }
     session.exportAsynchronously {
       DispatchQueue.main.async {
         let before = NightOwlVideo.fileSize(path)

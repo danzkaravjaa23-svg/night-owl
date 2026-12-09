@@ -93,7 +93,8 @@ void main() {
       'a cached Storage video plays from the device and survives renewal',
       (tester) async {
     final asked = <String>[];
-    native.videoFileCache = (url, key) async {
+    native.videoFileCache = (url, key, {required download}) async {
+      expect(download, isTrue);
       asked.add(key);
       return '/tmp/cached-clip.mp4';
     };

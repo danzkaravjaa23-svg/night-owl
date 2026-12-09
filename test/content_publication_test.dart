@@ -564,6 +564,43 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a story photo can be pinched smaller and larger',
+        (tester) async {
+      await pump(
+          tester,
+          CreateStoryScreen(
+              publicationService: publisher,
+              imagePicker: () async => png,
+              venueLoader: storyVenueLoader));
+      await pickStoryImage(tester);
+      final viewer = find.byType(InteractiveViewer);
+      expect(viewer, findsOneWidget);
+      double scale() => tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!
+          .value
+          .getMaxScaleOnAxis();
+      expect(scale(), 1);
+      final center = tester.getCenter(viewer);
+      Future<void> pinch(double from, double to) async {
+        final a = await tester.startGesture(center - Offset(from, 0));
+        final b = await tester.startGesture(center + Offset(from, 0));
+        await tester.pump();
+        await a.moveTo(center - Offset(to, 0));
+        await b.moveTo(center + Offset(to, 0));
+        await tester.pump();
+        await a.up();
+        await b.up();
+        await tester.pumpAndSettle();
+      }
+
+      await pinch(100, 50);
+      expect(scale(), lessThan(1));
+      await pinch(40, 140);
+      expect(scale(), greaterThan(1));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('OSM story location freezes canonical ref across publish retry',
         (tester) async {
       publisher.failure = const PublicationFailure('fixture publish error');

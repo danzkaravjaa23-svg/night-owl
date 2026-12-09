@@ -73,8 +73,11 @@ VideoPlayerController _controllerFor(String url, VideoPlayerOptions opts) {
 final _videoCache = CacheManager(Config('nightOwlVideos',
     stalePeriod: const Duration(days: 14), maxNrOfCacheObjects: 150));
 
-Future<String?> _deviceCopy(String url, String key) async {
+Future<String?> _deviceCopy(String url, String key,
+    {required bool download}) async {
   final hit = await _videoCache.getFileFromCache(key);
+  // A grid poster only needs the first frame: never fetch a whole file for it.
+  if (hit == null && !download) return null;
   return (hit ??
           await _videoCache
               .downloadFile(url, key: key)
@@ -85,7 +88,8 @@ Future<String?> _deviceCopy(String url, String key) async {
 
 /// Returns a local copy of a Storage video (downloading it once), or null to
 /// stream. Tests replace or clear it; null means always stream.
-Future<String?> Function(String url, String key)? videoFileCache = _deviceCopy;
+Future<String?> Function(String url, String key, {required bool download})?
+    videoFileCache = _deviceCopy;
 
 const _waitForCopy = Duration(seconds: 4);
 
@@ -215,7 +219,8 @@ class _VideoViewState extends State<VideoView> {
     try {
       // A quick download plays from the device. A slow one (a large old
       // upload) streams now while the copy finishes for next time.
-      local = await videoFileCache!(url, key).timeout(_waitForCopy);
+      local = await videoFileCache!(url, key, download: !widget.posterOnly)
+          .timeout(_waitForCopy);
     } catch (_) {
       // No cache (tests, full disk, slow network): stream it as before.
     }
