@@ -76,6 +76,8 @@ void main() {
   setUp(() {
     player = _Player();
     VideoPlayerPlatform.instance = player;
+    // Stream by default; the device-cache test below installs its own.
+    native.videoFileCache = null;
   });
   Future<void> show(WidgetTester tester, Widget video) async {
     await tester.pumpWidget(ProviderScope(
@@ -86,6 +88,31 @@ void main() {
       await tester.pump();
     }
   }
+
+  testWidgets(
+      'a cached Storage video plays from the device and survives renewal',
+      (tester) async {
+    final asked = <String>[];
+    native.videoFileCache = (url, key) async {
+      asked.add(key);
+      return '/tmp/cached-clip.mp4';
+    };
+    const source =
+        '${AppConstants.backendUrl}/storage/v1/object/sign/posts/owner/clip.mp4';
+    await show(tester,
+        const native.VideoView(url: '$source?token=first', showControls: true));
+    expect(asked, ['posts/owner/clip.mp4']);
+    expect(player.created, 1);
+    await show(
+        tester,
+        const native.VideoView(
+            url: '$source?token=renewed', showControls: true));
+    // A new signature for a file already on the device is not downloaded again.
+    expect(player.created, 1);
+    expect(asked, hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 
   testWidgets('NetworkVideo keeps an accessible pause button after play',
       (tester) async {

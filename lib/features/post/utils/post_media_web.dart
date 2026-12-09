@@ -123,7 +123,8 @@ Future<void> uploadBlobWithProgress({
     ..setRequestHeader('Authorization', 'Bearer $token')
     ..setRequestHeader('apikey', AppConstants.supabaseAnonKey)
     ..setRequestHeader('Content-Type', mime)
-    ..setRequestHeader('x-upsert', 'true');
+    ..setRequestHeader('x-upsert', 'true')
+    ..setRequestHeader('cache-control', 'max-age=31536000');
 
   xhr.upload.onProgress.listen((e) {
     if (e.lengthComputable && onProgress != null) {
@@ -162,3 +163,13 @@ ImageProvider previewImageProvider(PickedMediaFile m) =>
 /// Preview видео — object URL
 VideoPlayerController previewVideoController(PickedMediaFile m) =>
     VideoPlayerController.networkUrl(Uri.parse(m.previewUrl));
+
+/// What to upload for a picked video: a 720p MP4 when it could be made
+/// smaller on this device, otherwise the original file.
+Future<({Object blob, String ext, String mime})> preparePostVideo(
+        PickedMediaFile media) async =>
+    (
+      blob: media.file as Object,
+      ext: media.name.split('.').last.toLowerCase(),
+      mime: media.mimeType
+    );

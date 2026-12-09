@@ -39,6 +39,7 @@ dependencies:
   image_picker: ^1.1.2
   image: ^4.5.4
   cached_network_image: ^3.3.1
+  flutter_cache_manager: ^3.4.1
   video_player: ^2.8.6
   pointer_interceptor: ^0.10.1
 

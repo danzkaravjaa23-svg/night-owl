@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_service.dart';
+import '../services/video_compress.dart';
 import '../constants/app_constants.dart';
 
 /// Сонгосон видео 'posts'/'stories' bucket-ийн file_size_limit-ээс (50 MB) том
@@ -19,7 +20,8 @@ class ImageUploader {
   static final _picker = ImagePicker();
 
   /// Gallery-с зураг сонгоод bytes буцаана
-  static Future<Uint8List?> pickBytesFromGallery({double maxWidth = 1080}) async {
+  static Future<Uint8List?> pickBytesFromGallery(
+      {double maxWidth = 1080}) async {
     final xFile = await _picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: AppConstants.imageQuality,
@@ -42,8 +44,11 @@ class ImageUploader {
 
   /// Gallery-с видео сонгоод (bytes, ext) буцаана
   static Future<({Uint8List bytes, String ext})?> pickVideo() async {
-    final xFile = await _picker.pickVideo(source: ImageSource.gallery);
-    if (xFile == null) return null;
+    final picked = await _picker.pickVideo(source: ImageSource.gallery);
+    if (picked == null) return null;
+    // 720p MP4 on iOS: far smaller for the uploader and every viewer.
+    final compressed = await compressVideoForUpload(picked.path);
+    final xFile = compressed == null ? picked : XFile(compressed);
     // 4K/8K клипийг санах ойд бүтэн уншихаас өмнө хэмжээг нь шалгана
     if (await xFile.length() > VideoTooLargeException.maxBytes) {
       throw const VideoTooLargeException();
@@ -62,17 +67,13 @@ class ImageUploader {
     String contentType = 'image/jpeg',
   }) async {
     try {
-      await SupabaseService.client.storage
-          .from(bucket)
-          .uploadBinary(
+      await SupabaseService.client.storage.from(bucket).uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(contentType: contentType, upsert: false),
           );
 
-      return SupabaseService.client.storage
-          .from(bucket)
-          .getPublicUrl(path);
+      return SupabaseService.client.storage.from(bucket).getPublicUrl(path);
     } catch (e) {
       // Алдааг залгиж null буцаадаг гэрээ хэвээр — гэхдээ dev дээр шалтгаан
       // (RLS, буруу bucket, хэт том payload, сүлжээ) харагдана
@@ -87,9 +88,9 @@ class ImageUploader {
     if (user == null) return null;
     final ts = DateTime.now().millisecondsSinceEpoch;
     return uploadBytes(
-      bytes:  bytes,
+      bytes: bytes,
       bucket: 'posts',
-      path:   '${user.id}/$ts.jpg',
+      path: '${user.id}/$ts.jpg',
     );
   }
 
@@ -100,9 +101,9 @@ class ImageUploader {
     if (user == null) return null;
     final ts = DateTime.now().millisecondsSinceEpoch;
     return uploadBytes(
-      bytes:  bytes,
+      bytes: bytes,
       bucket: 'avatars',
-      path:   '${user.id}/avatar_$ts.jpg',
+      path: '${user.id}/avatar_$ts.jpg',
     );
   }
 
@@ -116,9 +117,9 @@ class ImageUploader {
     if (user == null) return null;
     final ts = DateTime.now().millisecondsSinceEpoch;
     return uploadBytes(
-      bytes:  bytes,
+      bytes: bytes,
       bucket: 'stories',
-      path:   '${user.id}/$ts.$ext',
+      path: '${user.id}/$ts.$ext',
       contentType: contentType,
     );
   }

@@ -1,3 +1,4 @@
+import AVFoundation
 import AudioToolbox
 import Flutter
 import UIKit
@@ -22,6 +23,9 @@ import UserNotifications
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlClipboard") {
       NightOwlClipboard.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlVideo") {
+      NightOwlVideo.register(with: registrar)
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlPush") {
       NightOwlPushHub.shared.attach(registrar)
@@ -281,6 +285,60 @@ final class NightOwlClipboard: NSObject, FlutterPlugin {
       result(resized.jpegData(compressionQuality: 0.85).map { FlutterStandardTypedData(bytes: $0) })
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+}
+
+/// Re-encodes a picked video to 720p H.264 MP4 before upload (channel
+/// "night_owl/video"). Phone videos are often 30-50 MB; 720p keeps them
+/// sharp on a phone screen at a fraction of the size and of the data every
+/// viewer downloads. Returns nil when the original should be kept.
+final class NightOwlVideo: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "night_owl/video", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(NightOwlVideo(), channel: channel)
+  }
+
+  private static func fileSize(_ path: String) -> Int64 {
+    let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+    return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "compress",
+      let arguments = call.arguments as? [String: Any],
+      let path = arguments["path"] as? String
+    else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+    guard
+      let session = AVAssetExportSession(
+        asset: asset, presetName: AVAssetExportPreset1280x720)
+    else {
+      result(nil)
+      return
+    }
+    let output = FileManager.default.temporaryDirectory
+      .appendingPathComponent("nightowl-\(UUID().uuidString).mp4")
+    session.outputURL = output
+    session.outputFileType = .mp4
+    session.shouldOptimizeForNetworkUse = true
+    session.exportAsynchronously {
+      DispatchQueue.main.async {
+        let before = NightOwlVideo.fileSize(path)
+        let after = NightOwlVideo.fileSize(output.path)
+        // Keep the original when export failed or did not make it smaller.
+        guard session.status == .completed, after > 0, before == 0 || after < before
+        else {
+          try? FileManager.default.removeItem(at: output)
+          result(nil)
+          return
+        }
+        result(output.path)
+      }
     }
   }
 }

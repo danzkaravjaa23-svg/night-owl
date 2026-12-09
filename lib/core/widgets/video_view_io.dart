@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:video_player/video_player.dart';
 
 import '../theme/app_colors.dart';
@@ -67,7 +68,30 @@ VideoPlayerController _controllerFor(String url, VideoPlayerOptions opts) {
   return VideoPlayerController.file(File(path), videoPlayerOptions: opts);
 }
 
+/// Our own Storage videos are kept on the device by object path: a video is
+/// downloaded once, then replays, scrolls back and URL renewals cost no data.
+final _videoCache = CacheManager(Config('nightOwlVideos',
+    stalePeriod: const Duration(days: 14), maxNrOfCacheObjects: 150));
+
+Future<String?> _deviceCopy(String url, String key) async {
+  final hit = await _videoCache.getFileFromCache(key);
+  return (hit ??
+          await _videoCache
+              .downloadFile(url, key: key)
+              .timeout(const Duration(seconds: 90)))
+      .file
+      .path;
+}
+
+/// Returns a local copy of a Storage video (downloading it once), or null to
+/// stream. Tests replace or clear it; null means always stream.
+Future<String?> Function(String url, String key)? videoFileCache = _deviceCopy;
+
+const _waitForCopy = Duration(seconds: 4);
+
 class _VideoViewState extends State<VideoView> {
+  /// Set while the player reads a cached local copy (no network needed).
+  bool _fromCache = false;
   VideoPlayerController? _ctrl;
   int _gen = 0; // url солигдсоны дараа хуучин initialize-ийн хариуг үл тоох
   bool _ready = false;
@@ -131,6 +155,8 @@ class _VideoViewState extends State<VideoView> {
     if (widget.url != old.url || widget.posterOnly != old.posterOnly) {
       final renewal = widget.posterOnly == old.posterOnly &&
           sameProtectedMediaObject(old.url, widget.url);
+      // A renewed signature for a file already on the device changes nothing.
+      if (renewal && _fromCache && _ctrl != null) return;
       final position = renewal ? _ctrl?.value.position : null;
       final playing = renewal ? _ctrl?.value.isPlaying : null;
       _release();
@@ -171,14 +197,48 @@ class _VideoViewState extends State<VideoView> {
     _ready = false;
     _failed = false;
     _playing = false;
+    _fromCache = false;
     _restoringPosition = resumePosition != null;
+    final object = protectedStorageObject(widget.url);
+    if (object == null || videoFileCache == null) {
+      _start(widget.url, gen, resumePosition, resumePlaying);
+      return;
+    }
+    _resolveCached(
+        '${object.bucket}/${object.path}', gen, resumePosition, resumePlaying);
+  }
+
+  Future<void> _resolveCached(String key, int gen, Duration? resumePosition,
+      bool? resumePlaying) async {
+    final url = widget.url;
+    String? local;
+    try {
+      // A quick download plays from the device. A slow one (a large old
+      // upload) streams now while the copy finishes for next time.
+      local = await videoFileCache!(url, key).timeout(_waitForCopy);
+    } catch (_) {
+      // No cache (tests, full disk, slow network): stream it as before.
+    }
+    if (!mounted || gen != _gen) return;
+    _fromCache = local != null;
+    _start(local ?? url, gen, resumePosition, resumePlaying, later: true);
+  }
+
+  void _start(
+      String source, int gen, Duration? resumePosition, bool? resumePlaying,
+      {bool later = false}) {
     VideoPlayerController? c;
     try {
       c = _controllerFor(
-          widget.url, VideoPlayerOptions(mixWithOthers: _startMuted));
+          source, VideoPlayerOptions(mixWithOthers: _startMuted));
     } catch (_) {}
     if (c == null) {
-      _failed = true;
+      // After an await the frame is already built, so it must be told.
+      if (later) {
+        setState(() => _failed = true);
+      } else {
+        _failed = true;
+      }
       return;
     }
     _ctrl = c;

@@ -75,7 +75,8 @@ class _AuthPublicationSession extends PublicationSession {
       // (recoverSession swaps it silently), so compare the login itself, not
       // object identity, or every draft would be locked from birth.
       if (first &&
-          sameLogin(state.session, owner: _owner, token: captured?.accessToken)) {
+          sameLogin(state.session,
+              owner: _owner, token: captured?.accessToken)) {
         first = false;
         return;
       }
@@ -229,7 +230,8 @@ class ContentPublicationService {
           .post(
             Uri.parse('$root/storage/v1/object/stories/$path'),
             headers: _headers(session, contentType: contentType)
-              ..['x-upsert'] = 'true',
+              ..['x-upsert'] = 'true'
+              ..['cache-control'] = 'max-age=31536000',
             body: bytes,
           )
           .timeout(requestTimeout);

@@ -50,3 +50,9 @@ ImageProvider previewImageProvider(PickedMediaFile m) =>
 /// Preview видео
 VideoPlayerController previewVideoController(PickedMediaFile m) =>
     VideoPlayerController.networkUrl(Uri.parse(m.previewUrl));
+
+/// What to upload for a picked video: a 720p MP4 when it could be made
+/// smaller on this device, otherwise the original file.
+Future<({Object blob, String ext, String mime})> preparePostVideo(
+        PickedMediaFile media) async =>
+    (blob: Object(), ext: 'mp4', mime: media.mimeType);

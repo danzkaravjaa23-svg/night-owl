@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/services/video_compress.dart';
 import '../../../core/utils/image_compress.dart';
 
 const _videoExts = {'mp4', 'mov', 'm4v', 'webm', '3gp', 'mkv', 'avi'};
@@ -165,7 +166,9 @@ Future<void> uploadBlobWithProgress({
       ..set(HttpHeaders.authorizationHeader, 'Bearer $token')
       ..set('apikey', AppConstants.supabaseAnonKey)
       ..set(HttpHeaders.contentTypeHeader, mime)
-      ..set('x-upsert', 'true');
+      ..set('x-upsert', 'true')
+      // Object names never repeat, so caches may keep them for a year.
+      ..set(HttpHeaders.cacheControlHeader, 'max-age=31536000');
     req.contentLength = total;
 
     final source = bytes != null ? _chunks(bytes) : File(path!).openRead();
@@ -217,3 +220,15 @@ ImageProvider previewImageProvider(PickedMediaFile m) =>
 /// Preview видео — local файлаас
 VideoPlayerController previewVideoController(PickedMediaFile m) =>
     VideoPlayerController.file(File(m.previewUrl));
+
+/// What to upload for a picked video: a 720p MP4 when it could be made
+/// smaller on this device, otherwise the original file.
+Future<({Object blob, String ext, String mime})> preparePostVideo(
+    PickedMediaFile media) async {
+  final original = media.file ?? XFile(media.previewUrl);
+  final compressed = await compressVideoForUpload(original.path);
+  if (compressed == null) {
+    return (blob: original, ext: _ext(original.path), mime: media.mimeType);
+  }
+  return (blob: File(compressed), ext: 'mp4', mime: 'video/mp4');
+}

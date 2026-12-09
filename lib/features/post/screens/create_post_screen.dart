@@ -271,17 +271,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             _uploadProgress = 0;
           });
           final file = media[i];
-          final blob = file.isVideo
-              ? file.file!
-              : await _publisher.preparePostImage(file);
+          final video = file.isVideo ? await preparePostVideo(file) : null;
+          final blob = video?.blob ?? await _publisher.preparePostImage(file);
           _session.check();
           if (!mounted) return;
-          final ext =
-              file.isVideo ? file.name.split('.').last.toLowerCase() : 'jpg';
+          final ext = video?.ext ?? 'jpg';
           urls.add(await _publisher.uploadPost(_session, blob,
               path: '${_session.ownerId}/${id}_$i.$ext',
-              contentType: file.isVideo ? file.mimeType : 'image/jpeg',
-              onProgress: (progress) {
+              contentType: video?.mime ?? 'image/jpeg', onProgress: (progress) {
             if (mounted && _session.isCurrent) {
               setState(() => _uploadProgress = progress.clamp(0, 1));
             }
