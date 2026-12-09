@@ -113,6 +113,24 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     _liveTimer = Timer(_liveDelay, _reloadLive);
   }
 
+  /// Shows a pin or delete at once; the reload that follows confirms it.
+  void _applyLocalChatState(String partnerId,
+      {bool? pinned, bool hide = false}) {
+    if (!_active) return;
+    var list = [
+      for (final c in _convos)
+        if (!(hide && c['partner_id'] == partnerId))
+          c['partner_id'] == partnerId && pinned != null
+              ? {...c, 'pinned': pinned}
+              : c,
+    ];
+    list = [
+      ...list.where((c) => c['pinned'] == true),
+      ...list.where((c) => c['pinned'] != true),
+    ];
+    setState(() => _convos = list);
+  }
+
   /// Reloads now, or exactly once more after the load already in flight.
   /// Also used after a thread closes or a row action: a live reload may be
   /// in flight then, and its rows predate the change.
@@ -610,7 +628,8 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                             key: ValueKey(c['partner_id']),
                             convo: c,
                             ownerId: widget.ownerId!,
-                            onChanged: _reloadLive),
+                            onChanged: _reloadLive,
+                            onLocalState: _applyLocalChatState),
                     ]),
                   ],
                 ],
@@ -654,12 +673,15 @@ bool _isOnline(String? lastSeenIso) {
 class _ConvoTile extends StatefulWidget {
   final Map<String, dynamic> convo;
   final VoidCallback onChanged;
+  final void Function(String partnerId, {bool? pinned, bool hide})?
+      onLocalState;
   final String ownerId;
   const _ConvoTile(
       {super.key,
       required this.convo,
       required this.ownerId,
-      required this.onChanged});
+      required this.onChanged,
+      this.onLocalState});
 
   @override
   State<_ConvoTile> createState() => _ConvoTileState();
@@ -713,7 +735,9 @@ class _ConvoTileState extends State<_ConvoTile> {
         'p_pinned': pinned,
         'p_hide': hide,
       }).timeout(const Duration(seconds: 10));
-      if (context.mounted && _active) onChanged();
+      if (!_active) return;
+      widget.onLocalState?.call(partnerId, pinned: pinned, hide: hide);
+      onChanged();
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
