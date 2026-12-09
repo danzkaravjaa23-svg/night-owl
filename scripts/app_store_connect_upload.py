@@ -597,8 +597,15 @@ def main(argv=None):
     except UploadError as error:
         print('Stopped: ' + str(error))
         return 1
-    except Exception:
+    except Exception as error:
         print('Stopped safely after an unexpected error. No response payload or credential was logged; preserve the state file.')
+        # Where it failed, never what it held: the exception type and the
+        # function and line in this script. Messages and values stay unprinted.
+        import traceback
+        frames = [f for f in traceback.extract_tb(error.__traceback__)
+                  if Path(f.filename).name == Path(__file__).name]
+        where = ', '.join(f.name + ':' + str(f.lineno) for f in frames[-3:])
+        print('Diagnostic: ' + type(error).__name__ + (' at ' + where if where else ''))
         return 1
 
 
