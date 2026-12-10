@@ -16,6 +16,7 @@ import '../../core/widgets/premium_surface.dart';
 import '../../core/widgets/navigation_spotlight.dart';
 import '../notifications/activity_chime.dart';
 import '../notifications/push_listener.dart';
+import '../../core/widgets/update_notice.dart';
 
 /// Bottom nav shell — center-FAB template (Instagram/TikTok маягийн док)
 class MainShell extends ConsumerStatefulWidget {
@@ -105,7 +106,8 @@ class _MainShellState extends ConsumerState<MainShell>
     // New notifications and messages chime while the signed-in app is open.
     final shell = ActivityChimeListener(
         child: PushNotificationsListener(
-            child: Scaffold(
+            child: UpdateNotice(
+                child: Scaffold(
       backgroundColor: AppColors.bgBase,
       extendBody: false,
       body: wide
@@ -119,7 +121,7 @@ class _MainShellState extends ConsumerState<MainShell>
             ])
           : widget.child,
       bottomNavigationBar: wide ? null : _BottomNav(),
-    )));
+    ))));
     if (kIsWeb) return shell; // web-д browser back history-гоор явна
     final atFeed = _atFeed;
     return BackButtonListener(

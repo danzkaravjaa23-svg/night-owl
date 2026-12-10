@@ -1,0 +1,7 @@
+Build 12 - faster grids and update notice
+
+1. Profile, search and saved grids: new posts show a small picture first, so grids open faster and use less data. Older posts look the same as before.
+2. Video posts: the grid shows a still picture of the video instead of loading the video.
+3. New version notice: when a newer build is out, a purple bar appears at the top. Tap "Shinechleh" to open TestFlight, or X to close it.
+
+Please post one new photo and one new video, then open your profile and the search page and check that both show up in the grid. Report anything that looks wrong.

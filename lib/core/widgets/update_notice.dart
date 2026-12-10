@@ -1,0 +1,129 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/push_service.dart';
+import '../services/supabase_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
+
+/// The newest build the server announces and where to get it.
+typedef AppRelease = ({int build, Uri url});
+
+/// This install's build number and the announced release; null when either
+/// is unknown (other platforms, offline, no row). Tests override both.
+final installedBuildProvider = FutureProvider<int?>((ref) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
+  return int.tryParse(await ref.read(pushChannelProvider).build() ?? '');
+});
+final appReleaseProvider = FutureProvider<AppRelease?>((ref) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
+  final row = await SupabaseService.client
+      .from('app_release')
+      .select('latest_build, url')
+      .eq('platform', 'ios')
+      .maybeSingle();
+  final build = row?['latest_build'];
+  final url = Uri.tryParse(row?['url'] as String? ?? '');
+  if (build is! int || url == null) return null;
+  if (!const {'https', 'itms-beta'}.contains(url.scheme)) return null;
+  return (build: build, url: url);
+});
+
+/// A slim bar above [child] while a newer build than this install exists.
+/// Checking again each time the app returns to the foreground costs one tiny
+/// read; any failure simply shows nothing.
+class UpdateNotice extends ConsumerStatefulWidget {
+  final Widget child;
+  final Future<bool> Function(Uri)? open;
+  const UpdateNotice({super.key, required this.child, this.open});
+
+  @override
+  ConsumerState<UpdateNotice> createState() => _UpdateNoticeState();
+}
+
+class _UpdateNoticeState extends ConsumerState<UpdateNotice>
+    with WidgetsBindingObserver {
+  /// The build the person closed the bar for, until a newer one appears.
+  static int? _dismissed;
+  DateTime? _checked;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final now = DateTime.now();
+    if (_checked != null && now.difference(_checked!).inMinutes < 30) return;
+    _checked = now;
+    ref.invalidate(appReleaseProvider);
+  }
+
+  Future<void> _open(Uri url) async {
+    try {
+      final open = widget.open ??
+          (Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (await open(url)) return;
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('TestFlight апп-аа нээгээд Night Owl-оо шинэчилнэ үү.')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final installed = ref.watch(installedBuildProvider).valueOrNull;
+    final release = ref.watch(appReleaseProvider).valueOrNull;
+    if (installed == null ||
+        release == null ||
+        release.build <= installed ||
+        _dismissed == release.build) {
+      return widget.child;
+    }
+    return Column(children: [
+      Material(
+        color: AppColors.accentPurple,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+            child: Row(children: [
+              const Icon(Icons.system_update_rounded,
+                  color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: Text('Шинэ хувилбар ${release.build} гарлаа',
+                      style:
+                          AppTextStyles.bodyMd.copyWith(color: Colors.white))),
+              TextButton(
+                  onPressed: () => _open(release.url),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  child: const Text('Шинэчлэх')),
+              IconButton(
+                  tooltip: 'Хаах',
+                  onPressed: () => setState(() => _dismissed = release.build),
+                  icon: const Icon(Icons.close_rounded,
+                      color: Colors.white, size: 20)),
+            ]),
+          ),
+        ),
+      ),
+      Expanded(
+          child: MediaQuery.removePadding(
+              context: context, removeTop: true, child: widget.child)),
+    ]);
+  }
+}
