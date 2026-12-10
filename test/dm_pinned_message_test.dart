@@ -18,6 +18,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late List<Map<String, dynamic>> pinCalls;
   Map<String, dynamic>? pinned;
+  var mine = false;
 
   http.Response json(http.Request request, Object? body) =>
       http.Response(jsonEncode(body), 200,
@@ -35,8 +36,8 @@ void main() {
       return json(request, [
         {
           'id': _message,
-          'sender_id': _peer,
-          'receiver_id': _me,
+          'sender_id': mine ? _me : _peer,
+          'receiver_id': mine ? _peer : _me,
           'body': 'meet at nine',
           'created_at': '2026-10-20T00:00:00Z',
         }
@@ -44,6 +45,10 @@ void main() {
     }
     if (path.endsWith('/rpc/chat_pinned_message')) {
       return json(request, pinned);
+    }
+    if (path.endsWith('/rpc/unsend_message')) {
+      pinned = null; // the server drops the pin with the message
+      return json(request, null);
     }
     if (path.endsWith('/rpc/pin_chat_message')) {
       final call = jsonDecode(request.body) as Map<String, dynamic>;
@@ -76,6 +81,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     pinCalls = [];
     pinned = null;
+    mine = false;
     await Supabase.initialize(
         url: 'https://fixture.example.test',
         anonKey: 'fixture-public-key',
@@ -146,6 +152,24 @@ void main() {
     expect(find.byKey(const ValueKey('pinned-message-bar')), findsOneWidget);
     // The offer to paste a picture needs a copied picture; none here.
     expect(find.byKey(const ValueKey('paste-photo-offer')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('unsending the pinned message removes its bar at once',
+      (tester) async {
+    mine = true;
+    pinned = {'id': _message, 'body': 'meet at nine', 'has_photo': false};
+    await render(tester);
+    final bar = find.byKey(const ValueKey('pinned-message-bar'));
+    expect(bar, findsOneWidget);
+
+    await tester.longPress(find.text('meet at nine').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('unsend-message')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(bar, findsNothing);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -234,11 +234,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     setState(() => _replyTo = m);
   }
 
-  /// Uploads a picture to the private chat bucket and sends it.
-  Future<void> _sendPhoto(Uint8List bytes) async {
+  /// Uploads a picture to the private chat bucket and sends it. True when
+  /// the message was sent.
+  Future<bool> _sendPhoto(Uint8List bytes) async {
     final me = _myId;
     if (!_isCurrent || _sendingPhoto || !_relationship.canSend) {
-      return;
+      return false;
     }
     setState(() => _sendingPhoto = true);
     try {
@@ -254,16 +255,18 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         'p_media_path': path,
         'p_reply': _replyTo?['id'],
       }).timeout(const Duration(seconds: 20));
-      if (!mounted) return;
+      if (!mounted) return true;
       if (caption.isNotEmpty && _ctrl.text.trim() == caption) _ctrl.clear();
       setState(() => _replyTo = null);
       await _loadPartner(force: true);
+      return true;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Зураг илгээж чадсангүй. Дахин оролдоно уу.'),
             backgroundColor: AppColors.error));
       }
+      return false;
     } finally {
       if (mounted) setState(() => _sendingPhoto = false);
     }
@@ -283,8 +286,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       }
       return;
     }
-    if (mounted && _clipboardImage != null) _dismissClipboardOffer();
-    await _sendPhoto(bytes);
+    // The offer stays until the picture is really sent, so a failed send
+    // can be retried from it.
+    final sent = await _sendPhoto(bytes);
+    if (sent && mounted && _clipboardImage != null) _dismissClipboardOffer();
   }
 
   // ── Pinned message (one per chat, shared by both people) ──
@@ -416,7 +421,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   // ── Copied picture waiting on the clipboard (offered above the composer) ──
   int? _clipboardImage; // pasteboard change count of the offered picture
-  int? _clipboardDismissed;
+  static int? _clipboardDismissed; // closed once: not offered in other chats
 
   Future<void> _checkClipboard() async {
     final change = await ClipboardImage.pendingImage();
@@ -446,6 +451,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       await SupabaseService.client.rpc('unsend_message', params: {
         'p_message': messageId
       }).timeout(const Duration(seconds: 10));
+      // Unsending a pinned message removes its pin on the server.
+      if (mounted && _pinnedMessage?['id'] == messageId) {
+        setState(() => _pinnedMessage = null);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -710,6 +719,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             _loading = false;
             _streamError = false;
           });
+          // Rows that left the chat free their keys; if the pinned message
+          // was among them (the other person unsent it), drop its bar now.
+          final ids = {for (final m in msgs) m['id']};
+          _messageKeys.removeWhere((id, _) => !ids.contains(id));
+          if (msgs.length < prevLen && _pinnedMessage != null) {
+            _loadPinnedMessage();
+          }
           if (_reactionsFor != msgs.length) {
             _reactionsFor = msgs.length;
             _loadReactions();
@@ -1289,7 +1305,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                           ])),
                                               ]));
                                     }))),
-            if (_pinnedMessage != null && !_loading && !_streamError)
+            if (_pinnedMessage != null &&
+                !_loading &&
+                !_streamError &&
+                !_relationship.blocked)
               Positioned(
                   top: MediaQuery.of(context).padding.top +
                       chatToolbarHeight(context),

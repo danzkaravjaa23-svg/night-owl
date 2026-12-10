@@ -1391,6 +1391,9 @@ class _ReelPageState extends State<_ReelPage>
               progress: _progress,
               onSeek: (fraction) {
                 _progress.value = fraction;
+                // Clear first: the same spot twice (the left edge, say)
+                // must still notify the player.
+                _seek.value = null;
                 _seek.value = fraction;
               })),
     ]);
@@ -1644,7 +1647,7 @@ class _ReelScrubberState extends State<_ReelScrubber> {
           child: GestureDetector(
             key: const ValueKey('reel-scrubber'),
             behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _seekAt(d.localPosition, box.maxWidth),
+            onTapUp: (d) => _seekAt(d.localPosition, box.maxWidth),
             onHorizontalDragStart: (d) {
               setState(() => _dragging = true);
               _seekAt(d.localPosition, box.maxWidth);

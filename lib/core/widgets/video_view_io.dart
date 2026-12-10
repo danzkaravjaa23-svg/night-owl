@@ -471,7 +471,8 @@ class _VideoViewState extends State<VideoView> {
   Widget _controlsOverlay() => Align(
         alignment: Alignment.bottomLeft,
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          // Sits above the seek strip so a tap on it never seeks.
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 30),
           child: IconButton.filled(
             tooltip: _playing ? 'Түр зогсоох' : 'Тоглуулах',
             onPressed: _failed ? null : _toggle,
