@@ -19,6 +19,7 @@ class StoryVideoView extends StatelessWidget {
   final ValueNotifier<bool>? paused;
   final ValueNotifier<bool>? muted;
   final ValueNotifier<double>? progress;
+  final ValueNotifier<double?>? seek;
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
   final VoidCallback? onRetry;
@@ -31,6 +32,7 @@ class StoryVideoView extends StatelessWidget {
     this.paused,
     this.muted,
     this.progress,
+    this.seek,
     this.onDuration,
     this.onEnded,
     this.onRetry,

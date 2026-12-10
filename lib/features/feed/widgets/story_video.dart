@@ -16,6 +16,9 @@ class StoryVideoView extends ConsumerStatefulWidget {
   final bool loop, active;
   final ValueNotifier<bool>? paused, muted;
   final ValueNotifier<double>? progress;
+
+  /// Set to a position (0..1) to jump there; the reel seek bar writes it.
+  final ValueNotifier<double?>? seek;
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
   const StoryVideoView(
@@ -27,6 +30,7 @@ class StoryVideoView extends ConsumerStatefulWidget {
       this.paused,
       this.muted,
       this.progress,
+      this.seek,
       this.onDuration,
       this.onEnded});
   @override
@@ -57,6 +61,7 @@ class _StoryVideoViewState extends ConsumerState<StoryVideoView> {
         paused: widget.paused,
         muted: widget.muted,
         progress: widget.progress,
+        seek: widget.seek,
         onDuration: widget.onDuration,
         onEnded: widget.onEnded,
         onRetry: _retry);

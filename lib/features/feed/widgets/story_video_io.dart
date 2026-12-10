@@ -105,6 +105,7 @@ class StoryVideoView extends StatefulWidget {
   final ValueNotifier<bool>? paused;
   final ValueNotifier<bool>? muted;
   final ValueNotifier<double>? progress;
+  final ValueNotifier<double?>? seek;
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
   final VoidCallback? onRetry;
@@ -117,6 +118,7 @@ class StoryVideoView extends StatefulWidget {
     this.paused,
     this.muted,
     this.progress,
+    this.seek,
     this.onDuration,
     this.onEnded,
     this.onRetry,
@@ -142,7 +144,19 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     super.initState();
     widget.paused?.addListener(_onPausedChanged);
     widget.muted?.addListener(_onMutedChanged);
+    widget.seek?.addListener(_onSeek);
     _open();
+  }
+
+  /// Jumps to the requested fraction of the video (reel seek bar).
+  void _onSeek() {
+    final fraction = widget.seek?.value;
+    final c = _ctrl;
+    if (fraction == null || c == null || !c.value.isInitialized) return;
+    final duration = c.value.duration;
+    if (duration <= Duration.zero) return;
+    _endedSent = false;
+    _quiet(c.seekTo(duration * fraction.clamp(0.0, 1.0)));
   }
 
   VideoPlayerController? _controllerFor(String url) {
@@ -282,6 +296,10 @@ class _StoryVideoViewState extends State<StoryVideoView> {
       old.muted?.removeListener(_onMutedChanged);
       widget.muted?.addListener(_onMutedChanged);
     }
+    if (old.seek != widget.seek) {
+      old.seek?.removeListener(_onSeek);
+      widget.seek?.addListener(_onSeek);
+    }
     if (old.url != widget.url) {
       _close();
       _open();
@@ -305,6 +323,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
   void dispose() {
     widget.paused?.removeListener(_onPausedChanged);
     widget.muted?.removeListener(_onMutedChanged);
+    widget.seek?.removeListener(_onSeek);
     _close();
     super.dispose();
   }

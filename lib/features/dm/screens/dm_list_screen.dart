@@ -23,6 +23,7 @@ import '../../instants/instants_service.dart';
 import '../widgets/create_group_sheet.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
+import '../../../core/providers/user_settings_provider.dart';
 
 class DmListScreen extends ConsumerWidget {
   const DmListScreen({super.key});
@@ -503,6 +504,26 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
         .toList();
   }
 
+  /// Messenger-style switch for "show when I am active", next to the title
+  /// (the same setting as Settings → Идэвх харагдах эсэх).
+  Future<void> _toggleActivity() async {
+    final next = !ref.read(userSettingsProvider).activity;
+    try {
+      await ref.read(userSettingsProvider.notifier).setActivity(next);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(next
+                ? 'Идэвхтэй төлөв асаалттай: бусад таныг онлайн гэж харна'
+                : 'Идэвхтэй төлөв унтарсан: таныг онлайн гэж харуулахгүй')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Тохиргоо хадгалж чадсангүй')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final unreadCount = _convos.where((c) => c['is_read'] == false).length;
@@ -543,6 +564,10 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                           fontSize: 12)),
               ],
             )),
+            if (ref.watch(userSettingsProvider).loaded)
+              _ActivityPill(
+                  active: ref.watch(userSettingsProvider).activity,
+                  onTap: _toggleActivity),
             IconButton(
                 tooltip: 'Дахин ачаалах',
                 onPressed: _load,
@@ -1267,4 +1292,55 @@ class _GroupTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shows and toggles my own active status.
+class _ActivityPill extends StatelessWidget {
+  final bool active;
+  final VoidCallback onTap;
+  const _ActivityPill({required this.active, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        toggled: active,
+        label: 'Идэвхтэй төлөв',
+        child: Tooltip(
+          message: active
+              ? 'Идэвхтэй төлөв асаалттай. Дарж унтраана'
+              : 'Идэвхтэй төлөв унтарсан. Дарж асаана',
+          child: InkWell(
+            key: const ValueKey('activity-pill'),
+            borderRadius: BorderRadius.circular(999),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                  color: AppColors.bgElevated.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.hairline)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color:
+                            active ? AppColors.lime : AppColors.textTertiary)),
+                // Narrow screens and large text keep only the dot.
+                if (MediaQuery.sizeOf(context).width >= 380 &&
+                    MediaQuery.textScalerOf(context).scale(1) <= 1.3) ...[
+                  const SizedBox(width: 6),
+                  Text(active ? 'Идэвхтэй' : 'Нуусан',
+                      style: AppTextStyles.bodyXs.copyWith(
+                          color: active
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
+                          fontWeight: FontWeight.w600)),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      );
 }

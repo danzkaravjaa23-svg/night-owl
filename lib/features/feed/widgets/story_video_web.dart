@@ -72,6 +72,7 @@ class StoryVideoView extends StatefulWidget {
 
   /// Тоглуулах явц 0..1
   final ValueNotifier<double>? progress;
+  final ValueNotifier<double?>? seek;
 
   /// Metadata ачаалагдахад бодит үргэлжлэх хугацаа (сек)
   final ValueChanged<double>? onDuration;
@@ -88,6 +89,7 @@ class StoryVideoView extends StatefulWidget {
     this.paused,
     this.muted,
     this.progress,
+    this.seek,
     this.onDuration,
     this.onEnded,
     this.onRetry,

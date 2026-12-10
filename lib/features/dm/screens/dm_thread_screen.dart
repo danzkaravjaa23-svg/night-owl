@@ -283,8 +283,153 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       }
       return;
     }
+    if (mounted && _clipboardImage != null) _dismissClipboardOffer();
     await _sendPhoto(bytes);
   }
+
+  // ── Pinned message (one per chat, shared by both people) ──
+  Map<String, dynamic>? _pinnedMessage;
+  final Map<String, GlobalKey> _messageKeys = {};
+  String? _flashId;
+  static const _pinnedBarHeight = 48.0;
+
+  Future<void> _loadPinnedMessage() async {
+    try {
+      final row = await SupabaseService.client.rpc('chat_pinned_message',
+          params: {
+            'p_partner': widget.threadId
+          }).timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      final next = row is Map ? Map<String, dynamic>.from(row) : null;
+      if (next?['id'] != _pinnedMessage?['id']) {
+        setState(() => _pinnedMessage = next);
+      }
+    } catch (_) {/* older backend: no pinned message */}
+  }
+
+  Future<void> _pinMessage(String messageId, bool pinned) async {
+    try {
+      await SupabaseService.client.rpc('pin_chat_message', params: {
+        'p_message': messageId,
+        'p_pinned': pinned
+      }).timeout(const Duration(seconds: 10));
+      await _loadPinnedMessage();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(pinned ? 'Мессежийг pin хийлээ' : 'Pin-ийг болиулав')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Pin хийж чадсангүй. Дахин оролдоно уу.'),
+          backgroundColor: AppColors.error));
+    }
+  }
+
+  /// Scrolls to the pinned message and flashes it. Rows far from the screen
+  /// are not built, so step toward it one screen at a time until it is.
+  Future<void> _showPinnedMessage() async {
+    final id = _pinnedMessage?['id'] as String?;
+    final target = _msgs.indexWhere((m) => m['id'] == id);
+    if (id == null || target < 0 || !_scroll.hasClients) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Pin хийсэн мессеж энэ чатад харагдахгүй байна')));
+      return;
+    }
+    for (var step = 0;
+        step < 60 && _messageKeys[id]?.currentContext == null;
+        step++) {
+      final built = [
+        for (var i = 0; i < _msgs.length; i++)
+          if (_messageKeys[_msgs[i]['id']]?.currentContext != null) i
+      ];
+      if (built.isEmpty) break;
+      // Reverse list: older messages (smaller index) are at larger offsets.
+      final older = target < built.first;
+      final position = _scroll.position;
+      final next = (position.pixels +
+              (older ? 1 : -1) * position.viewportDimension * 0.8)
+          .clamp(position.minScrollExtent, position.maxScrollExtent);
+      if (next == position.pixels) break;
+      _scroll.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    final found = _messageKeys[id]?.currentContext;
+    if (found == null || !found.mounted) return;
+    await Scrollable.ensureVisible(found,
+        alignment: 0.5, duration: const Duration(milliseconds: 250));
+    if (!mounted) return;
+    setState(() => _flashId = id);
+    Future<void>.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted && _flashId == id) setState(() => _flashId = null);
+    });
+  }
+
+  Widget _pinnedBar() {
+    final pinned = _pinnedMessage!;
+    final id = pinned['id'] as String;
+    final body = (pinned['body'] as String? ?? '').trim();
+    final label = _postLink.hasMatch(body)
+        ? '📷 Хуваалцсан пост'
+        : body.isEmpty
+            ? photoLabel
+            : body;
+    return Material(
+      color: AppColors.bgElevated.withValues(alpha: 0.97),
+      child: InkWell(
+        key: const ValueKey('pinned-message-bar'),
+        onTap: _showPinnedMessage,
+        child: Container(
+          height: _pinnedBarHeight,
+          padding: const EdgeInsets.only(left: 16),
+          decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.hairline))),
+          child: Row(children: [
+            const Icon(Icons.push_pin_rounded,
+                size: 18, color: AppColors.accentPurple),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text('Pin хийсэн мессеж',
+                      style: AppTextStyles.bodyXs.copyWith(
+                          color: AppColors.accentPurple,
+                          fontWeight: FontWeight.w700)),
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.textPrimary)),
+                ])),
+            IconButton(
+                tooltip: 'Pin-ийг болиулах',
+                onPressed: () => _pinMessage(id, false),
+                icon: Icon(Icons.close_rounded,
+                    size: 18, color: AppColors.textSecondary)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  // ── Copied picture waiting on the clipboard (offered above the composer) ──
+  int? _clipboardImage; // pasteboard change count of the offered picture
+  int? _clipboardDismissed;
+
+  Future<void> _checkClipboard() async {
+    final change = await ClipboardImage.pendingImage();
+    if (!mounted) return;
+    final offer =
+        change != null && change != _clipboardDismissed ? change : null;
+    if (offer != _clipboardImage) setState(() => _clipboardImage = offer);
+  }
+
+  void _dismissClipboardOffer() => setState(() {
+        _clipboardDismissed = _clipboardImage;
+        _clipboardImage = null;
+      });
 
   // Messages I unsent in this session; hidden even if the stream replays them.
   final Set<String> _unsent = {};
@@ -362,6 +507,20 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               if (m != null) _startReply(m);
             },
           ),
+          ListTile(
+            key: const ValueKey('pin-message'),
+            leading: Icon(_pinnedMessage?['id'] == messageId
+                ? Icons.push_pin_outlined
+                : Icons.push_pin_rounded),
+            title: Text(_pinnedMessage?['id'] == messageId
+                ? 'Pin-ийг болиулах'
+                : 'Pin хийх'),
+            subtitle: const Text('Чатын дээд талд хоёуланд харагдана'),
+            onTap: () {
+              Navigator.pop(sheet);
+              _pinMessage(messageId, _pinnedMessage?['id'] != messageId);
+            },
+          ),
           if (isMe)
             ListTile(
               key: const ValueKey('unsend-message'),
@@ -421,12 +580,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _loadPartner();
     _subscribe();
     _loadChatState();
+    _loadPinnedMessage();
+    _checkClipboard();
     _relationshipTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       final lifecycle = WidgetsBinding.instance.lifecycleState;
       if (_isCurrent &&
           (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
           ModalRoute.of(context)?.isCurrent == true) {
         _loadPartner();
+        _loadPinnedMessage();
       }
     });
   }
@@ -437,6 +599,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _isCurrent &&
         ModalRoute.of(context)?.isCurrent == true) {
       _loadPartner();
+      _checkClipboard();
     }
   }
 
@@ -864,234 +1027,276 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         const Positioned.fill(child: _AuroraBackdrop()),
         Column(children: [
           Expanded(
-              child: _loading
-                  ? const _ThreadSkeleton()
-                  : _streamError
-                      ? _ThreadErrorState(onRetry: _retrySubscribe)
-                      : _msgs.isEmpty
-                          // Хоосон thread — profile hero 96 + presence шилэн pill
-                          ? Center(
-                              child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                  AppAvatar(
-                                      imageUrl: avatarUrl,
-                                      initial: initial,
-                                      size: 96,
-                                      showRing: true,
-                                      showOnlineDot: _partnerOnline),
-                                  const SizedBox(height: 16),
-                                  Text(username, style: AppTextStyles.h1),
-                                  const SizedBox(height: 8),
-                                  Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 5),
-                                      decoration: BoxDecoration(
-                                          color: AppColors.bgElevated
-                                              .withValues(alpha: 0.72),
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                          border: Border.all(
-                                              color: AppColors.hairline)),
-                                      child: Text(_presenceLabel,
-                                          style: AppTextStyles.bodyXs.copyWith(
-                                              color: _partnerOnline
-                                                  ? AppColors.lime
-                                                  : AppColors.textSecondary,
-                                              fontWeight: FontWeight.w600))),
-                                  const SizedBox(height: 12),
-                                  Text('Яриа эхлүүлээрэй!',
-                                      style: AppTextStyles.bodyMd.copyWith(
-                                          color: AppColors.textSecondary)),
-                                ]))
-                          : Align(
-                              alignment: Alignment.topCenter,
-                              child: ListView.builder(
-                                  controller: _scroll,
-                                  // Newest at offset 0: stays in view when the
-                                  // keyboard opens or a photo finishes loading.
-                                  reverse: true,
-                                  shrinkWrap: true,
-                                  // Дээд padding — glass app bar-ын доор эхэлж, гүйлгэхэд
-                                  // мессежүүд bar-ын АРААР шилжин орно
-                                  padding: EdgeInsets.fromLTRB(
-                                      20,
-                                      MediaQuery.of(context).padding.top +
-                                          chatToolbarHeight(context) +
-                                          12,
-                                      20,
-                                      12),
-                                  itemCount: _msgs.length,
-                                  itemBuilder: (_, index) {
-                                    final i = _msgs.length - 1 - index;
-                                    final m = _msgs[i];
-                                    final isMe = m['sender_id'] == _myId;
-                                    final rawText = m['body'] as String? ?? '';
-                                    final sharedPost =
-                                        _postLink.firstMatch(rawText)?.group(1);
-                                    final text = sharedPost == null
-                                        ? rawText
-                                        : '📷 Хуваалцсан пост\nДарж үзнэ үү ›';
-                                    final time = m['created_at'] as String?;
-                                    // Date separator
-                                    final showDate = i == 0 ||
-                                        !_sameDay(
-                                            time,
-                                            _msgs[i - 1]['created_at']
-                                                as String?);
-                                    // Bubble GROUP — дараалсан ижил илгээгчийн мессежүүдийг
-                                    // нягт багцална (өдөр солигдоход групп таслагдана)
-                                    final nextSameDay = i < _msgs.length - 1 &&
-                                        _sameDay(
-                                            _msgs[i + 1]['created_at']
-                                                as String?,
-                                            time);
-                                    final prevSame = !showDate &&
-                                        _msgs[i - 1]['sender_id'] ==
-                                            m['sender_id'];
-                                    final nextSame = nextSameDay &&
-                                        _msgs[i + 1]['sender_id'] ==
-                                            m['sender_id'];
-                                    return Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          if (showDate)
-                                            Center(
-                                                child: Padding(
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                        vertical: 12),
-                                                    child: _DateChip(
-                                                        label:
-                                                            _dateLabel(time)))),
-                                          Tooltip(
-                                              message: isMe
-                                                  ? ''
-                                                  : 'Удаан дараад хариу үйлдэл эсвэл мэдээлэх',
-                                              child: Semantics(
-                                                  customSemanticsActions: isMe
-                                                      ? null
-                                                      : {
-                                                          const CustomSemanticsAction(
-                                                              label:
-                                                                  'Мессежийг мэдээлэх'): () =>
-                                                              showReportSheet(
-                                                                  context,
-                                                                  targetType:
-                                                                      'message',
-                                                                  targetId: m[
-                                                                          'id']
-                                                                      as String),
-                                                        },
-                                                  child: GestureDetector(
-                                                      onTap: sharedPost == null
-                                                          ? null
-                                                          : () => context.push(
-                                                              '/post/$sharedPost'),
-                                                      onHorizontalDragEnd: (d) {
-                                                        if ((d.primaryVelocity ??
-                                                                0) >
-                                                            250) {
-                                                          _startReply(m);
-                                                        }
-                                                      },
-                                                      onDoubleTap: () => _react(
-                                                          m['id'] as String,
-                                                          '❤️'),
-                                                      onLongPress: () =>
-                                                          _messageMenu(
-                                                              m['id'] as String,
-                                                              isMe),
-                                                      child: _Bubble(
-                                                          text: _photoUrl(m) != null &&
-                                                                  text ==
-                                                                      photoLabel
-                                                              ? ''
-                                                              : text,
-                                                          photoUrl:
-                                                              _photoUrl(m),
-                                                          onPhotoTap: _photoUrl(m) == null
-                                                              ? null
-                                                              : () => showPhotoViewer(
-                                                                  context,
-                                                                  _photoUrl(m)!),
-                                                          replyText: m['reply_to'] == null ? null : (_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? 'Мессеж устсан'),
-                                                          isMe: isMe,
-                                                          time: _timeStr(time),
-                                                          storyMediaUrl: m['story_media_url'] as String?,
-                                                          noteText: m['note_text'] as String?,
-                                                          isFirstInGroup: !prevSame,
-                                                          isLastInGroup: !nextSame,
-                                                          avatarUrl: avatarUrl,
-                                                          senderInitial: initial)))),
-                                          if ((_reactions[m['id']] ?? const {})
-                                              .isNotEmpty)
-                                            Align(
-                                              alignment: isMe
-                                                  ? Alignment.centerRight
-                                                  : Alignment.centerLeft,
-                                              child: Padding(
-                                                padding: EdgeInsets.only(
-                                                    left: isMe ? 0 : 44,
-                                                    right: isMe ? 8 : 0,
-                                                    bottom: 6),
-                                                child: Container(
-                                                  key: ValueKey(
-                                                      'reactions-${m['id']}'),
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                      horizontal: 7,
-                                                      vertical: 2),
-                                                  decoration: BoxDecoration(
-                                                      color:
-                                                          AppColors.bgElevated,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              99),
-                                                      border: Border.all(
-                                                          color: AppColors
-                                                              .hairline2)),
-                                                  child: Text(
-                                                      _reactions[m['id']]!
-                                                          .values
-                                                          .toSet()
-                                                          .join(' '),
-                                                      style: const TextStyle(
-                                                          fontSize: 13)),
-                                                ),
-                                              ),
-                                            ),
-                                          // "Үзсэн" — зөвхөн өөрийн сүүлийн мессеж уншигдсан үед
-                                          if (isMe &&
-                                              i == lastMineIdx &&
-                                              (m['is_read'] == true))
-                                            Padding(
-                                                padding: const EdgeInsets.only(
-                                                    right: 4, bottom: 8),
-                                                child: Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.end,
-                                                    children: [
-                                                      SculptedIcon(
-                                                          Icons
-                                                              .done_all_rounded,
-                                                          size: 14,
-                                                          color: AppColors
-                                                              .neonCyan),
-                                                      const SizedBox(width: 4),
-                                                      Text('Үзсэн',
-                                                          style: AppTextStyles
-                                                              .bodyXs
-                                                              .copyWith(
-                                                                  color: AppColors
-                                                                      .neonCyan,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600)),
-                                                    ])),
-                                        ]);
-                                  }))),
+              child: Stack(children: [
+            Positioned.fill(
+                child: _loading
+                    ? const _ThreadSkeleton()
+                    : _streamError
+                        ? _ThreadErrorState(onRetry: _retrySubscribe)
+                        : _msgs.isEmpty
+                            // Хоосон thread — profile hero 96 + presence шилэн pill
+                            ? Center(
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                    AppAvatar(
+                                        imageUrl: avatarUrl,
+                                        initial: initial,
+                                        size: 96,
+                                        showRing: true,
+                                        showOnlineDot: _partnerOnline),
+                                    const SizedBox(height: 16),
+                                    Text(username, style: AppTextStyles.h1),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 5),
+                                        decoration: BoxDecoration(
+                                            color: AppColors.bgElevated
+                                                .withValues(alpha: 0.72),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                            border: Border.all(
+                                                color: AppColors.hairline)),
+                                        child: Text(_presenceLabel,
+                                            style: AppTextStyles.bodyXs
+                                                .copyWith(
+                                                    color: _partnerOnline
+                                                        ? AppColors.lime
+                                                        : AppColors
+                                                            .textSecondary,
+                                                    fontWeight:
+                                                        FontWeight.w600))),
+                                    const SizedBox(height: 12),
+                                    Text('Яриа эхлүүлээрэй!',
+                                        style: AppTextStyles.bodyMd.copyWith(
+                                            color: AppColors.textSecondary)),
+                                  ]))
+                            : Align(
+                                alignment: Alignment.topCenter,
+                                child: ListView.builder(
+                                    controller: _scroll,
+                                    // Newest at offset 0: stays in view when the
+                                    // keyboard opens or a photo finishes loading.
+                                    reverse: true,
+                                    shrinkWrap: true,
+                                    // Дээд padding — glass app bar-ын доор эхэлж, гүйлгэхэд
+                                    // мессежүүд bar-ын АРААР шилжин орно
+                                    padding: EdgeInsets.fromLTRB(
+                                        20,
+                                        MediaQuery.of(context).padding.top +
+                                            chatToolbarHeight(context) +
+                                            (_pinnedMessage == null
+                                                ? 0
+                                                : _pinnedBarHeight) +
+                                            12,
+                                        20,
+                                        12),
+                                    itemCount: _msgs.length,
+                                    itemBuilder: (_, index) {
+                                      final i = _msgs.length - 1 - index;
+                                      final m = _msgs[i];
+                                      final isMe = m['sender_id'] == _myId;
+                                      final rawText =
+                                          m['body'] as String? ?? '';
+                                      final sharedPost = _postLink
+                                          .firstMatch(rawText)
+                                          ?.group(1);
+                                      final text = sharedPost == null
+                                          ? rawText
+                                          : '📷 Хуваалцсан пост\nДарж үзнэ үү ›';
+                                      final time = m['created_at'] as String?;
+                                      // Date separator
+                                      final showDate = i == 0 ||
+                                          !_sameDay(
+                                              time,
+                                              _msgs[i - 1]['created_at']
+                                                  as String?);
+                                      // Bubble GROUP — дараалсан ижил илгээгчийн мессежүүдийг
+                                      // нягт багцална (өдөр солигдоход групп таслагдана)
+                                      final nextSameDay =
+                                          i < _msgs.length - 1 &&
+                                              _sameDay(
+                                                  _msgs[i + 1]['created_at']
+                                                      as String?,
+                                                  time);
+                                      final prevSame = !showDate &&
+                                          _msgs[i - 1]['sender_id'] ==
+                                              m['sender_id'];
+                                      final nextSame = nextSameDay &&
+                                          _msgs[i + 1]['sender_id'] ==
+                                              m['sender_id'];
+                                      final messageId = m['id'] as String;
+                                      return AnimatedContainer(
+                                          key: _messageKeys.putIfAbsent(
+                                              messageId, GlobalKey.new),
+                                          duration:
+                                              const Duration(milliseconds: 300),
+                                          decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              color: _flashId == messageId
+                                                  ? AppColors.accentPurple
+                                                      .withValues(alpha: 0.22)
+                                                  : Colors.transparent),
+                                          child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                if (showDate)
+                                                  Center(
+                                                      child: Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  vertical: 12),
+                                                          child: _DateChip(
+                                                              label: _dateLabel(
+                                                                  time)))),
+                                                Tooltip(
+                                                    message: isMe
+                                                        ? ''
+                                                        : 'Удаан дараад хариу үйлдэл эсвэл мэдээлэх',
+                                                    child: Semantics(
+                                                        customSemanticsActions:
+                                                            isMe
+                                                                ? null
+                                                                : {
+                                                                    const CustomSemanticsAction(
+                                                                        label:
+                                                                            'Мессежийг мэдээлэх'): () => showReportSheet(
+                                                                        context,
+                                                                        targetType:
+                                                                            'message',
+                                                                        targetId:
+                                                                            m['id']
+                                                                                as String),
+                                                                  },
+                                                        child: GestureDetector(
+                                                            onTap: sharedPost == null
+                                                                ? null
+                                                                : () => context.push(
+                                                                    '/post/$sharedPost'),
+                                                            onHorizontalDragEnd:
+                                                                (d) {
+                                                              if ((d.primaryVelocity ??
+                                                                      0) >
+                                                                  250) {
+                                                                _startReply(m);
+                                                              }
+                                                            },
+                                                            onDoubleTap: () => _react(
+                                                                m['id']
+                                                                    as String,
+                                                                '❤️'),
+                                                            onLongPress: () =>
+                                                                _messageMenu(
+                                                                    m['id']
+                                                                        as String,
+                                                                    isMe),
+                                                            child: _Bubble(
+                                                                text: _photoUrl(m) != null && text == photoLabel
+                                                                    ? ''
+                                                                    : text,
+                                                                photoUrl:
+                                                                    _photoUrl(
+                                                                        m),
+                                                                onPhotoTap:
+                                                                    _photoUrl(m) == null
+                                                                        ? null
+                                                                        : () =>
+                                                                            showPhotoViewer(context, _photoUrl(m)!),
+                                                                replyText: m['reply_to'] == null ? null : (_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? 'Мессеж устсан'),
+                                                                isMe: isMe,
+                                                                time: _timeStr(time),
+                                                                storyMediaUrl: m['story_media_url'] as String?,
+                                                                noteText: m['note_text'] as String?,
+                                                                isFirstInGroup: !prevSame,
+                                                                isLastInGroup: !nextSame,
+                                                                avatarUrl: avatarUrl,
+                                                                senderInitial: initial)))),
+                                                if ((_reactions[m['id']] ??
+                                                        const {})
+                                                    .isNotEmpty)
+                                                  Align(
+                                                    alignment: isMe
+                                                        ? Alignment.centerRight
+                                                        : Alignment.centerLeft,
+                                                    child: Padding(
+                                                      padding: EdgeInsets.only(
+                                                          left: isMe ? 0 : 44,
+                                                          right: isMe ? 8 : 0,
+                                                          bottom: 6),
+                                                      child: Container(
+                                                        key: ValueKey(
+                                                            'reactions-${m['id']}'),
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal: 7,
+                                                                vertical: 2),
+                                                        decoration: BoxDecoration(
+                                                            color: AppColors
+                                                                .bgElevated,
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        99),
+                                                            border: Border.all(
+                                                                color: AppColors
+                                                                    .hairline2)),
+                                                        child: Text(
+                                                            _reactions[m['id']]!
+                                                                .values
+                                                                .toSet()
+                                                                .join(' '),
+                                                            style:
+                                                                const TextStyle(
+                                                                    fontSize:
+                                                                        13)),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                // "Үзсэн" — зөвхөн өөрийн сүүлийн мессеж уншигдсан үед
+                                                if (isMe &&
+                                                    i == lastMineIdx &&
+                                                    (m['is_read'] == true))
+                                                  Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                              right: 4,
+                                                              bottom: 8),
+                                                      child: Row(
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment
+                                                                  .end,
+                                                          children: [
+                                                            SculptedIcon(
+                                                                Icons
+                                                                    .done_all_rounded,
+                                                                size: 14,
+                                                                color: AppColors
+                                                                    .neonCyan),
+                                                            const SizedBox(
+                                                                width: 4),
+                                                            Text('Үзсэн',
+                                                                style: AppTextStyles.bodyXs.copyWith(
+                                                                    color: AppColors
+                                                                        .neonCyan,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600)),
+                                                          ])),
+                                              ]));
+                                    }))),
+            if (_pinnedMessage != null && !_loading && !_streamError)
+              Positioned(
+                  top: MediaQuery.of(context).padding.top +
+                      chatToolbarHeight(context),
+                  left: 0,
+                  right: 0,
+                  child: _pinnedBar()),
+          ])),
 
           // ── Composer dock — дээд булан 28 шилэн панел (note ишлэл + input + emoji нэг дор) ──
           Container(
@@ -1193,6 +1398,18 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                   size: 18, color: AppColors.textTertiary)),
                         ]),
                       ),
+                    if (_clipboardImage != null && _relationship.canSend)
+                      ListTile(
+                          key: const ValueKey('paste-photo-offer'),
+                          dense: true,
+                          leading: const Icon(Icons.content_paste_rounded,
+                              color: AppColors.accentPurple),
+                          title: const Text('Хуулсан зургийг илгээх'),
+                          onTap: _sendingPhoto ? null : _pastePhoto,
+                          trailing: IconButton(
+                              tooltip: 'Хаах',
+                              onPressed: _dismissClipboardOffer,
+                              icon: const Icon(Icons.close_rounded, size: 18))),
                     if (_replyTo != null)
                       Container(
                         key: const ValueKey('reply-preview'),
@@ -1276,6 +1493,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         textInputAction: TextInputAction.send,
                                         cursorColor: AppColors.neonCyan,
                                         onTap: () {
+                                          _checkClipboard();
                                           if (_showEmoji) {
                                             setState(() => _showEmoji = false);
                                           }

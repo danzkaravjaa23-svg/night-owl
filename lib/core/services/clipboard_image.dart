@@ -15,6 +15,18 @@ class ClipboardImage {
     }
   }
 
+  /// The pasteboard's change count while it holds a picture, else null.
+  /// Asking does not read the picture, so iOS shows no paste prompt; the
+  /// count tells a newly copied picture from one already offered.
+  static Future<int?> pendingImage() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
+    try {
+      return await _channel.invokeMethod<int>('pending');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// JPEG bytes of the copied picture, or null.
   static Future<Uint8List?> read() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;

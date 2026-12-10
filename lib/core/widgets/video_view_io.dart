@@ -392,6 +392,7 @@ class _VideoViewState extends State<VideoView> {
             _controlsOverlay()
           else if (widget.showPlayBadge)
             _playOverlay(),
+          if (_ready && !_failed && _ctrl != null) _scrubber(_ctrl!),
         ]),
       );
     });
@@ -450,6 +451,22 @@ class _VideoViewState extends State<VideoView> {
       ),
     );
   }
+
+  /// A thin seek bar along the bottom edge: drag or tap to move through
+  /// the video. The padding only enlarges the touch area.
+  Widget _scrubber(VideoPlayerController c) => Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        child: VideoProgressIndicator(c,
+            key: const ValueKey('video-scrubber'),
+            allowScrubbing: true,
+            padding: const EdgeInsets.only(top: 22),
+            colors: const VideoProgressColors(
+                playedColor: Colors.white,
+                bufferedColor: Colors.white38,
+                backgroundColor: Colors.white24)),
+      );
 
   Widget _controlsOverlay() => Align(
         alignment: Alignment.bottomLeft,

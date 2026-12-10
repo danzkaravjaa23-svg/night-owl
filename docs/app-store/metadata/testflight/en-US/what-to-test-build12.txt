@@ -1,7 +1,10 @@
-Build 12 - faster grids and update notice
+Build 12 - your requests
 
-1. Profile, search and saved grids: new posts show a small picture first, so grids open faster and use less data. Older posts look the same as before.
-2. Video posts: the grid shows a still picture of the video instead of loading the video.
-3. New version notice: when a newer build is out, a purple bar appears at the top. Tap "Shinechleh" to open TestFlight, or X to close it.
+1. Videos: drag the thin line at the bottom of a video (Reels and posts) to move forward or back. You can also tap it.
+2. Chat: press and hold a message, then "Pin hiih". The pinned message stays at the top of the chat for both people. Tap it to jump to the message, X to unpin.
+3. Active status: in Messej, tap the "Idevhtei" button at the top to turn your active status off or on.
+4. Paste a picture in chat: copy a screenshot, open a chat, and tap "Huulsan zurgiig ilgeeh" above the message box. iOS may ask you to allow paste.
+5. Grids: new posts load a small picture in profile, search and saved, so they open faster. Video posts show a still picture.
+6. New version notice: when a newer build is out, a purple bar appears at the top. Tap "Shinechleh" to open TestFlight.
 
-Please post one new photo and one new video, then open your profile and the search page and check that both show up in the grid. Report anything that looks wrong.
+Please report anything that looks wrong.

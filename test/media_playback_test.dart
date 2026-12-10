@@ -115,6 +115,21 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('tapping the seek bar moves a playing video', (tester) async {
+    await show(tester, const NetworkVideo(url: 'https://media.test/clip.mp4'));
+    await tester.tap(find.byTooltip('Тоглуулах'));
+    await tester.pump();
+    final bar = find.byKey(const ValueKey('video-scrubber'));
+    expect(bar, findsOneWidget);
+    final box = tester.getRect(bar);
+    // Three quarters along a 30 s clip.
+    await tester.tapAt(Offset(box.left + box.width * 0.75, box.bottom - 3));
+    await tester.pump();
+    expect(player.seeks[1]!.inMilliseconds, closeTo(22500, 300));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('NetworkVideo keeps an accessible pause button after play',
       (tester) async {
     await show(tester, const NetworkVideo(url: 'https://media.test/clip.mp4'));
@@ -166,6 +181,19 @@ void main() {
       await tester.pump();
     });
   }
+  testWidgets('a reel jumps to the position its seek bar asks for',
+      (tester) async {
+    final seek = ValueNotifier<double?>(null);
+    addTearDown(seek.dispose);
+    await show(
+        tester, StoryVideoView(url: 'https://media.test/clip.mp4', seek: seek));
+    seek.value = 0.5;
+    await tester.pump();
+    expect(player.seeks[1], const Duration(seconds: 15));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets(
       'StoryVideo reports initialization timeout and retries a fresh player',
       (tester) async {

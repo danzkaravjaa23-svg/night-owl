@@ -270,6 +270,10 @@ final class NightOwlClipboard: NSObject, FlutterPlugin {
     switch call.method {
     case "hasImage":
       result(UIPasteboard.general.hasImages)
+    case "pending":
+      // Metadata only: no paste prompt. nil when no picture is copied.
+      let board = UIPasteboard.general
+      result(board.hasImages ? board.changeCount : nil)
     case "image":
       guard let image = UIPasteboard.general.image else {
         result(nil)

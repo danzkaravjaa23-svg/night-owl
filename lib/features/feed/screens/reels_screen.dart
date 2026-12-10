@@ -933,6 +933,7 @@ class _ReelPageState extends State<_ReelPage>
   late final AnimationController _spin;
   // Видеоны бодит тоглуулах явц (0..1) — доод progress bar
   final ValueNotifier<double> _progress = ValueNotifier<double>(0);
+  final ValueNotifier<double?> _seek = ValueNotifier<double?>(null);
   // Товшилтоор түр зогсоох
   final ValueNotifier<bool> _paused = ValueNotifier<bool>(false);
   IconData? _flashIcon;
@@ -978,6 +979,7 @@ class _ReelPageState extends State<_ReelPage>
     _paused.removeListener(_syncSpin);
     _spin.dispose();
     _progress.dispose();
+    _seek.dispose();
     _paused.dispose();
     _flashTimer?.cancel();
     super.dispose();
@@ -1036,7 +1038,8 @@ class _ReelPageState extends State<_ReelPage>
               active: widget.active,
               paused: _paused,
               muted: widget.muted,
-              progress: _progress)),
+              progress: _progress,
+              seek: _seek)),
 
       // Дээд + доод скрим — олон зогсоолтой зөөлөн шилжилт (уншигдах байдал)
       const IgnorePointer(
@@ -1096,165 +1099,171 @@ class _ReelPageState extends State<_ReelPage>
           top: MediaQuery.paddingOf(context).top + 92,
           bottom: dock + 14,
           child: Align(
-            alignment: Alignment.bottomCenter,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
               alignment: Alignment.bottomCenter,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-            // (1) Зохиогчийн avatar 44 — градиент ring + "+" badge → /creator/:id
-            _Pressable(
-              semanticLabel: '@$username профайл',
-              onTap: () => widget.onNavigate('/creator/$userId'),
-              child: SizedBox(
-                width: 48,
-                height: 54,
-                child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.topCenter,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        padding: const EdgeInsets.all(2),
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomCenter,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    // (1) Зохиогчийн avatar 44 — градиент ring + "+" badge → /creator/:id
+                    _Pressable(
+                      semanticLabel: '@$username профайл',
+                      onTap: () => widget.onNavigate('/creator/$userId'),
+                      child: SizedBox(
+                        width: 48,
+                        height: 54,
+                        child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.topCenter,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: AppColors.accentGradient,
+                                  boxShadow: [
+                                    BoxShadow(
+                                        color: AppColors.neonCyanDark
+                                            .withValues(alpha: 0.2),
+                                        blurRadius: 10),
+                                  ],
+                                ),
+                                child: AppAvatar(
+                                    imageUrl: avatarUrl,
+                                    initial: initial,
+                                    size: 40,
+                                    onDark: true),
+                              ),
+                              // "+" badge — дагаагүй үед л (дарахад шууд дагана)
+                              if (!widget.following)
+                                Positioned(
+                                  bottom: 0,
+                                  child: IgnorePointer(
+                                    child: Container(
+                                      width: 20,
+                                      height: 20,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: AppColors.accentGradient,
+                                        border: Border.all(
+                                            color: Colors.black, width: 2),
+                                        boxShadow: [
+                                          BoxShadow(
+                                              color: AppColors.magenta
+                                                  .withValues(alpha: 0.7),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 3)),
+                                        ],
+                                      ),
+                                      child: const Icon(Icons.add,
+                                          color: Colors.white, size: 12),
+                                    ),
+                                  ),
+                                ),
+                            ]),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // (2) LIKE 30 + шахсан тоолуур — magenta glow when liked
+                    _RailButton(
+                      icon: liked ? Icons.favorite : Icons.favorite_border,
+                      iconColor: liked ? AppColors.like : Colors.white,
+                      glow: liked ? AppColors.like : null,
+                      label: _fmtCount(likes),
+                      semanticLabel: 'Таалагдах, $likes',
+                      toggled: liked,
+                      onTap: widget.onLike,
+                    ),
+                    const SizedBox(height: 18),
+
+                    // (3) COMMENT 30 → /post/:id (reel-ийн дуу зогсоно)
+                    _RailButton(
+                      icon: Icons.mode_comment_outlined,
+                      label: _fmtCount(comments),
+                      semanticLabel: 'Сэтгэгдэл, $comments',
+                      onTap: () => widget.onNavigate('/post/${reel['id']}'),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // (4) SHARE 30 — линк хуулна
+                    _RailButton(
+                      icon: Icons.send_outlined,
+                      label: 'Хуваалцах',
+                      onTap: widget.onShare,
+                    ),
+                    const SizedBox(height: 18),
+
+                    // (5) BOOKMARK — saved_posts руу хадгална
+                    _RailButton(
+                      icon:
+                          widget.saved ? Icons.bookmark : Icons.bookmark_border,
+                      iconColor: widget.saved ? AppColors.saved : Colors.white,
+                      glow: widget.saved ? AppColors.saved : null,
+                      label: 'Хадгалах',
+                      semanticLabel:
+                          widget.saved ? 'Хадгалснаас хасах' : 'Хадгалах',
+                      toggled: widget.saved,
+                      onTap: widget.onSave,
+                    ),
+                    const SizedBox(height: 18),
+
+                    // (6) MORE — линк хуулах / мэдэгдэх
+                    _RailButton(
+                        icon: Icons.more_horiz,
+                        semanticLabel: 'Бусад үйлдэл',
+                        size: 26,
+                        onTap: widget.onMore),
+
+                    // Өөрийн бичлэг (live/reel) бол устгах
+                    if (widget.isOwn) ...[
+                      const SizedBox(height: 18),
+                      _RailButton(
+                        icon: Icons.delete_outline,
+                        semanticLabel: 'Бичлэг устгах',
+                        iconColor: AppColors.error,
+                        size: 26,
+                        onTap: widget.onDelete,
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+
+                    // Доод: эргэлддэг музикийн диск (creator avatar дотор)
+                    RotationTransition(
+                      turns: _spin,
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: AppColors.accentGradient,
+                          gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                AppColors.bgSurfaceDark,
+                                AppColors.bgBaseDark
+                              ]),
+                          border: Border.all(color: AppColors.hairline2Dark),
                           boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                blurRadius: 16),
                             BoxShadow(
                                 color: AppColors.neonCyanDark
                                     .withValues(alpha: 0.2),
-                                blurRadius: 10),
+                                blurRadius: 14),
                           ],
                         ),
                         child: AppAvatar(
                             imageUrl: avatarUrl,
                             initial: initial,
-                            size: 40,
+                            size: 34,
                             onDark: true),
                       ),
-                      // "+" badge — дагаагүй үед л (дарахад шууд дагана)
-                      if (!widget.following)
-                        Positioned(
-                          bottom: 0,
-                          child: IgnorePointer(
-                            child: Container(
-                              width: 20,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: AppColors.accentGradient,
-                                border:
-                                    Border.all(color: Colors.black, width: 2),
-                                boxShadow: [
-                                  BoxShadow(
-                                      color: AppColors.magenta
-                                          .withValues(alpha: 0.7),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3)),
-                                ],
-                              ),
-                              child: const Icon(Icons.add,
-                                  color: Colors.white, size: 12),
-                            ),
-                          ),
-                        ),
-                    ]),
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // (2) LIKE 30 + шахсан тоолуур — magenta glow when liked
-            _RailButton(
-              icon: liked ? Icons.favorite : Icons.favorite_border,
-              iconColor: liked ? AppColors.like : Colors.white,
-              glow: liked ? AppColors.like : null,
-              label: _fmtCount(likes),
-              semanticLabel: 'Таалагдах, $likes',
-              toggled: liked,
-              onTap: widget.onLike,
-            ),
-            const SizedBox(height: 18),
-
-            // (3) COMMENT 30 → /post/:id (reel-ийн дуу зогсоно)
-            _RailButton(
-              icon: Icons.mode_comment_outlined,
-              label: _fmtCount(comments),
-              semanticLabel: 'Сэтгэгдэл, $comments',
-              onTap: () => widget.onNavigate('/post/${reel['id']}'),
-            ),
-            const SizedBox(height: 18),
-
-            // (4) SHARE 30 — линк хуулна
-            _RailButton(
-              icon: Icons.send_outlined,
-              label: 'Хуваалцах',
-              onTap: widget.onShare,
-            ),
-            const SizedBox(height: 18),
-
-            // (5) BOOKMARK — saved_posts руу хадгална
-            _RailButton(
-              icon: widget.saved ? Icons.bookmark : Icons.bookmark_border,
-              iconColor: widget.saved ? AppColors.saved : Colors.white,
-              glow: widget.saved ? AppColors.saved : null,
-              label: 'Хадгалах',
-              semanticLabel: widget.saved ? 'Хадгалснаас хасах' : 'Хадгалах',
-              toggled: widget.saved,
-              onTap: widget.onSave,
-            ),
-            const SizedBox(height: 18),
-
-            // (6) MORE — линк хуулах / мэдэгдэх
-            _RailButton(
-                icon: Icons.more_horiz,
-                semanticLabel: 'Бусад үйлдэл',
-                size: 26,
-                onTap: widget.onMore),
-
-            // Өөрийн бичлэг (live/reel) бол устгах
-            if (widget.isOwn) ...[
-              const SizedBox(height: 18),
-              _RailButton(
-                icon: Icons.delete_outline,
-                semanticLabel: 'Бичлэг устгах',
-                iconColor: AppColors.error,
-                size: 26,
-                onTap: widget.onDelete,
-              ),
-            ],
-            const SizedBox(height: 18),
-
-            // Доод: эргэлддэг музикийн диск (creator avatar дотор)
-            RotationTransition(
-              turns: _spin,
-              child: Container(
-                width: 40,
-                height: 40,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [AppColors.bgSurfaceDark, AppColors.bgBaseDark]),
-                  border: Border.all(color: AppColors.hairline2Dark),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        blurRadius: 16),
-                    BoxShadow(
-                        color: AppColors.neonCyanDark.withValues(alpha: 0.2),
-                        blurRadius: 14),
-                  ],
-                ),
-                child: AppAvatar(
-                    imageUrl: avatarUrl,
-                    initial: initial,
-                    size: 34,
-                    onDark: true),
-              ),
-            ),
-          ])))),
+                    ),
+                  ])))),
 
       // ── Доод зүүн: зохиогч + дагах pill + тайлбар + аудио мөр ──
       Positioned(
@@ -1373,33 +1382,17 @@ class _ReelPageState extends State<_ReelPage>
             ]),
           ])),
 
-      // ── Доод нимгэн прогресс шугам — үзүүр рүүгээ тодрох glow tip ──
+      // ── Доод прогресс шугам: чирж эсвэл дарж видеог гүйлгэнэ ──
       Positioned(
           left: 0,
           right: 0,
           bottom: dock,
-          child: IgnorePointer(
-              child: Container(
-            height: 2,
-            color: Colors.white.withValues(alpha: 0.14),
-            child: ValueListenableBuilder<double>(
-              valueListenable: _progress,
-              builder: (_, p, __) => FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: p <= 0 ? 0.001 : p.clamp(0.0, 1.0),
-                child: Container(
-                    decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [Color(0x8022E7FF), AppColors.neonCyanDark]),
-                  boxShadow: [
-                    BoxShadow(
-                        color: AppColors.neonCyanDark.withValues(alpha: 0.7),
-                        blurRadius: 8),
-                  ],
-                )),
-              ),
-            ),
-          ))),
+          child: _ReelScrubber(
+              progress: _progress,
+              onSeek: (fraction) {
+                _progress.value = fraction;
+                _seek.value = fraction;
+              })),
     ]);
   }
 }
@@ -1621,5 +1614,74 @@ class _ReelsSkeletonState extends State<_ReelsSkeleton>
                     _box(160, 10),
                   ])),
         ]),
+      );
+}
+
+/// The reel's progress line, with a taller invisible touch area: drag along
+/// it or tap it to move through the video. It thickens while being dragged.
+class _ReelScrubber extends StatefulWidget {
+  final ValueNotifier<double> progress;
+  final ValueChanged<double> onSeek;
+  const _ReelScrubber({required this.progress, required this.onSeek});
+
+  @override
+  State<_ReelScrubber> createState() => _ReelScrubberState();
+}
+
+class _ReelScrubberState extends State<_ReelScrubber> {
+  bool _dragging = false;
+
+  void _seekAt(Offset local, double width) {
+    if (width <= 0) return;
+    widget.onSeek((local.dx / width).clamp(0.0, 1.0));
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => Semantics(
+          label: 'Видеог гүйлгэх',
+          slider: true,
+          child: GestureDetector(
+            key: const ValueKey('reel-scrubber'),
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => _seekAt(d.localPosition, box.maxWidth),
+            onHorizontalDragStart: (d) {
+              setState(() => _dragging = true);
+              _seekAt(d.localPosition, box.maxWidth);
+            },
+            onHorizontalDragUpdate: (d) =>
+                _seekAt(d.localPosition, box.maxWidth),
+            onHorizontalDragEnd: (_) => setState(() => _dragging = false),
+            onHorizontalDragCancel: () => setState(() => _dragging = false),
+            child: Container(
+              height: 26,
+              alignment: Alignment.bottomCenter,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                width: double.infinity,
+                height: _dragging ? 6 : 2,
+                color: Colors.white.withValues(alpha: _dragging ? 0.3 : 0.14),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: widget.progress,
+                  builder: (_, p, __) => FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: p <= 0 ? 0.001 : p.clamp(0.0, 1.0),
+                    child: Container(
+                        decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                          colors: [Color(0x8022E7FF), AppColors.neonCyanDark]),
+                      boxShadow: [
+                        BoxShadow(
+                            color:
+                                AppColors.neonCyanDark.withValues(alpha: 0.7),
+                            blurRadius: 8),
+                      ],
+                    )),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       );
 }
