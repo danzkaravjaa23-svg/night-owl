@@ -9,6 +9,8 @@ import 'package:night_owl_ub/core/widgets/network_video.dart';
 import 'package:night_owl_ub/core/widgets/video_view_io.dart' as native;
 import 'package:night_owl_ub/core/constants/app_constants.dart';
 import 'package:night_owl_ub/features/feed/widgets/story_video.dart';
+import 'package:night_owl_ub/features/feed/widgets/story_video_io.dart'
+    as story_io;
 
 class _Player extends VideoPlayerPlatform {
   final streams = <int, StreamController<VideoEvent>>{};
@@ -17,10 +19,12 @@ class _Player extends VideoPlayerPlatform {
   final seeks = <int, Duration>{};
   int created = 0;
   bool initialize = true;
+  final sources = <DataSource>[];
   @override
   Future<void> init() async {}
   @override
   Future<int?> create(DataSource dataSource) async {
+    sources.add(dataSource);
     final id = ++created;
     streams[id] = StreamController<VideoEvent>();
     if (initialize) {
@@ -181,6 +185,26 @@ void main() {
       await tester.pump();
     });
   }
+  testWidgets('a Storage reel plays from the device copy, not the network',
+      (tester) async {
+    final asked = <String>[];
+    native.videoFileCache = (url, key, {required download}) async {
+      expect(download, isTrue);
+      asked.add(key);
+      return '/tmp/cached-reel.mp4';
+    };
+    await show(
+        tester,
+        const story_io.StoryVideoView(
+            url: '${AppConstants.backendUrl}/storage/v1/object/sign/posts/'
+                'owner/reel.mp4?token=first'));
+    expect(asked, ['posts/owner/reel.mp4']);
+    expect(player.created, 1);
+    expect(player.sources.single.sourceType, DataSourceType.file);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('a reel jumps to the position its seek bar asks for',
       (tester) async {
     final seek = ValueNotifier<double?>(null);

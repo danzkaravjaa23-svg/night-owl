@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import '../../../core/services/media_access.dart';
+import '../../../core/widgets/video_view_io.dart' show videoFileCache;
 import 'story_video_status.dart';
 
 const _kTmpPrefix = 'nightowl_story_';
@@ -174,13 +176,42 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     }
   }
 
+  int _openGeneration = 0;
+
+  /// Reels and stories from our Storage play from a copy kept on the device
+  /// (the same cache as post videos), so watching one again, or scrolling
+  /// back to it, downloads nothing. A slow first download streams instead
+  /// while the copy finishes for next time.
   void _open() {
+    final generation = ++_openGeneration;
     _ready = false;
     _failed = false;
     _loadTimer?.cancel();
     _durationSent = false;
     _endedSent = false;
-    final c = _controllerFor(widget.url);
+    final url = widget.url;
+    final object = protectedStorageObject(url);
+    final cache = videoFileCache;
+    if (object == null || cache == null) {
+      _start(url);
+      return;
+    }
+    () async {
+      String? local;
+      try {
+        local =
+            await cache(url, '${object.bucket}/${object.path}', download: true)
+                .timeout(const Duration(seconds: 4));
+      } catch (_) {
+        // No cache (full disk, slow network): stream it as before.
+      }
+      if (!mounted || generation != _openGeneration) return;
+      setState(() => _start(local ?? url));
+    }();
+  }
+
+  void _start(String source) {
+    final c = _controllerFor(source);
     if (c == null) {
       _failed = true;
       return;
@@ -216,6 +247,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
   }
 
   void _close() {
+    _openGeneration++; // a pending cache lookup must not start a player
     _loadTimer?.cancel();
     final c = _ctrl;
     _ctrl = null;
