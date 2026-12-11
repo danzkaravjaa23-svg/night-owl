@@ -108,7 +108,7 @@
           "lib/features/post/utils/post_media_io.dart",
           "lib/core/utils/image_uploader.dart"
         ],
-        "reason": "Uploaded profile, post/reel, story and venue media are stored under account-owned paths. Do not claim all EXIF/video metadata is stripped."
+        "reason": "Uploaded profile, post/reel, story and venue media are stored under account-owned paths. Do not claim all EXIF/video metadata is stripped. Place reviews can carry up to 4 photos. Live video and video calls are relayed in real time through LiveKit and not recorded or retained."
       },
       {
         "data_type": "Audio Data",
@@ -120,9 +120,11 @@
         "evidence": [
           "lib/features/post/utils/post_media_io.dart",
           "lib/features/feed/screens/create_reel_screen.dart",
-          "docs/app-store/MEDIA_RIGHTS.md"
+          "docs/app-store/MEDIA_RIGHTS.md",
+          "lib/features/dm/services/chat_media.dart",
+          "lib/features/calls/screens/call_screen.dart"
         ],
-        "reason": "User-selected videos may contain voice/sound tracks and are uploaded intact. No microphone recording permission or separate curated music catalogue is claimed."
+        "reason": "Chat video recordings (microphone, since build 13) and uploaded videos keep their sound and are stored. Voice/video calls and live audio are relayed in real time through LiveKit and are not recorded or retained (not 'collected' under Apple's definition for that part)."
       },
       {
         "data_type": "Emails or Text Messages",
@@ -152,7 +154,7 @@
           "lib/features/discovery/services/discovery_service.dart",
           "lib/features/profile/services/report_submission_service.dart"
         ],
-        "reason": "Bio, interests, caption, comments, reviews, notes, collections and moderation reports; interests enable creator filtering."
+        "reason": "Bio, interests, caption, comments, reviews, notes, collections and moderation reports; interests enable creator filtering. Also live comments, call records (who called whom, audio/video, status, times), and private mute / story-hidden / block lists."
       },
       {
         "data_type": "Product Interaction",
@@ -616,6 +618,19 @@
           "url": "https://supabase.com/docs/guides/observability/log-field-reference",
           "basis": "Field meanings; actual retained fields are established by the scoped observation receipts."
         }
+      ]
+    },
+    "pending_review_2026_12_12": {
+      "status": "needs owner review in App Store Connect before the next submission",
+      "changes": [
+        "Audio Data: microphone now used (chat video since build 13; calls and live in build 14) - keep Audio Data selected, App Functionality, linked",
+        "New third-party processor: LiveKit (real-time call/live media; not retained)",
+        "Privacy policy web/privacy.html updated 2026-12-12 in the repo; publishing it needs the owner's approval"
+      ],
+      "evidence": [
+        "supabase/migrations/202612110006_safety_controls.sql",
+        "supabase/migrations/202612110007_live_and_calls.sql",
+        "supabase/functions/livekit-token/handler.ts"
       ]
     }
   },
