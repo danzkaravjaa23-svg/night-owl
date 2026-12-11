@@ -1,7 +1,6 @@
 import 'package:night_owl_ub/features/profile/services/report_submission_service.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';

@@ -302,8 +302,9 @@ Future<void> sharePostToStory(
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(const SnackBar(
       content: Text('Story бэлдэж байна…'), duration: Duration(seconds: 20)));
+  Uint8List? image;
   try {
-    final image = await ref.read(postStoryShareProvider).prepare(post);
+    image = await ref.read(postStoryShareProvider).prepare(post);
     messenger.hideCurrentSnackBar();
     if (image == null) {
       messenger.showSnackBar(const SnackBar(
@@ -311,13 +312,16 @@ Future<void> sharePostToStory(
               'Энэ нийтлэлийг story-д хуваалцах боломжгүй. Хаалттай бүртгэлийн нийтлэлийг хуваалцахгүй.')));
       return;
     }
-    await router.push(AppRoutes.createStory,
-        extra: StoryShareDraft(image: image, postId: post.id));
   } catch (_) {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(const SnackBar(
         content: Text('Story бэлдэж чадсангүй. Дахин оролдоно уу.')));
+    return;
   } finally {
+    // Only the drawing is guarded: a composer that is left some other way
+    // (not popped) must not block the next share.
     _sharing = false;
   }
+  await router.push(AppRoutes.createStory,
+      extra: StoryShareDraft(image: image, postId: post.id));
 }
