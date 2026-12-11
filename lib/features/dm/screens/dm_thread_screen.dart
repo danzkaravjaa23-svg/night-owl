@@ -27,6 +27,7 @@ import '../widgets/chat_video.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthChangeEvent, FileOptions;
+import '../../calls/widgets/incoming_call_watcher.dart' show startCallFlow;
 
 class DmThreadScreen extends ConsumerStatefulWidget {
   final String threadId; // partner's user_id
@@ -1439,6 +1440,20 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         presenceLabel: _presenceLabel,
         onBack: () => context.canPop() ? context.pop() : context.go('/dm'),
         onTapPeer: () => context.push('/creator/${widget.threadId}'),
+        onCall: _relationship.dmState != 'accepted'
+            ? null
+            : () => startCallFlow(context,
+                partnerId: widget.threadId,
+                partnerName: username,
+                partnerAvatar: avatarUrl,
+                video: false),
+        onVideoCall: _relationship.dmState != 'accepted'
+            ? null
+            : () => startCallFlow(context,
+                partnerId: widget.threadId,
+                partnerName: username,
+                partnerAvatar: avatarUrl,
+                video: true),
         onTapAvatar: () {
           final url = avatarUrl;
           if (url == null || url.isEmpty || url.startsWith('nightowl://')) {
@@ -2281,6 +2296,8 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onTapPeer;
   final VoidCallback? onTapAvatar;
   final VoidCallback onMore;
+  // Calls, when this person may be called (Instagram's phone and camera).
+  final VoidCallback? onCall, onVideoCall;
   const _GlassAppBar({
     required this.height,
     required this.username,
@@ -2292,6 +2309,8 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onTapPeer,
     this.onTapAvatar,
     required this.onMore,
+    this.onCall,
+    this.onVideoCall,
   });
 
   @override
@@ -2365,7 +2384,25 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ]),
                 ]),
           )),
-          const ThemeToggleButton(),
+          if (onCall != null) ...[
+            GlassIconButton(
+                key: const ValueKey('chat-call-audio'),
+                icon: Icons.call_outlined,
+                iconSize: 20,
+                tooltip: 'Дуут дуудлага',
+                onTap: onCall!),
+            const SizedBox(width: 4),
+          ],
+          if (onVideoCall != null) ...[
+            GlassIconButton(
+                key: const ValueKey('chat-call-video'),
+                icon: Icons.videocam_outlined,
+                iconSize: 20,
+                tooltip: 'Видео дуудлага',
+                onTap: onVideoCall!),
+            const SizedBox(width: 4),
+          ] else
+            const ThemeToggleButton(),
           const SizedBox(width: 4),
           GlassIconButton(
               icon: Icons.more_vert,

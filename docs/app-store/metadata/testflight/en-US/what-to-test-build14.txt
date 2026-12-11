@@ -9,6 +9,9 @@ Build 14 - your requests
 7. Block from the chat list: hold a chat > "Bloklokh, medeelekh, duugui bolgoh". Blocking is also in the chat's top bar.
 8. Settings > Nuutslal, huseltuud: lists of muted accounts, people your story is hidden from, and blocked accounts, each with an undo button.
 
-Not in this build yet: voice and video calls, and live video (live will be for accounts with 100 or more followers).
+9. Voice and video calls: in a chat, tap the phone or camera button at the top. The other person's phone rings in the app (and gets a notification when the app is closed; opening it shows the call). Answer, mute, speaker, camera on/off, turn the camera, hang up. You can call anyone you can message.
+10. Live: + > Live. Accounts with 100 or more followers can go live with the camera; viewers see it at the start of the story row with a red LIVE ring and can comment. Under 100 followers the screen tells you how many you have.
+
+Calls and live need two phones to try; please test them together.
 
 Please report anything that looks wrong.

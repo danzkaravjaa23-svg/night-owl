@@ -1,5 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/providers/auth_provider.dart';
+import '../../discovery/services/discovery_service.dart';
+import '../services/media_service.dart';
+
 /// Идэвхтэй live-ийн нэг мөр
 class LiveItem {
   final String id;
@@ -20,12 +24,18 @@ class LiveItem {
   });
 
   /// Газрын нэр байвал түүгээр, эс бол хэрэглэгчийн нэрээр
-  String get displayName => (venueName != null && venueName!.isNotEmpty)
-      ? venueName! : username;
+  String get displayName =>
+      (venueName != null && venueName!.isNotEmpty) ? venueName! : username;
 }
 
-/// Идэвхтэй (is_live=true) live-ууд — discovery rail-д харагдана
+/// Lives of people I follow (and mine), for the story row. Empty when
+/// signed out, offline or on an older server.
 final activeLivesProvider = FutureProvider<List<LiveItem>>((ref) async {
-  // No media transport exists yet. Local recording rows are not live streams.
-  return const [];
+  if (ref.watch(sessionUserIdProvider) == null) return const [];
+  ref.watch(socialVersionProvider);
+  try {
+    return await ref.read(mediaServiceProvider).activeLives();
+  } catch (_) {
+    return const [];
+  }
 });

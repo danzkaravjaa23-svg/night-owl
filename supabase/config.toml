@@ -11,3 +11,9 @@ verify_jwt = false
 # call cannot send anything new. JWT stays on for every other function.
 [functions.push-dispatch]
 verify_jwt = false
+
+# livekit-token checks the session itself: it requires a Bearer token and asks
+# public.livekit_grant() AS THAT USER, which refuses anyone not signed in.
+# The legacy-secret check would reject sessions signed with the new keys.
+[functions.livekit-token]
+verify_jwt = false

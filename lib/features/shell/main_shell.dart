@@ -9,6 +9,7 @@ import '../../core/router/app_router.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/providers/user_settings_provider.dart';
 import '../feed/providers/feed_provider.dart' show feedTabReselectProvider;
+import '../calls/widgets/incoming_call_watcher.dart';
 import '../../core/widgets/night_owl_brand.dart';
 import '../../core/widgets/sculpted_icon.dart';
 import '../../core/widgets/app_motion.dart';
@@ -104,10 +105,11 @@ class _MainShellState extends ConsumerState<MainShell>
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 800;
     // New notifications and messages chime while the signed-in app is open.
-    final shell = ActivityChimeListener(
-        child: PushNotificationsListener(
-            child: UpdateNotice(
-                child: Scaffold(
+    final shell = IncomingCallWatcher(
+        child: ActivityChimeListener(
+            child: PushNotificationsListener(
+                child: UpdateNotice(
+                    child: Scaffold(
       backgroundColor: AppColors.bgBase,
       extendBody: false,
       body: wide
@@ -121,7 +123,7 @@ class _MainShellState extends ConsumerState<MainShell>
             ])
           : widget.child,
       bottomNavigationBar: wide ? null : _BottomNav(),
-    ))));
+    )))));
     if (kIsWeb) return shell; // web-д browser back history-гоор явна
     final atFeed = _atFeed;
     return BackButtonListener(
@@ -302,6 +304,19 @@ class _BottomNav extends ConsumerWidget {
               onTap: () {
                 Navigator.pop(context);
                 context.push(AppRoutes.createReel);
+              },
+            ),
+            const SizedBox(height: 12),
+
+            // Live (100+ followers; the screen says so otherwise)
+            _CreateOption(
+              icon: Icons.sensors_rounded,
+              label: 'Live',
+              subtitle: 'Дагагчидтайгаа шууд холбогдох (100+ дагагч)',
+              gradient: AppColors.accentGradient,
+              onTap: () {
+                Navigator.pop(context);
+                context.push(AppRoutes.goLive);
               },
             ),
             const SizedBox(height: 12),

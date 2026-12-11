@@ -1,0 +1,215 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/services/supabase_service.dart';
+import '../providers/live_provider.dart';
+
+/// Where and how to join one LiveKit room (from the livekit-token function).
+class MediaGrant {
+  final String url, token;
+  const MediaGrant({required this.url, required this.token});
+}
+
+/// Something the user can read: why a live or a call could not start.
+class MediaFailure implements Exception {
+  final String message;
+  const MediaFailure(this.message);
+  @override
+  String toString() => message;
+}
+
+/// One call as the database keeps it (public.calls).
+class CallInfo {
+  final String id, callerId, calleeId, kind, status;
+  final DateTime createdAt;
+  const CallInfo(
+      {required this.id,
+      required this.callerId,
+      required this.calleeId,
+      required this.kind,
+      required this.status,
+      required this.createdAt});
+
+  factory CallInfo.fromJson(Map<String, dynamic> row) => CallInfo(
+      id: row['id'] as String,
+      callerId: row['caller_id'] as String,
+      calleeId: row['callee_id'] as String,
+      kind: row['kind'] as String? ?? 'audio',
+      status: row['status'] as String? ?? 'ended',
+      createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+          DateTime.now());
+
+  bool get video => kind == 'video';
+  bool get open => status == 'ringing' || status == 'accepted';
+}
+
+/// Live video and calls. The rules (who may go live, watch, call or join)
+/// live on the server (202612110007_live_and_calls); this only asks.
+class MediaService {
+  SupabaseClient get _db => SupabaseService.client;
+
+  static String _reason(Object error) {
+    final text = error.toString();
+    if (error is FunctionException) {
+      final details = error.details;
+      final code = details is Map ? details['error'] : null;
+      return switch (code) {
+        'not_configured' =>
+          'Live болон дуудлага серверт хараахан идэвхжээгүй байна.',
+        'not_allowed' => 'Энэ өрөөнд нэгдэх боломжгүй.',
+        'sign_in_required' => 'Дахин нэвтэрнэ үү.',
+        _ => 'Холбогдож чадсангүй. Дахин оролдоно уу.',
+      };
+    }
+    if (text.contains('100 followers')) {
+      return 'Live хийхэд дор хаяж 100 дагагч хэрэгтэй.';
+    }
+    if (text.contains('cannot be called')) {
+      return 'Энэ хүн рүү залгах боломжгүй. Мессеж бичих боломжтой хүн рүү л залгана.';
+    }
+    if (text.contains('Too many calls')) {
+      return 'Хэт олон дуудлага хийлээ. Түр хүлээгээд дахин оролдоно уу.';
+    }
+    if (text.contains('no longer ringing')) {
+      return 'Дуудлага дууссан байна.';
+    }
+    return 'Холбогдож чадсангүй. Дахин оролдоно уу.';
+  }
+
+  Future<T> _guard<T>(Future<T> Function() action) async {
+    try {
+      return await action().timeout(const Duration(seconds: 15));
+    } on MediaFailure {
+      rethrow;
+    } catch (error) {
+      throw MediaFailure(_reason(error));
+    }
+  }
+
+  /// A LiveKit token for [kind] ('live_host', 'live_view' or 'call').
+  Future<MediaGrant> grant(String kind, String id) => _guard(() async {
+        final response = await _db.functions
+            .invoke('livekit-token', body: {'kind': kind, 'id': id});
+        final data = response.data;
+        if (data is! Map ||
+            data['url'] is! String ||
+            data['token'] is! String) {
+          throw const MediaFailure('Холбогдож чадсангүй. Дахин оролдоно уу.');
+        }
+        return MediaGrant(
+            url: data['url'] as String, token: data['token'] as String);
+      });
+
+  // ── Live ──
+  Future<bool> canGoLive() =>
+      _guard(() async => await _db.rpc('can_go_live') == true);
+
+  Future<int> followerCount(String userId) => _guard(() async {
+        final rows = await _db
+            .from('follows')
+            .select('follower_id')
+            .eq('following_id', userId)
+            .limit(100);
+        return (rows as List).length;
+      });
+
+  Future<String> startLive() => _guard(() async {
+        final data = await _db.rpc('start_live');
+        final id = data is Map ? data['id'] as String? : null;
+        if (id == null) throw const MediaFailure('Live эхлүүлж чадсангүй.');
+        return id;
+      });
+
+  Future<bool> heartbeat(String liveId, int viewers) => _guard(() async =>
+      await _db.rpc('live_heartbeat',
+          params: {'p_live': liveId, 'p_viewers': viewers}) ==
+      true);
+
+  Future<void> endLive(String liveId) =>
+      _guard(() => _db.rpc('end_live', params: {'p_live': liveId}));
+
+  Future<List<LiveItem>> activeLives({String? userId}) => _guard(() async {
+        final rows = await _db.rpc('active_lives',
+            params: userId == null ? {} : {'p_user': userId});
+        return [
+          for (final row in (rows as List).cast<Map<String, dynamic>>())
+            LiveItem(
+                id: row['id'] as String,
+                userId: row['user_id'] as String,
+                title: '',
+                viewers: (row['viewer_count'] as num?)?.toInt() ?? 0,
+                username: row['username'] as String? ?? '',
+                avatarUrl: row['avatar_url'] as String?)
+        ];
+      });
+
+  // ── Calls ──
+  Future<String> startCall(String calleeId, {required bool video}) =>
+      _guard(() async => await _db.rpc('start_call', params: {
+            'p_callee': calleeId,
+            'p_kind': video ? 'video' : 'audio',
+          }) as String);
+
+  Future<void> answerCall(String callId, {required bool accept}) => _guard(() =>
+      _db.rpc('answer_call', params: {'p_call': callId, 'p_accept': accept}));
+
+  Future<void> endCall(String callId, {bool missed = false}) => _guard(() =>
+      _db.rpc('end_call', params: {'p_call': callId, 'p_missed': missed}));
+
+  /// The call as it changes (status), until it is closed.
+  Stream<CallInfo> watchCall(String callId) => _db
+      .from('calls')
+      .stream(primaryKey: ['id'])
+      .eq('id', callId)
+      .where((rows) => rows.isNotEmpty)
+      .map((rows) => CallInfo.fromJson(rows.first));
+
+  /// A call ringing me right now, if any (opening the app from a push).
+  Future<CallInfo?> ringingForMe(String me) async {
+    try {
+      final rows = await _db
+          .from('calls')
+          .select()
+          .eq('callee_id', me)
+          .eq('status', 'ringing')
+          .gt(
+              'created_at',
+              DateTime.now()
+                  .toUtc()
+                  .subtract(const Duration(seconds: 45))
+                  .toIso8601String())
+          .order('created_at', ascending: false)
+          .limit(1);
+      final list = (rows as List).cast<Map<String, dynamic>>();
+      return list.isEmpty ? null : CallInfo.fromJson(list.first);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// New calls ringing me while the app is open.
+  RealtimeChannel listenIncoming(String me, void Function(CallInfo) onCall) =>
+      _db
+          .channel('calls-for-$me')
+          .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'calls',
+              filter: PostgresChangeFilter(
+                  type: PostgresChangeFilterType.eq,
+                  column: 'callee_id',
+                  value: me),
+              callback: (payload) {
+                try {
+                  onCall(CallInfo.fromJson(payload.newRecord));
+                } catch (_) {}
+              })
+          .subscribe();
+
+  Future<void> stopListening(RealtimeChannel channel) =>
+      _db.removeChannel(channel);
+}
+
+final mediaServiceProvider = Provider<MediaService>((_) => MediaService());

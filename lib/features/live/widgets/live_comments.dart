@@ -1,0 +1,162 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/services/supabase_service.dart';
+import '../../auth/providers/auth_provider.dart';
+
+/// Comments over a live video, newest at the bottom, and a box to write one.
+class LiveComments extends ConsumerStatefulWidget {
+  final String liveId;
+  const LiveComments({super.key, required this.liveId});
+  @override
+  ConsumerState<LiveComments> createState() => _LiveCommentsState();
+}
+
+class _LiveCommentsState extends ConsumerState<LiveComments> {
+  final _text = TextEditingController();
+  final _names = <String, String>{};
+  final _asked = <String>{};
+  StreamSubscription<List<Map<String, dynamic>>>? _sub;
+  List<Map<String, dynamic>> _rows = const [];
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = SupabaseService.client
+        .from('live_comments')
+        .stream(primaryKey: ['id'])
+        .eq('stream_id', widget.liveId)
+        .order('created_at', ascending: false)
+        .limit(30)
+        .listen((rows) {
+          if (!mounted) return;
+          setState(() => _rows = rows.reversed.toList());
+          _resolveNames(rows);
+        }, onError: (Object _) {});
+  }
+
+  Future<void> _resolveNames(List<Map<String, dynamic>> rows) async {
+    final missing = rows
+        .map((r) => r['user_id'] as String?)
+        .whereType<String>()
+        .where((id) => !_names.containsKey(id) && _asked.add(id))
+        .toList();
+    if (missing.isEmpty) return;
+    try {
+      final found = await SupabaseService.client
+          .from('profiles')
+          .select('id, username')
+          .inFilter('id', missing);
+      if (!mounted) return;
+      setState(() {
+        for (final p in (found as List).cast<Map<String, dynamic>>()) {
+          _names[p['id'] as String] = p['username'] as String? ?? '';
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _send() async {
+    final me = ref.read(sessionUserIdProvider);
+    final text = _text.text.trim();
+    if (me == null || text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await SupabaseService.client.from('live_comments').insert({
+        'stream_id': widget.liveId,
+        'user_id': me,
+        'text': text.length > 200 ? text.substring(0, 200) : text,
+      });
+      _text.clear();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Илгээж чадсангүй')));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 220),
+            child: ShaderMask(
+              shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.white],
+                  stops: [0, .25]).createShader(rect),
+              blendMode: BlendMode.dstIn,
+              child: ListView(
+                reverse: true,
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final row in _rows.reversed)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                                text: '${_names[row['user_id']] ?? ''}  ',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            TextSpan(text: row['text'] as String? ?? ''),
+                          ]),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              shadows: [
+                                Shadow(blurRadius: 6, color: Colors.black87)
+                              ])),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const ValueKey('live-comment-input'),
+            controller: _text,
+            maxLength: 200,
+            style: const TextStyle(color: Colors.white),
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => _send(),
+            decoration: InputDecoration(
+              counterText: '',
+              hintText: 'Сэтгэгдэл бичих…',
+              hintStyle: const TextStyle(color: Colors.white60),
+              filled: true,
+              fillColor: Colors.black.withValues(alpha: 0.35),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: const BorderSide(color: Colors.white38)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: const BorderSide(color: Colors.white38)),
+              suffixIcon: IconButton(
+                  tooltip: 'Илгээх',
+                  onPressed: _sending ? null : _send,
+                  icon: const Icon(Icons.send_rounded, color: Colors.white)),
+            ),
+          ),
+        ],
+      );
+}

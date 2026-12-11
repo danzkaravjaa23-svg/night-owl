@@ -8,6 +8,7 @@ import '../../../core/widgets/app_motion.dart';
 import '../../../models/story.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/stories_provider.dart';
+import '../../live/providers/live_provider.dart';
 import '../screens/story_viewer_screen.dart';
 
 /// The first tile always belongs to the signed-in user. The remaining tiles
@@ -22,6 +23,10 @@ class LiveStoryBar extends ConsumerWidget {
     final myId = ref.watch(sessionUserIdProvider);
     final ownIndex = rings.indexWhere((ring) => ring.userId == myId);
     final others = rings.where((ring) => ring.userId != myId).toList();
+    // People I follow who are live right now come first, like Instagram.
+    final lives = (ref.watch(activeLivesProvider).valueOrNull ?? const [])
+        .where((live) => live.userId != myId)
+        .toList();
 
     Future<void> openStory(int index) async {
       await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
@@ -50,7 +55,7 @@ class LiveStoryBar extends ConsumerWidget {
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
-        itemCount: others.length + 1,
+        itemCount: others.length + lives.length + 1,
         itemBuilder: (_, index) {
           if (index == 0) {
             return _MyStoryItem(
@@ -66,7 +71,18 @@ class LiveStoryBar extends ConsumerWidget {
               onAdd: () => context.push('/story/create'),
             );
           }
-          final ring = others[index - 1];
+          if (index <= lives.length) {
+            final live = lives[index - 1];
+            return _LiveRingItem(
+                key: ValueKey('story-live-${live.id}'),
+                avatarUrl: live.avatarUrl,
+                label: live.username.replaceAll('@', ''),
+                onTap: () async {
+                  await context.push('/live/view/${live.id}');
+                  if (context.mounted) ref.invalidate(activeLivesProvider);
+                });
+          }
+          final ring = others[index - 1 - lives.length];
           return _RingItem(
             avatarUrl: ring.author.avatarUrl,
             label: ring.author.username?.replaceAll('@', '') ?? 'Хэрэглэгч',
@@ -77,6 +93,65 @@ class LiveStoryBar extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Someone live now: a red ring and a LIVE tag, as on Instagram.
+class _LiveRingItem extends StatelessWidget {
+  final String? avatarUrl;
+  final String label;
+  final VoidCallback onTap;
+  const _LiveRingItem(
+      {super.key,
+      required this.avatarUrl,
+      required this.label,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: PressFeedback(
+            child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Column(children: [
+            Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 64,
+                height: 64,
+                padding: const EdgeInsets.all(3.5),
+                decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                        colors: [Color(0xFFFF3D77), Color(0xFFFF7A3D)])),
+                child: AppAvatar(
+                    imageUrl: avatarUrl,
+                    initial: label.isEmpty ? '?' : label[0],
+                    size: 56),
+              ),
+              Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: -6,
+                  child: Center(
+                      child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                              color: AppColors.error,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                  color: AppColors.bgBase, width: 2)),
+                          child: const Text('LIVE',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800))))),
+            ]),
+            const SizedBox(height: 6),
+            _StoryLabel(label),
+          ]),
+        )),
+      );
 }
 
 class _RingItem extends StatelessWidget {

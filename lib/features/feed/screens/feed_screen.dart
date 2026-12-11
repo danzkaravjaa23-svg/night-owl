@@ -40,6 +40,7 @@ import '../../events/providers/event_provider.dart';
 import '../../../models/post.dart';
 import '../../post/widgets/post_music.dart';
 import '../services/post_story_card.dart' show sharePostToStory;
+import '../../live/providers/live_provider.dart' show activeLivesProvider;
 import '../../../core/constants/story_music.dart' show StorySong;
 
 /// Query string-ийг хасаад нийтлэг isVideoUrl-ээр шалгана —
@@ -114,6 +115,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         .loadFeed(refresh: true);
     if (!mounted) return;
     ref.invalidate(storiesProvider);
+    ref.invalidate(activeLivesProvider);
     ref.invalidate(feedFollowingIdsProvider);
     ref.invalidate(upcomingEventsProvider);
   }
