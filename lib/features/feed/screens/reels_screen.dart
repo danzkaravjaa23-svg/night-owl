@@ -23,6 +23,8 @@ import '../providers/feed_provider.dart';
 import '../widgets/story_video.dart';
 import '../../profile/utils/app_links.dart' show appOrigin;
 import '../../profile/widgets/block_report_sheet.dart';
+import '../../../models/post.dart';
+import '../services/post_story_card.dart' show sharePostToStory;
 
 class ReelsScreen extends ConsumerStatefulWidget {
   final String? initialReelId;
@@ -486,6 +488,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                           ),
                       ]))),
               ListTile(
+                  key: const ValueKey('reel-share-to-story'),
+                  leading: Icon(Icons.add_circle_outline_rounded,
+                      color: AppColors.textSecondary),
+                  title: Text('Story-доо нэмэх',
+                      style: AppTextStyles.bodyMd
+                          .copyWith(color: AppColors.textPrimary)),
+                  onTap: () => Navigator.pop(s, 'story')),
+              ListTile(
                   leading:
                       Icon(Icons.link_rounded, color: AppColors.textSecondary),
                   title: Text('Линк хуулах',
@@ -510,6 +520,20 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       if (action == 'report' && mounted) {
         await showReportSheet(context,
             targetType: 'post', targetId: reel['id'] as String);
+      }
+      if (action == 'story' && mounted) {
+        // The reel stays paused while its story is being made.
+        final profile = reel['profiles'];
+        await sharePostToStory(
+            context,
+            ref,
+            Post.fromJson({
+              ...reel,
+              'profiles': <String, dynamic>{
+                if (profile is Map) ...profile.cast<String, dynamic>(),
+                'id': reel['user_id'],
+              },
+            }));
       }
     } finally {
       if (mounted) setState(() => _covered = false);

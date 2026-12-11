@@ -291,7 +291,8 @@ Future<ui.Image> resolveImage(ImageProvider provider) {
 bool _sharing = false;
 
 /// "Story-доо нэмэх": checks the post may be shared, draws it, and opens the
-/// story composer with it. The composer publishes as usual.
+/// story composer with it. The composer publishes as usual. Completes when
+/// the composer closes, so a caller can keep its video paused until then.
 Future<void> sharePostToStory(
     BuildContext context, WidgetRef ref, Post post) async {
   if (_sharing) return;
@@ -310,8 +311,8 @@ Future<void> sharePostToStory(
               'Энэ нийтлэлийг story-д хуваалцах боломжгүй. Хаалттай бүртгэлийн нийтлэлийг хуваалцахгүй.')));
       return;
     }
-    unawaited(router.push(AppRoutes.createStory,
-        extra: StoryShareDraft(image: image, postId: post.id)));
+    await router.push(AppRoutes.createStory,
+        extra: StoryShareDraft(image: image, postId: post.id));
   } catch (_) {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(const SnackBar(

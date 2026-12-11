@@ -1,6 +1,7 @@
 import 'package:night_owl_ub/features/profile/services/report_submission_service.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
@@ -15,6 +16,8 @@ import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/features/feed/providers/reels_provider.dart';
 import 'package:night_owl_ub/features/feed/providers/saved_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/reels_screen.dart';
+import 'package:night_owl_ub/features/feed/services/post_story_card.dart';
+import 'package:night_owl_ub/models/post.dart';
 import 'package:night_owl_ub/features/feed/widgets/story_video.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 
@@ -36,6 +39,16 @@ Map<String, dynamic> _authSession(String me) {
       'created_at': '2026-10-05T00:00:00Z'
     },
   };
+}
+
+/// Records the post handed to "Story-доо нэмэх" instead of drawing it.
+class _StoryShare extends PostStoryShare {
+  final posts = <Post>[];
+  @override
+  Future<Uint8List?> prepare(Post post) async {
+    posts.add(post);
+    return Uint8List.fromList([1, 2, 3]);
+  }
 }
 
 Map<String, dynamic> _reel(String id) => {
@@ -75,7 +88,8 @@ void main() {
       double textScale = 1,
       Brightness brightness = Brightness.dark,
       Widget? coveredPage,
-      bool fromHome = false}) async {
+      bool fromHome = false,
+      PostStoryShare? storyShare}) async {
     AppColors.isDarkMode = brightness == Brightness.dark;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -101,6 +115,11 @@ void main() {
       GoRoute(
           path: '/reels/create',
           builder: (_, __) => const Scaffold(body: Text('Create screen'))),
+      GoRoute(
+          path: '/story/create',
+          builder: (_, state) => Scaffold(
+              body: Text('Story composer '
+                  '${(state.extra as StoryShareDraft?)?.postId}'))),
     ]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
@@ -115,6 +134,8 @@ void main() {
           followingReelsProvider.overrideWith((_) =>
               following?.call() ?? Future.value([_reel('followed-old')])),
           savedPostIdsProvider.overrideWith((_) async => saved),
+          if (storyShare != null)
+            postStoryShareProvider.overrideWithValue(storyShare),
         ],
         child: MaterialApp.router(
             routerConfig: router,
@@ -660,6 +681,28 @@ void main() {
     }
     expect(active().speed?.value, 1.5);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('"Story-доо нэмэх" in the menu makes a story of the reel',
+      (tester) async {
+    final share = _StoryShare();
+    await render(tester, storyShare: share);
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('reel-share-to-story')));
+    for (var frame = 0; frame < 8; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(share.posts.single.id, 'clip-2');
+    // The author comes along for the card even though the row has no id.
+    expect(share.posts.single.author?.username, 'venue_clip-2');
+    expect(share.posts.single.author?.id, 'author-clip-2');
+    expect(find.text('Story composer clip-2'), findsOneWidget);
+    // The reel under the composer is paused.
+    expect(players(tester).where((video) => video.active), isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
