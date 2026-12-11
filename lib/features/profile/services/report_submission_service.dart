@@ -8,6 +8,13 @@ final reportSubmissionServiceProvider =
 
 /// A report stays bound to the account that opened its form. Only the target
 /// reference is sent; the server captures the exact caller-readable context.
+/// Reasons the server accepts (202612110006_safety_controls).
+const reportReasonCodes = {
+  'spam', 'harassment', 'nudity', 'violence', 'hate', 'other', //
+  'self_harm', 'exploitation', 'restricted_goods', 'child_safety',
+  'false_info', 'ip', 'impersonation', 'underage',
+};
+
 class ReportSubmissionService extends ContentPublicationService {
   final http.Client? _transport;
   ReportSubmissionService(
@@ -37,8 +44,7 @@ class ReportSubmissionService extends ContentPublicationService {
           'collection'
         }.contains(targetType) ||
         targetId.trim().isEmpty ||
-        !const {'spam', 'harassment', 'nudity', 'violence', 'hate', 'other'}
-            .contains(reason) ||
+        !reportReasonCodes.contains(reason) ||
         (details?.trim().length ?? 0) > 2000) {
       throw const PublicationFailure(
           'Мэдээллийн төрөл, шалтгаан, тайлбарыг шалгана уу.');

@@ -100,12 +100,12 @@ void main() {
     service.summaryPending = Completer<AdminConsoleSummary>();
     await render(tester, const AdminReportsScreen());
     expect(service.requests, isEmpty);
-    expect(find.text('Спам'), findsNothing);
+    expect(find.text('Залилан, луйвар эсвэл спам'), findsNothing);
     service.summaryPending!
         .complete(const AdminConsoleSummary(adminFixtureOwner, {}));
     await tester.pumpAndSettle();
     expect(service.requests.single.kind, 'reports');
-    expect(find.text('Спам'), findsOneWidget);
+    expect(find.text('Залилан, луйвар эсвэл спам'), findsOneWidget);
   });
   testWidgets('missing migration shows recovery instead of an empty dashboard',
       (tester) async {
@@ -160,7 +160,7 @@ void main() {
     service.actionPending!.complete();
     await tester.pumpAndSettle();
     expect(service.rows['reports']!.first['status'], 'resolved');
-    expect(find.text('Спам'), findsNothing);
+    expect(find.text('Залилан, луйвар эсвэл спам'), findsNothing);
     expect(find.text('Үйлдлийг хадгалж, аудитын түүхэнд бүртгэлээ.'),
         findsOneWidget);
   });
@@ -178,7 +178,7 @@ void main() {
         .invalidate(const AdminConsoleFailure('session_changed'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Спам'), findsNothing);
+    expect(find.text('Залилан, луйвар эсвэл спам'), findsNothing);
     expect(find.textContaining('Нэвтрэх бүртгэл өөрчлөгдлөө'), findsOneWidget);
     service.actionPending!.complete();
     await tester.pumpAndSettle();

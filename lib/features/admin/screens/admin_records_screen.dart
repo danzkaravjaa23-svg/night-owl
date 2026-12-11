@@ -8,6 +8,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/services/supabase_service.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../providers/admin_console_provider.dart';
 import '../widgets/admin_widgets.dart';
@@ -256,16 +257,18 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
     final target = adminText(row, 'target_id');
     final author = adminText(row, 'target_author_id');
     final pending = row['status'] == 'pending';
-    final media = adminText(row, 'target_media_url');
-    final reason = switch (row['reason']) {
-      'spam' => 'Спам',
-      'harassment' => 'Дарамт',
-      'nudity' => 'Бэлгийн агуулга',
-      'violence' => 'Хүчирхийлэл',
-      'hate' => 'Үзэн ядалт',
-      'other' => 'Бусад',
-      _ => adminText(row, 'reason', 'Мэдээлэл'),
-    };
+    // A reported chat photo or video lives in the private chat bucket; a
+    // moderator may read it once it is reported.
+    final chatMedia = adminText(row, 'target_chat_media');
+    final media = adminText(row, 'target_media_url').isNotEmpty
+        ? adminText(row, 'target_media_url')
+        : chatMedia.isEmpty
+            ? ''
+            : SupabaseService.client.storage
+                .from('chat')
+                .getPublicUrl(chatMedia);
+    final reason = adminReportReason(row['reason']) ??
+        adminText(row, 'reason', 'Мэдээлэл');
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Text(reason, style: AppTextStyles.h3)),
@@ -435,3 +438,22 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                                   : AppColors.textPrimary)))
               ]);
 }
+
+/// Moderator labels for report reasons (old and Instagram-style ones).
+String? adminReportReason(Object? code) => switch (code) {
+      'spam' => 'Залилан, луйвар эсвэл спам',
+      'harassment' => 'Дээрэлхэх, хүсээгүй харилцаа',
+      'nudity' => 'Нүцгэн байдал, бэлгийн агуулга',
+      'violence' => 'Хүчирхийлэл, аюултай бүлэглэл',
+      'hate' => 'Үзэн ядалт, ялгаварлал',
+      'self_harm' => 'Амиа хорлох, өөрийгөө гэмтээх',
+      'exploitation' => 'Мөлжлөг, хүн худалдаалах',
+      'restricted_goods' => 'Хориотой бараа',
+      'child_safety' => 'Хүүхдийн аюулгүй байдал',
+      'false_info' => 'Худал мэдээлэл',
+      'ip' => 'Оюуны өмч',
+      'impersonation' => 'Өөр хүний дүр эсгэх',
+      'underage' => 'Насанд хүрээгүй',
+      'other' => 'Бусад',
+      _ => null,
+    };

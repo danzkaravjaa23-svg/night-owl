@@ -298,7 +298,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       _SettingRow(
                           icon: Icons.lock_person_outlined,
                           label: 'Нууцлал, хүсэлтүүд',
-                          sub: 'Хэн тантай холбогдохыг тохируулах',
+                          sub: 'Хэн холбогдох, дуугүй болгосон, блоклосон',
                           onTap: () => context.push('/privacy'),
                           disabled: profileAsync.isLoading),
                       const _RowDivider(),

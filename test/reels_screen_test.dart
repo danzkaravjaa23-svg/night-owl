@@ -473,7 +473,9 @@ void main() {
       }
       expect(find.text('Юунд мэдээлэх вэ?'), findsOneWidget);
       expect(reported, isEmpty);
-      await tester.tap(find.text('Спам / хуурамч'));
+      await tester.ensureVisible(find.text('Залилан, луйвар эсвэл спам'));
+      await tester.pump();
+      await tester.tap(find.text('Залилан, луйвар эсвэл спам'));
       await tester.pump();
       await tester.ensureVisible(find.text('Модераторт илгээх'));
       await tester.tap(find.text('Модераторт илгээх'));

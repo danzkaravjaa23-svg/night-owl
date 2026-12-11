@@ -570,7 +570,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       onPressed: () async {
                         _pause();
                         await showReportSheet(context,
-                            targetType: 'story', targetId: story.id);
+                            targetType: 'story',
+                            targetId: story.id,
+                            authorId: story.userId,
+                            authorName: _currentRing.author.username);
                         if (mounted && !_closed) _resume();
                       }),
                 // Sound on/off: a video's own sound or a photo's music.

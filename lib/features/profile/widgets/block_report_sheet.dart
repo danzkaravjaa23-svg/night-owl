@@ -7,15 +7,54 @@ import '../../../core/theme/app_text_styles.dart';
 import '../services/block_report_service.dart';
 import '../services/report_submission_service.dart';
 import '../../post/services/content_publication.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../services/safety_controls.dart';
+import 'mute_sheet.dart';
 
-const _reasons = <String, String>{
-  'spam': 'Спам / хуурамч',
-  'harassment': 'Дарамт / доромжлол',
-  'nudity': 'Бэлгийн агуулга',
-  'violence': 'Хүчирхийлэл',
-  'hate': 'Үзэн ядалт',
-  'other': 'Бусад',
-};
+/// One choice in "Юунд мэдээлэх вэ?". The list follows Instagram's report
+/// reasons, in Mongolian; [code] is what the server stores.
+class ReportReason {
+  final String code, title;
+  final String? hint;
+  const ReportReason(this.code, this.title, [this.hint]);
+}
+
+/// "I just don't like it": not sent to moderators; offers mute and block.
+const dislikeReason =
+    ReportReason('dislike', 'Надад зүгээр л таалагдахгүй байна');
+
+const _accountReasons = [
+  ReportReason('impersonation', 'Өөр хүний дүр эсгэж байна',
+      'Миний, танил хүний эсвэл алдартай хүний нэрээр'),
+  ReportReason('underage', 'Насанд хүрээгүй хүн байж магадгүй'),
+];
+
+const _contentReasons = [
+  ReportReason('harassment', 'Дээрэлхэх эсвэл хүсээгүй харилцаа',
+      'Доромжлох, айлгах, дахин дахин хүсээгүй мессеж бичих'),
+  ReportReason(
+      'self_harm', 'Амиа хорлох, өөрийгөө гэмтээх эсвэл хооллолтын эмгэг'),
+  ReportReason('violence', 'Хүчирхийлэл эсвэл аюултай бүлэглэл',
+      'Заналхийлэл, зодоон, терроризм, зохион байгуулалттай гэмт хэрэг'),
+  ReportReason('hate', 'Үзэн ядалт эсвэл ялгаварлан гадуурхал',
+      'Үндэс угсаа, шашин, хүйс, бэлгийн чиг баримжаагаар доромжлох'),
+  ReportReason('exploitation', 'Мөлжлөг эсвэл хүн худалдаалах'),
+  ReportReason('restricted_goods', 'Хориотой бараа зарах, сурталчлах',
+      'Хар тамхи, зэвсэг, хууль бусаар архи тамхи худалдах'),
+  ReportReason('nudity', 'Нүцгэн байдал эсвэл бэлгийн агуулга'),
+  ReportReason('child_safety', 'Хүүхдэд хамаатай бэлгийн агуулга эсвэл аюул'),
+  ReportReason('spam', 'Залилан, луйвар эсвэл спам'),
+  ReportReason('false_info', 'Худал мэдээлэл'),
+  ReportReason('ip', 'Оюуны өмчийн зөрчил', 'Зохиогчийн эрх, барааны тэмдэг'),
+  ReportReason('other', 'Бусад'),
+];
+
+/// The choices for a report about [targetType], in the order shown.
+List<ReportReason> reportReasonsFor(String targetType) => [
+      dislikeReason,
+      if (targetType == 'user') ..._accountReasons,
+      ..._contentReasons,
+    ];
 
 void _toast(BuildContext context, String msg) {
   ScaffoldMessenger.of(context).showSnackBar(
@@ -56,18 +95,26 @@ Future<void> _blockWithConfirmation(BuildContext context,
 }
 
 /// The selected target is reviewed under the account that opened this form.
+/// [authorId] and [authorName] (the person behind the content) let "Надад
+/// зүгээр л таалагдахгүй байна" offer to mute or block them instead.
 Future<void> showReportSheet(
   BuildContext context, {
   required String targetType,
   required String targetId,
   String? title,
+  String? authorId,
+  String? authorName,
 }) async {
   final sent = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) =>
-        _ReportForm(targetType: targetType, targetId: targetId, title: title),
+    builder: (_) => _ReportForm(
+        targetType: targetType,
+        targetId: targetId,
+        title: title,
+        authorId: targetType == 'user' ? targetId : authorId,
+        authorName: authorName),
   );
   if (sent == true && context.mounted) {
     _toast(context, 'Мэдээлэл хүлээн авлаа. Модератор шалгана.');
@@ -76,9 +123,13 @@ Future<void> showReportSheet(
 
 class _ReportForm extends ConsumerStatefulWidget {
   final String targetType, targetId;
-  final String? title;
+  final String? title, authorId, authorName;
   const _ReportForm(
-      {required this.targetType, required this.targetId, this.title});
+      {required this.targetType,
+      required this.targetId,
+      this.title,
+      this.authorId,
+      this.authorName});
   @override
   ConsumerState<_ReportForm> createState() => _ReportFormState();
 }
@@ -120,7 +171,9 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
   }
 
   Future<void> _submit() async {
-    if (_busy || _stale || _reason == null) return;
+    if (_busy || _stale || _reason == null || _reason == dislikeReason.code) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -176,47 +229,124 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                             padding: EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                                 'Зөвхөн сонгосон мессежийн агуулгыг модераторт илгээнэ. Ярианы бусад мессежийг нээхгүй.')),
-                      ..._reasons.entries.map((entry) => ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(_reason == entry.key
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_off),
-                          title: Text(entry.value),
-                          onTap: _busy || _stale
-                              ? null
-                              : () => setState(() => _reason = entry.key))),
-                      TextField(
-                          controller: _details,
-                          enabled: !_busy && !_stale,
-                          maxLength: 2000,
-                          minLines: 1,
-                          maxLines: 4,
-                          decoration: const InputDecoration(
-                              labelText: 'Нэмэлт тайлбар (сонголтоор)',
-                              hintText: 'Юу болсныг товч бичнэ үү')),
-                      if (_error != null)
-                        Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Text(_error!,
-                                style:
-                                    const TextStyle(color: AppColors.error))),
-                      FilledButton.icon(
-                          onPressed: _reason == null || _busy || _stale
-                              ? null
-                              : _submit,
-                          icon: _busy
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.flag_outlined),
-                          label: Text(
-                              _busy ? 'Илгээж байна…' : 'Модераторт илгээх')),
+                      for (final reason
+                          in reportReasonsFor(widget.targetType)) ...[
+                        ListTile(
+                            key: ValueKey('report-reason-${reason.code}'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(_reason == reason.code
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off),
+                            title: Text(reason.title),
+                            subtitle:
+                                reason.hint == null ? null : Text(reason.hint!),
+                            onTap: _busy || _stale
+                                ? null
+                                : () => setState(() => _reason = reason.code)),
+                        // Right under the choice, where the eye already is.
+                        if (reason == dislikeReason &&
+                            _reason == dislikeReason.code)
+                          _DislikeChoices(
+                              authorId: widget.authorId,
+                              authorName: widget.authorName),
+                      ],
+                      if (_reason != dislikeReason.code) ...[
+                        TextField(
+                            controller: _details,
+                            enabled: !_busy && !_stale,
+                            maxLength: 2000,
+                            minLines: 1,
+                            maxLines: 4,
+                            decoration: const InputDecoration(
+                                labelText: 'Нэмэлт тайлбар (сонголтоор)',
+                                hintText: 'Юу болсныг товч бичнэ үү')),
+                        if (_error != null)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(_error!,
+                                  style:
+                                      const TextStyle(color: AppColors.error))),
+                        FilledButton.icon(
+                            onPressed: _reason == null || _busy || _stale
+                                ? null
+                                : _submit,
+                            icon: _busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2))
+                                : const Icon(Icons.flag_outlined),
+                            label: Text(
+                                _busy ? 'Илгээж байна…' : 'Модераторт илгээх')),
+                      ],
                     ]),
               )),
         ),
       );
+}
+
+/// "Надад зүгээр л таалагдахгүй байна": Instagram does not send this to
+/// moderators; it offers to stop seeing the person instead.
+class _DislikeChoices extends StatelessWidget {
+  final String? authorId, authorName;
+  const _DislikeChoices({this.authorId, this.authorName});
+
+  @override
+  Widget build(BuildContext context) {
+    final id = authorId, name = authorName ?? '';
+    final me = ProviderScope.containerOf(context, listen: false)
+        .read(sessionUserIdProvider);
+    final canAct = id != null && id.isNotEmpty && id != me;
+    return Padding(
+      key: const ValueKey('report-dislike-choices'),
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+            canAct
+                ? 'Үүнийг модераторт илгээхгүй, хэнд ч мэдэгдэхгүй. '
+                    'Харахыг хүсэхгүй бол:'
+                : 'Үүнийг модераторт илгээхгүй. Дүрэм зөрчсөн бол дээрээс '
+                    'тохирох шалтгааныг сонгоно уу.',
+            style:
+                AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
+        if (canAct) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+              key: const ValueKey('report-dislike-mute'),
+              onPressed: () {
+                final root = Navigator.of(context).context;
+                Navigator.pop(context);
+                showMuteSheet(root,
+                    userId: id, username: name.isEmpty ? 'хэрэглэгч' : name);
+              },
+              icon: const Icon(Icons.volume_off_outlined),
+              label: Text(
+                  name.isEmpty ? 'Дуугүй болгох' : '@$name-г дуугүй болгох')),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+              key: const ValueKey('report-dislike-block'),
+              style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+              onPressed: () {
+                final container =
+                    ProviderScope.containerOf(context, listen: false);
+                final service = container.read(blockMutationServiceProvider);
+                final session = service.captureSession();
+                final root = Navigator.of(context).context;
+                Navigator.pop(context);
+                _blockWithConfirmation(root,
+                        service: service,
+                        session: session,
+                        userId: id,
+                        username: name.isEmpty ? 'хэрэглэгч' : name)
+                    .whenComplete(session.close);
+              },
+              icon: const Icon(Icons.block),
+              label: Text(name.isEmpty ? 'Блоклох' : '@$name-г блоклох')),
+        ],
+      ]),
+    );
+  }
 }
 
 /// Хэрэглэгчийн "..." options sheet (Block + Report)
@@ -269,9 +399,53 @@ Future<void> showUserOptionsSheet(
                   showReportSheet(context,
                       targetType: 'user',
                       targetId: userId,
+                      authorName: username,
                       title: '@$username-г юунд мэдээлэх вэ?');
                 },
               ),
+              Consumer(builder: (_, ref, __) {
+                final mute = ref.watch(mutesProvider).valueOrNull?[userId];
+                return ListTile(
+                  key: const ValueKey('user-mute'),
+                  leading: Icon(Icons.volume_off_outlined,
+                      color: AppColors.textSecondary),
+                  title: Text('Дуугүй болгох', style: AppTextStyles.bodyMd),
+                  subtitle: Text(_muteSummary(mute)),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    showMuteSheet(context, userId: userId, username: username);
+                  },
+                );
+              }),
+              Consumer(builder: (_, ref, __) {
+                final hidden = ref
+                    .watch(storyHiddenProvider)
+                    .valueOrNull
+                    ?.contains(userId);
+                return ListTile(
+                  key: const ValueKey('user-hide-story'),
+                  enabled: hidden != null,
+                  leading: Icon(
+                      hidden == true
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      color: AppColors.textSecondary),
+                  title: Text(
+                      hidden == true
+                          ? 'Story-гоо дахин харуулах'
+                          : 'Story-гоо энэ хүнээс нуух',
+                      style: AppTextStyles.bodyMd),
+                  onTap: hidden == null
+                      ? null
+                      : () {
+                          Navigator.of(sheetCtx).pop();
+                          setStoryHiddenFrom(context,
+                              userId: userId,
+                              username: username,
+                              hidden: !hidden);
+                        },
+                );
+              }),
               const SizedBox(height: 12),
             ],
           ),
@@ -370,7 +544,22 @@ Future<void> showPostOptionsSheet(
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
                     showReportSheet(context,
-                        targetType: 'post', targetId: postId);
+                        targetType: 'post',
+                        targetId: postId,
+                        authorId: authorId,
+                        authorName: authorUsername);
+                  },
+                ),
+                ListTile(
+                  key: const ValueKey('post-mute-author'),
+                  leading: Icon(Icons.volume_off_outlined,
+                      color: AppColors.textSecondary),
+                  title: Text('@$authorUsername-г дуугүй болгох',
+                      style: AppTextStyles.bodyMd),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    showMuteSheet(context,
+                        userId: authorId, username: authorUsername);
                   },
                 ),
                 ListTile(
@@ -401,6 +590,13 @@ Future<void> showPostOptionsSheet(
     session.close();
   }
 }
+
+String _muteSummary(MuteState? mute) => switch (mute) {
+      MuteState(posts: true, stories: true) => 'Нийтлэл, story дуугүй',
+      MuteState(posts: true) => 'Нийтлэл дуугүй',
+      MuteState(stories: true) => 'Story дуугүй',
+      _ => 'Нийтлэл эсвэл story-г нь feed-ээс нуух',
+    };
 
 Future<String?> _editCaptionDialog(BuildContext context, String initial) {
   final ctrl = TextEditingController(text: initial);

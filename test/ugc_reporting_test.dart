@@ -197,7 +197,10 @@ void main() {
                         child: const Text('Open')))))));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Спам / хуурамч'));
+    // The reasons list is long; the spam choice sits below the fold.
+    await tester.ensureVisible(find.text('Залилан, луйвар эсвэл спам'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Залилан, луйвар эсвэл спам'));
     await tester.pumpAndSettle();
   }
 

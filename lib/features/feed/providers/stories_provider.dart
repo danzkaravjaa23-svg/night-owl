@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
+import '../../profile/services/safety_controls.dart';
 import '../../../models/story.dart';
 import '../../../models/user_profile.dart';
 
@@ -18,23 +19,24 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
           .from('follows')
           .select('following_id')
           .eq('follower_id', me);
-      targetIds = (f as List)
-          .map((e) => e['following_id'].toString())
-          .toList();
+      targetIds = (f as List).map((e) => e['following_id'].toString()).toList();
     } catch (_) {}
+    // People whose stories I muted stay out of the row (their profile
+    // still shows them).
+    final muted = await ref.watch(mutesProvider.future);
+    targetIds.removeWhere((id) => muted[id]?.stories == true);
     targetIds.add(me); // өөрийн story үргэлж багтана
   }
 
   var query = SupabaseService.client
       .from('stories')
-      .select('*, profiles!user_id (id, username, avatar_url, is_verified), venues!venue_id (name), venue_catalog!venue_ref(name)')
+      .select(
+          '*, profiles!user_id (id, username, avatar_url, is_verified), venues!venue_id (name), venue_catalog!venue_ref(name)')
       // Хугацаа дууссан story-г сервер талд шүүнэ (200 мөрийн limit үрэхгүй)
       .gt('expires_at', DateTime.now().toUtc().toIso8601String());
   if (targetIds.isNotEmpty) query = query.inFilter('user_id', targetIds);
 
-  final data = await query
-      .order('created_at', ascending: false)
-      .limit(200);
+  final data = await query.order('created_at', ascending: false).limit(200);
 
   final stories = (data as List)
       .cast<Map<String, dynamic>>()
@@ -66,13 +68,14 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
   // Build rings
   final rings = grouped.entries.map((e) {
     final userId = e.key;
-    final userStories = e.value..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final author = userStories.first.author ??
-        UserProfile(id: userId, username: 'User');
+    final userStories = e.value
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final author =
+        userStories.first.author ?? UserProfile(id: userId, username: 'User');
     return StoryRing(
-      userId:           userId,
-      author:           author,
-      stories:          userStories,
+      userId: userId,
+      author: author,
+      stories: userStories,
       hasUnseenStories: userStories.any((s) => !viewedIds.contains(s.id)),
     );
   }).toList();
@@ -105,12 +108,12 @@ class StoryService {
     if (user == null) return 'Нэвтэрнэ үү';
     try {
       await SupabaseService.client.from('stories').insert({
-        'user_id':    user.id,
-        'media_url':  mediaUrl,
+        'user_id': user.id,
+        'media_url': mediaUrl,
         'media_type': mediaType,
-        'caption':    caption,
+        'caption': caption,
         // Видеоны бодит урт (create талд хэмжсэн), зураг 5с
-        'duration':   duration.clamp(1, 120),
+        'duration': duration.clamp(1, 120),
         if (venueId != null) 'venue_id': venueId,
         if (venueRef != null) 'venue_ref': venueRef,
         if (mentions.isNotEmpty) 'mentions': mentions,
@@ -129,7 +132,7 @@ class StoryService {
     if (me == null) return;
     try {
       await SupabaseService.client.from('story_views').upsert({
-        'story_id':  storyId,
+        'story_id': storyId,
         'viewer_id': me,
       }, onConflict: 'story_id, viewer_id');
       // Increment view_count
@@ -164,7 +167,7 @@ class StoryService {
       if (like) {
         await SupabaseService.client.from('story_likes').upsert({
           'story_id': storyId,
-          'user_id':  me,
+          'user_id': me,
         }, onConflict: 'story_id, user_id');
       } else {
         await SupabaseService.client

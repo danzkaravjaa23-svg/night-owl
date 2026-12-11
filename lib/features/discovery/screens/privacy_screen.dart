@@ -4,6 +4,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../services/discovery_service.dart';
 import '../widgets/discovery_back_button.dart';
 import 'discovery_screen.dart';
+import '../../profile/screens/safety_list_screen.dart';
 
 class PrivacyScreen extends ConsumerStatefulWidget {
   const PrivacyScreen({super.key});
@@ -95,6 +96,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                                         }
                                       })))),
                 const Divider(),
+                const Divider(),
                 const ListTile(title: Text('Дагах хүсэлтүүд')),
                 ref.watch(followRequestsProvider).when(
                     loading: () => const LinearProgressIndicator(),
@@ -143,5 +145,22 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                                           icon: const Icon(Icons.check))
                                     ]))
                         ])),
+                const Divider(),
+                for (final list in SafetyList.values)
+                  ListTile(
+                      key: ValueKey('privacy-${list.name}'),
+                      leading: Icon(switch (list) {
+                        SafetyList.muted => Icons.volume_off_outlined,
+                        SafetyList.storyHidden => Icons.visibility_off_outlined,
+                        SafetyList.blocked => Icons.block,
+                      }),
+                      title: Text(switch (list) {
+                        SafetyList.muted => 'Дуугүй болгосон бүртгэлүүд',
+                        SafetyList.storyHidden => 'Story-гоо нуусан хүмүүс',
+                        SafetyList.blocked => 'Блоклосон бүртгэлүүд',
+                      }),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => SafetyListScreen(list: list)))),
               ])));
 }

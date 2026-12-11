@@ -24,6 +24,8 @@ import '../widgets/create_group_sheet.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
 import '../../../core/providers/user_settings_provider.dart';
+import '../../profile/widgets/block_report_sheet.dart'
+    show showUserOptionsSheet;
 
 class DmListScreen extends ConsumerWidget {
   const DmListScreen({super.key});
@@ -965,6 +967,21 @@ class _ConvoTileState extends State<_ConvoTile> {
                       );
                       if (ok == true && context.mounted) {
                         await _chatState(context, partnerId, hide: true);
+                      }
+                    }),
+                // Block, report and mute, as on the profile (Instagram puts
+                // them on a chat's long press too).
+                _OptTile(
+                    key: const ValueKey('chat-block-report'),
+                    icon: Icons.block,
+                    label: 'Блоклох, мэдээлэх, дуугүй болгох',
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      if (context.mounted && _active) {
+                        showUserOptionsSheet(context,
+                            userId: partnerId,
+                            username: username.replaceAll('@', ''),
+                            onBlocked: onChanged);
                       }
                     }),
                 const SizedBox(height: 12),

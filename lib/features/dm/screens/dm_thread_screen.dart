@@ -854,7 +854,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   onTap: () {
                     Navigator.pop(sheet);
                     showReportSheet(context,
-                        targetType: 'message', targetId: messageId);
+                        targetType: 'message',
+                        targetId: messageId,
+                        authorId: widget.threadId,
+                        authorName: (_partner?['username'] as String?)
+                            ?.replaceAll('@', ''));
                   },
                 ),
             ]),

@@ -57,7 +57,7 @@ const PAGE_SIZE = 30;
 const ACTIONS = new Set(['ban_user','unban_user','verify_user','unverify_user','delete_post','delete_comment','resolve_report','dismiss_report','reopen_report']);
 const ACTION_LABELS = {ban_user:'Хэрэглэгч хориглох',unban_user:'Хориг цуцлах',verify_user:'Баталгаажуулах',unverify_user:'Баталгаа цуцлах',delete_post:'Нийтлэл устгах',delete_comment:'Сэтгэгдэл устгах',resolve_report:'Шийдвэрлэсэн болгох',dismiss_report:'Зөрчилгүй гэж хаах',reopen_report:'Дахин нээх'};
 const STATUS = {pending:'Хүлээгдэж буй',resolved:'Шийдвэрлэсэн',reviewed:'Зөрчилгүй гэж хаасан'};
-const REASONS = {spam:'Спам',harassment:'Дарамт',nudity:'Бэлгийн агуулга',violence:'Хүчирхийлэл',hate:'Үзэн ядалт',other:'Бусад'};
+const REASONS = {spam:'Залилан, луйвар эсвэл спам',harassment:'Дээрэлхэх, хүсээгүй харилцаа',nudity:'Нүцгэн байдал, бэлгийн агуулга',violence:'Хүчирхийлэл, аюултай бүлэглэл',hate:'Үзэн ядалт, ялгаварлал',self_harm:'Амиа хорлох, өөрийгөө гэмтээх',exploitation:'Мөлжлөг, хүн худалдаалах',restricted_goods:'Хориотой бараа',child_safety:'Хүүхдийн аюулгүй байдал',false_info:'Худал мэдээлэл',ip:'Оюуны өмч',impersonation:'Өөр хүний дүр эсгэх',underage:'Насанд хүрээгүй',other:'Бусад'};
 const REVIEW_KINDS = {all:'Бүх төрөл',post:'Нийтлэл',story:'Story',comment:'Сэтгэгдэл',event:'Эвент',review:'Газрын үнэлгээ',profile:'Профайл',note:'Тэмдэглэл',collection:'Нийтийн цуглуулга',venue:'Газар'};
 const PAGES = [
  ['dashboard','Хяналтын самбар','Анхаарах зүйлс, бодит тоон мэдээлэл.'],

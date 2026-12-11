@@ -2,7 +2,13 @@ Build 14 - your requests
 
 1. Refresh the feed: tap "Niitlel" at the bottom while you are on the feed. It goes back to the top and loads new posts; the spinner shows while it loads.
 2. Share a post to your story: tap the send button under a post (or on the post page), then "Story-doo nemeh". The post opens in the story editor as a card with its author, picture and caption. Add text, music or a place, then share. People who see the story can tap "Niitlelig harah" to open the post. Posts of private accounts cannot be shared. In Reels, the same is under "..." > "Story-doo nemeh".
+3. Report anything: tap "..." on a post, reel, story, comment, message, note or profile and choose report. The reasons now follow Instagram: bullying or unwanted contact, suicide or self-injury, violence, hate, exploitation, selling restricted items, nudity, child safety, scam or spam, false information, intellectual property, and for accounts also pretending to be someone else or being under age. A reported chat photo or video now reaches the moderator too.
+4. "Nadad zuger l taalagdahgui baina" in the report list is not sent to anyone; it offers to mute or block the person instead.
+5. Mute: on a profile tap "..." > "Duugui bolgoh" (or on a post "..."), then turn off their posts and/or stories in your feed. They are not told, and their profile still shows everything.
+6. Hide your story from someone: on their profile tap "..." > "Story-goo ene hunees nuuh". Tap again to show it.
+7. Block from the chat list: hold a chat > "Bloklokh, medeelekh, duugui bolgoh". Blocking is also in the chat's top bar.
+8. Settings > Nuutslal, huseltuud: lists of muted accounts, people your story is hidden from, and blocked accounts, each with an undo button.
 
-Not in this build yet: voice and video calls.
+Not in this build yet: voice and video calls, and live video (live will be for accounts with 100 or more followers).
 
 Please report anything that looks wrong.

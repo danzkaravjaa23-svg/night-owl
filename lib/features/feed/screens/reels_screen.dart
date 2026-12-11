@@ -518,8 +518,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             ]))),
       );
       if (action == 'report' && mounted) {
+        final profile = reel['profiles'];
         await showReportSheet(context,
-            targetType: 'post', targetId: reel['id'] as String);
+            targetType: 'post',
+            targetId: reel['id'] as String,
+            authorId: reel['user_id'] as String?,
+            authorName: profile is Map ? profile['username'] as String? : null);
       }
       if (action == 'story' && mounted) {
         // The reel stays paused while its story is being made.

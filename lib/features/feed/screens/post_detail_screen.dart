@@ -1187,7 +1187,10 @@ class _CommentTileState extends State<_CommentTile> {
               if (!widget.isOwn)
                 TextButton.icon(
                     onPressed: () => showReportSheet(context,
-                        targetType: 'comment', targetId: comment.id),
+                        targetType: 'comment',
+                        targetId: comment.id,
+                        authorId: comment.userId,
+                        authorName: comment.author?.username),
                     icon: const Icon(Icons.flag_outlined, size: 16),
                     label: const Text('Мэдээлэх')),
               if (widget.isOwn) ...[
