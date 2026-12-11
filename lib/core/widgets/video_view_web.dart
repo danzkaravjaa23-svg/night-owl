@@ -42,6 +42,10 @@ class VideoView extends StatefulWidget {
 
   /// Round play badge while paused (off in the feed).
   final bool showPlayBadge;
+
+  /// Autoplay without cropping: the whole frame stays visible (a full-screen
+  /// viewer), instead of the reel-style fill that [autoplay] alone gives.
+  final bool contain;
   const VideoView({
     super.key,
     required this.url,
@@ -55,6 +59,7 @@ class VideoView extends StatefulWidget {
     this.cover = false,
     this.muted = false,
     this.showPlayBadge = true,
+    this.contain = false,
   });
 
   @override
@@ -62,6 +67,9 @@ class VideoView extends StatefulWidget {
 }
 
 class _VideoViewState extends State<VideoView> {
+  /// Reels and grid posters fill their frame; a viewer shows the whole video.
+  bool get _fills =>
+      widget.posterOnly || widget.cover || (widget.autoplay && !widget.contain);
   late final String _instanceKey;
   html.VideoElement? _video; // дуу/тоглуулалт удирдахад
   StreamSubscription? _gestureSub;
@@ -116,9 +124,7 @@ class _VideoViewState extends State<VideoView> {
         ..autoplay = renewal ? wasPlaying : widget.autoplay
         ..loop = widget.autoplay
         ..muted = widget.posterOnly || reelMuted;
-      v.style.objectFit = (widget.posterOnly || widget.autoplay || widget.cover)
-          ? 'cover'
-          : 'contain';
+      v.style.objectFit = _fills ? 'cover' : 'contain';
       // Контролгүй үед DOM элемент товшилт залгихгүй — Flutter давхарга авна
       v.style.pointerEvents = 'none';
       _playing =
@@ -177,9 +183,7 @@ class _VideoViewState extends State<VideoView> {
     v.style
       ..width = '100%'
       ..height = '100%'
-      ..objectFit = (widget.posterOnly || widget.autoplay || widget.cover)
-          ? 'cover'
-          : 'contain'
+      ..objectFit = _fills ? 'cover' : 'contain'
       ..backgroundColor = 'black'
       ..border = 'none';
     // Native контрол хэрэглэхгүй бол товшилтыг Flutter overlay руу

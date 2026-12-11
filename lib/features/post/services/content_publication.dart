@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/image_compress.dart';
 import '../utils/post_media.dart';
+import '../widgets/text_post_card.dart';
 import '../../../core/services/auth_session_identity.dart';
 
 /// The moderation_status of a row the server returned after a save: a row map,
@@ -134,6 +135,14 @@ class ContentPublicationService {
   /// The small grid picture for a post's first file; null to skip it.
   Future<Uint8List?> preparePostThumbnail(PickedMediaFile media, Object blob) =>
       postThumbnailJpeg(media, blob);
+
+  /// The picture published for a post made of words only.
+  Future<Uint8List> prepareTextPost(String text, int style) =>
+      renderTextCardJpeg(text, style);
+
+  /// The small grid picture of a words-only post.
+  Future<Uint8List?> prepareTextThumbnail(Uint8List jpeg) =>
+      compressToJpeg(jpeg, maxDim: 480, quality: 0.72);
 
   static ({String ext, String mime}) imageType(Uint8List bytes) {
     if (bytes.length >= 3 &&

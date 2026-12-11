@@ -65,6 +65,15 @@ class ComposerService extends ContentPublicationService {
       null;
   @override
   Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  final textPosts = <(String, int)>[];
+  @override
+  Future<Uint8List> prepareTextPost(String text, int style) async {
+    textPosts.add((text, style));
+    return imageBytes;
+  }
+
+  @override
+  Future<Uint8List?> prepareTextThumbnail(Uint8List jpeg) async => null;
   Future<String> upload() async {
     uploads++;
     if (pendingUpload != null) return await pendingUpload!.future;
@@ -493,6 +502,24 @@ void main() {
     });
     Future<void> pump(WidgetTester tester, Widget screen) async {
       await tester.pumpWidget(ProviderScope(child: MaterialApp(home: screen)));
+      await tester.pumpAndSettle();
+    }
+
+    /// The post composer inside a router, for flows that publish and leave.
+    Future<void> pumpRouted(WidgetTester tester) async {
+      final router = GoRouter(initialLocation: '/post', routes: [
+        GoRoute(
+            path: '/post',
+            builder: (_, __) => CreatePostScreen(
+                publicationService: publisher,
+                mediaPicker: ({bool multiple = true}) async => [media])),
+        GoRoute(
+            path: '/feed',
+            builder: (_, __) => const Scaffold(body: Text('Feed fixture'))),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+          ProviderScope(child: MaterialApp.router(routerConfig: router)));
       await tester.pumpAndSettle();
     }
 
@@ -1004,6 +1031,66 @@ void main() {
       expect(publisher.uploads, 0);
       expect(publisher.rows, isEmpty);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'a post of words only publishes the drawn card and keeps the keyboard',
+        (tester) async {
+      await pumpRouted(tester);
+      TextButton share() => tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Хуваалцах'));
+      // Nothing chosen and nothing written: there is nothing to share yet.
+      expect(share().onPressed, isNull);
+      expect(find.byKey(const ValueKey('text-post-card')), findsNothing);
+
+      final field = find.byType(TextField).first;
+      await tester.tap(field);
+      await tester.enterText(field, 'Сайн уу, шөнийн шувууд!');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('text-post-card')), findsOneWidget);
+      // The card appearing must not rebuild the field: typing continues.
+      expect(
+          tester.widget<TextField>(field).focusNode?.hasFocus ??
+              tester.testTextInput.isVisible,
+          isTrue);
+      expect(share().onPressed, isNotNull);
+
+      final style = find.byKey(const ValueKey('text-post-style-2'));
+      await tester.ensureVisible(style);
+      await tester.tap(style);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.pumpAndSettle();
+
+      expect(publisher.textPosts, [('Сайн уу, шөнийн шувууд!', 2)]);
+      expect(publisher.uploads, 1);
+      expect(publisher.uploadPaths.single, endsWith('_0.jpg'));
+      expect(publisher.uploadContentTypes.single, 'image/jpeg');
+      final row = publisher.rows.single;
+      // The words are on the card; they are not repeated under it.
+      expect(row['caption'], '');
+      expect(row['media_type'], 'image');
+      expect(row['media_urls'], hasLength(1));
+      expect(row['media_url'], isNotNull);
+      expect(find.text('Feed fixture'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('choosing a photo replaces the words-only card',
+        (tester) async {
+      await pumpRouted(tester);
+      await tester.enterText(find.byType(TextField).first, 'caption text');
+      await tester.pump();
+      final pick = find.byKey(const ValueKey('text-post-pick-media'));
+      await tester.ensureVisible(pick);
+      await tester.tap(pick);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('text-post-card')), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.pumpAndSettle();
+      // An ordinary photo post: the text is its caption again.
+      expect(publisher.textPosts, isEmpty);
+      expect(publisher.rows.single['caption'], 'caption text');
     });
 
     testWidgets('Reel rejects an image returned by a media picker',

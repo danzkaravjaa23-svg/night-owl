@@ -19,7 +19,11 @@ import '../../auth/providers/auth_provider.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/services/clipboard_image.dart';
-import '../../../core/utils/image_uploader.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
+import '../services/chat_media.dart';
+import '../widgets/chat_dates.dart';
+import '../widgets/chat_media_preview.dart';
+import '../widgets/chat_video.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
@@ -144,9 +148,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   /// "Delete chat" for me: older messages stay hidden on every device.
   DateTime? _hiddenAt;
   bool _pinned = false;
-  bool _sendingPhoto = false;
+  bool _archived = false;
+  bool _sendingPhoto = false; // a photo or video is being uploaded
 
-  static const photoLabel = '📷 Зураг';
+  static const photoLabel = chatPhotoLabel;
 
   Future<void> _loadChatState() async {
     try {
@@ -160,6 +165,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         setState(() {
           _hiddenAt = hidden;
           _pinned = r['pinned_at'] != null;
+          _archived = r['archived_at'] != null;
           if (hidden != null) {
             _msgs = _msgs.where(_visibleAfterHide).toList();
           }
@@ -201,6 +207,30 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
+  /// Archive keeps the chat out of the main list until it is restored.
+  Future<void> _setArchived(bool archived) async {
+    try {
+      await SupabaseService.client.rpc('archive_chat', params: {
+        'p_partner': widget.threadId,
+        'p_archived': archived,
+      }).timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      setState(() {
+        _archived = archived;
+        if (archived) _pinned = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text(archived ? 'Чатыг архивлалаа' : 'Чатыг архиваас гаргалаа'),
+          duration: const Duration(seconds: 2)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+          backgroundColor: AppColors.error));
+    }
+  }
+
   Future<void> _confirmDeleteChat() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -229,14 +259,41 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     return SupabaseService.client.storage.from('chat').getPublicUrl(path);
   }
 
+  /// The small poster stored next to a chat video.
+  String _posterUrl(String mediaPath) => SupabaseService.client.storage
+      .from('chat')
+      .getPublicUrl('$mediaPath$chatPosterSuffix');
+
   void _startReply(Map<String, dynamic> m) {
     HapticFeedback.selectionClick();
+    // Replying ends an edit in progress and gives the draft back, so the
+    // edited message's text is never sent as the reply.
+    _cancelEdit();
     setState(() => _replyTo = m);
+  }
+
+  void _mediaFailed(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AppColors.error));
+  }
+
+  /// Sends the message for an uploaded photo or video.
+  Future<void> _sendMedia(String path, String caption) async {
+    await SupabaseService.client.rpc('send_chat_message', params: {
+      'p_receiver': widget.threadId,
+      'p_body': caption,
+      'p_media_path': path,
+      'p_reply': _replyTo?['id'],
+    }).timeout(const Duration(seconds: 20));
+    if (!mounted) return;
+    setState(() => _replyTo = null);
+    await _loadPartner(force: true);
   }
 
   /// Uploads a picture to the private chat bucket and sends it. True when
   /// the message was sent.
-  Future<bool> _sendPhoto(Uint8List bytes) async {
+  Future<bool> _sendPhoto(Uint8List bytes, {String caption = ''}) async {
     final me = _myId;
     if (!_isCurrent || _sendingPhoto || !_relationship.canSend) {
       return false;
@@ -248,33 +305,105 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           path, bytes,
           fileOptions:
               const FileOptions(contentType: 'image/jpeg', upsert: false));
-      final caption = _ctrl.text.trim();
-      await SupabaseService.client.rpc('send_chat_message', params: {
-        'p_receiver': widget.threadId,
-        'p_body': caption,
-        'p_media_path': path,
-        'p_reply': _replyTo?['id'],
-      }).timeout(const Duration(seconds: 20));
-      if (!mounted) return true;
-      if (caption.isNotEmpty && _ctrl.text.trim() == caption) _ctrl.clear();
-      setState(() => _replyTo = null);
-      await _loadPartner(force: true);
+      await _sendMedia(path, caption);
       return true;
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Зураг илгээж чадсангүй. Дахин оролдоно уу.'),
-            backgroundColor: AppColors.error));
-      }
+      _mediaFailed('Зураг илгээж чадсангүй. Дахин оролдоно уу.');
       return false;
     } finally {
       if (mounted) setState(() => _sendingPhoto = false);
     }
   }
 
-  Future<void> _pickPhoto() async {
-    final bytes = await ImageUploader.pickBytesFromGallery(maxWidth: 1600);
-    if (bytes != null) await _sendPhoto(bytes);
+  /// Uploads a video (made smaller first where the device can) and sends it.
+  Future<bool> _sendVideo(XFile video, {String caption = ''}) async {
+    if (!_isCurrent || _sendingPhoto || !_relationship.canSend) {
+      return false;
+    }
+    setState(() => _sendingPhoto = true);
+    try {
+      final path = await ChatMediaPicker.instance.uploadVideo(video, _myId);
+      await _sendMedia(path, caption);
+      return true;
+    } on ChatVideoTooLarge {
+      _mediaFailed('Бичлэг хэт том байна. 50MB хүртэл бичлэг илгээнэ.');
+      return false;
+    } catch (_) {
+      _mediaFailed('Бичлэг илгээж чадсангүй. Дахин оролдоно уу.');
+      return false;
+    } finally {
+      if (mounted) setState(() => _sendingPhoto = false);
+    }
+  }
+
+  /// Nothing is sent straight from the picker (Instagram): the photo or
+  /// video opens in a preview first, where a photo can be cropped and
+  /// turned and a caption added. True when a message was sent.
+  Future<bool> _previewAndSend(ChatMediaPick pick) async {
+    if (!mounted || !_isCurrent || !_relationship.canSend) return false;
+    final typed = _editing == null ? _ctrl.text.trim() : '';
+    final draft = await showChatMediaPreview(context, pick,
+        recipient:
+            (_partner?['username'] as String? ?? 'User').replaceAll('@', ''),
+        caption: typed);
+    if (draft == null || !mounted || !_isCurrent) return false;
+    final video = draft.video;
+    final sent = video != null
+        ? await _sendVideo(video, caption: draft.caption)
+        : await _sendPhoto(draft.photo!, caption: draft.caption);
+    // What was typed in the composer went along as the caption.
+    if (sent && mounted && typed.isNotEmpty && _ctrl.text.trim() == typed) {
+      _ctrl.clear();
+    }
+    return sent;
+  }
+
+  Future<void> _pick(
+      Future<ChatMediaPick?> Function() source, String failure) async {
+    if (_sendingPhoto || !_relationship.canSend) return;
+    ChatMediaPick? pick;
+    try {
+      pick = await source();
+    } catch (_) {
+      _mediaFailed(failure);
+      return;
+    }
+    if (pick != null) await _previewAndSend(pick);
+  }
+
+  /// A photo or a video from the library.
+  Future<void> _pickPhoto() => _pick(ChatMediaPicker.instance.gallery,
+      'Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.');
+
+  /// The camera: take a photo or record a short video, then preview it.
+  Future<void> _openCamera() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.bgElevated,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+              key: const ValueKey('camera-photo'),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Зураг авах'),
+              onTap: () => Navigator.pop(sheet, 'photo')),
+          ListTile(
+              key: const ValueKey('camera-video'),
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('Бичлэг хийх'),
+              subtitle: const Text('60 секунд хүртэл'),
+              onTap: () => Navigator.pop(sheet, 'video')),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    await _pick(
+        choice == 'video'
+            ? ChatMediaPicker.instance.cameraVideo
+            : ChatMediaPicker.instance.cameraPhoto,
+        'Камер нээж чадсангүй. Тохиргооноос камерын зөвшөөрлөө шалгана уу.');
   }
 
   Future<void> _pastePhoto() async {
@@ -287,8 +416,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       return;
     }
     // The offer stays until the picture is really sent, so a failed send
-    // can be retried from it.
-    final sent = await _sendPhoto(bytes);
+    // (or backing out of the preview) can be retried from it.
+    final sent = await _previewAndSend(ChatMediaPick.photo(bytes));
     if (sent && mounted && _clipboardImage != null) _dismissClipboardOffer();
   }
 
@@ -447,6 +576,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       _unsent.add(messageId);
       _msgs = _msgs.where((m) => m['id'] != messageId).toList();
     });
+    if (_editing?['id'] == messageId) _cancelEdit();
     try {
       await SupabaseService.client.rpc('unsend_message', params: {
         'p_message': messageId
@@ -467,91 +597,268 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
+  // Messages I deleted for myself in this session; hidden even if the
+  // stream replays them (the server no longer returns them to me).
+  final Set<String> _hiddenForMe = {};
+
+  /// "Delete for you": gone on my side only; the other person keeps it.
+  Future<void> _deleteForMe(String messageId) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: AppColors.bgElevated,
+        title: Text('Зөвхөн танаас устгах уу?', style: AppTextStyles.h3),
+        content: const Text(
+            'Энэ мессеж зөвхөн таны талд устана. Нөгөө хүнд хэвээр харагдана.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Болих')),
+          TextButton(
+              key: const ValueKey('confirm-delete-for-me'),
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Устгах',
+                  style: TextStyle(color: AppColors.error))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final before = _msgs;
+    setState(() {
+      _hiddenForMe.add(messageId);
+      _msgs = _msgs.where((m) => m['id'] != messageId).toList();
+      if (_pinnedMessage?['id'] == messageId) _pinnedMessage = null;
+      if (_replyTo?['id'] == messageId) _replyTo = null;
+    });
+    if (_editing?['id'] == messageId) _cancelEdit();
+    try {
+      await SupabaseService.client.rpc('hide_chat_message', params: {
+        'p_message': messageId
+      }).timeout(const Duration(seconds: 10));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _hiddenForMe.remove(messageId);
+        _msgs = before;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Мессежийг устгаж чадсангүй. Дахин оролдоно уу.'),
+          backgroundColor: AppColors.error));
+    }
+  }
+
+  // ── Edit my own text message (Instagram: for 15 minutes) ──
+  Map<String, dynamic>? _editing;
+  String _beforeEdit = ''; // the draft to put back when editing ends
+  static const _editWindow = Duration(minutes: 15);
+
+  bool _canEdit(Map<String, dynamic> m) {
+    if (m['sender_id'] != _myId || _photoUrl(m) != null) return false;
+    final body = m['body'] as String? ?? '';
+    if (_postLink.hasMatch(body) || isOwlSticker(body)) return false;
+    final at = DateTime.tryParse(m['created_at'] as String? ?? '');
+    return at != null &&
+        DateTime.now().toUtc().difference(at.toUtc()) < _editWindow;
+  }
+
+  void _composerText(String text) => _ctrl.value = TextEditingValue(
+      text: text, selection: TextSelection.collapsed(offset: text.length));
+
+  void _startEdit(Map<String, dynamic> m) {
+    if (_editing == null) _beforeEdit = _ctrl.text;
+    setState(() {
+      _editing = m;
+      _replyTo = null;
+      _showEmoji = false;
+    });
+    _composerText(m['body'] as String? ?? '');
+    _composerFocus.requestFocus();
+  }
+
+  void _cancelEdit() {
+    if (_editing == null) return;
+    setState(() => _editing = null);
+    _composerText(_beforeEdit);
+  }
+
+  Future<void> _saveEdit() async {
+    final m = _editing;
+    final text = _ctrl.text.trim();
+    if (m == null || text.isEmpty || _sending || !_isCurrent) return;
+    if (text == (m['body'] as String? ?? '').trim()) {
+      _cancelEdit();
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      await SupabaseService.client.rpc('edit_chat_message', params: {
+        'p_message': m['id'],
+        'p_body': text
+      }).timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      // Shown at once; the stream then confirms it.
+      setState(() {
+        _msgs = [
+          for (final x in _msgs)
+            x['id'] == m['id']
+                ? {
+                    ...x,
+                    'body': text,
+                    'edited_at': DateTime.now().toUtc().toIso8601String()
+                  }
+                : x
+        ];
+        _editing = null;
+      });
+      _composerText(_beforeEdit);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('$error'.contains('Edit window closed')
+              ? 'Засах хугацаа (15 минут) дууссан байна.'
+              : 'Мессежийг засаж чадсангүй. Дахин оролдоно уу.'),
+          backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _copyText(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Хуулагдлаа'), duration: Duration(seconds: 2)));
+  }
+
   Future<void> _messageMenu(String messageId, bool isMe) async {
     final mine = _reactions[messageId]?[_myId];
+    final m = _msgs.where((x) => x['id'] == messageId).firstOrNull;
+    if (m == null) return;
+    final body = (m['body'] as String? ?? '').trim();
+    final copyable = body.isNotEmpty &&
+        !(_photoUrl(m) != null &&
+            (body == chatPhotoLabel || body == chatVideoLabel));
+    final editable = _canEdit(m);
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.bgElevated,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheet) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (final emoji in _reactionChoices)
-                    Semantics(
-                      button: true,
-                      selected: mine == emoji,
-                      label: 'Хариу үйлдэл $emoji',
-                      child: InkWell(
-                        key: ValueKey('reaction-$emoji'),
-                        borderRadius: BorderRadius.circular(24),
-                        onTap: () {
-                          Navigator.pop(sheet);
-                          _react(messageId, emoji);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: mine == emoji
-                                  ? AppColors.silver.withValues(alpha: .18)
-                                  : Colors.transparent),
-                          child:
-                              Text(emoji, style: const TextStyle(fontSize: 28)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (final emoji in _reactionChoices)
+                        Semantics(
+                          button: true,
+                          selected: mine == emoji,
+                          label: 'Хариу үйлдэл $emoji',
+                          child: InkWell(
+                            key: ValueKey('reaction-$emoji'),
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: () {
+                              Navigator.pop(sheet);
+                              _react(messageId, emoji);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: mine == emoji
+                                      ? AppColors.silver.withValues(alpha: .18)
+                                      : Colors.transparent),
+                              child: Text(emoji,
+                                  style: const TextStyle(fontSize: 28)),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                ]),
+                    ]),
+              ),
+              ListTile(
+                key: const ValueKey('reply-message'),
+                leading: const Icon(Icons.reply_rounded),
+                title: const Text('Хариулах'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _startReply(m);
+                },
+              ),
+              if (copyable)
+                ListTile(
+                  key: const ValueKey('copy-message'),
+                  leading: const Icon(Icons.copy_rounded),
+                  title: const Text('Хуулах'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    _copyText(body);
+                  },
+                ),
+              if (editable)
+                ListTile(
+                  key: const ValueKey('edit-message'),
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Засах'),
+                  subtitle: const Text('Илгээснээс хойш 15 минутын дотор'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    _startEdit(m);
+                  },
+                ),
+              ListTile(
+                key: const ValueKey('pin-message'),
+                leading: Icon(_pinnedMessage?['id'] == messageId
+                    ? Icons.push_pin_outlined
+                    : Icons.push_pin_rounded),
+                title: Text(_pinnedMessage?['id'] == messageId
+                    ? 'Pin-ийг болиулах'
+                    : 'Pin хийх'),
+                subtitle: const Text('Чатын дээд талд хоёуланд харагдана'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _pinMessage(messageId, _pinnedMessage?['id'] != messageId);
+                },
+              ),
+              if (isMe)
+                ListTile(
+                  key: const ValueKey('unsend-message'),
+                  leading: const Icon(Icons.undo_rounded),
+                  title: const Text('Буцааж авах'),
+                  subtitle: const Text('Хоёр талаас устана'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    _unsend(messageId);
+                  },
+                ),
+              ListTile(
+                key: const ValueKey('delete-for-me'),
+                leading: const Icon(Icons.delete_outline_rounded),
+                title: const Text('Зөвхөн надаас устгах'),
+                subtitle: const Text('Нөгөө хүнд хэвээр харагдана'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _deleteForMe(messageId);
+                },
+              ),
+              if (!isMe)
+                ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('Мессежийг мэдээлэх'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    showReportSheet(context,
+                        targetType: 'message', targetId: messageId);
+                  },
+                ),
+            ]),
           ),
-          ListTile(
-            key: const ValueKey('reply-message'),
-            leading: const Icon(Icons.reply_rounded),
-            title: const Text('Хариулах'),
-            onTap: () {
-              Navigator.pop(sheet);
-              final m = _msgs.where((x) => x['id'] == messageId).firstOrNull;
-              if (m != null) _startReply(m);
-            },
-          ),
-          ListTile(
-            key: const ValueKey('pin-message'),
-            leading: Icon(_pinnedMessage?['id'] == messageId
-                ? Icons.push_pin_outlined
-                : Icons.push_pin_rounded),
-            title: Text(_pinnedMessage?['id'] == messageId
-                ? 'Pin-ийг болиулах'
-                : 'Pin хийх'),
-            subtitle: const Text('Чатын дээд талд хоёуланд харагдана'),
-            onTap: () {
-              Navigator.pop(sheet);
-              _pinMessage(messageId, _pinnedMessage?['id'] != messageId);
-            },
-          ),
-          if (isMe)
-            ListTile(
-              key: const ValueKey('unsend-message'),
-              leading: const Icon(Icons.undo_rounded),
-              title: const Text('Буцааж авах'),
-              subtitle: const Text('Хоёр талаас устана'),
-              onTap: () {
-                Navigator.pop(sheet);
-                _unsend(messageId);
-              },
-            ),
-          if (!isMe)
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('Мессежийг мэдээлэх'),
-              onTap: () {
-                Navigator.pop(sheet);
-                showReportSheet(context,
-                    targetType: 'message', targetId: messageId);
-              },
-            ),
-        ]),
+        ),
       ),
     );
   }
@@ -586,6 +893,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final n = widget.replyNote?.trim();
     if (n != null && n.isNotEmpty) _pendingNote = n;
     _ctrl.addListener(_syncCanSend);
+    _scroll.addListener(_onScroll);
     _loadPartner();
     _subscribe();
     _loadChatState();
@@ -701,6 +1009,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               : (data as List)
                   .cast<Map<String, dynamic>>()
                   .where((m) => !_unsent.contains(m['id']))
+                  .where((m) => !_hiddenForMe.contains(m['id']))
                   .where(_visibleAfterHide)
                   .toList())
             ..sort((a, b) => (a['created_at'] as String? ?? '')
@@ -872,73 +1181,156 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       backgroundColor: AppColors.bgElevated,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      isScrollControlled: true,
       builder: (sheetCtx) => SafeArea(
-          // The theme's drag handle (showDragHandle) is the grabber.
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child:
-                Row(children: [Text(username, style: AppTextStyles.labelLg)])),
-        const SizedBox(height: 8),
-        ListTile(
-            leading: SculptedIcon(Icons.person_outline,
-                color: AppColors.textSecondary, size: 22),
-            title: Text('Профайл харах',
-                style: AppTextStyles.bodyMd
-                    .copyWith(color: AppColors.textPrimary)),
-            onTap: () {
-              Navigator.pop(sheetCtx);
-              context.push('/creator/${widget.threadId}');
-            }),
-        ListTile(
-            key: const ValueKey('thread-pin'),
-            leading: SculptedIcon(
-                _pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
-                color: AppColors.textSecondary,
-                size: 22),
-            title: Text(_pinned ? 'Pin-ийг болиулах' : 'Чатыг дээр pin хийх',
-                style: AppTextStyles.bodyMd
-                    .copyWith(color: AppColors.textPrimary)),
-            onTap: () {
-              Navigator.pop(sheetCtx);
-              _setChatState(pinned: !_pinned);
-            }),
-        ListTile(
-            key: const ValueKey('thread-delete'),
-            leading: const Icon(Icons.delete_outline_rounded,
-                color: AppColors.error),
-            title: Text('Чатыг устгах',
-                style: AppTextStyles.bodyMd.copyWith(color: AppColors.error)),
-            onTap: () {
-              Navigator.pop(sheetCtx);
-              _confirmDeleteChat();
-            }),
-        ListTile(
-            leading: SculptedIcon(Icons.mark_chat_unread_outlined,
-                color: AppColors.textSecondary, size: 22),
-            title: Text('Уншаагүй болгох',
-                style: AppTextStyles.bodyMd
-                    .copyWith(color: AppColors.textPrimary)),
-            onTap: () async {
-              Navigator.pop(sheetCtx);
-              await _markUnread();
-            }),
-        ListTile(
-            leading: const Icon(Icons.flag_outlined),
-            title: const Text('Хэрэглэгчийг мэдээлэх / блоклох'),
-            subtitle: const Text(
-                'Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.'),
-            onTap: () {
-              Navigator.pop(sheetCtx);
-              showUserOptionsSheet(context,
-                  userId: widget.threadId, username: username);
-            }),
-        const SizedBox(height: 12),
-      ])),
+          // The theme's drag handle (showDragHandle) is the grabber. Long
+          // menus scroll instead of running off a small screen.
+          child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.75),
+              child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(children: [
+                      Text(username, style: AppTextStyles.labelLg)
+                    ])),
+                const SizedBox(height: 8),
+                ListTile(
+                    leading: SculptedIcon(Icons.person_outline,
+                        color: AppColors.textSecondary, size: 22),
+                    title: Text('Профайл харах',
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.textPrimary)),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      context.push('/creator/${widget.threadId}');
+                    }),
+                ListTile(
+                    key: const ValueKey('thread-pin'),
+                    leading: SculptedIcon(
+                        _pinned
+                            ? Icons.push_pin_outlined
+                            : Icons.push_pin_rounded,
+                        color: AppColors.textSecondary,
+                        size: 22),
+                    title: Text(
+                        _pinned ? 'Pin-ийг болиулах' : 'Чатыг дээр pin хийх',
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.textPrimary)),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _setChatState(pinned: !_pinned);
+                    }),
+                ListTile(
+                    key: const ValueKey('thread-archive'),
+                    leading: SculptedIcon(
+                        _archived
+                            ? Icons.unarchive_outlined
+                            : Icons.archive_outlined,
+                        color: AppColors.textSecondary,
+                        size: 22),
+                    title: Text(
+                        _archived ? 'Архиваас гаргах' : 'Чатыг архивлах',
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.textPrimary)),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _setArchived(!_archived);
+                    }),
+                ListTile(
+                    key: const ValueKey('thread-delete'),
+                    leading: const Icon(Icons.delete_outline_rounded,
+                        color: AppColors.error),
+                    title: Text('Чатыг устгах',
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.error)),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _confirmDeleteChat();
+                    }),
+                ListTile(
+                    leading: SculptedIcon(Icons.mark_chat_unread_outlined,
+                        color: AppColors.textSecondary, size: 22),
+                    title: Text('Уншаагүй болгох',
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.textPrimary)),
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      await _markUnread();
+                    }),
+                ListTile(
+                    leading: const Icon(Icons.flag_outlined),
+                    title: const Text('Хэрэглэгчийг мэдээлэх / блоклох'),
+                    subtitle: const Text(
+                        'Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.'),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      showUserOptionsSheet(context,
+                          userId: widget.threadId, username: username);
+                    }),
+                const SizedBox(height: 12),
+              ])))),
     );
   }
 
-  Future<void> _send() => _sendText(_ctrl.text, fromComposer: true);
+  Future<void> _send() => _editing != null
+      ? _saveEdit()
+      : _sendText(_ctrl.text, fromComposer: true);
+
+  final _composerFocus = FocusNode();
+
+  // ── The day of the messages on screen, shown while scrolling up ──
+  String? _scrollDay; // null: hidden
+  String _scrollDayShown = ''; // kept for the fade-out
+  Timer? _scrollDayTimer;
+  Timer? _scrollDayCheck;
+
+  double get _threadTop =>
+      MediaQuery.of(context).padding.top +
+      chatToolbarHeight(context) +
+      (_pinnedMessage == null ? 0 : _pinnedBarHeight);
+
+  /// The day of the highest message row on screen.
+  String? _topVisibleDay() {
+    final top = _threadTop;
+    for (final m in _msgs) {
+      final box = _messageKeys[m['id']]?.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      if (box.localToGlobal(Offset.zero).dy + box.size.height > top) {
+        return chatDayLabelOf(m['created_at'] as String?);
+      }
+    }
+    return null;
+  }
+
+  /// Looks at most once every 120 ms while the list moves, and always
+  /// once after the last movement (a timer, so never during a frame).
+  void _onScroll() {
+    if (!mounted || _msgs.isEmpty) return;
+    _scrollDayCheck ??= Timer(const Duration(milliseconds: 120), () {
+      _scrollDayCheck = null;
+      _updateScrollDay();
+    });
+  }
+
+  void _updateScrollDay() {
+    if (!mounted || !_scroll.hasClients || _msgs.isEmpty) return;
+    // At the newest messages the day is plain; it matters further up.
+    final day = _scroll.offset > 200 ? _topVisibleDay() : null;
+    if (day != _scrollDay) {
+      setState(() {
+        _scrollDay = day;
+        if (day != null) _scrollDayShown = day;
+      });
+    }
+    _scrollDayTimer?.cancel();
+    if (day != null) {
+      _scrollDayTimer = Timer(const Duration(milliseconds: 1500), () {
+        if (mounted && _scrollDay != null) setState(() => _scrollDay = null);
+      });
+    }
+  }
 
   Future<void> _sendText(String raw, {bool fromComposer = false}) async {
     final text = raw.trim();
@@ -1000,6 +1392,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _ctrl.removeListener(_syncCanSend);
     _ctrl.dispose();
     _canSend.dispose();
+    _scrollDayTimer?.cancel();
+    _scrollDayCheck?.cancel();
+    _composerFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -1143,6 +1538,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                           _msgs[i + 1]['sender_id'] ==
                                               m['sender_id'];
                                       final messageId = m['id'] as String;
+                                      final mediaUrl = _photoUrl(m);
+                                      final mediaPath =
+                                          m['media_path'] as String?;
+                                      final isVideo = mediaUrl != null &&
+                                          isChatVideo(mediaPath);
                                       return AnimatedContainer(
                                           key: _messageKeys.putIfAbsent(
                                               messageId, GlobalKey.new),
@@ -1167,8 +1567,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                   .symmetric(
                                                                   vertical: 12),
                                                           child: _DateChip(
-                                                              label: _dateLabel(
-                                                                  time)))),
+                                                              label:
+                                                                  chatDayLabelOf(
+                                                                      time)))),
                                                 Tooltip(
                                                     message: isMe
                                                         ? ''
@@ -1201,27 +1602,30 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                 _startReply(m);
                                                               }
                                                             },
-                                                            onDoubleTap: () => _react(
-                                                                m['id']
-                                                                    as String,
-                                                                '❤️'),
+                                                            onDoubleTap: () =>
+                                                                _react(
+                                                                    m['id']
+                                                                        as String,
+                                                                    '❤️'),
                                                             onLongPress: () =>
                                                                 _messageMenu(
                                                                     m['id']
                                                                         as String,
                                                                     isMe),
                                                             child: _Bubble(
-                                                                text: _photoUrl(m) != null && text == photoLabel
-                                                                    ? ''
-                                                                    : text,
-                                                                photoUrl:
-                                                                    _photoUrl(
-                                                                        m),
-                                                                onPhotoTap:
-                                                                    _photoUrl(m) == null
-                                                                        ? null
-                                                                        : () =>
-                                                                            showPhotoViewer(context, _photoUrl(m)!),
+                                                                text:
+                                                                    mediaUrl != null && (text == chatPhotoLabel || text == chatVideoLabel)
+                                                                        ? ''
+                                                                        : text,
+                                                                photoUrl: isVideo
+                                                                    ? null
+                                                                    : mediaUrl,
+                                                                videoPosterUrl:
+                                                                    isVideo
+                                                                        ? _posterUrl(mediaPath!)
+                                                                        : null,
+                                                                onPhotoTap: mediaUrl == null ? null : () => isVideo ? showChatVideo(context, mediaUrl) : showPhotoViewer(context, mediaUrl),
+                                                                edited: m['edited_at'] != null,
                                                                 replyText: m['reply_to'] == null ? null : (_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? 'Мессеж устсан'),
                                                                 isMe: isMe,
                                                                 time: _timeStr(time),
@@ -1305,6 +1709,18 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                           ])),
                                               ]));
                                     }))),
+            if (!_loading && !_streamError && _msgs.isNotEmpty)
+              Positioned(
+                  top: _threadTop + 8,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                      child: Center(
+                          child: AnimatedOpacity(
+                              key: const ValueKey('scroll-day'),
+                              opacity: _scrollDay == null ? 0 : 1,
+                              duration: const Duration(milliseconds: 180),
+                              child: _DateChip(label: _scrollDayShown))))),
             if (_pinnedMessage != null &&
                 !_loading &&
                 !_streamError &&
@@ -1429,6 +1845,55 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                               tooltip: 'Хаах',
                               onPressed: _dismissClipboardOffer,
                               icon: const Icon(Icons.close_rounded, size: 18))),
+                    if (_sendingPhoto)
+                      Padding(
+                        key: const ValueKey('media-sending'),
+                        padding: const EdgeInsets.fromLTRB(20, 6, 20, 2),
+                        child: Row(children: [
+                          const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          const SizedBox(width: 10),
+                          Text('Илгээж байна…',
+                              style: AppTextStyles.bodyXs
+                                  .copyWith(color: AppColors.textSecondary)),
+                        ]),
+                      ),
+                    if (_editing != null)
+                      Container(
+                        key: const ValueKey('edit-preview'),
+                        margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                        decoration: BoxDecoration(
+                            color: AppColors.bgSurface.withValues(alpha: .8),
+                            borderRadius: BorderRadius.circular(14)),
+                        child: Row(children: [
+                          const Icon(Icons.edit_rounded,
+                              size: 18, color: AppColors.accentPurple),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Мессеж засаж байна',
+                                      style: AppTextStyles.bodyXs.copyWith(
+                                          color: AppColors.accentPurple,
+                                          fontWeight: FontWeight.w600)),
+                                  Text(_editing!['body'] as String? ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.bodyXs.copyWith(
+                                          color: AppColors.textSecondary)),
+                                ]),
+                          ),
+                          IconButton(
+                              tooltip: 'Засахыг болих',
+                              onPressed: _sending ? null : _cancelEdit,
+                              icon: SculptedIcon(Icons.close,
+                                  size: 18, color: AppColors.textTertiary)),
+                        ]),
+                      ),
                     if (_replyTo != null)
                       Container(
                         key: const ValueKey('reply-preview'),
@@ -1476,6 +1941,18 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                       child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
+                            // Camera on the left (Instagram); it makes room
+                            // for the text while something is being typed.
+                            ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: _ctrl,
+                                builder: (_, value, __) =>
+                                    value.text.trim().isNotEmpty ||
+                                            _editing != null
+                                        ? const SizedBox.shrink()
+                                        : Padding(
+                                            padding: const EdgeInsets.only(
+                                                right: 8, bottom: 4),
+                                            child: _cameraButton())),
                             // Шилэн pill — зүүн талд emoji toggle, текст сунадаг
                             Expanded(
                                 child: Container(
@@ -1506,6 +1983,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 Expanded(
                                     child: TextField(
                                         controller: _ctrl,
+                                        focusNode: _composerFocus,
                                         readOnly: _sending,
                                         style: AppTextStyles.bodyMd.copyWith(
                                             color: AppColors.textPrimary),
@@ -1529,6 +2007,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                     horizontal: 4,
                                                     vertical: 15),
                                             isDense: true,
+                                            // The pill is the field's
+                                            // background; no second fill.
+                                            filled: false,
                                             border: InputBorder.none,
                                             enabledBorder: InputBorder.none,
                                             focusedBorder: InputBorder.none),
@@ -1550,21 +2031,32 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                 ),
                                               ],
                                             ))),
-                                IconButton(
-                                    key: const ValueKey('chat-photo'),
-                                    onPressed: _sendingPhoto || _sending
-                                        ? null
-                                        : _pickPhoto,
-                                    tooltip: 'Зураг илгээх',
-                                    icon: _sendingPhoto
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2))
-                                        : SculptedIcon(Icons.image_outlined,
-                                            size: 22,
-                                            color: AppColors.textSecondary)),
+                                ValueListenableBuilder<TextEditingValue>(
+                                    valueListenable: _ctrl,
+                                    builder: (_, value, __) => _sendingPhoto
+                                        ? const Padding(
+                                            padding: EdgeInsets.all(14),
+                                            child: SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                        strokeWidth: 2)))
+                                        : value.text.trim().isNotEmpty ||
+                                                _editing != null
+                                            ? const SizedBox.shrink()
+                                            : IconButton(
+                                                key: const ValueKey(
+                                                    'chat-photo'),
+                                                onPressed: _sending
+                                                    ? null
+                                                    : _pickPhoto,
+                                                tooltip: 'Зураг, бичлэг илгээх',
+                                                icon: SculptedIcon(
+                                                    Icons.image_outlined,
+                                                    size: 22,
+                                                    color: AppColors
+                                                        .textSecondary))),
                                 const SizedBox(width: 6),
                               ]),
                             )),
@@ -1619,7 +2111,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                     ? const Padding(
                                                         padding: EdgeInsets.all(12),
                                                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                                    : SculptedIcon(Icons.send_rounded, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
+                                                    : SculptedIcon(_editing != null ? Icons.check_rounded : Icons.send_rounded, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
                                           )));
                                 }),
                           ]),
@@ -1631,6 +2123,33 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     );
   }
 
+  Widget _cameraButton() {
+    final enabled = !_sendingPhoto && !_sending && _relationship.canSend;
+    return Semantics(
+        button: true,
+        enabled: enabled,
+        label: 'Камер',
+        child: Tooltip(
+            message: 'Камер',
+            child: _ScaleTap(
+                key: const ValueKey('chat-camera'),
+                onTap: enabled ? _openCamera : null,
+                child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: enabled ? AppColors.accentGradient : null,
+                        color: enabled
+                            ? null
+                            : AppColors.bgSurface.withValues(alpha: 0.7)),
+                    child: Icon(Icons.photo_camera_rounded,
+                        size: 21,
+                        color: enabled
+                            ? Colors.white
+                            : AppColors.textTertiary)))));
+  }
+
   // created_at нь UTC — орон нутгийн (UB, UTC+8) огноогоор бүлэглэнэ.
   // Эс тэгвээс шөнө 00:00–08:00-д илгээсэн мессежүүд өмнөх өдөрт бүлэглэгддэг.
   bool _sameDay(String? a, String? b) {
@@ -1638,17 +2157,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final da = DateTime.parse(a).toLocal();
     final db = DateTime.parse(b).toLocal();
     return da.year == db.year && da.month == db.month && da.day == db.day;
-  }
-
-  String _dateLabel(String? iso) {
-    if (iso == null) return '';
-    final d = DateTime.parse(iso).toLocal();
-    final now = DateTime.now();
-    bool sameLocal(DateTime x, DateTime y) =>
-        x.year == y.year && x.month == y.month && x.day == y.day;
-    if (sameLocal(d, now)) return 'Өнөөдөр';
-    if (sameLocal(d, now.subtract(const Duration(days: 1)))) return 'Өчигдөр';
-    return '${d.month}/${d.day}';
   }
 
   String _timeStr(String? iso) {
@@ -1856,7 +2364,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 class _ScaleTap extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
-  const _ScaleTap({required this.child, this.onTap});
+  const _ScaleTap({super.key, required this.child, this.onTap});
   @override
   State<_ScaleTap> createState() => _ScaleTapState();
 }
@@ -2123,6 +2631,12 @@ bool _isEmojiOnly(String s) {
 
 class _Bubble extends StatelessWidget {
   final String? photoUrl;
+
+  /// Poster of a video message (the video opens on tap).
+  final String? videoPosterUrl;
+
+  /// Shows "edited" under a message whose text was changed after sending.
+  final bool edited;
   final VoidCallback? onPhotoTap;
   final String? replyText;
   final String text, time;
@@ -2136,6 +2650,8 @@ class _Bubble extends StatelessWidget {
   final String senderInitial;
   const _Bubble(
       {this.photoUrl,
+      this.videoPosterUrl,
+      this.edited = false,
       this.onPhotoTap,
       this.replyText,
       required this.text,
@@ -2211,12 +2727,21 @@ class _Bubble extends StatelessWidget {
               isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             row,
-            // Цаг (micro) — зөвхөн группийн сүүлийн bubble дор
-            if (isLastInGroup)
+            // Цаг (micro) — зөвхөн группийн сүүлийн bubble дор; an edited
+            // message always says so.
+            if (isLastInGroup || edited)
               Padding(
                   padding: EdgeInsets.only(
-                      top: 3, left: isMe ? 0 : 42, right: isMe ? 6 : 0),
-                  child: Text(time,
+                      top: 3,
+                      left: isMe ? 0 : 42,
+                      right: isMe ? 6 : 0,
+                      bottom: isLastInGroup ? 0 : 3),
+                  child: Text(
+                      edited
+                          ? (isLastInGroup
+                              ? 'Засварласан · $time'
+                              : 'Засварласан')
+                          : time,
                       style: AppTextStyles.bodyXs
                           .copyWith(color: AppColors.textSecondary))),
           ]),
@@ -2227,7 +2752,10 @@ class _Bubble extends StatelessWidget {
   Widget _buildBody(BuildContext context) {
     final maxW = MediaQuery.of(context).size.width * kBubbleMaxWidthFactor;
     final photo = photoUrl;
-    if (photo == null && replyText == null) return _buildCore(context, maxW);
+    final video = videoPosterUrl;
+    if (photo == null && video == null && replyText == null) {
+      return _buildCore(context, maxW);
+    }
     return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment:
@@ -2270,8 +2798,11 @@ class _Bubble extends StatelessWidget {
                 ),
               ),
             ),
+          if (video != null)
+            ChatVideoTile(
+                posterUrl: video, maxWidth: maxW * .85, onTap: onPhotoTap),
           if (text.isNotEmpty) ...[
-            if (photo != null) const SizedBox(height: 4),
+            if (photo != null || video != null) const SizedBox(height: 4),
             _buildCore(context, maxW),
           ],
         ]);

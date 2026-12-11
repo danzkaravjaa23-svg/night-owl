@@ -1,0 +1,546 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:night_owl_ub/features/dm/screens/dm_thread_screen.dart';
+import 'package:night_owl_ub/features/dm/services/chat_media.dart';
+import 'package:night_owl_ub/features/dm/widgets/chat_media_preview.dart';
+import 'package:night_owl_ub/features/dm/widgets/chat_video.dart';
+
+const _me = '10000000-0000-0000-0000-000000000001';
+const _peer = '10000000-0000-0000-0000-000000000003';
+const _old = '30000000-0000-0000-0000-000000000001';
+const _fresh = '30000000-0000-0000-0000-000000000002';
+const _edited = '30000000-0000-0000-0000-000000000003';
+const _clip = '30000000-0000-0000-0000-000000000004';
+
+/// A 1x1 PNG.
+final _png = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
+class _Picker extends ChatMediaPicker {
+  int photos = 0, videos = 0, uploads = 0;
+  bool tooLarge = false;
+  @override
+  Future<ChatMediaPick?> gallery() async => ChatMediaPick.photo(_png);
+  @override
+  Future<ChatMediaPick?> cameraPhoto() async {
+    photos++;
+    return ChatMediaPick.photo(_png);
+  }
+
+  @override
+  Future<ChatMediaPick?> cameraVideo() async {
+    videos++;
+    return ChatMediaPick.video(XFile('/fixture/clip.mp4'));
+  }
+
+  @override
+  Future<String> uploadVideo(XFile video, String ownerId) async {
+    if (tooLarge) throw const ChatVideoTooLarge();
+    uploads++;
+    return '$ownerId/777.mp4';
+  }
+}
+
+/// A player that is ready at once and plays nothing.
+class _VideoPlatform extends VideoPlayerPlatform {
+  final _streams = <int, StreamController<VideoEvent>>{};
+  int _nextId = 0;
+
+  @override
+  Future<void> init() async {}
+  @override
+  Future<int?> create(DataSource dataSource) async {
+    final id = ++_nextId;
+    _streams[id] = StreamController<VideoEvent>()
+      ..add(VideoEvent(
+          eventType: VideoEventType.initialized,
+          duration: const Duration(seconds: 8),
+          size: const Size(360, 640)));
+    return id;
+  }
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => _streams[playerId]!.stream;
+  @override
+  Future<void> dispose(int playerId) async => _streams[playerId]!.close();
+  @override
+  Future<void> play(int playerId) async {}
+  @override
+  Future<void> pause(int playerId) async {}
+  @override
+  Future<void> setLooping(int playerId, bool looping) async {}
+  @override
+  Future<void> setVolume(int playerId, double volume) async {}
+  @override
+  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+  @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async {}
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {}
+  @override
+  Future<Duration> getPosition(int playerId) async => Duration.zero;
+  @override
+  Widget buildViewWithOptions(VideoViewOptions options) =>
+      const SizedBox.expand();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Map<String, List<Map<String, dynamic>>> calls;
+  late List<String> storageUploads;
+  late _Picker picker;
+  late String? clipboard;
+  late List<Map<String, dynamic>> older;
+
+  http.Response json(http.Request request, Object? body, [int status = 200]) =>
+      http.Response(jsonEncode(body), status,
+          request: request, headers: {'content-type': 'application/json'});
+
+  List<Map<String, dynamic>> messages() => [
+        ...older,
+        {
+          'id': _old,
+          'sender_id': _peer,
+          'receiver_id': _me,
+          'body': 'meet at nine',
+          'created_at': '2026-10-20T04:00:00Z',
+        },
+        {
+          'id': _edited,
+          'sender_id': _me,
+          'receiver_id': _peer,
+          'body': 'see you there',
+          'created_at': '2026-10-21T04:00:00Z',
+          'edited_at': '2026-10-21T04:03:00Z',
+        },
+        {
+          'id': _clip,
+          'sender_id': _peer,
+          'receiver_id': _me,
+          'body': chatVideoLabel,
+          'media_path': '$_peer/1.mp4',
+          'created_at': '2026-10-21T05:00:00Z',
+        },
+        {
+          'id': _fresh,
+          'sender_id': _me,
+          'receiver_id': _peer,
+          'body': 'fresh one',
+          'created_at': DateTime.now()
+              .toUtc()
+              .subtract(const Duration(minutes: 2))
+              .toIso8601String(),
+        },
+      ];
+
+  http.Response reply(http.Request request) {
+    final path = request.url.path;
+    if (path.contains('/storage/v1/object/')) {
+      if (request.method == 'POST' && !path.contains('/sign/')) {
+        storageUploads.add(path.split('/storage/v1/object/').last);
+        return json(request, {'Key': 'chat/fixture', 'Id': 'fixture'});
+      }
+      return json(request, {'message': 'no fixture media'}, 400);
+    }
+    if (path.endsWith('/profiles')) {
+      return json(request, {'id': _peer, 'username': 'peer'});
+    }
+    if (path.endsWith('/get_relationship')) {
+      return json(request, {'dm_state': 'accepted', 'can_view': true});
+    }
+    if (path.endsWith('/messages') && request.method == 'GET') {
+      return json(request, messages());
+    }
+    if (path.contains('/rpc/')) {
+      final name = path.split('/rpc/').last;
+      final body = request.body.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(request.body) as Map<String, dynamic>;
+      calls.putIfAbsent(name, () => []).add(body);
+      if (name == 'my_chat_state' || name == 'conversation_reactions') {
+        return json(request, const <Object>[]);
+      }
+      if (name == 'send_chat_message') {
+        return json(request, '30000000-0000-0000-0000-0000000000aa');
+      }
+    }
+    return json(request, null);
+  }
+
+  Future<void> render(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() async => tester.pumpWidget(const SizedBox()));
+    await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(home: DmThreadScreen(threadId: _peer))));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openMenu(WidgetTester tester, String text) async {
+    await tester.longPress(find.text(text).first);
+    await tester.pumpAndSettle();
+  }
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    GoogleFonts.config.allowRuntimeFetching = false;
+    calls = {};
+    storageUploads = [];
+    clipboard = null;
+    older = [];
+    picker = _Picker();
+    ChatMediaPicker.instance = picker;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboard = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    await Supabase.initialize(
+        url: 'https://fixture.example.test',
+        anonKey: 'fixture-public-key',
+        debug: false,
+        authOptions: const FlutterAuthClientOptions(
+            autoRefreshToken: false,
+            detectSessionInUri: false,
+            localStorage: EmptyLocalStorage()),
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/auth/v1/token') {
+            final payload = base64Url
+                .encode(utf8.encode(jsonEncode({
+                  'sub': _me,
+                  'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+                })))
+                .replaceAll('=', '');
+            return json(request, {
+              'access_token': 'fixture.$payload.fixture',
+              'refresh_token': 'fixture-refresh',
+              'token_type': 'bearer',
+              'expires_in': 3600,
+              'user': {
+                'id': _me,
+                'aud': 'authenticated',
+                'created_at': '2026-10-20T00:00:00Z'
+              },
+            });
+          }
+          return reply(request);
+        }));
+    await Supabase.instance.client.auth.signInWithPassword(
+        email: 'fixture@example.test', password: 'fixture-password');
+  });
+
+  tearDown(() async {
+    ChatMediaPicker.instance = const ChatMediaPicker();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+    await Supabase.instance.dispose();
+  });
+
+  testWidgets('old days show the full date; an edited message says so',
+      (tester) async {
+    await render(tester);
+    // Messages from October sit under a date with its year, not "10/20".
+    expect(find.text('2026 оны 10 сарын 20'), findsOneWidget);
+    expect(find.text('2026 оны 10 сарын 21'), findsOneWidget);
+    expect(find.text('Өнөөдөр'), findsOneWidget);
+    expect(find.textContaining('Засварласан'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a video message shows its poster tile, not a broken photo',
+      (tester) async {
+    await render(tester);
+    expect(find.byType(ChatVideoTile), findsOneWidget);
+    // The default "video" text is the tile itself, not repeated as a bubble.
+    expect(find.text(chatVideoLabel), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the menu offers copy and delete-for-me; edit only while fresh',
+      (tester) async {
+    await render(tester);
+    await openMenu(tester, 'meet at nine');
+    expect(find.byKey(const ValueKey('copy-message')), findsOneWidget);
+    expect(find.byKey(const ValueKey('delete-for-me')), findsOneWidget);
+    // Not mine: no edit, no unsend.
+    expect(find.byKey(const ValueKey('edit-message')), findsNothing);
+    expect(find.byKey(const ValueKey('unsend-message')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('copy-message')));
+    await tester.pumpAndSettle();
+    expect(clipboard, 'meet at nine');
+    expect(find.text('Хуулагдлаа'), findsOneWidget);
+
+    // Mine, but sent weeks ago: the 15 minutes are over.
+    await openMenu(tester, 'see you there');
+    expect(find.byKey(const ValueKey('edit-message')), findsNothing);
+    expect(find.byKey(const ValueKey('unsend-message')), findsOneWidget);
+    await tester.tapAt(const Offset(20, 60));
+    await tester.pumpAndSettle();
+
+    await openMenu(tester, 'fresh one');
+    expect(find.byKey(const ValueKey('edit-message')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('editing rewrites my message and marks it edited',
+      (tester) async {
+    await render(tester);
+    await tester.enterText(find.byType(TextField), 'my draft');
+    await openMenu(tester, 'fresh one');
+    await tester.tap(find.byKey(const ValueKey('edit-message')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-preview')), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'fresh one');
+    // While editing there is no camera: the row belongs to the text.
+    expect(find.byKey(const ValueKey('chat-camera')), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'fixed one');
+    await tester.tap(find.byTooltip('Мессеж илгээх'));
+    await tester.pumpAndSettle();
+    expect(calls['edit_chat_message'], [
+      {'p_message': _fresh, 'p_body': 'fixed one'}
+    ]);
+    // Nothing new was sent.
+    expect(calls['send_chat_message'], isNull);
+    expect(find.text('fixed one'), findsOneWidget);
+    expect(find.text('fresh one'), findsNothing);
+    expect(find.textContaining('Засварласан'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('edit-preview')), findsNothing);
+    // The draft typed before editing comes back.
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'my draft');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('backing out of an edit changes nothing', (tester) async {
+    await render(tester);
+    await openMenu(tester, 'fresh one');
+    await tester.tap(find.byKey(const ValueKey('edit-message')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'never mind');
+    await tester.tap(find.byTooltip('Засахыг болих'));
+    await tester.pumpAndSettle();
+    expect(calls['edit_chat_message'], isNull);
+    expect(find.text('fresh one'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('delete-for-me removes the message on my side after a yes',
+      (tester) async {
+    await render(tester);
+    await openMenu(tester, 'meet at nine');
+    await tester.tap(find.byKey(const ValueKey('delete-for-me')));
+    await tester.pumpAndSettle();
+    expect(find.text('Зөвхөн танаас устгах уу?'), findsOneWidget);
+    // "No" keeps it.
+    await tester.tap(find.text('Болих'));
+    await tester.pumpAndSettle();
+    expect(calls['hide_chat_message'], isNull);
+    expect(find.text('meet at nine'), findsOneWidget);
+
+    await openMenu(tester, 'meet at nine');
+    await tester.tap(find.byKey(const ValueKey('delete-for-me')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-for-me')));
+    await tester.pumpAndSettle();
+    expect(calls['hide_chat_message'], [
+      {'p_message': _old}
+    ]);
+    expect(find.text('meet at nine'), findsNothing);
+    // Unsend (both sides) was not used.
+    expect(calls['unsend_message'], isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a camera photo waits in the preview until Send is pressed',
+      (tester) async {
+    await render(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-camera')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('camera-photo')));
+    // The preview decodes the picture off the test clock: pump by hand.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(picker.photos, 1);
+    expect(find.byType(ChatMediaPreview), findsOneWidget);
+    expect(find.text('peer-д илгээх'), findsOneWidget);
+    // Nothing leaves the phone while the preview is open.
+    expect(storageUploads, isEmpty);
+    expect(calls['send_chat_message'], isNull);
+
+    await tester.enterText(
+        find.byKey(const ValueKey('chat-preview-caption')), 'look at this');
+    await tester.tap(find.byKey(const ValueKey('chat-preview-send')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatMediaPreview), findsNothing);
+    expect(storageUploads.single, matches(RegExp('^chat/$_me/\\d+\\.jpg\$')));
+    final sent = calls['send_chat_message']!.single;
+    expect(sent['p_receiver'], _peer);
+    expect(sent['p_body'], 'look at this');
+    expect(sent['p_media_path'], matches(RegExp('^$_me/\\d+\\.jpg\$')));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('closing the preview sends nothing', (tester) async {
+    await render(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-photo')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ChatMediaPreview), findsOneWidget);
+    await tester.tap(find.byTooltip('Болих'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatMediaPreview), findsNothing);
+    expect(storageUploads, isEmpty);
+    expect(calls['send_chat_message'], isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  Future<void> recordAndSend(WidgetTester tester, {String? caption}) async {
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = _VideoPlatform();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 50));
+      VideoPlayerPlatform.instance = previous;
+    });
+    await render(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-camera')));
+    await tester.pumpAndSettle();
+    expect(find.text('60 секунд хүртэл'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('camera-video')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(picker.videos, 1);
+    expect(find.byType(ChatMediaPreview), findsOneWidget);
+    // A video has no crop tools, only the caption and Send.
+    expect(find.byKey(const ValueKey('chat-preview-rotate')), findsNothing);
+    if (caption != null) {
+      await tester.enterText(
+          find.byKey(const ValueKey('chat-preview-caption')), caption);
+    }
+    await tester.tap(find.byKey(const ValueKey('chat-preview-send')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('a recorded clip is uploaded and sent with its caption',
+      (tester) async {
+    await recordAndSend(tester, caption: 'watch this');
+    expect(picker.uploads, 1);
+    final sent = calls['send_chat_message']!.single;
+    expect(sent['p_media_path'], '$_me/777.mp4');
+    expect(sent['p_body'], 'watch this');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a clip that is too large is refused with a clear message',
+      (tester) async {
+    picker.tooLarge = true;
+    await recordAndSend(tester);
+    expect(picker.uploads, 0);
+    expect(calls['send_chat_message'], isNull);
+    expect(find.text('Бичлэг хэт том байна. 50MB хүртэл бичлэг илгээнэ.'),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('replying while editing gives the draft back', (tester) async {
+    await render(tester);
+    await tester.enterText(find.byType(TextField), 'half written');
+    await openMenu(tester, 'fresh one');
+    await tester.tap(find.byKey(const ValueKey('edit-message')));
+    await tester.pumpAndSettle();
+    await openMenu(tester, 'meet at nine');
+    await tester.tap(find.byKey(const ValueKey('reply-message')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-preview')), findsNothing);
+    expect(find.byKey(const ValueKey('reply-preview')), findsOneWidget);
+    // The edited message's text must not be left in the composer.
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'half written');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('scrolling up shows the day of the messages on screen',
+      (tester) async {
+    // Kept under 10 KB of JSON: larger replies are decoded off the test
+    // clock and would never arrive here.
+    older = [
+      for (var i = 0; i < 36; i++)
+        {
+          'id': '40000000-0000-0000-0000-${i.toString().padLeft(12, '0')}',
+          'sender_id': i.isEven ? _peer : _me,
+          'receiver_id': i.isEven ? _me : _peer,
+          'body': 'older $i',
+          'created_at': '2026-09-01T03:${i.toString().padLeft(2, '0')}:00Z',
+        }
+    ];
+    await render(tester);
+    double shown() => tester
+        .widget<AnimatedOpacity>(find.byKey(const ValueKey('scroll-day')))
+        .opacity;
+    // At the newest messages nothing floats over the chat.
+    expect(shown(), 0);
+    await tester.drag(find.text('fresh one'), const Offset(0, 900));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(shown(), 1);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('scroll-day')),
+            matching: find.text('2026 оны 9 сарын 1')),
+        findsOneWidget);
+    // It fades once the list rests.
+    await tester.pump(const Duration(seconds: 2));
+    expect(shown(), 0);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a chat is archived from its menu', (tester) async {
+    await render(tester);
+    await tester.tap(find.byTooltip('Бусад'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('thread-archive')));
+    await tester.pumpAndSettle();
+    expect(calls['archive_chat'], [
+      {'p_partner': _peer, 'p_archived': true}
+    ]);
+    expect(find.text('Чатыг архивлалаа'), findsOneWidget);
+    // The same entry now restores it.
+    await tester.tap(find.byTooltip('Бусад'));
+    await tester.pumpAndSettle();
+    expect(find.text('Архиваас гаргах'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('the fixture picture is a real PNG', () {
+    expect(_png, isA<Uint8List>());
+    expect(_png.sublist(1, 4), [0x50, 0x4E, 0x47]);
+  });
+}

@@ -15,6 +15,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
 import '../providers/group_provider.dart';
 import '../widgets/chat_tokens.dart';
+import '../widgets/chat_dates.dart';
 import '../widgets/search_field.dart';
 
 /// Групп чатын дэлгэц — realtime мессеж + гишүүд
@@ -485,7 +486,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                                     const EdgeInsets.symmetric(
                                                         vertical: 12),
                                                 child: _DateChip(
-                                                    label: _dateLabel(time)))),
+                                                    label:
+                                                        chatDayLabelOf(time)))),
                                       Tooltip(
                                           message: isMe
                                               ? ''
@@ -666,17 +668,6 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
     final da = DateTime.parse(a).toLocal();
     final db = DateTime.parse(b).toLocal();
     return da.year == db.year && da.month == db.month && da.day == db.day;
-  }
-
-  String _dateLabel(String? iso) {
-    if (iso == null) return '';
-    final d = DateTime.parse(iso).toLocal();
-    final now = DateTime.now();
-    bool sameLocal(DateTime x, DateTime y) =>
-        x.year == y.year && x.month == y.month && x.day == y.day;
-    if (sameLocal(d, now)) return 'Өнөөдөр';
-    if (sameLocal(d, now.subtract(const Duration(days: 1)))) return 'Өчигдөр';
-    return '${d.month}/${d.day}';
   }
 
   String _timeStr(String? iso) {

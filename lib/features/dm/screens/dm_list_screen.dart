@@ -54,6 +54,10 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   String _search = '';
   List<Map<String, dynamic>> _convos = [];
   List<Map<String, dynamic>> _groups = [];
+
+  /// Chats I archived: out of the main list until I restore them.
+  List<Map<String, dynamic>> _archived = [];
+  bool _showArchived = false;
   bool _loading = true;
   bool _error = false;
   bool _loadInFlight = false;
@@ -114,22 +118,40 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     _liveTimer = Timer(_liveDelay, _reloadLive);
   }
 
-  /// Shows a pin or delete at once; the reload that follows confirms it.
+  /// Shows a pin, archive or delete at once; the reload that follows
+  /// confirms it.
   void _applyLocalChatState(String partnerId,
-      {bool? pinned, bool hide = false}) {
+      {bool? pinned, bool hide = false, bool? archived}) {
     if (!_active) return;
-    var list = [
-      for (final c in _convos)
+    final all = [..._convos, ..._archived];
+    final moved = [
+      for (final c in all)
         if (!(hide && c['partner_id'] == partnerId))
-          c['partner_id'] == partnerId && pinned != null
-              ? {...c, 'pinned': pinned}
-              : c,
+          c['partner_id'] != partnerId
+              ? c
+              : {
+                  ...c,
+                  if (pinned != null) 'pinned': pinned,
+                  if (archived != null) 'archived': archived,
+                  if (archived == true) 'pinned': false,
+                },
     ];
-    list = [
-      ...list.where((c) => c['pinned'] == true),
-      ...list.where((c) => c['pinned'] != true),
+    final main = [
+      for (final c in moved)
+        if (c['archived'] != true) c
     ];
-    setState(() => _convos = list);
+    final archive = [
+      for (final c in moved)
+        if (c['archived'] == true) c
+    ];
+    setState(() {
+      _convos = [
+        ...main.where((c) => c['pinned'] == true),
+        ...main.where((c) => c['pinned'] != true),
+      ];
+      _archived = archive;
+      if (archive.isEmpty) _showArchived = false;
+    });
   }
 
   /// Reloads now, or exactly once more after the load already in flight.
@@ -352,7 +374,11 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
             final last = DateTime.tryParse(c['created_at'] as String? ?? '');
             return hidden == null || last == null || last.isAfter(hidden);
           }())
-            {...c, 'pinned': state[c['partner_id']]?['pinned_at'] != null},
+            {
+              ...c,
+              'pinned': state[c['partner_id']]?['pinned_at'] != null,
+              'archived': state[c['partner_id']]?['archived_at'] != null,
+            },
       ];
       final pinned = [
         for (final c in conversations)
@@ -365,8 +391,20 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
       ];
     } catch (_) {/* older backend: no pins or hidden chats */}
     if (!_active) return;
+    final archived = [
+      for (final c in conversations)
+        if (c['archived'] == true) c
+    ];
+    if (archived.isNotEmpty) {
+      conversations = [
+        for (final c in conversations)
+          if (c['archived'] != true) c
+      ];
+    }
     setState(() {
       _convos = conversations;
+      _archived = archived;
+      if (archived.isEmpty) _showArchived = false;
       _groups = groups;
       _loading = false;
       _error = groupError;
@@ -482,15 +520,16 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     }
   }
 
+  /// The rows on screen: the main list, the archive when it is open, and
+  /// every chat (archived ones too) while searching.
   List<Map<String, dynamic>> get _filtered {
-    if (_search.isEmpty) return _convos;
-    return _convos.where((c) {
+    if (_search.isEmpty) return _showArchived ? _archived : _convos;
+    final query = _search.toLowerCase();
+    return [..._convos, ..._archived].where((c) {
       final partner = c['partner'] as Map?;
       final username = partner?['username'] as String? ?? '';
-      return username.toLowerCase().contains(_search.toLowerCase()) ||
-          (c['last_msg'] as String? ?? '')
-              .toLowerCase()
-              .contains(_search.toLowerCase());
+      return username.toLowerCase().contains(query) ||
+          (c['last_msg'] as String? ?? '').toLowerCase().contains(query);
     }).toList();
   }
 
@@ -606,7 +645,11 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 // Notes / online rail — контенттой хамт гүйлгэгдэнэ (Instagram-маяг)
-                if (_search.isEmpty) ...[
+                if (_search.isEmpty && _showArchived)
+                  _ArchiveHeader(
+                      count: _archived.length,
+                      onBack: () => setState(() => _showArchived = false))
+                else if (_search.isEmpty) ...[
                   // Notes rail sits right under search, no heading
                   // (Instagram Direct); pull down to refresh.
                   const SizedBox(height: 6),
@@ -626,7 +669,9 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                       constraints: BoxConstraints(
                           minHeight: MediaQuery.of(context).size.height * 0.4),
                       child: _ErrorState(onRetry: _load))
-                else if (_filtered.isEmpty && _filteredGroups.isEmpty)
+                else if (_filtered.isEmpty &&
+                    _filteredGroups.isEmpty &&
+                    (_archived.isEmpty || _search.isNotEmpty))
                   ConstrainedBox(
                       constraints: BoxConstraints(
                           minHeight: MediaQuery.of(context).size.height * 0.45),
@@ -637,7 +682,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                             setState(() => _search = '');
                           }))
                 else ...[
-                  if (_filteredGroups.isNotEmpty) ...[
+                  if (_filteredGroups.isNotEmpty && !_showArchived) ...[
                     _sectionHeader('Групп чат',
                         trailing: '${_filteredGroups.length}'),
                     _SectionCard(children: [
@@ -645,8 +690,16 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                         _GroupTile(group: g, onChanged: _reloadLive),
                     ]),
                   ],
+                  if (_archived.isNotEmpty && _search.isEmpty && !_showArchived)
+                    _ArchiveRow(
+                        count: _archived.length,
+                        unread: _archived
+                            .where((c) => c['is_read'] == false)
+                            .length,
+                        onTap: () => setState(() => _showArchived = true)),
                   if (_filtered.isNotEmpty) ...[
-                    _sectionHeader('Мессежүүд', top: 12),
+                    if (!_showArchived || _search.isNotEmpty)
+                      _sectionHeader('Мессежүүд', top: 12),
                     _SectionCard(children: [
                       for (final c in _filtered)
                         _ConvoTile(
@@ -698,8 +751,8 @@ bool _isOnline(String? lastSeenIso) {
 class _ConvoTile extends StatefulWidget {
   final Map<String, dynamic> convo;
   final VoidCallback onChanged;
-  final void Function(String partnerId, {bool? pinned, bool hide})?
-      onLocalState;
+  final void Function(String partnerId,
+      {bool? pinned, bool hide, bool? archived})? onLocalState;
   final String ownerId;
   const _ConvoTile(
       {super.key,
@@ -773,6 +826,32 @@ class _ConvoTileState extends State<_ConvoTile> {
     }
   }
 
+  Future<void> _archive(
+      BuildContext context, String partnerId, bool archived) async {
+    try {
+      await SupabaseService.client.rpc('archive_chat', params: {
+        'p_partner': partnerId,
+        'p_archived': archived,
+      }).timeout(const Duration(seconds: 10));
+      if (!_active) return;
+      widget.onLocalState?.call(partnerId, archived: archived);
+      onChanged();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(archived
+                ? 'Чатыг архивлалаа. Жагсаалтын "Архивласан чат"-аас олно.'
+                : 'Чатыг архиваас гаргалаа'),
+            duration: const Duration(seconds: 3)));
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+          backgroundColor: AppColors.error));
+    }
+  }
+
   void _showOptions(
       BuildContext context, String partnerId, String username, bool isRead) {
     if (!_active || _readInFlight) return;
@@ -781,93 +860,115 @@ class _ConvoTileState extends State<_ConvoTile> {
       backgroundColor: AppColors.bgElevated,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      isScrollControlled: true,
       builder: (sheetCtx) => SafeArea(
-          // The theme's drag handle (showDragHandle) is the grabber.
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(children: [
-              Expanded(
-                  child: Text(username.replaceAll('@', ''),
-                      style: AppTextStyles.labelLg)),
-            ])),
-        const SizedBox(height: 8),
-        if (!isRead)
-          _OptTile(
-              icon: Icons.mark_chat_read_outlined,
-              label: 'Уншсан болгох',
-              onTap: () async {
-                Navigator.pop(sheetCtx);
-                await _setRead(context, partnerId, true);
-                if (context.mounted && _active) onChanged();
-              })
-        else
-          _OptTile(
-              icon: Icons.mark_chat_unread_outlined,
-              label: 'Уншаагүй болгох',
-              onTap: () async {
-                Navigator.pop(sheetCtx);
-                await _setRead(context, partnerId, false);
-                if (context.mounted && _active) onChanged();
-              }),
-        _OptTile(
-            icon: Icons.chat_bubble_outline,
-            label: 'Чат нээх',
-            onTap: () {
-              Navigator.pop(sheetCtx);
-              if (context.mounted && _active) {
-                _openThread(partnerId);
-              }
-            }),
-        _OptTile(
-            icon: Icons.person_outline,
-            label: 'Профайл харах',
-            onTap: () {
-              Navigator.pop(sheetCtx);
-              if (context.mounted && _active) {
-                context.push('/creator/$partnerId');
-              }
-            }),
-        _OptTile(
-            icon: convo['pinned'] == true
-                ? Icons.push_pin_outlined
-                : Icons.push_pin_rounded,
-            label:
-                convo['pinned'] == true ? 'Pin-ийг болиулах' : 'Дээр pin хийх',
-            onTap: () async {
-              Navigator.pop(sheetCtx);
-              await _chatState(context, partnerId,
-                  pinned: convo['pinned'] != true);
-            }),
-        _OptTile(
-            icon: Icons.delete_outline_rounded,
-            label: 'Чатыг устгах',
-            onTap: () async {
-              Navigator.pop(sheetCtx);
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (d) => AlertDialog(
-                  backgroundColor: AppColors.bgElevated,
-                  title: Text('Чатыг устгах уу?', style: AppTextStyles.h3),
-                  content: const Text(
-                      'Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.'),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(d, false),
-                        child: const Text('Болих')),
-                    TextButton(
-                        onPressed: () => Navigator.pop(d, true),
-                        child: const Text('Устгах',
-                            style: TextStyle(color: AppColors.error))),
-                  ],
-                ),
-              );
-              if (ok == true && context.mounted) {
-                await _chatState(context, partnerId, hide: true);
-              }
-            }),
-        const SizedBox(height: 12),
-      ])),
+          // The theme's drag handle (showDragHandle) is the grabber. Long
+          // menus scroll instead of running off a small screen.
+          child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.75),
+              child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(children: [
+                      Expanded(
+                          child: Text(username.replaceAll('@', ''),
+                              style: AppTextStyles.labelLg)),
+                    ])),
+                const SizedBox(height: 8),
+                if (!isRead)
+                  _OptTile(
+                      icon: Icons.mark_chat_read_outlined,
+                      label: 'Уншсан болгох',
+                      onTap: () async {
+                        Navigator.pop(sheetCtx);
+                        await _setRead(context, partnerId, true);
+                        if (context.mounted && _active) onChanged();
+                      })
+                else
+                  _OptTile(
+                      icon: Icons.mark_chat_unread_outlined,
+                      label: 'Уншаагүй болгох',
+                      onTap: () async {
+                        Navigator.pop(sheetCtx);
+                        await _setRead(context, partnerId, false);
+                        if (context.mounted && _active) onChanged();
+                      }),
+                _OptTile(
+                    icon: Icons.chat_bubble_outline,
+                    label: 'Чат нээх',
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      if (context.mounted && _active) {
+                        _openThread(partnerId);
+                      }
+                    }),
+                _OptTile(
+                    icon: Icons.person_outline,
+                    label: 'Профайл харах',
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      if (context.mounted && _active) {
+                        context.push('/creator/$partnerId');
+                      }
+                    }),
+                if (convo['archived'] != true)
+                  _OptTile(
+                      icon: convo['pinned'] == true
+                          ? Icons.push_pin_outlined
+                          : Icons.push_pin_rounded,
+                      label: convo['pinned'] == true
+                          ? 'Pin-ийг болиулах'
+                          : 'Дээр pin хийх',
+                      onTap: () async {
+                        Navigator.pop(sheetCtx);
+                        await _chatState(context, partnerId,
+                            pinned: convo['pinned'] != true);
+                      }),
+                _OptTile(
+                    key: const ValueKey('chat-archive'),
+                    icon: convo['archived'] == true
+                        ? Icons.unarchive_outlined
+                        : Icons.archive_outlined,
+                    label: convo['archived'] == true
+                        ? 'Архиваас гаргах'
+                        : 'Архивлах',
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      await _archive(
+                          context, partnerId, convo['archived'] != true);
+                    }),
+                _OptTile(
+                    icon: Icons.delete_outline_rounded,
+                    label: 'Чатыг устгах',
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (d) => AlertDialog(
+                          backgroundColor: AppColors.bgElevated,
+                          title:
+                              Text('Чатыг устгах уу?', style: AppTextStyles.h3),
+                          content: const Text(
+                              'Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.'),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.pop(d, false),
+                                child: const Text('Болих')),
+                            TextButton(
+                                onPressed: () => Navigator.pop(d, true),
+                                child: const Text('Устгах',
+                                    style: TextStyle(color: AppColors.error))),
+                          ],
+                        ),
+                      );
+                      if (ok == true && context.mounted) {
+                        await _chatState(context, partnerId, hide: true);
+                      }
+                    }),
+                const SizedBox(height: 12),
+              ])))),
     );
   }
 
@@ -1078,7 +1179,10 @@ class _OptTile extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   const _OptTile(
-      {required this.icon, required this.label, required this.onTap});
+      {super.key,
+      required this.icon,
+      required this.label,
+      required this.onTap});
   @override
   Widget build(BuildContext context) => ListTile(
         leading: SculptedIcon(icon, color: AppColors.textSecondary, size: 22),
@@ -1342,5 +1446,88 @@ class _ActivityPill extends StatelessWidget {
             ),
           ),
         ),
+      );
+}
+
+/// Entry to the archived chats, above the main list.
+class _ArchiveRow extends StatelessWidget {
+  final int count, unread;
+  final VoidCallback onTap;
+  const _ArchiveRow(
+      {required this.count, required this.unread, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        key: const ValueKey('archived-chats'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+          child: Row(children: [
+            Icon(Icons.archive_outlined,
+                size: 20, color: AppColors.textSecondary),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text('Архивласан чат',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyMd.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600))),
+            if (unread > 0) ...[
+              Container(
+                  constraints:
+                      const BoxConstraints(minWidth: 22, minHeight: 22),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      gradient: AppColors.accentGradient),
+                  alignment: Alignment.center,
+                  child: Text(unread > 9 ? '9+' : '$unread',
+                      semanticsLabel: '$unread уншаагүй',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700))),
+              const SizedBox(width: 8),
+            ],
+            Text('$count',
+                style: AppTextStyles.bodySm
+                    .copyWith(color: AppColors.textSecondary)),
+            Icon(Icons.chevron_right_rounded,
+                size: 20, color: AppColors.textTertiary),
+          ]),
+        ),
+      );
+}
+
+/// Title of the archive view, with the way back to the main list.
+class _ArchiveHeader extends StatelessWidget {
+  final int count;
+  final VoidCallback onBack;
+  const _ArchiveHeader({required this.count, required this.onBack});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 10, 20, 4),
+        child: Row(children: [
+          IconButton(
+              key: const ValueKey('archive-back'),
+              tooltip: 'Мессежүүд рүү буцах',
+              onPressed: onBack,
+              icon: Icon(Icons.chevron_left_rounded,
+                  color: AppColors.textPrimary)),
+          Expanded(
+              child: Text('Архивласан чат',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.labelLg.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16))),
+          Text('$count',
+              style: AppTextStyles.bodySm.copyWith(
+                  color: AppColors.neonCyan, fontWeight: FontWeight.w600)),
+        ]),
       );
 }

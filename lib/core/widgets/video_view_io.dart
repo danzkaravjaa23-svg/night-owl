@@ -28,6 +28,10 @@ class VideoView extends StatefulWidget {
 
   /// Round play badge while paused (off in the feed).
   final bool showPlayBadge;
+
+  /// Autoplay without cropping: the whole frame stays visible (a full-screen
+  /// viewer), instead of the reel-style fill that [autoplay] alone gives.
+  final bool contain;
   const VideoView({
     super.key,
     required this.url,
@@ -41,6 +45,7 @@ class VideoView extends StatefulWidget {
     this.cover = false,
     this.muted = false,
     this.showPlayBadge = true,
+    this.contain = false,
   });
 
   @override
@@ -405,7 +410,7 @@ class _VideoViewState extends State<VideoView> {
       return const _Backdrop();
     }
     final v = c.value;
-    if (widget.cover || widget.autoplay) {
+    if (widget.cover || (widget.autoplay && !widget.contain)) {
       final w = v.size.width > 0 ? v.size.width : 1.0;
       final h = v.size.height > 0 ? v.size.height : 1.0;
       return ClipRect(

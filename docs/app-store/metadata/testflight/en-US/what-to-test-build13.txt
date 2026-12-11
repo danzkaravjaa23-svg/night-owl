@@ -1,0 +1,15 @@
+Build 13 - your requests
+
+1. Post without a picture: tap +, Niitlel, write your text and tap Huvaaltsah. The text is published as a coloured card. Pick the colour under the text box.
+2. Chat photos are no longer sent at once. A photo opens in a preview first: crop it (pinch and drag, or 1:1 / 4:5 / 16:9), turn it, add a caption, then tap the send button. A pasted screenshot opens the same way.
+3. Camera in chat: tap the round camera button left of the message box to take a photo or record a video (up to 60 seconds). The picture button also sends videos from your library.
+4. Edit a message: press and hold your own text message within 15 minutes, then "Zasah". It then shows "Zasvarlasan".
+5. Delete only for me: press and hold any message, then "Zovhon nadaas ustgah". The other person still sees it. "Butsaaj avah" still removes a message for both.
+6. Dates in chat: older messages show the full date (year, month, day), and the date appears at the top while you scroll up.
+7. Archive a chat: press and hold a chat in Messej, then "Arhivlah". Archived chats are under "Arhivlasan chat" at the top of the list.
+8. Copy a message: press and hold it, then "Huulah".
+9. Reels and stories play from the phone after the first time, so they use less data.
+
+Not in this build yet: voice and video calls.
+
+Please report anything that looks wrong.

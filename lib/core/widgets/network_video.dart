@@ -43,6 +43,9 @@ class NetworkVideo extends StatelessWidget {
 
   /// Draw the round play badge while paused. Off in the feed (Instagram).
   final bool showPlayBadge;
+
+  /// Autoplay without cropping (see [VideoView.contain]).
+  final bool contain;
   const NetworkVideo({
     super.key,
     required this.url,
@@ -56,6 +59,7 @@ class NetworkVideo extends StatelessWidget {
     this.showControls = true,
     this.muted = false,
     this.showPlayBadge = true,
+    this.contain = false,
   });
 
   @override
@@ -72,5 +76,6 @@ class NetworkVideo extends StatelessWidget {
           cover: cover,
           showControls: showControls,
           muted: muted,
-          showPlayBadge: showPlayBadge));
+          showPlayBadge: showPlayBadge,
+          contain: contain));
 }

@@ -1,0 +1,101 @@
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
+
+import '../../../core/services/supabase_service.dart';
+import '../../../core/services/video_compress.dart';
+import '../../../core/widgets/network_video.dart' show isVideoUrl;
+
+/// Suffix of the poster stored next to a chat video; the server lets the two
+/// people in the chat read it exactly when they may read the video.
+const chatPosterSuffix = '.thumb.jpg';
+
+/// Default texts the server gives a photo or video sent without a caption.
+const chatPhotoLabel = '📷 Зураг';
+const chatVideoLabel = '🎬 Бичлэг';
+
+/// True when a chat media path (or URL) is a video.
+bool isChatVideo(String? path) => isVideoUrl(path);
+
+/// A photo (bytes) or a video (file) chosen for a chat message.
+class ChatMediaPick {
+  final Uint8List? photo;
+  final XFile? video;
+  const ChatMediaPick.photo(Uint8List this.photo) : video = null;
+  const ChatMediaPick.video(XFile this.video) : photo = null;
+  bool get isVideo => video != null;
+}
+
+/// A chat video that is too large to send even after compression.
+class ChatVideoTooLarge implements Exception {
+  const ChatVideoTooLarge();
+}
+
+/// Where chat photos and videos come from, and how a video is uploaded.
+/// Tests replace [instance].
+class ChatMediaPicker {
+  static ChatMediaPicker instance = const ChatMediaPicker();
+  const ChatMediaPicker();
+
+  /// Longest clip the camera records for a chat.
+  static const maxVideoLength = Duration(seconds: 60);
+  static const maxVideoBytes = 50 * 1024 * 1024; // the chat bucket's limit
+
+  /// A photo or a video from the library.
+  Future<ChatMediaPick?> gallery() async =>
+      _pick(await ImagePicker().pickMedia(maxWidth: 1600, imageQuality: 85));
+
+  Future<ChatMediaPick?> cameraPhoto() async => _pick(await ImagePicker()
+      .pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 85));
+
+  Future<ChatMediaPick?> cameraVideo() async {
+    final file = await ImagePicker()
+        .pickVideo(source: ImageSource.camera, maxDuration: maxVideoLength);
+    return file == null ? null : ChatMediaPick.video(file);
+  }
+
+  static Future<ChatMediaPick?> _pick(XFile? file) async {
+    if (file == null) return null;
+    final video = isVideoUrl(file.name) ||
+        isVideoUrl(file.path) ||
+        (file.mimeType?.startsWith('video/') ?? false);
+    return video
+        ? ChatMediaPick.video(file)
+        : ChatMediaPick.photo(await file.readAsBytes());
+  }
+
+  /// Uploads [video] to the private chat bucket under [ownerId] and returns
+  /// its path. The clip is re-encoded smaller first where the device can,
+  /// and a small poster is stored next to it so the thread never downloads
+  /// the video just to draw its bubble.
+  Future<String> uploadVideo(XFile video, String ownerId) async {
+    final compressed = await compressVideoForUpload(video.path);
+    final source = compressed == null ? video : XFile(compressed);
+    if (await source.length() > maxVideoBytes) throw const ChatVideoTooLarge();
+    final name = compressed ?? video.name;
+    final mov = compressed == null && name.toLowerCase().endsWith('.mov');
+    final path =
+        '$ownerId/${DateTime.now().microsecondsSinceEpoch}.${mov ? 'mov' : 'mp4'}';
+    final storage = SupabaseService.client.storage.from('chat');
+    await storage
+        .uploadBinary(path, await source.readAsBytes(),
+            fileOptions: FileOptions(
+                contentType: mov ? 'video/quicktime' : 'video/mp4',
+                upsert: false))
+        .timeout(const Duration(minutes: 4));
+    try {
+      final poster = await videoPosterJpeg(source.path);
+      if (poster != null) {
+        await storage
+            .uploadBinary('$path$chatPosterSuffix', poster,
+                fileOptions:
+                    const FileOptions(contentType: 'image/jpeg', upsert: false))
+            .timeout(const Duration(seconds: 30));
+      }
+    } catch (error) {
+      // Best effort: without a poster the bubble shows a plain play tile.
+      debugPrint('chat video poster skipped: $error');
+    }
+    return path;
+  }
+}

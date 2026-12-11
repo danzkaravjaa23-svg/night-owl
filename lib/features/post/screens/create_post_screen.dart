@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/widgets/content_review_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +17,7 @@ import '../../feed/providers/feed_provider.dart';
 import '../../map/providers/venue_story_activity_provider.dart';
 import '../utils/post_media.dart';
 import '../services/content_publication.dart';
+import '../widgets/text_post_card.dart';
 
 const int _maxImages = 10;
 // Файлын дээд хэмжээ — placeholder дээр амласантай нийцнэ
@@ -64,6 +67,13 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   int _uploadIndex = 0;
 
   bool get _hasMedia => _media.isNotEmpty;
+
+  /// A post of words only: with no photo or video chosen, the text is drawn
+  /// on a coloured card and that picture is what gets published.
+  int _textStyle = 0;
+  bool get _textPost =>
+      !widget.videoOnly && !_hasMedia && _captionCtrl.text.trim().isNotEmpty;
+  bool get _canShare => _hasMedia || _textPost;
   bool get _isVideoPost => _media.length == 1 && _media.first.isVideo;
 
   bool get _canEdit =>
@@ -237,9 +247,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   /// Best effort: grids load this small picture instead of the full photo
   /// or the video. Without it they fall back to the original file.
   Future<void> _uploadThumbnail(
-      PickedMediaFile file, Object blob, String mediaPath) async {
+      Future<Uint8List?> Function() make, String mediaPath) async {
     try {
-      final jpeg = await _publisher.preparePostThumbnail(file, blob);
+      final jpeg = await make();
       if (jpeg == null || !mounted) return;
       _session.check();
       await _publisher.uploadPost(_session, jpeg,
@@ -257,14 +267,16 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           'Нэвтрэх хаяг өөрчлөгдсөн байна. Нооргийг өөр хаягаар нийтлэхгүй.');
       return;
     }
-    if (_media.isEmpty) {
+    final textOnly = _textPost;
+    if (_media.isEmpty && !textOnly) {
       setState(() => _error = widget.videoOnly
           ? 'Видео сонгоно уу'
-          : 'Зураг эсвэл видео сонгоно уу');
+          : 'Зураг, видео сонгох эсвэл бичвэрээ бичнэ үү');
       return;
     }
     final media = List<PickedMediaFile>.of(_media);
     final caption = _captionCtrl.text.trim();
+    final textStyle = _textStyle;
     final venueName = _venueName;
     final venueRef = _venueRef;
     final venueId = _venueId;
@@ -279,6 +291,21 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       if (_pendingRow == null) {
         final id = ContentPublicationService.newId();
         final urls = <String>[];
+        if (textOnly) {
+          // The words are the picture; there is nothing else to upload.
+          final card = await _publisher.prepareTextPost(caption, textStyle);
+          _session.check();
+          if (!mounted) return;
+          final path = '${_session.ownerId}/${id}_0.jpg';
+          urls.add(await _publisher.uploadPost(_session, card,
+              path: path, contentType: 'image/jpeg', onProgress: (progress) {
+            if (mounted && _session.isCurrent) {
+              setState(() => _uploadProgress = progress.clamp(0, 1));
+            }
+          }));
+          await _uploadThumbnail(
+              () => _publisher.prepareTextThumbnail(card), path);
+        }
         for (var i = 0; i < media.length; i++) {
           _session.check();
           if (!mounted) return;
@@ -301,7 +328,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           }));
           if (i == 0) {
             await _uploadThumbnail(
-                file, blob, '${_session.ownerId}/${id}_0.$ext');
+                () => _publisher.preparePostThumbnail(file, blob),
+                '${_session.ownerId}/${id}_0.$ext');
           }
         }
         _session.check();
@@ -309,7 +337,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         _pendingRow = Map.unmodifiable({
           'id': id,
           'user_id': _session.ownerId,
-          'caption': caption,
+          // A words-only post shows its text once, on the card.
+          'caption': textOnly ? '' : caption,
           'media_url': urls.first,
           'media_urls': List<String>.unmodifiable(urls),
           'media_type': video ? 'video' : 'image',
@@ -392,10 +421,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: TextButton(
-                onPressed: (_loading || _picking || !_hasMedia) ? null : _post,
+                onPressed: (_loading || _picking || !_canShare) ? null : _post,
                 style: TextButton.styleFrom(
                   backgroundColor:
-                      _hasMedia ? AppColors.accentStart : AppColors.bgSurface,
+                      _canShare ? AppColors.accentStart : AppColors.bgSurface,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                   padding:
@@ -409,7 +438,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                             strokeWidth: 2, color: Colors.white))
                     : Text(_pendingRow == null ? 'Хуваалцах' : 'Дахин шалгах',
                         style: AppTextStyles.labelMd.copyWith(
-                            color: _hasMedia
+                            color: _canShare
                                 ? Colors.white
                                 : AppColors.textTertiary)),
               ),
@@ -450,24 +479,44 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             ),
 
           // ── Media picker / carousel preview ──
-          _hasMedia
-              ? _buildPreview()
-              : _Press(
-                  scale: 0.98,
-                  onTap: _canEdit
-                      ? () => _pickMedia()
-                      : (!_session.isCurrent ? _explainSessionChanged : null),
-                  child: Container(
-                    height: 280,
-                    decoration: BoxDecoration(
-                      color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.hairline),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: _PickerPlaceholder(videoOnly: widget.videoOnly),
-                  ),
-                ),
+          // One list child whatever it shows: the fields below keep their
+          // place (and the keyboard) while the words-only card comes and goes.
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _hasMedia
+                ? _buildPreview()
+                : _textPost
+                    ? _buildTextCard()
+                    : _Press(
+                        scale: 0.98,
+                        onTap: _canEdit
+                            ? () => _pickMedia()
+                            : (!_session.isCurrent
+                                ? _explainSessionChanged
+                                : null),
+                        child: Container(
+                          height: 280,
+                          decoration: BoxDecoration(
+                            color: AppColors.bgSurface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.hairline),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child:
+                              _PickerPlaceholder(videoOnly: widget.videoOnly),
+                        ),
+                      ),
+            if (!_hasMedia && !widget.videoOnly)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                    _textPost
+                        ? 'Зураггүй пост: бичвэр тань энэ өнгөт карт болж нийтлэгдэнэ.'
+                        : 'Зураггүй бол доор бичвэрээ бичээд шууд хуваалцаж болно.',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodyXs
+                        .copyWith(color: AppColors.textSecondary)),
+              ),
+          ]),
 
           // ── Thumbnail strip (зургийн пост дээр) ──
           if (_hasMedia && !_isVideoPost) ...[
@@ -527,6 +576,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 counterStyle: AppTextStyles.bodyXs
                     .copyWith(color: AppColors.textTertiary)),
           ),
+          // After the field, so it never pushes the field while typing.
+          if (_textPost) _textStyleRow(),
           const SizedBox(height: 20),
 
           Text('БАЙРШИЛ',
@@ -595,11 +646,85 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     : _media.length > 1
                         ? 'Хуваалцах (${_media.length})'
                         : 'Хуваалцах',
-            onPressed: (!_hasMedia || _loading || _picking) ? null : _post,
+            onPressed: (!_canShare || _loading || _picking) ? null : _post,
           ),
           const SizedBox(height: 40),
         ]),
       ));
+
+  /// Preview of a words-only post, in the picker's own frame so nothing
+  /// below it moves while typing.
+  Widget _buildTextCard() => SizedBox(
+        height: 280,
+        child: Stack(alignment: Alignment.center, children: [
+          TextPostCard(
+              key: const ValueKey('text-post-card'),
+              text: _captionCtrl.text.trim(),
+              style: _textStyle),
+          if (_loading)
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(18)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: CircularProgressIndicator(
+                        value: _uploadProgress,
+                        color: AppColors.accentStart,
+                        backgroundColor: Colors.white24,
+                        strokeWidth: 4)),
+                const SizedBox(height: 10),
+                Text('Илгээж байна...',
+                    style:
+                        AppTextStyles.bodySm.copyWith(color: Colors.white70)),
+              ]),
+            ),
+        ]),
+      );
+
+  /// Background choices of a words-only post, and the way back to media.
+  Widget _textStyleRow() => Row(children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (var i = 0; i < textCardBackgrounds.length; i++)
+                Semantics(
+                  button: true,
+                  selected: i == _textStyle,
+                  label: 'Дэвсгэр өнгө ${i + 1}',
+                  child: _Press(
+                    key: ValueKey('text-post-style-$i'),
+                    onTap:
+                        _canEdit ? () => setState(() => _textStyle = i) : null,
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient:
+                              LinearGradient(colors: textCardBackgrounds[i]),
+                          border: Border.all(
+                              color: i == _textStyle
+                                  ? AppColors.textPrimary
+                                  : AppColors.hairline,
+                              width: i == _textStyle ? 2.5 : 1)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        TextButton.icon(
+            key: const ValueKey('text-post-pick-media'),
+            onPressed: _canEdit ? () => _pickMedia() : null,
+            icon: const Icon(Icons.perm_media_outlined, size: 18),
+            label: const Text('Зураг сонгох')),
+      ]);
 
   Widget _buildPreview() {
     return ClipRRect(

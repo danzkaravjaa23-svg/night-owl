@@ -272,7 +272,7 @@ class _BottomNav extends ConsumerWidget {
             _CreateOption(
               icon: Icons.add_photo_alternate_outlined,
               label: 'Нийтлэл',
-              subtitle: 'Зураг эсвэл видео хуваалцах',
+              subtitle: 'Зураг, видео эсвэл бичвэр хуваалцах',
               gradient: AppColors.accentGradient,
               onTap: () {
                 Navigator.pop(context);
