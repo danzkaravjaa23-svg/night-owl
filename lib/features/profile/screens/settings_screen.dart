@@ -14,6 +14,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../../models/user_profile.dart';
 import '../../../core/providers/user_settings_provider.dart';
 import '../../../core/widgets/policy_links.dart';
+import '../../../core/widgets/update_notice.dart' show installedBuildProvider;
 import '../../auth/services/account_metadata_service.dart';
 import '../../../core/services/push_service.dart';
 import '../../notifications/push_nudge.dart';
@@ -240,6 +241,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final pushRegistration = ref.watch(pushRegistrationStateProvider);
     final activityStatus = preferences.activity;
     final themeMode = ref.watch(themeModeProvider);
+    final build = ref.watch(installedBuildProvider).valueOrNull;
 
     return Scaffold(
       backgroundColor: AppColors.bgBase,
@@ -432,10 +434,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                               applicationName: 'Night Owl UB',
                               applicationVersion: '1.0.0')),
                       const _RowDivider(),
-                      const _SettingRow(
+                      // The build as well: testers are asked which one
+                      // they have, and TestFlight builds share a version.
+                      _SettingRow(
+                          key: const ValueKey('settings-version'),
                           icon: Icons.account_tree_outlined,
                           label: 'Хувилбар · Үнэгүй',
-                          trailingValue: '1.0.0',
+                          trailingValue:
+                              build == null ? '1.0.0' : '1.0.0 ($build)',
                           mono: true),
                     ]),
                     const SizedBox(height: 28),
@@ -856,6 +862,7 @@ class _SettingRow extends StatelessWidget {
   final bool mono;
   final bool disabled; // идэвхгүй мөр (сааралдуулж, дарагдахгүй)
   const _SettingRow({
+    super.key,
     required this.icon,
     required this.label,
     this.sub,

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/theme_provider.dart';
+import 'package:night_owl_ub/core/widgets/update_notice.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/profile/screens/settings_screen.dart';
 import 'package:night_owl_ub/models/user_profile.dart';
@@ -119,6 +120,27 @@ void main() {
       expect(find.text('Actual profile name'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final build in <int?>[13, null]) {
+    testWidgets('Settings name the installed build: $build', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(ProviderScope(overrides: [
+        sessionUserIdProvider.overrideWithValue(null),
+        currentProfileProvider.overrideWith((_) async => null),
+        installedBuildProvider.overrideWith((_) async => build),
+      ], child: const _SettingsFixture()));
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('settings-version'));
+      await tester.scrollUntilVisible(row, 180,
+          scrollable: find.byType(Scrollable).first);
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text(build == null ? '1.0.0' : '1.0.0 (13)')),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 }

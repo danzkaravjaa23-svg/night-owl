@@ -139,7 +139,34 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                       r['id'] == widget.collectionId)
                   .toList();
               if (data.isEmpty) {
-                return const Center(child: Text('Цуглуулга алга'));
+                // Someone else's page, or one shared list that is gone.
+                if (!_own || widget.collectionId != null) {
+                  return const Center(child: Text('Цуглуулга алга'));
+                }
+                // My own empty page says what this is for and how to start.
+                return Center(
+                    child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.collections_bookmark_outlined,
+                              size: 44,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(height: 12),
+                          Text('Цуглуулга алга',
+                              style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: 6),
+                          const Text(
+                              'Дуртай газруудаа нэг дор цуглуулаад '
+                              'найзуудтайгаа хуваалцаарай.',
+                              textAlign: TextAlign.center),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                              key: const ValueKey('collections-create'),
+                              onPressed: _busy ? null : _create,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Цуглуулга үүсгэх')),
+                        ])));
               }
               return ListView(children: [
                 if (_busy) const LinearProgressIndicator(),

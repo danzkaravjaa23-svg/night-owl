@@ -78,8 +78,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                       return TabBarView(children: [
                         Column(children: [
                           Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
+                              // Room above: the label sits on the top edge
+                              // of the field and was cut off by the tab.
+                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                               child: DropdownButtonFormField<String>(
                                   initialValue: _interest,
                                   isExpanded: true,
@@ -113,21 +114,34 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                             leading: AppAvatar(
                                                 imageUrl: row['avatar_url']
                                                     as String?,
-                                                initial: (row['username']
-                                                                as String? ??
-                                                            '')
-                                                        .isEmpty
-                                                    ? '?'
-                                                    : (row['username'] as String)
-                                                        .characters
-                                                        .first,
+                                                initial:
+                                                    (row['username'] as String? ?? '')
+                                                            .isEmpty
+                                                        ? '?'
+                                                        : (row['username']
+                                                                as String)
+                                                            .characters
+                                                            .first,
                                                 size: 52),
-                                            title: Text(row['full_name']
-                                                    as String? ??
-                                                row['username'] as String? ??
-                                                'Хэрэглэгч'),
+                                            title: Text(
+                                                row['full_name'] as String? ??
+                                                    row['username']
+                                                        as String? ??
+                                                    'Хэрэглэгч',
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.w600)),
+                                            // No empty second line for
+                                            // someone without a bio.
                                             subtitle: Text(
-                                                '@${row['username'] ?? ''}\n${row['bio'] ?? ''}',
+                                                [
+                                                  '@${row['username'] ?? ''}',
+                                                  if ((row['bio'] as String?)
+                                                          ?.trim()
+                                                          .isNotEmpty ==
+                                                      true)
+                                                    (row['bio'] as String)
+                                                        .trim()
+                                                ].join('\n'),
                                                 maxLines: 3,
                                                 overflow: TextOverflow.ellipsis),
                                             trailing: const Icon(Icons.chevron_right),
@@ -144,8 +158,34 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                   })),
                           Expanded(
                               child: snapshot.data![1].isEmpty
-                                  ? const Center(
-                                      child: Text('Одоогоор илэрц алга'))
+                                  // Not a dead end: the tab opens on the
+                                  // reviewed places, and there may be none.
+                                  ? Center(
+                                      child: Padding(
+                                          padding: const EdgeInsets.all(24),
+                                          child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                    _reviewed
+                                                        ? 'Шалгасан газар одоогоор алга.'
+                                                        : 'Одоогоор илэрц алга',
+                                                    textAlign:
+                                                        TextAlign.center),
+                                                if (_reviewed) ...[
+                                                  const SizedBox(height: 8),
+                                                  TextButton(
+                                                      key: const ValueKey(
+                                                          'discovery-all-places'),
+                                                      onPressed: () =>
+                                                          setState(() {
+                                                            _reviewed = false;
+                                                            _reload();
+                                                          }),
+                                                      child: const Text(
+                                                          'Бүх газрыг үзэх'))
+                                                ]
+                                              ])))
                                   : ListView(children: [
                                       for (final row in snapshot.data![1])
                                         ListTile(
@@ -164,7 +204,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                                             row['cover_url']
                                                                 as String,
                                                         fit: BoxFit.cover)),
-                                            title: Text(row['name'] as String),
+                                            title: Text(row['name'] as String,
+                                                style: const TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.w600)),
                                             subtitle: Text(
                                                 [
                                                   row['address'],

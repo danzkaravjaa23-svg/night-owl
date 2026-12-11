@@ -1978,6 +1978,71 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('my own empty collections page offers to make the first one',
+      (tester) async {
+    final created = <String>[];
+    respond = (r) async {
+      if (r.url.path.endsWith('/place_collections') && r.method == 'POST') {
+        created.add((jsonDecode(r.body) as Map)['title'] as String);
+        return json(r, {'id': 'new-list'}, 201);
+      }
+      return json(r, []);
+    };
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWithValue(me)],
+        child: const MaterialApp(home: CollectionsScreen(userId: me))));
+    await tester.pumpAndSettle();
+    expect(find.text('Цуглуулга алга'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('collections-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Амралтын өдөр');
+    await tester.pump();
+    await tester.tap(find.text('Үүсгэх'));
+    await tester.pumpAndSettle();
+    expect(created, ['Амралтын өдөр']);
+    expect(tester.takeException(), isNull);
+
+    // Someone else's empty page has nothing to create.
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWithValue(me)],
+        child: const MaterialApp(home: CollectionsScreen(userId: other))));
+    await tester.pumpAndSettle();
+    expect(find.text('Цуглуулга алга'), findsOneWidget);
+    expect(find.byKey(const ValueKey('collections-create')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the reviewed-places tab leads on to all places when empty',
+      (tester) async {
+    respond = (r) async {
+      if (r.url.path.endsWith('/venue_catalog')) {
+        // Nothing has been reviewed yet; the catalogue itself has a place.
+        return json(
+            r,
+            r.url.query.contains('reviewed_at')
+                ? []
+                : [
+                    {'ref': 'osm:node:9', 'name': 'Каталогийн газар'}
+                  ]);
+      }
+      return json(r, []);
+    };
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWithValue(me)],
+        child: const MaterialApp(home: DiscoveryScreen())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Газрууд'));
+    await tester.pumpAndSettle();
+    expect(find.text('Шалгасан газар одоогоор алга.'), findsOneWidget);
+    expect(find.text('Каталогийн газар'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('discovery-all-places')));
+    await tester.pumpAndSettle();
+    expect(find.text('Каталогийн газар'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 1280.0]) {
     for (final screen in <String, Widget Function()>{
       'discovery': () => const DiscoveryScreen(),

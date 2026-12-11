@@ -447,11 +447,20 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                     loading: storyState.isLoading,
                                     error: storyState.hasError)),
                           if (state.isLoading && !state.hasValue)
+                            // On its own surface: bare text over the streets
+                            // could not be read, least of all by day.
                             Center(
-                                child: OwlLoading(
-                                    message:
-                                        'Танд тохирох газруудыг хайж байна…',
-                                    onDark: _dark)),
+                                child: Material(
+                                    color: _control,
+                                    elevation: 4,
+                                    borderRadius: BorderRadius.circular(24),
+                                    child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            18, 12, 18, 14),
+                                        child: OwlLoading(
+                                            message:
+                                                'Танд тохирох газруудыг хайж байна…',
+                                            onDark: _dark)))),
                           if (catalogStatus.notice != null &&
                               !state.hasError &&
                               state.hasValue &&
