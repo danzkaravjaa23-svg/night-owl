@@ -365,6 +365,12 @@ void main() {
           websiteUrl: 'https://example.test/venue',
           createdAt: DateTime(2026));
       await pumpExplore(tester, [venue, other], dark: dark);
+      // Two places: the map opens clear, with no card of its own choosing.
+      expect(find.byKey(const ValueKey('selected-venue-card')), findsNothing);
+      await tester.tap(find.byTooltip('Бүх газрыг жагсаалтаар харах'));
+      await tester.pumpAndSettle();
+      await tester.tap(venueTextOutsidePins('Long test venue name'));
+      await tester.pumpAndSettle();
       final mapState = tester.state(find.byType(GoogleMapView));
       final controller =
           tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;

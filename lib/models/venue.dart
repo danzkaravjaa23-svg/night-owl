@@ -184,16 +184,18 @@ class Venue {
         _ => '🎵',
       };
 
+  /// The kind of place, in the app's language (the stored key stays
+  /// English). The same names the place editor offers.
   String get typeLabel => switch (type) {
-        'bar' => 'Bar',
-        'karaoke' => 'Karaoke',
-        'jazz' => 'Jazz',
-        'pub' => 'Pub',
-        'lounge' => 'Lounge',
-        'nightclub' => 'Night Club',
-        'restaurant' => 'Restaurant',
-        'cafe' => 'Cafe',
-        'rooftop' => 'Rooftop Bar',
-        _ => 'Venue',
+        'bar' => 'Бар',
+        'karaoke' => 'Караоке',
+        'jazz' => 'Жазз',
+        'pub' => 'Паб',
+        'lounge' => 'Лаунж',
+        'nightclub' => 'Шөнийн клуб',
+        'restaurant' => 'Ресторан',
+        'cafe' => 'Кафе',
+        'rooftop' => 'Дээвэр бар',
+        _ => 'Газар',
       };
 }

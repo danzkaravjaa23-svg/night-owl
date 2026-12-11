@@ -71,6 +71,68 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   bool _dismissedSelection = false, _showList = false, _onlySaved = false;
   LatLng? _myLocation;
   bool _locating = false, _saving = false;
+
+  /// The map opens on what is near: the circle of [_radius] around the
+  /// person once their location is known, around the city centre before.
+  /// Everything further away is reached by zooming out or searching.
+  /// "Танд ойр" switches between the two circles: 5 km, then 1 km.
+  static const _wideRadius = 5000.0, _closeRadius = 1000.0;
+  double _radius = _wideRadius;
+  static const _cityCenter = LatLng(AppConstants.ubLat, AppConstants.ubLng);
+  static const _distance = Distance();
+  Timer? _searchFit;
+
+  String get _radiusLabel => _radius >= 1000
+      ? '${(_radius / 1000).round()} км'
+      : '${_radius.round()} м';
+
+  double? _metersFromMe(Venue venue) {
+    final me = _myLocation;
+    if (me == null || !venue.hasLocation) return null;
+    return _distance.distance(me, LatLng(venue.lat!, venue.lng!));
+  }
+
+  static String _distanceLabel(double meters) => meters < 950
+      ? '${(meters / 50).round() * 50} м'
+      : meters < 9950
+          ? '${(meters / 1000).toStringAsFixed(1)} км'
+          : '${(meters / 1000).round()} км';
+
+  int _nearbyCount(Iterable<Venue> venues, [double? radius]) => venues
+      .where((venue) =>
+          (_metersFromMe(venue) ?? double.infinity) <= (radius ?? _radius))
+      .length;
+
+  /// The "near me" view: the circle around me, or around the city centre.
+  void _showNearby() {
+    final center = _myLocation ?? _cityCenter;
+    _map.fitAround(center.latitude, center.longitude, radiusMeters: _radius);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _locateIfAllowed());
+  }
+
+  /// Someone who allowed location earlier sees their own neighbourhood at
+  /// once, without tapping the button again. Never asks for permission.
+  Future<void> _locateIfAllowed() async {
+    final position = await LocationService.ifAllowed();
+    if (!mounted || position == null || _myLocation != null) return;
+    final me = LatLng(position.latitude, position.longitude);
+    setState(() => _myLocation = me);
+    // Not while a place is open or a search is under way, and not for
+    // someone far from every listed place (they would see an empty map).
+    final venues = ref.read(venuesProvider).valueOrNull ?? const <Venue>[];
+    if (_selectedId == null &&
+        _query.trim().isEmpty &&
+        !_onlySaved &&
+        (venues.isEmpty || _nearbyCount(venues) > 0)) {
+      _showNearby();
+    }
+  }
+
   static const _categories = {
     null: 'Бүгд',
     'bars': 'Бар',
@@ -83,8 +145,22 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   @override
   void dispose() {
+    _searchFit?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  /// A search moves the map to what it found; clearing it goes back.
+  void _fitSearchSoon() {
+    _searchFit?.cancel();
+    _searchFit = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
+      if (_query.trim().isEmpty && !_onlySaved) {
+        _showNearby();
+      } else {
+        _map.fitVenues();
+      }
+    });
   }
 
   bool _matchesType(Venue venue) =>
@@ -94,21 +170,60 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           : venue.type == _type);
   void _message(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message)));
+
+  /// "Танд ойр": the first tap shows the 5 km around me, the next one the
+  /// 1 km, then 5 km again. After looking elsewhere on the map, a tap first
+  /// comes back to the circle that was showing.
   Future<void> _locate() async {
     if (_locating) return;
+    final me = _myLocation;
+    if (me != null) {
+      // Switch circle only while the map still shows this one around me;
+      // after a look elsewhere (a place, a search, a drag) come back first.
+      final shown = _map.aroundShown;
+      final onMyCircle = shown != null &&
+          shown.radius == _radius &&
+          _distance.distance(me, LatLng(shown.lat, shown.lng)) < 50;
+      if (onMyCircle) {
+        setState(() =>
+            _radius = _radius == _wideRadius ? _closeRadius : _wideRadius);
+      }
+      _showNearby();
+      unawaited(_refreshLocation());
+      return;
+    }
     setState(() => _locating = true);
     try {
       final position = await LocationService.current();
       if (!mounted) return;
-      setState(
-          () => _myLocation = LatLng(position.latitude, position.longitude));
-      _map.center(position.latitude, position.longitude);
+      setState(() {
+        _myLocation = LatLng(position.latitude, position.longitude);
+        _radius = _wideRadius;
+      });
+      // The places around me first, large; the rest by zooming out.
+      _showNearby();
+      final venues = ref.read(venuesProvider).valueOrNull ?? const <Venue>[];
+      if (venues.isNotEmpty && _nearbyCount(venues) == 0) {
+        _message('Таны эргэн тойрны 5 км-т бүртгэлтэй газар алга. '
+            'Газрын зургийг жижигрүүлж бусад газрыг үзээрэй.');
+      }
     } on LocationFailure catch (error) {
       if (mounted) _message(error.message);
     } catch (_) {
       if (mounted) _message('Байршил авч чадсангүй. Дахин оролдоно уу.');
     } finally {
       if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  /// Moves my dot when I have walked on; the map itself stays put.
+  Future<void> _refreshLocation() async {
+    final position = await LocationService.ifAllowed();
+    final before = _myLocation;
+    if (!mounted || position == null || before == null) return;
+    final now = LatLng(position.latitude, position.longitude);
+    if (_distance.distance(before, now) > 100) {
+      setState(() => _myLocation = now);
     }
   }
 
@@ -243,11 +358,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         activities?.map((id, value) => MapEntry(id, value.count));
     final activityPostCounts =
         activities?.map((id, value) => MapEntry(id, value.postCount));
-    final selected =
-        savedUnavailable || state.hasError || catalogStatus.notice != null
-            ? null
-            : located.where((venue) => venue.id == _selectedId).firstOrNull ??
-                (!_dismissedSelection ? located.firstOrNull : null);
+    final selected = savedUnavailable ||
+            state.hasError ||
+            catalogStatus.notice != null
+        ? null
+        : located.where((venue) => venue.id == _selectedId).firstOrNull ??
+            // Only a search, or a view narrowed to a single place,
+            // opens a card by itself. Otherwise the map stays clear
+            // until a place is tapped: no arbitrary first place.
+            (!_dismissedSelection && (query.isNotEmpty || located.length == 1)
+                ? located.firstOrNull
+                : null);
     return Scaffold(
         backgroundColor: _background,
         body: SafeArea(
@@ -282,7 +403,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                               child: GoogleMapView(
                                   lat: AppConstants.ubLat,
                                   lng: AppConstants.ubLng,
-                                  zoom: 14,
+                                  zoom: 13,
+                                  focusCenter: _myLocation ?? _cityCenter,
+                                  nearbyRadius: _radius,
                                   controller: _map,
                                   activityCounts: activityCounts,
                                   activityPostCounts: activityPostCounts,
@@ -379,7 +502,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                       math.max(8.0,
                                           constraints.maxHeight - 176 - 48))
                                   : cardHeight + attributionGap + 8,
-                              child: _locationButton()),
+                              // Nothing is counted before the places
+                              // have arrived: "none nearby" would be false.
+                              child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                      maxWidth: math.max(
+                                          120, constraints.maxWidth - 32)),
+                                  child: _nearbyControl(
+                                      _myLocation == null || !state.hasValue
+                                          ? null
+                                          : _nearbyCount(located),
+                                      compact: selected != null))),
                           if (selected != null)
                             Positioned(
                                 left: 12,
@@ -417,7 +550,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   Widget _header() => NightOwlAtmosphere(
       child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
+          padding: const EdgeInsets.fromLTRB(20, 4, 12, 10),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -453,16 +586,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       color: _muted,
                       onDark: _dark)),
             ]),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Text('Шинэ газар нээе',
                 style: AppTextStyles.h1.copyWith(
                     color: _foreground,
-                    fontSize: 28,
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -.6)),
-            const SizedBox(height: 4),
-            Text('Газраа сонгоод, хэмнэлийг нь хараарай.',
-                style: AppTextStyles.bodySm.copyWith(color: _muted)),
+                    letterSpacing: -.5)),
           ])));
 
   void _showStoryLevels() => showModalBottomSheet<void>(
@@ -568,12 +698,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           controller: _search,
           textInputAction: TextInputAction.search,
           autocorrect: false,
-          onChanged: (value) => setState(() {
-                _query = value;
-                _selectedId = null;
-                _expandedVenueId = null;
-                _dismissedSelection = false;
-              }),
+          onChanged: (value) {
+            setState(() {
+              _query = value;
+              _selectedId = null;
+              _expandedVenueId = null;
+              _dismissedSelection = false;
+            });
+            _fitSearchSoon();
+          },
           style: AppTextStyles.bodyMd.copyWith(color: _foreground),
           cursorColor: _accent,
           decoration: InputDecoration(
@@ -595,6 +728,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         _expandedVenueId = null;
                         _dismissedSelection = false;
                       });
+                      _fitSearchSoon();
                     }),
             filled: true,
             fillColor: _surface,
@@ -629,16 +763,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             _expandedVenueId = null;
                             _dismissedSelection = false;
                           }))),
-            _pill(
-                'Хадгалсан',
-                _onlySaved,
-                () => setState(() {
-                      _onlySaved = !_onlySaved;
-                      _selectedId = null;
-                      _expandedVenueId = null;
-                      _dismissedSelection = false;
-                    }),
-                icon: Icons.bookmark_border_rounded),
+            _pill('Хадгалсан', _onlySaved, () {
+              setState(() {
+                _onlySaved = !_onlySaved;
+                _selectedId = null;
+                _expandedVenueId = null;
+                _dismissedSelection = false;
+              });
+              // Saved places can be anywhere: show them all, then return.
+              _fitSearchSoon();
+            }, icon: Icons.bookmark_border_rounded),
           ]));
   Widget _pill(String label, bool selected, VoidCallback onTap,
           {IconData? icon}) =>
@@ -674,21 +808,67 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                         ? FontWeight.w600
                                         : FontWeight.w500)),
                           ]))))));
-  Widget _locationButton() => Material(
+
+  /// "Танд ойр": my location and the places around it. [count] is null
+  /// until the location is known. [compact] is the bare button, used while
+  /// a place's card leaves little of the map to cover.
+  Widget _nearbyControl(int? count, {bool compact = false}) => Material(
       color: _control,
-      shape: const CircleBorder(),
       elevation: 4,
-      child: IconButton(
-          tooltip: 'Миний байршил',
-          onPressed: _locating ? null : _locate,
-          color: _accent,
-          icon: _locating
-              ? SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: OwlLoading(size: 20, compact: true, onDark: _dark))
-              : SculptedIcon(Icons.my_location_rounded,
-                  size: 22, color: _accent, active: true, onDark: _dark)));
+      borderRadius: BorderRadius.circular(24),
+      child: Tooltip(
+          message: 'Миний байршил',
+          child: InkWell(
+              key: const ValueKey('nearby-places'),
+              borderRadius: BorderRadius.circular(24),
+              onTap: _locating ? null : _locate,
+              child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minHeight: 48, minWidth: 48),
+                  child: Padding(
+                      padding: compact
+                          ? const EdgeInsets.all(12)
+                          : const EdgeInsets.fromLTRB(12, 6, 16, 6),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: _locating
+                                ? OwlLoading(
+                                    size: 20, compact: true, onDark: _dark)
+                                : SculptedIcon(Icons.my_location_rounded,
+                                    size: 22,
+                                    color: _accent,
+                                    active: true,
+                                    onDark: _dark)),
+                        if (!compact) const SizedBox(width: 8),
+                        if (!compact)
+                          Flexible(
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text('Танд ойр 💜',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: _foreground)),
+                                if (count != null)
+                                  Text(
+                                      count == 0
+                                          ? '$_radiusLabel дотор газар алга'
+                                          : '$_radiusLabel дотор $count газар',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: _muted)),
+                              ])),
+                      ]))))));
+
   Widget _notice(String message,
       {bool retry = false,
       bool showList = false,
@@ -744,6 +924,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               padding: const EdgeInsets.all(24),
               child: _notice('Газрууд ачаалж чадсангүй.', retry: true)));
     }
+    final located = _myLocation != null;
+    if (located) {
+      // Nearest first; places without a position go last.
+      venues = [...venues]..sort((a, b) => (_metersFromMe(a) ?? double.infinity)
+          .compareTo(_metersFromMe(b) ?? double.infinity));
+    }
+    final nearby = located ? _nearbyCount(venues) : 0;
     return RefreshIndicator(
         onRefresh: () async {
           ref.read(refreshVenueCatalogProvider)();
@@ -759,6 +946,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             children: [
               Text('${venues.length} газар',
                   style: AppTextStyles.h3.copyWith(color: _foreground)),
+              if (located) ...[
+                const SizedBox(height: 4),
+                Text(
+                    nearby == 0
+                        ? 'Таны $_radiusLabel дотор газар алга · ойрхноос нь эхлэн'
+                        : 'Таны $_radiusLabel дотор $nearby газар · ойрхноос нь эхлэн',
+                    key: const ValueKey('venue-list-nearby'),
+                    style: AppTextStyles.bodySm.copyWith(color: _accent)),
+              ],
               const SizedBox(height: 6),
               if (state.hasError)
                 _notice(
@@ -796,7 +992,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis),
                                       const SizedBox(height: 4),
-                                      Text(venue.typeLabel,
+                                      Text(
+                                          [
+                                            venue.typeLabel,
+                                            if (_metersFromMe(venue) != null)
+                                              _distanceLabel(
+                                                  _metersFromMe(venue)!)
+                                          ].join(' · '),
                                           style: AppTextStyles.bodySm
                                               .copyWith(color: _muted)),
                                       if (venue.sourceLabel != null)
@@ -937,6 +1139,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                                     Text(
                                                         [
                                                           venue.typeLabel,
+                                                          if (_metersFromMe(
+                                                                  venue) !=
+                                                              null)
+                                                            _distanceLabel(
+                                                                _metersFromMe(
+                                                                    venue)!),
                                                           if (venue.district
                                                                   ?.trim()
                                                                   .isNotEmpty ==

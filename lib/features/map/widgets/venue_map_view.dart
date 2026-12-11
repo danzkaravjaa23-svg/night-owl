@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/retry.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
@@ -50,6 +52,31 @@ class VenueMapMarker {
         ? number
         : null;
   }
+}
+
+/// The box that holds the venues without the few far-away ones. One place in
+/// another town would otherwise shrink the whole city to a single bubble.
+LatLngBounds venueCoreBounds(List<VenueMapMarker> venues) {
+  final points = [for (final venue in venues) venue.point];
+  if (points.length < 12) return LatLngBounds.fromPoints(points);
+  final lats = [for (final p in points) p.latitude]..sort();
+  final lngs = [for (final p in points) p.longitude]..sort();
+  double at(List<double> sorted, double share) =>
+      sorted[((sorted.length - 1) * share).round()];
+  return LatLngBounds(LatLng(at(lats, .03), at(lngs, .03)),
+      LatLng(at(lats, .97), at(lngs, .97)));
+}
+
+/// The box around the circle of [radiusMeters] at [center].
+LatLngBounds circleBounds(LatLng center, double radiusMeters) {
+  final lat = radiusMeters / 111320;
+  final lng = radiusMeters /
+      (111320 * math.max(.2, math.cos(center.latitude * math.pi / 180)));
+  return LatLngBounds(
+      LatLng((center.latitude - lat).clamp(-85.0, 85.0),
+          (center.longitude - lng).clamp(-180.0, 180.0)),
+      LatLng((center.latitude + lat).clamp(-85.0, 85.0),
+          (center.longitude + lng).clamp(-180.0, 180.0)));
 }
 
 /// Every marker belongs to exactly one group. The first member anchors its
@@ -225,6 +252,13 @@ class GoogleMapView extends StatefulWidget {
   final String markersJson;
   final String? selectedId;
   final LatLng? userLocation;
+
+  /// When set, the map opens on the circle of [nearbyRadius] metres around
+  /// this point (the person, or the city centre) instead of on every venue.
+  final LatLng? focusCenter;
+
+  /// Radius of the "near me" circle, in metres; drawn around [userLocation].
+  final double nearbyRadius;
   final double bottomInset;
   final double topOverlayInset;
 
@@ -241,6 +275,8 @@ class GoogleMapView extends StatefulWidget {
       this.markersJson = '[]',
       this.selectedId,
       this.userLocation,
+      this.focusCenter,
+      this.nearbyRadius = 5000,
       this.bottomInset = 0,
       this.topOverlayInset = 0,
       this.activityCounts,
@@ -254,10 +290,24 @@ class GoogleMapView extends StatefulWidget {
 
 class _VenueMapState extends State<GoogleMapView> {
   final _map = MapController();
+
+  // One HTTP client and one tile provider for the life of the map. The
+  // library's default makes a new provider on every rebuild and aborts the
+  // request of a tile it drops; an aborted request resolves to a
+  // transparent picture, and a tile that is wanted again in that moment
+  // then stays blank (seen at the zoom the map opens on). Requests here
+  // always finish, so a tile is either its picture or a reported error.
+  late final http.Client _tileClient = RetryClient(http.Client());
+  late final NetworkTileProvider _tileProvider = NetworkTileProvider(
+      httpClient: _tileClient, abortObsoleteRequests: false);
   bool _ready = false;
   bool _tileError = false;
   int _tileRetry = 0;
   ({double lat, double lng, int zoom})? _pending;
+  MapAround? _pendingAround;
+
+  /// The last circle fitted and the camera that fit left behind.
+  ({MapAround around, LatLng center, double zoom})? _aroundFit;
   List<VenueMapMarker> _venues = [];
   ModalRoute<dynamic>? _groupSheetRoute;
 
@@ -271,11 +321,19 @@ class _VenueMapState extends State<GoogleMapView> {
   void _attach() {
     widget.controller?.centerImpl = _center;
     widget.controller?.fitImpl = _fit;
+    widget.controller?.fitAroundImpl = _fitAround;
+    widget.controller?.aroundShownImpl = _aroundShown;
   }
 
   void _detach(LeafletMapController? controller) {
     if (controller?.centerImpl == _center) controller?.centerImpl = null;
     if (controller?.fitImpl == _fit) controller?.fitImpl = null;
+    if (controller?.fitAroundImpl == _fitAround) {
+      controller?.fitAroundImpl = null;
+    }
+    if (controller?.aroundShownImpl == _aroundShown) {
+      controller?.aroundShownImpl = null;
+    }
   }
 
   @override
@@ -294,7 +352,11 @@ class _VenueMapState extends State<GoogleMapView> {
     if (old.markersJson != widget.markersJson) {
       final wasEmpty = _venues.isEmpty;
       _venues = VenueMapMarker.parse(widget.markersJson);
-      if (wasEmpty && _venues.isNotEmpty && _ready) {
+      // With a focus the camera already shows the right neighbourhood.
+      if (wasEmpty &&
+          _venues.isNotEmpty &&
+          _ready &&
+          widget.focusCenter == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _fit();
         });
@@ -307,6 +369,7 @@ class _VenueMapState extends State<GoogleMapView> {
     _dismissGroupSheet();
     _detach(widget.controller);
     _map.dispose();
+    _tileClient.close();
     super.dispose();
   }
 
@@ -325,10 +388,62 @@ class _VenueMapState extends State<GoogleMapView> {
     }
     if (!_ready) {
       _pending = (lat: lat, lng: lng, zoom: zoom);
+      _pendingAround = null;
       return;
     }
     _map.move(LatLng(lat, lng), zoom.clamp(3, 19).toDouble(),
         offset: Offset(0, -widget.bottomInset / 2));
+  }
+
+  EdgeInsets _fitPadding(double edge) => EdgeInsets.fromLTRB(
+      edge,
+      edge,
+      edge,
+      (edge + widget.bottomInset)
+          .clamp(
+              edge,
+              (_map.camera.nonRotatedSize.height - 92)
+                  .clamp(edge, double.infinity))
+          .toDouble());
+
+  /// Shows the circle of [radius] metres around a point as large as it
+  /// fits: the neighbourhood first, the rest of the city by zooming out.
+  void _fitAround(double lat, double lng, double radius) {
+    if (!lat.isFinite ||
+        !lng.isFinite ||
+        lat.abs() > 90 ||
+        lng.abs() > 180 ||
+        !radius.isFinite ||
+        radius <= 0) {
+      return;
+    }
+    if (!_ready) {
+      _pendingAround = (lat: lat, lng: lng, radius: radius);
+      _pending = null;
+      return;
+    }
+    _map.fitCamera(CameraFit.bounds(
+        bounds: circleBounds(LatLng(lat, lng), radius),
+        padding: _fitPadding(8),
+        minZoom: 9,
+        maxZoom: 16));
+    _aroundFit = (
+      around: (lat: lat, lng: lng, radius: radius),
+      center: _map.camera.center,
+      zoom: _map.camera.zoom
+    );
+  }
+
+  /// The fitted circle while the camera has not moved off it.
+  MapAround? _aroundShown() {
+    if (!_ready) return _pendingAround;
+    final fit = _aroundFit;
+    if (fit == null) return null;
+    final camera = _map.camera;
+    final still = (camera.zoom - fit.zoom).abs() < .01 &&
+        (camera.center.latitude - fit.center.latitude).abs() < 1e-5 &&
+        (camera.center.longitude - fit.center.longitude).abs() < 1e-5;
+    return still ? fit.around : null;
   }
 
   void _fit() {
@@ -338,17 +453,8 @@ class _VenueMapState extends State<GoogleMapView> {
       _center(p.latitude, p.longitude);
     } else {
       _map.fitCamera(CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints(_venues.map((v) => v.point).toList()),
-          padding: EdgeInsets.fromLTRB(
-              44,
-              44,
-              44,
-              (44 + widget.bottomInset)
-                  .clamp(
-                      44,
-                      (_map.camera.nonRotatedSize.height - 92)
-                          .clamp(44, double.infinity))
-                  .toDouble()),
+          bounds: venueCoreBounds(_venues),
+          padding: _fitPadding(44),
           maxZoom: 16));
     }
   }
@@ -486,9 +592,17 @@ class _VenueMapState extends State<GoogleMapView> {
               onMapReady: () {
                 _ready = true;
                 final pending = _pending;
+                final around = _pendingAround;
+                final focus = widget.focusCenter;
+                _pending = null;
+                _pendingAround = null;
                 if (pending != null) {
-                  _pending = null;
                   _center(pending.lat, pending.lng, zoom: pending.zoom);
+                } else if (around != null) {
+                  _fitAround(around.lat, around.lng, around.radius);
+                } else if (focus != null) {
+                  _fitAround(
+                      focus.latitude, focus.longitude, widget.nearbyRadius);
                 } else if (_venues.isNotEmpty) {
                   _fit();
                 }
@@ -522,6 +636,7 @@ class _VenueMapState extends State<GoogleMapView> {
                 child: TileLayer(
                     key: ValueKey(_tileRetry),
                     urlTemplate: AppConstants.mapTileUrl,
+                    tileProvider: _tileProvider,
                     maxNativeZoom: 19,
                     userAgentPackageName: 'com.nightowl.ub.night_owl_ub',
                     keepBuffer: 2,
@@ -537,6 +652,24 @@ class _VenueMapState extends State<GoogleMapView> {
                         }
                       });
                     })),
+            if (widget.userLocation != null && widget.nearbyRadius > 0)
+              // The "near me" circle: what the map opens on after locating.
+              IgnorePointer(
+                  child: CircleLayer(circles: [
+                CircleMarker(
+                    point: widget.userLocation!,
+                    radius: widget.nearbyRadius,
+                    useRadiusInMeter: true,
+                    color: (dark
+                            ? AppColors.neonCyanDark
+                            : AppColors.neonCyanLight)
+                        .withValues(alpha: dark ? .07 : .06),
+                    borderColor: (dark
+                            ? AppColors.neonCyanDark
+                            : AppColors.neonCyanLight)
+                        .withValues(alpha: .55),
+                    borderStrokeWidth: 1.5)
+              ])),
             _VenueMarkerLayer(
                 venues: _venues,
                 selectedId: widget.selectedId,

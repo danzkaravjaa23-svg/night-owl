@@ -36,8 +36,8 @@ void main() {
       venuesProvider.overrideWith((_) async => venues),
     ], child: MaterialApp(theme: AppTheme.dark, home: const ExploreScreen())));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Сонголт хаах'));
-    await tester.pumpAndSettle();
+    // With several places nothing is selected until one is tapped.
+    expect(find.byTooltip('Сонголт хаах'), findsNothing);
     final controller =
         tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
     controller.move(const LatLng(47.923, 106.928), 18.5);
