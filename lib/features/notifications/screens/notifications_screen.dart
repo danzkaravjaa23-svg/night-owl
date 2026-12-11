@@ -72,6 +72,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
           .from('notifications')
           .select('*, profiles!actor_id (id, username, avatar_url)')
           .eq('user_id', owner)
+          // Messages live in their own tab (see activityNotifications).
+          .neq('type', 'message')
           .order('created_at', ascending: false)
           .limit(50);
       if (!mounted || !_active) return;
@@ -375,7 +377,9 @@ class _NotifTile extends StatelessWidget {
     final initial = username.replaceAll('@', '').isNotEmpty
         ? username.replaceAll('@', '')[0].toUpperCase()
         : '?';
-    final message = notif['message'] as String? ?? '';
+    final message = notificationText(notif['message'] as String? ?? '',
+        username: profiles?['username'] as String?,
+        actorName: notif['actor_name'] as String?);
     final isRead = notif['is_read'] as bool? ?? false;
     final postId = notif['post_id'] as String?;
 

@@ -233,6 +233,36 @@ void main() {
   });
 
   testWidgets(
+      'Notifications leave messages to their own tab and name the person once',
+      (tester) async {
+    intercept =
+        (r) async => r.url.path == '/rest/v1/notifications' && r.method == 'GET'
+            ? _reply(r, [
+                {
+                  'id': 'n-like',
+                  'type': 'like',
+                  'message': 'anna таны постыг лайкласан',
+                  'actor_name': 'anna',
+                  'is_read': false,
+                  'created_at': DateTime.now().toUtc().toIso8601String(),
+                  'profiles': {'id': _b, 'username': 'anna'}
+                }
+              ])
+            : null;
+    await mount(tester, const NotificationsScreen());
+    final load = requests.firstWhere(
+        (r) => r.url.path == '/rest/v1/notifications' && r.method == 'GET');
+    // A direct message has its own tab and badge: the server leaves it out.
+    expect(load.url.queryParameters['type'], 'neq.message');
+    expect(
+        find.textContaining('anna таны постыг лайкласан', findRichText: true),
+        findsOneWidget);
+    expect(find.textContaining('anna anna', findRichText: true), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
       'Pending read-all deduplicates and late failure cannot affect the next account',
       (tester) async {
     final pending = Completer<void>();

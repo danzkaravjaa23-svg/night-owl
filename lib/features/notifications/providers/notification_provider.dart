@@ -38,6 +38,37 @@ class AppNotification {
       );
 }
 
+/// The rows the bell lists and counts. A direct message is not one of them:
+/// it has its own tab, unread badge, push and sound, so a row for every
+/// message counted it twice, filled the list with "sent you a message" and
+/// chimed inside the open conversation. (Servers before
+/// 202612110002 still write such rows.)
+List<AppNotification> activityNotifications(List<Map<String, dynamic>> rows) =>
+    [
+      for (final row in rows)
+        if (row['type'] != 'message') AppNotification.fromJson(row)
+    ];
+
+/// What happened, without the actor's name in front. The row prints the name
+/// itself, and the server's text starts with it too ("anna liked your post"),
+/// so the name used to appear twice.
+String notificationText(String message, {String? username, String? actorName}) {
+  final text = message.trim();
+  for (final name in [username, actorName, 'Хэн нэгэн']) {
+    if (name == null ||
+        name.isEmpty ||
+        !text.toLowerCase().startsWith(name.toLowerCase())) {
+      continue;
+    }
+    // The whole name, not the start of another word ("Night" in "Night Owl").
+    if (text.length == name.length ||
+        RegExp(r'[\s:]').hasMatch(text[name.length])) {
+      return text.substring(name.length).replaceFirst(RegExp(r'^\s*:?\s*'), '');
+    }
+  }
+  return text;
+}
+
 // ─── Notifications stream ───
 // authUserProvider-ийг watch хийснээр хаяг солиход (signOut→signIn) stream
 // шинэ хэрэглэгчээр автоматаар дахин үүснэ (currentProfileProvider-той ижил логик).
@@ -55,8 +86,9 @@ final notificationsProvider = StreamProvider<List<AppNotification>>((ref) {
       .stream(primaryKey: ['id'])
       .eq('user_id', me)
       .order('created_at', ascending: false)
-      .limit(50)
-      .map((rows) => rows.map((r) => AppNotification.fromJson(r)).toList());
+      // Room for the message rows older servers wrote, which are skipped.
+      .limit(100)
+      .map(activityNotifications);
 });
 
 // ─── Unread count ───
