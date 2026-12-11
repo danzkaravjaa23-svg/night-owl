@@ -30,6 +30,8 @@ import '../widgets/google_map_view.dart';
 import '../widgets/map_controller.dart';
 import '../widgets/venue_information_sheet.dart';
 import '../widgets/venue_story_badge.dart';
+import '../services/place_reviews.dart';
+import '../widgets/place_reviews_sheet.dart';
 
 final _venueDescriptionProvider =
     FutureProvider.autoDispose.family<String?, String>((ref, id) async {
@@ -861,6 +863,27 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                         : FontWeight.w500)),
                           ]))))));
 
+  /// Reviews of the chosen place: how many and the average, and a tap to
+  /// read them or write one (with or without photos).
+  Widget _reviewsButton(Venue venue) {
+    final place = (id: venue.id);
+    final reviews = ref.watch(placeReviewsProvider(place)).valueOrNull;
+    // Short, beside "Дэлгэрэнгүй": the sheet says the rest.
+    final label = reviews == null || reviews.count == 0
+        ? 'Сэтгэгдэл'
+        : '★ ${reviews.average.toStringAsFixed(1)} · ${reviews.count}';
+    return TextButton.icon(
+        key: const ValueKey('place-reviews'),
+        onPressed: () =>
+            showPlaceReviews(context, place: place, name: venue.name),
+        style: TextButton.styleFrom(
+            foregroundColor: _accent,
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 6)),
+        icon: const Icon(Icons.rate_review_outlined, size: 19),
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis));
+  }
+
   /// "Танд ойр": my location and the places around it. [count] is null
   /// until the location is known. [compact] is the bare button, used while
   /// a place's card leaves little of the map to cover.
@@ -1307,26 +1330,32 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                         size: 23,
                                         color: saved ? _accent : _foreground)),
                           ]),
-                          Semantics(
-                              value: expanded
-                                  ? 'Дэлгэрэнгүй мэдээлэл нээлттэй'
-                                  : 'Дэлгэрэнгүй мэдээлэл хураасан',
-                              child: TextButton.icon(
-                                  onPressed: () => setState(() =>
-                                      _expandedVenueId =
-                                          expanded ? null : venue.id),
-                                  style: TextButton.styleFrom(
-                                      foregroundColor: _accent,
-                                      minimumSize: const Size(0, 44),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 4)),
-                                  icon: Icon(
-                                      expanded
-                                          ? Icons.expand_less_rounded
-                                          : Icons.expand_more_rounded,
-                                      size: 20),
-                                  label: Text(
-                                      expanded ? 'Хураах' : 'Дэлгэрэнгүй'))),
+                          Row(children: [
+                            Semantics(
+                                value: expanded
+                                    ? 'Дэлгэрэнгүй мэдээлэл нээлттэй'
+                                    : 'Дэлгэрэнгүй мэдээлэл хураасан',
+                                child: TextButton.icon(
+                                    onPressed: () => setState(() =>
+                                        _expandedVenueId =
+                                            expanded ? null : venue.id),
+                                    style: TextButton.styleFrom(
+                                        foregroundColor: _accent,
+                                        minimumSize: const Size(0, 44),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 4)),
+                                    icon: Icon(
+                                        expanded
+                                            ? Icons.expand_less_rounded
+                                            : Icons.expand_more_rounded,
+                                        size: 20),
+                                    label: Text(
+                                        expanded ? 'Хураах' : 'Дэлгэрэнгүй'))),
+                            Expanded(
+                                child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: _reviewsButton(venue))),
+                          ]),
                           if (expanded) ...[
                             Divider(color: _line, height: 16),
                             Text(text,

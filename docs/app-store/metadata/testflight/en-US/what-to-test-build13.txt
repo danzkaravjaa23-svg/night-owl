@@ -16,7 +16,8 @@ Build 13 - your requests
 14. Several videos in one post: choose up to 10 photos and videos together (up to 5 videos). They are posted as one swipeable post.
 15. Music on a post: in a new photo or text post tap "Duu nemeh", listen with the play button and tap a song. Ten songs of our own. In the feed tap the speaker (or the song name) to hear it.
 16. Watch fast: hold a reel or a post video to play it at 2x. In Reels, "..." also keeps 1.5x or 2x.
-17. Fixes you reported: the keyboard no longer opens by itself when you open comments or search; swipe right on Reels (or from the left edge on other pages) to go back; opening Medegdel clears the bell count.
+17. Reviews of places: in Gazruud tap a place, then "Setgegdel" on its card. Read what others wrote, or write your own: stars, words if you like, and up to 4 photos (or none). Tap a photo to see it large. You can change or delete your own review.
+18. Fixes you reported: the keyboard no longer opens by itself when you open comments or search; swipe right on Reels (or from the left edge on other pages) to go back; opening Medegdel clears the bell count.
 
 Not in this build yet: voice and video calls.
 
