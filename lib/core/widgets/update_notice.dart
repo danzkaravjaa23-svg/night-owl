@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -93,8 +94,25 @@ class _UpdateNoticeState extends ConsumerState<UpdateNotice>
         _dismissed == release.build) {
       return widget.child;
     }
+    final bar = _bar(release);
     return Column(children: [
-      Material(
+      // White text on the accent colour in both themes: the clock and the
+      // battery above it are white as well. Not on the web, where this
+      // would change the page's theme colour.
+      if (kIsWeb)
+        bar
+      else
+        AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light
+                .copyWith(statusBarColor: Colors.transparent),
+            child: bar),
+      Expanded(
+          child: MediaQuery.removePadding(
+              context: context, removeTop: true, child: widget.child)),
+    ]);
+  }
+
+  Widget _bar(AppRelease release) => Material(
         color: AppColors.accentPurple,
         child: SafeArea(
           bottom: false,
@@ -120,10 +138,5 @@ class _UpdateNoticeState extends ConsumerState<UpdateNotice>
             ]),
           ),
         ),
-      ),
-      Expanded(
-          child: MediaQuery.removePadding(
-              context: context, removeTop: true, child: widget.child)),
-    ]);
-  }
+      );
 }

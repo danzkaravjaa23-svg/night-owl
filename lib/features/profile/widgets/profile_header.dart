@@ -1,5 +1,7 @@
 import '../../../core/widgets/authorized_media.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/sculpted_icon.dart';
@@ -46,6 +48,7 @@ class ProfileHeader extends StatelessWidget {
             ? '@$username'
             : 'Профайл';
     final coverHeight = 140 + MediaQuery.paddingOf(context).top;
+    final cover = _ProfileCover(url: profile.coverUrl, busy: coverBusy);
     final avatarFrame = Container(
         width: 96,
         height: 96,
@@ -70,8 +73,17 @@ class ProfileHeader extends StatelessWidget {
                         left: 0,
                         right: 0,
                         height: coverHeight,
-                        child: _ProfileCover(
-                            url: profile.coverUrl, busy: coverBusy)),
+                        // The cover is a picture with white controls on it
+                        // in both themes: the clock and battery above it
+                        // are white too (they were dark on dark by day).
+                        // Not on the web, where this would change the
+                        // page's theme colour.
+                        child: kIsWeb
+                            ? cover
+                            : AnnotatedRegion<SystemUiOverlayStyle>(
+                                value: SystemUiOverlayStyle.light.copyWith(
+                                    statusBarColor: Colors.transparent),
+                                child: cover)),
                     Positioned(
                         top: 0,
                         left: 20,

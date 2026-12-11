@@ -263,84 +263,73 @@ class _FeedToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-                child: Semantics(
-                    header: true,
-                    child: Text('Нийтлэл',
-                        style: AppTextStyles.h2.copyWith(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -.5)))),
-            IconButton(
-              tooltip: 'Хүн, газар хайх',
-              onPressed: () => context.push('/search'),
-              icon: SculptedIcon(Icons.search_rounded,
-                  color: AppColors.textSecondary, size: 22),
-            ),
-            IconButton(
-              tooltip: 'Reels',
-              onPressed: () => context.push(AppRoutes.reels),
-              icon: SculptedIcon(Icons.movie_rounded,
-                  color: AppColors.textSecondary, size: 22),
-            ),
-          ]),
-          Row(children: [
-            Expanded(
-                child: Text(
-                    followingOnly
-                        ? 'Таны дагадаг хүмүүсийн мөчүүд.'
-                        : 'Хотын хүмүүс, газруудын шинэ мөчүүд.',
-                    style: AppTextStyles.bodySm.copyWith(
-                        color: AppColors.textSecondary, height: 1.4))),
-            const SizedBox(width: 12),
-            PopupMenuButton<String>(
-              tooltip: 'Нийтлэлийн шүүлтүүр',
-              initialValue: followingOnly ? 'following' : 'all',
-              onSelected: (value) {
-                if (value == 'events') {
-                  showModalBottomSheet<void>(
-                    context: context,
-                    backgroundColor: AppColors.bgBase,
-                    useSafeArea: true,
-                    isScrollControlled: true,
-                    builder: (_) => const _FeedEventsSheet(),
-                  );
-                } else {
-                  onFilterChanged(value == 'following');
-                }
-              },
-              color: AppColors.bgElevated,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'all', child: Text('Бүх нийтлэл')),
-                PopupMenuItem(value: 'following', child: Text('Дагаж буй')),
-                PopupMenuDivider(),
-                PopupMenuItem(value: 'events', child: Text('Эвентүүд')),
-              ],
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 44),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                    color: AppColors.accentStart
-                        .withValues(alpha: AppColors.isDarkMode ? .14 : .08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                        color: AppColors.accentStart.withValues(alpha: .2))),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(followingOnly ? 'Дагаж буй' : 'Бүгд',
-                      style: AppTextStyles.bodySm.copyWith(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w600)),
-                  const SizedBox(width: 6),
-                  Icon(Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.textSecondary, size: 18),
-                ]),
-              ),
-            ),
-          ]),
+        // One row: the title is the filter itself (as in Instagram), so the
+        // first post starts a row higher on the screen.
+        padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+        child: Row(children: [
+          Expanded(
+              child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: PopupMenuButton<String>(
+                    tooltip: 'Нийтлэлийн шүүлтүүр',
+                    initialValue: followingOnly ? 'following' : 'all',
+                    onSelected: (value) {
+                      if (value == 'events') {
+                        showModalBottomSheet<void>(
+                          context: context,
+                          backgroundColor: AppColors.bgBase,
+                          useSafeArea: true,
+                          isScrollControlled: true,
+                          builder: (_) => const _FeedEventsSheet(),
+                        );
+                      } else {
+                        onFilterChanged(value == 'following');
+                      }
+                    },
+                    color: AppColors.bgElevated,
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'all', child: Text('Бүх нийтлэл')),
+                      PopupMenuItem(
+                          value: 'following', child: Text('Дагаж буй')),
+                      PopupMenuDivider(),
+                      PopupMenuItem(value: 'events', child: Text('Эвентүүд')),
+                    ],
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        // Large text on a narrow phone shrinks to fit.
+                        Flexible(
+                            child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Semantics(
+                                    header: true,
+                                    child: Text(
+                                        followingOnly ? 'Дагаж буй' : 'Нийтлэл',
+                                        key: const ValueKey('feed-title'),
+                                        maxLines: 1,
+                                        style: AppTextStyles.h2.copyWith(
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -.5))))),
+                        const SizedBox(width: 2),
+                        Icon(Icons.keyboard_arrow_down_rounded,
+                            color: AppColors.textSecondary, size: 26),
+                      ]),
+                    ),
+                  ))),
+          IconButton(
+            tooltip: 'Хүн, газар хайх',
+            onPressed: () => context.push('/search'),
+            icon: SculptedIcon(Icons.search_rounded,
+                color: AppColors.textSecondary, size: 22),
+          ),
+          IconButton(
+            tooltip: 'Reels',
+            onPressed: () => context.push(AppRoutes.reels),
+            icon: SculptedIcon(Icons.movie_rounded,
+                color: AppColors.textSecondary, size: 22),
+          ),
         ]),
       );
 }
