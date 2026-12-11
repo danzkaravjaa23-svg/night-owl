@@ -71,10 +71,10 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
         'text': text.length > 200 ? text.substring(0, 200) : text,
       });
       _text.clear();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Илгээж чадсангүй')));
+            .showSnackBar(SnackBar(content: Text(liveCommentError(error))));
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -159,4 +159,17 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
           ),
         ],
       );
+}
+
+/// Why the server refused a live comment (202612120001_live_comment_guard).
+String liveCommentError(Object error) {
+  final text = error.toString();
+  if (text.contains('cannot be posted')) {
+    return 'Хориотой үг, холбоос эсвэл утасны дугаартай сэтгэгдэл бичих боломжгүй.';
+  }
+  if (text.contains('Slow down')) {
+    return 'Хэт хурдан бичиж байна. Түр хүлээнэ үү.';
+  }
+  if (text.contains('has ended')) return 'Live дууссан байна.';
+  return 'Илгээж чадсангүй';
 }

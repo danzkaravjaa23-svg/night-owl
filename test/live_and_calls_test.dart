@@ -15,6 +15,7 @@ import 'package:night_owl_ub/features/live/providers/live_provider.dart';
 import 'package:night_owl_ub/features/live/screens/live_host_screen.dart';
 import 'package:night_owl_ub/features/live/screens/live_viewer_screen.dart';
 import 'package:night_owl_ub/features/live/services/media_service.dart';
+import 'package:night_owl_ub/features/live/widgets/live_comments.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -123,6 +124,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     return router;
   }
+
+  test('a refused live comment says why', () {
+    expect(
+        liveCommentError(const PostgrestException(
+            message: 'This comment cannot be posted', code: '22023')),
+        contains('Хориотой үг'));
+    expect(liveCommentError(const PostgrestException(message: 'Slow down')),
+        contains('Хэт хурдан'));
+    expect(
+        liveCommentError(
+            const PostgrestException(message: 'The live has ended')),
+        'Live дууссан байна.');
+    expect(liveCommentError(StateError('offline')), 'Илгээж чадсангүй');
+  });
 
   group('going live', () {
     testWidgets('under 100 followers says so and never opens the camera',
