@@ -68,6 +68,7 @@ import '../../features/feed/screens/create_story_screen.dart';
 import '../../features/feed/screens/reels_screen.dart';
 import '../../features/feed/screens/create_reel_screen.dart';
 import '../../features/events/screens/create_event_screen.dart';
+import 'keyboard_observer.dart';
 
 // ─── Route names ───
 abstract class AppRoutes {
@@ -216,7 +217,7 @@ CustomTransitionPage<void> _sheetPage(
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    observers: [adminRouteObserver],
+    observers: [adminRouteObserver, KeyboardDismissObserver()],
     navigatorKey: _rootKey,
     initialLocation: AppRoutes.splash,
     debugLogDiagnostics: false,
@@ -271,7 +272,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
           path: '/discovery',
-          pageBuilder: (ctx, s) => _fadePage(ctx, s, const DiscoveryScreen())),
+          pageBuilder: (ctx, s) => _slidePage(ctx, s, const DiscoveryScreen())),
       GoRoute(
           path: '/place/:ref',
           pageBuilder: (ctx, s) => _slidePage(
@@ -362,6 +363,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // ── Main shell (bottom nav) ──
       ShellRoute(
         navigatorKey: _shellKey,
+        observers: [KeyboardDismissObserver()],
         builder: (ctx, state, child) => MainShell(child: child),
         routes: [
           GoRoute(
@@ -373,7 +375,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   _fadePage(ctx, s, const ExploreScreen())),
           GoRoute(
               path: AppRoutes.reels,
-              pageBuilder: (ctx, s) => _fadePage(ctx, s,
+              // Opened on top of a tab: on iPhone a swipe from the edge
+              // goes back, as on every other page that has a back arrow.
+              pageBuilder: (ctx, s) => _slidePage(ctx, s,
                   ReelsScreen(initialReelId: s.uri.queryParameters['id']))),
           GoRoute(
               path: AppRoutes.profile,
@@ -391,7 +395,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoutes.notifications,
           pageBuilder: (ctx, s) =>
-              _fadePage(ctx, s, const NotificationsScreen())),
+              _slidePage(ctx, s, const NotificationsScreen())),
       GoRoute(path: AppRoutes.map, redirect: (_, __) => AppRoutes.explore),
       GoRoute(
           path: AppRoutes.createPost,
@@ -493,7 +497,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               VenueDetailScreen(venueId: s.pathParameters['id'] ?? ''))),
       GoRoute(
           path: AppRoutes.search,
-          pageBuilder: (ctx, s) => _fadePage(ctx, s, const SearchScreen())),
+          pageBuilder: (ctx, s) => _slidePage(ctx, s, const SearchScreen())),
       GoRoute(
           path: AppRoutes.saved,
           pageBuilder: (ctx, s) =>

@@ -236,9 +236,10 @@ class _SearchScreenState extends State<_AccountSearch> {
         // ── Search — апп даяарх нэгдсэн шилэн pill талбар (48) ──
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          // No keyboard on arrival: the suggestions and new posts below are
+          // the page, and the keyboard covered them. Tap the field to type.
           child: SearchField(
               controller: _ctrl,
-              autofocus: true,
               onChanged: _search,
               hint: 'Хүн, газар хайх...'),
         ),

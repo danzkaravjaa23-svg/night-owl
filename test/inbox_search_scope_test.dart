@@ -207,15 +207,34 @@ void main() {
   tearDown(() async => Supabase.instance.dispose());
 
   testWidgets(
-      'Notifications remain unread on open, failed mark-all retries without optimism',
+      'Opening notifications marks the rows shown read; the count clears, the rows stay new for the visit',
+      (tester) async {
+    await mount(tester, const NotificationsScreen());
+    final opened = requests.where((r) => r.method == 'PATCH').toList();
+    // Exactly the rows on screen, of this account only.
+    expect(opened, hasLength(1));
+    expect(opened.single.url.queryParameters['user_id'], 'eq.$_a');
+    expect(opened.single.url.queryParameters['id'], startsWith('in.('));
+    // Still marked as new while this screen is open; nothing left to mark.
+    expect(find.text('1 шинэ'), findsOneWidget);
+    expect(find.text('Бүгдийг уншсан'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'A failed mark on opening is quiet; the button retries without optimism',
       (tester) async {
     var fail = true;
     intercept = (r) async => r.method == 'PATCH'
         ? (fail ? _reply(r, {'message': 'denied'}, 403) : _reply(r, []))
         : null;
     await mount(tester, const NotificationsScreen());
+    expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
+    // No error for a background attempt; the row is still unread.
+    expect(find.byType(SnackBar), findsNothing);
     expect(find.text('1 шинэ'), findsOneWidget);
-    expect(requests.where((r) => r.method == 'PATCH'), isEmpty);
     await tester.tap(find.text('Бүгдийг уншсан'));
     await tester.pumpAndSettle();
     expect(find.text('1 шинэ'), findsOneWidget);
@@ -225,7 +244,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 шинэ'), findsNothing);
     final writes = requests.where((r) => r.method == 'PATCH').toList();
-    expect(writes, hasLength(2));
+    expect(writes, hasLength(3));
     expect(writes.every((r) => r.url.queryParameters['user_id'] == 'eq.$_a'),
         isTrue);
     expect(tester.takeException(), isNull);
@@ -272,12 +291,11 @@ void main() {
       return _reply(r, {'message': 'late failure'}, 403);
     };
     await mount(tester, const NotificationsScreen());
-    await tester.tap(find.text('Бүгдийг уншсан'));
-    await tester.pump();
-    expect(find.text('1 шинэ'), findsOneWidget);
-    await tester.tap(find.text('Бүгдийг уншсан'));
-    await tester.pump();
+    // Opening is marking the rows shown: no second request meanwhile, and
+    // no button to send one.
     expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
+    expect(find.text('1 шинэ'), findsOneWidget);
+    expect(find.text('Бүгдийг уншсан'), findsNothing);
     await signIn(_b);
     await tester.pumpAndSettle();
     expect(find.textContaining('A private notification', findRichText: true),
@@ -326,7 +344,7 @@ void main() {
   }
 
   testWidgets(
-      'Notification failure shows retry without marking unseen rows read',
+      'Notification failure shows retry and marks nothing it has not shown',
       (tester) async {
     var fail = true;
     intercept = (r) async => fail && r.url.path == '/rest/v1/notifications'
@@ -339,7 +357,10 @@ void main() {
     await tester.tap(find.text('Дахин оролдох'));
     await tester.pumpAndSettle();
     expect(find.text('1 шинэ'), findsOneWidget);
-    expect(requests.where((r) => r.method == 'PATCH'), isEmpty);
+    // Only now that the rows are on screen are they marked read.
+    final writes = requests.where((r) => r.method == 'PATCH').toList();
+    expect(writes, hasLength(1));
+    expect(writes.single.url.queryParameters['id'], startsWith('in.('));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -359,6 +380,8 @@ void main() {
     await tester.pump();
     await tester.tap(row);
     await tester.pump();
+    // The opening of the list is already marking this row: the tap adds no
+    // request of its own and opens one destination.
     expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
     pending.complete();
     await tester.pumpAndSettle();
@@ -372,6 +395,9 @@ void main() {
 
   testWidgets('Notification header remains reachable at 320px and 2x text',
       (tester) async {
+    // The fullest header: marking on opening failed, so the button shows.
+    intercept = (r) async =>
+        r.method == 'PATCH' ? _reply(r, {'message': 'denied'}, 403) : null;
     await mount(tester, const NotificationsScreen(),
         size: const Size(320, 640), scale: 2);
     expect(find.text('Бүгдийг уншсан').hitTestable(), findsOneWidget);

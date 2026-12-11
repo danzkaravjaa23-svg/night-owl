@@ -47,15 +47,54 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
   bool _error = false;
   bool _markingAll = false; // "Бүгдийг уншсан" явцын төлөв
 
+  /// Rows this visit has already marked read on the server. They keep their
+  /// "new" look until the screen closes (Instagram), but are not sent again.
+  final _seenOnServer = <String>{};
+
+  /// Rows being marked read by the opening of the list (in flight).
+  final _markingIds = <String>{};
+  bool get _markingSeen => _markingIds.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
-    // Loading a screen is not an acknowledgement of every notification.
     _load();
   }
 
+  /// Rows still unread on the server.
+  List<String> get _unseen => [
+        for (final n in _notifs)
+          if (n['is_read'] != true && !_seenOnServer.contains(n['id']))
+            n['id'] as String
+      ];
+
+  /// Opening the list is seeing it: the bell's count clears as the rows
+  /// appear, not one tap at a time (testers asked for this; Instagram does
+  /// the same). Only rows that were on screen are marked, never ones that
+  /// arrive later. On failure they stay unread and "Бүгдийг уншсан" remains.
+  Future<void> _markSeen(int version) async {
+    final owner = widget.ownerId;
+    final ids = _unseen;
+    if (!_active || owner == null || ids.isEmpty || _markingSeen) return;
+    setState(() => _markingIds.addAll(ids));
+    try {
+      await SupabaseService.client
+          .from('notifications')
+          .update({'is_read': true})
+          .eq('user_id', owner)
+          .inFilter('id', ids);
+      if (!_active) return;
+      setState(() => _seenOnServer.addAll(ids));
+      ref.invalidate(notificationsProvider);
+    } catch (_) {
+      // Quietly kept unread: the button below still offers to mark them.
+    } finally {
+      if (_active) setState(_markingIds.clear);
+    }
+  }
+
   Future<void> _load() async {
-    if (!_active || _loadInFlight || _markingAll) return;
+    if (!_active || _loadInFlight || _markingAll || _markingSeen) return;
     final owner = widget.ownerId;
     if (owner == null) {
       setState(() => _loading = false);
@@ -84,6 +123,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
         _error = false;
       });
       _loadThumbs(version);
+      // After this load has finished (it blocks other writes while running).
+      Future.microtask(() => _markSeen(version));
     } catch (_) {
       if (!mounted || !_active) return;
       setState(() {
@@ -126,6 +167,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     if (!_active ||
         owner == null ||
         _markingAll ||
+        _markingSeen ||
         _loadInFlight ||
         _openingIds.isNotEmpty) {
       return;
@@ -156,7 +198,13 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     }
     setState(() {});
     try {
-      if (n['is_read'] != true) {
+      if (n['is_read'] != true &&
+          (_seenOnServer.contains(id) || _markingIds.contains(id))) {
+        // Read on the server by the opening of the list: no request.
+        setState(() => _notifs = _notifs
+            .map((item) => item['id'] == id ? {...item, 'is_read': true} : item)
+            .toList());
+      } else if (n['is_read'] != true) {
         try {
           await SupabaseService.client
               .from('notifications')
@@ -242,6 +290,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
   @override
   Widget build(BuildContext context) {
     final unread = _notifs.where((n) => n['is_read'] != true).length;
+    // Still unread on the server (marking them on opening failed).
+    final unseen = _unseen.length;
     final entries = _sectioned();
 
     return Scaffold(
@@ -286,22 +336,26 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
                     Text('$unread шинэ',
                         style: AppTextStyles.bodySm
                             .copyWith(color: AppColors.accentStart)),
-                    TextButton.icon(
-                        onPressed: _markingAll ||
-                                _loadInFlight ||
-                                _openingIds.isNotEmpty
-                            ? null
-                            : _markAllRead,
-                        style: TextButton.styleFrom(
-                            minimumSize: const Size(44, 44)),
-                        icon: _markingAll
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.done_all_rounded, size: 18),
-                        label: const Text('Бүгдийг уншсан')),
+                    // Not while opening the list is marking the rows: only
+                    // if that failed is there anything left to mark.
+                    if (unseen > 0 && !_markingSeen)
+                      TextButton.icon(
+                          onPressed: _markingAll ||
+                                  _markingSeen ||
+                                  _loadInFlight ||
+                                  _openingIds.isNotEmpty
+                              ? null
+                              : _markAllRead,
+                          style: TextButton.styleFrom(
+                              minimumSize: const Size(44, 44)),
+                          icon: _markingAll
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.done_all_rounded, size: 18),
+                          label: const Text('Бүгдийг уншсан')),
                   ]),
           ]),
         )),

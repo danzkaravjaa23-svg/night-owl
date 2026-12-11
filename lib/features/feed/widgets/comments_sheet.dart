@@ -10,10 +10,11 @@ import '../../../core/widgets/content_review_notice.dart';
 import '../../../models/comment.dart';
 import '../providers/comment_provider.dart';
 
-/// Instagram-style comments sheet: the list and the input in one place, the
-/// keyboard opens straight away so you can type without leaving the feed.
+/// Instagram-style comments sheet: the list and the input in one place.
+/// It opens for reading: the keyboard comes up only when the person taps the
+/// input or "Хариулах" (testers found it rising on every tap in the feed).
 Future<void> showCommentsSheet(BuildContext context, String postId,
-    {bool focusInput = true}) {
+    {bool focusInput = false}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -28,7 +29,7 @@ class CommentsSheet extends ConsumerStatefulWidget {
   final String postId;
   final bool focusInput;
   const CommentsSheet(
-      {super.key, required this.postId, this.focusInput = true});
+      {super.key, required this.postId, this.focusInput = false});
 
   @override
   ConsumerState<CommentsSheet> createState() => _CommentsSheetState();
