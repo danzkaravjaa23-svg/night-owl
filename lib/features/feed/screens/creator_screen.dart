@@ -675,7 +675,18 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                 ),
                               ),
                             ]),
-                          const SizedBox(height: 28),
+                          // Above the tabs, as on my own profile: under
+                          // them it read as part of the grid.
+                          const SizedBox(height: 12),
+                          SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                  icon: const Icon(
+                                      Icons.collections_bookmark_outlined),
+                                  label: const Text('Газрын цуглуулга'),
+                                  onPressed: () => context.push(
+                                      '/collections/${widget.creatorId}'))),
+                          const SizedBox(height: 20),
 
                           // ── Icon-only таб (grid / reels) — профайлтай ижил underline ──
                           Row(
@@ -699,14 +710,6 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
               ),
 
               // ── Posts grid — нягт 2px завсартай, cursor хуудаслалттай ──
-              SliverToBoxAdapter(
-                  child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: OutlinedButton.icon(
-                          icon: const Icon(Icons.collections_bookmark_outlined),
-                          label: const Text('Газрын цуглуулга'),
-                          onPressed: () => context
-                              .push('/collections/${widget.creatorId}')))),
               if (!_canView && !isMe)
                 const SliverToBoxAdapter(
                     child: Padding(
