@@ -80,6 +80,9 @@ class StoryVideoView extends StatefulWidget {
   /// loop=false үед видео дуусахад
   final VoidCallback? onEnded;
   final VoidCallback? onRetry;
+
+  /// Drawn while the video is loading, instead of black.
+  final Widget? placeholder;
   const StoryVideoView({
     super.key,
     required this.url,
@@ -93,6 +96,7 @@ class StoryVideoView extends StatefulWidget {
     this.onDuration,
     this.onEnded,
     this.onRetry,
+    this.placeholder,
   });
 
   @override
@@ -295,7 +299,10 @@ class _StoryVideoViewState extends State<StoryVideoView> {
           HtmlElementView(
               viewType: _storyVideoViewType, creationParams: _instanceKey),
           if (!_ready || _failed)
-            StoryVideoStatus(failed: _failed, onRetry: _retry),
+            StoryVideoStatus(
+                failed: _failed,
+                onRetry: _retry,
+                background: widget.placeholder),
         ]),
       );
 }

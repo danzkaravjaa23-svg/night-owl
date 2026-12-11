@@ -21,6 +21,9 @@ class StoryVideoView extends ConsumerStatefulWidget {
   final ValueNotifier<double?>? seek;
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
+
+  /// Drawn while the video is loading, instead of a black screen.
+  final Widget? placeholder;
   const StoryVideoView(
       {super.key,
       required this.url,
@@ -32,7 +35,8 @@ class StoryVideoView extends ConsumerStatefulWidget {
       this.progress,
       this.seek,
       this.onDuration,
-      this.onEnded});
+      this.onEnded,
+      this.placeholder});
   @override
   ConsumerState<StoryVideoView> createState() => _StoryVideoViewState();
 }
@@ -64,7 +68,8 @@ class _StoryVideoViewState extends ConsumerState<StoryVideoView> {
         seek: widget.seek,
         onDuration: widget.onDuration,
         onEnded: widget.onEnded,
-        onRetry: _retry);
+        onRetry: _retry,
+        placeholder: widget.placeholder);
     if (!protected) return player(widget.url);
     if (_identity != identity) {
       _identity = identity;
@@ -78,8 +83,10 @@ class _StoryVideoViewState extends ConsumerState<StoryVideoView> {
           ? player(snapshot.data!)
           : SizedBox(
               height: widget.height,
-              child:
-                  StoryVideoStatus(failed: snapshot.hasError, onRetry: _retry)),
+              child: StoryVideoStatus(
+                  failed: snapshot.hasError,
+                  onRetry: _retry,
+                  background: widget.placeholder)),
     );
   }
 }

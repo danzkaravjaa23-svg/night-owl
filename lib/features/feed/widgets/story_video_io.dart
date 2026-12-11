@@ -111,6 +111,9 @@ class StoryVideoView extends StatefulWidget {
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
   final VoidCallback? onRetry;
+
+  /// Drawn while the video is loading, instead of black.
+  final Widget? placeholder;
   const StoryVideoView({
     super.key,
     required this.url,
@@ -124,6 +127,7 @@ class StoryVideoView extends StatefulWidget {
     this.onDuration,
     this.onEnded,
     this.onRetry,
+    this.placeholder,
   });
 
   @override
@@ -381,7 +385,10 @@ class _StoryVideoViewState extends State<StoryVideoView> {
       color: Colors.black,
       child: SizedBox.expand(
           child: _failed || !_ready
-              ? StoryVideoStatus(failed: _failed, onRetry: _retry)
+              ? StoryVideoStatus(
+                  failed: _failed,
+                  onRetry: _retry,
+                  background: widget.placeholder)
               : video),
     );
   }

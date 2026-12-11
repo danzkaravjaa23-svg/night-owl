@@ -11,6 +11,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/authorized_media.dart';
+import '../../../core/services/media_access.dart' show postThumbnailUrl;
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/services/supabase_service.dart';
@@ -1039,7 +1041,10 @@ class _ReelPageState extends State<_ReelPage>
               paused: _paused,
               muted: widget.muted,
               progress: _progress,
-              seek: _seek)),
+              seek: _seek,
+              // The still picture made when the reel was posted, until the
+              // video itself can play: not a black screen.
+              placeholder: _ReelPoster(url: reel['media_url'] as String?))),
 
       // Дээд + доод скрим — олон зогсоолтой зөөлөн шилжилт (уншигдах байдал)
       const IgnorePointer(
@@ -1401,6 +1406,34 @@ class _ReelPageState extends State<_ReelPage>
 }
 
 /// Рейлийн нэг товч — TikTok хэмжээс (30) + neon drop-shadow + label + feedback
+/// A reel's small still picture (`<media>.thumb.jpg`, the one the profile
+/// grid shows). Reels posted before these existed simply have none.
+class _ReelPoster extends StatelessWidget {
+  final String? url;
+  const _ReelPoster({required this.url});
+
+  /// Pictures that could not be loaded in this session: not asked for again.
+  static final _missing = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final thumb = postThumbnailUrl(url);
+    if (thumb == null || _missing.contains(thumb)) {
+      return const SizedBox.shrink();
+    }
+    return AuthorizedImage(
+        imageUrl: thumb,
+        fit: BoxFit.cover,
+        // The size the grid decodes, so a reel opened from a grid has it.
+        memCacheWidth: 400,
+        placeholder: (_, __) => const SizedBox.shrink(),
+        errorWidget: (_, __, ___) {
+          _missing.add(thumb);
+          return const SizedBox.shrink();
+        });
+  }
+}
+
 class _RailButton extends StatelessWidget {
   final IconData icon;
   final Color iconColor;

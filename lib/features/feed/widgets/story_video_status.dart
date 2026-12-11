@@ -4,10 +4,33 @@ import 'package:flutter/material.dart';
 class StoryVideoStatus extends StatelessWidget {
   final bool failed;
   final VoidCallback? onRetry;
-  const StoryVideoStatus({super.key, this.failed = false, this.onRetry});
+
+  /// Shown behind the spinner while the video loads (a reel's still
+  /// picture), in place of a black screen. Never behind the failure notice.
+  final Widget? background;
+  const StoryVideoStatus(
+      {super.key, this.failed = false, this.onRetry, this.background});
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) {
+    final status = _status();
+    final behind = background;
+    if (failed || behind == null) return status;
+    return Stack(fit: StackFit.expand, children: [
+      const ColoredBox(color: Colors.black),
+      behind,
+      const Center(
+          child: SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  semanticsLabel: 'Видео ачаалж байна',
+                  color: Colors.white70))),
+    ]);
+  }
+
+  Widget _status() => ColoredBox(
         color: Colors.black,
         child: Center(
             child: failed

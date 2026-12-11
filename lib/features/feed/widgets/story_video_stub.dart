@@ -23,6 +23,9 @@ class StoryVideoView extends StatelessWidget {
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
   final VoidCallback? onRetry;
+
+  /// Drawn while the video is loading, instead of black.
+  final Widget? placeholder;
   const StoryVideoView({
     super.key,
     required this.url,
@@ -36,6 +39,7 @@ class StoryVideoView extends StatelessWidget {
     this.onDuration,
     this.onEnded,
     this.onRetry,
+    this.placeholder,
   });
 
   @override
