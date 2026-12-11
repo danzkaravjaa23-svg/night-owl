@@ -7,6 +7,7 @@ import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../models/post.dart';
 import '../widgets/comments_sheet.dart';
+import '../../post/widgets/post_music.dart';
 
 /// Full-screen viewer for the feed: opens at the tapped post and swipes up
 /// through the following posts (photos and videos), like Instagram.
@@ -163,6 +164,7 @@ class _ViewerPageState extends State<_ViewerPage> {
     final caption = (post.caption ?? '').trim();
     final bottom = MediaQuery.paddingOf(context).bottom;
     final author = post.author;
+    final song = postSong(post);
 
     Widget media(String url) => isVideoUrl(url.split('?').first)
         ? NetworkVideo(
@@ -186,7 +188,7 @@ class _ViewerPageState extends State<_ViewerPage> {
             ),
           );
 
-    return Stack(fit: StackFit.expand, children: [
+    final page = Stack(fit: StackFit.expand, children: [
       GestureDetector(
         onDoubleTap: () => _like(onlyLike: true),
         child: urls.isEmpty
@@ -255,6 +257,10 @@ class _ViewerPageState extends State<_ViewerPage> {
                         AppTextStyles.bodySm.copyWith(color: Colors.white70)),
               ]),
             ),
+            if (song != null) ...[
+              const SizedBox(height: 6),
+              PostMusicLabel(song: song, onDark: true),
+            ],
             if (caption.isNotEmpty) ...[
               const SizedBox(height: 8),
               GestureDetector(
@@ -290,6 +296,16 @@ class _ViewerPageState extends State<_ViewerPage> {
         ]),
       ),
     ]);
+    // The whole screen is this post: its music plays while it is the page
+    // in front and the sound is on (the speaker at the top right).
+    return song == null
+        ? page
+        : PostMusic(
+            song: song,
+            muted: widget.muted,
+            active: widget.active,
+            measure: false,
+            child: page);
   }
 }
 

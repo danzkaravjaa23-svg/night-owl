@@ -38,6 +38,8 @@ import '../../profile/providers/follow_provider.dart';
 import '../../events/widgets/events_rail.dart';
 import '../../events/providers/event_provider.dart';
 import '../../../models/post.dart';
+import '../../post/widgets/post_music.dart';
+import '../../../core/constants/story_music.dart' show StorySong;
 
 /// Query string-ийг хасаад нийтлэг isVideoUrl-ээр шалгана —
 /// бүх дэлгэц дээр видео ангилал нэг мөр байх ёстой
@@ -549,6 +551,12 @@ class _PostCardState extends ConsumerState<_PostCard>
 
   void _toggleFeedSound() => _feedMuted.value = !_feedMuted.value;
 
+  /// A post with music plays it while mostly on screen, if the feed's sound
+  /// is on (the speaker on the photo, or a tap on the song's name).
+  Widget _withMusic(StorySong? song, Widget media) => song == null
+      ? media
+      : PostMusic(song: song, muted: _feedMuted.value, child: media);
+
   bool? _repostOverride;
   bool _reposting = false;
   bool get _reposted =>
@@ -802,6 +810,7 @@ class _PostCardState extends ConsumerState<_PostCard>
     final mediaUrl = widget.post.mediaUrl ??
         (widget.post.mediaUrls.isNotEmpty ? widget.post.mediaUrls.first : null);
     final isVideo = widget.post.mediaUrls.length <= 1 && _isVideoUrl(mediaUrl);
+    final song = postSong(widget.post);
     final liked = widget.post.isLikedByMe;
     // Өнгөт цагираг зөвхөн үзээгүй story-той зохиогч дээр — цагираг утгатай
     final hasStory = ref.watch(storiesProvider.select((a) =>
@@ -900,6 +909,13 @@ class _PostCardState extends ConsumerState<_PostCard>
                       ),
                     ),
                   ),
+                  // The post's music; a tap turns the feed's sound on/off.
+                  if (song != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child:
+                          PostMusicLabel(song: song, onTap: _toggleFeedSound),
+                    ),
                 ],
               ),
             ),
@@ -956,79 +972,82 @@ class _PostCardState extends ConsumerState<_PostCard>
           padding: EdgeInsets.zero,
           child: ClipRRect(
             borderRadius: BorderRadius.zero,
-            child: GestureDetector(
-              onDoubleTap: _doubleTapLike,
-              // Tap opens the full-screen viewer at this post; swiping up
-              // shows the following feed posts (Instagram-style).
-              onTap: widget.onOpenFull ?? openPost,
-              child: Stack(children: [
-                if (widget.post.mediaUrls.length > 1)
-                  _PostCarousel(urls: widget.post.mediaUrls)
-                else if (mediaUrl != null)
-                  isVideo
-                      ? _FeedVideo(url: mediaUrl, muted: _feedMuted.value)
-                      : _FeedImage(url: mediaUrl)
-                else
-                  const SizedBox.shrink(),
+            child: _withMusic(
+                song,
+                GestureDetector(
+                  onDoubleTap: _doubleTapLike,
+                  // Tap opens the full-screen viewer at this post; swiping up
+                  // shows the following feed posts (Instagram-style).
+                  onTap: widget.onOpenFull ?? openPost,
+                  child: Stack(children: [
+                    if (widget.post.mediaUrls.length > 1)
+                      _PostCarousel(urls: widget.post.mediaUrls)
+                    else if (mediaUrl != null)
+                      isVideo
+                          ? _FeedVideo(url: mediaUrl, muted: _feedMuted.value)
+                          : _FeedImage(url: mediaUrl)
+                    else
+                      const SizedBox.shrink(),
 
-                // Видео тэмдэг — медиа дээр тул цагаан + сүүдэр (хоёр горимд)
-                if (isVideo)
-                  Positioned(
-                    right: 10,
-                    bottom: 10,
-                    child: Semantics(
-                      button: true,
-                      label: _feedMuted.value ? 'Дуу асаах' : 'Дуу хаах',
-                      child: GestureDetector(
-                        onTap: _toggleFeedSound,
-                        child: Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.55),
-                              shape: BoxShape.circle),
-                          child: Icon(
-                              _feedMuted.value
-                                  ? Icons.volume_off_rounded
-                                  : Icons.volume_up_rounded,
-                              size: 16,
-                              color: Colors.white),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                // Давхар товшилтын зүрх — неон гэрэлтэй, зөөлөн бүдгэрч алга болно
-                if (_showHeart)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Center(
-                        child: FadeTransition(
-                          opacity: Tween(begin: 1.0, end: 0.0).animate(
-                              CurvedAnimation(
-                                  parent: _heartCtrl,
-                                  curve: const Interval(0.7, 1.0,
-                                      curve: Curves.easeIn))),
-                          child: ScaleTransition(
-                            scale: _heartAnim,
-                            child: Icon(Icons.favorite_rounded,
-                                color: Colors.white,
-                                size: 92,
-                                shadows: [
-                                  Shadow(
-                                      color: AppColors.like
-                                          .withValues(alpha: 0.75),
-                                      blurRadius: 28),
-                                  const Shadow(
-                                      color: Color(0x59000000), blurRadius: 8),
-                                ]),
+                    // Видео тэмдэг — медиа дээр тул цагаан + сүүдэр (хоёр горимд)
+                    if (isVideo || song != null)
+                      Positioned(
+                        right: 10,
+                        bottom: 10,
+                        child: Semantics(
+                          button: true,
+                          label: _feedMuted.value ? 'Дуу асаах' : 'Дуу хаах',
+                          child: GestureDetector(
+                            onTap: _toggleFeedSound,
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.55),
+                                  shape: BoxShape.circle),
+                              child: Icon(
+                                  _feedMuted.value
+                                      ? Icons.volume_off_rounded
+                                      : Icons.volume_up_rounded,
+                                  size: 16,
+                                  color: Colors.white),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-              ]),
-            ),
+
+                    // Давхар товшилтын зүрх — неон гэрэлтэй, зөөлөн бүдгэрч алга болно
+                    if (_showHeart)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Center(
+                            child: FadeTransition(
+                              opacity: Tween(begin: 1.0, end: 0.0).animate(
+                                  CurvedAnimation(
+                                      parent: _heartCtrl,
+                                      curve: const Interval(0.7, 1.0,
+                                          curve: Curves.easeIn))),
+                              child: ScaleTransition(
+                                scale: _heartAnim,
+                                child: Icon(Icons.favorite_rounded,
+                                    color: Colors.white,
+                                    size: 92,
+                                    shadows: [
+                                      Shadow(
+                                          color: AppColors.like
+                                              .withValues(alpha: 0.75),
+                                          blurRadius: 28),
+                                      const Shadow(
+                                          color: Color(0x59000000),
+                                          blurRadius: 8),
+                                    ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ]),
+                )),
           ),
         ),
 
@@ -1258,7 +1277,9 @@ List<InlineSpan> _captionSpans(String s, TextStyle base) {
 
 /// One sound choice for the whole feed, like Instagram: videos start muted,
 /// tapping one turns sound on for every feed video until tapped again.
-final ValueNotifier<bool> _feedMuted = ValueNotifier<bool>(true);
+/// The feed's one sound switch (videos and post music), shared with the
+/// post page.
+ValueNotifier<bool> get _feedMuted => feedSoundMuted;
 
 /// Natural image ratios already seen, so a recycled card keeps its height.
 final Map<String, double> _feedImageRatios = <String, double>{};

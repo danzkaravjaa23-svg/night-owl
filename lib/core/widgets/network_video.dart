@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'speed_pill.dart';
 import 'authorized_media.dart';
 import 'video_view_stub.dart'
     if (dart.library.io) 'video_view_io.dart'
@@ -19,7 +21,7 @@ bool isVideoUrl(String? url) {
 /// Сүлжээний видео.
 /// posterOnly=true (grid): эхний кадр + play icon, tap эцэг рүү дамжина.
 /// posterOnly=false (feed/detail): native контролтой, тоглуулна.
-class NetworkVideo extends StatelessWidget {
+class NetworkVideo extends StatefulWidget {
   final String url;
   final bool posterOnly;
   final double? height;
@@ -63,19 +65,56 @@ class NetworkVideo extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => AuthorizedMedia(
-      url: url,
-      builder: (source) => VideoView(
-          url: source,
-          posterOnly: posterOnly,
-          height: height,
-          autoplay: autoplay,
-          showPosterIcon: showPosterIcon,
-          active: active,
-          progress: progress,
-          cover: cover,
-          showControls: showControls,
-          muted: muted,
-          showPlayBadge: showPlayBadge,
-          contain: contain));
+  State<NetworkVideo> createState() => _NetworkVideoState();
+}
+
+class _NetworkVideoState extends State<NetworkVideo> {
+  /// 2 while a press is held on the video (Instagram: hold to play fast).
+  final _speed = ValueNotifier<double>(1);
+
+  @override
+  void dispose() {
+    _speed.dispose();
+    super.dispose();
+  }
+
+  void _hold(bool fast) {
+    final speed = fast ? 2.0 : 1.0;
+    if (_speed.value == speed) return;
+    if (fast) HapticFeedback.selectionClick();
+    setState(() => _speed.value = speed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final video = AuthorizedMedia(
+        url: widget.url,
+        builder: (source) => VideoView(
+            url: source,
+            posterOnly: widget.posterOnly,
+            height: widget.height,
+            autoplay: widget.autoplay,
+            showPosterIcon: widget.showPosterIcon,
+            active: widget.active,
+            progress: widget.progress,
+            cover: widget.cover,
+            showControls: widget.showControls,
+            muted: widget.muted,
+            showPlayBadge: widget.showPlayBadge,
+            contain: widget.contain,
+            speed: _speed));
+    if (widget.posterOnly) return video;
+    // A tap still goes to the post (open, like); only a held press is ours.
+    return GestureDetector(
+      onLongPressStart: (_) => _hold(true),
+      onLongPressEnd: (_) => _hold(false),
+      onLongPressCancel: () => _hold(false),
+      child: Stack(fit: StackFit.passthrough, children: [
+        video,
+        if (_speed.value > 1)
+          const Positioned(
+              top: 14, left: 0, right: 0, child: Center(child: SpeedPill())),
+      ]),
+    );
+  }
 }

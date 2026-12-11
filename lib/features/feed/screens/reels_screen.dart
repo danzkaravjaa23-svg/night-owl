@@ -11,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/speed_pill.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/services/media_access.dart' show postThumbnailUrl;
 import '../../../core/widgets/gradient_button.dart';
@@ -53,6 +54,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   // Browser autoplay бодлого — muted эхэлж, эхний товшилтоор дуу нээгдэнэ
   final ValueNotifier<bool> _muted = ValueNotifier<bool>(true);
 
+  /// The speed chosen in a reel's "..." menu, for every reel while this
+  /// screen is open. A held press plays at 2x on top of it.
+  final ValueNotifier<double> _speed = ValueNotifier<double>(1);
+
   String get _myId => SupabaseService.currentUser?.id ?? '';
 
   List<Map<String, dynamic>> get _visible => _reels;
@@ -71,6 +76,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     WidgetsBinding.instance.removeObserver(this);
     _pageCtrl.dispose();
     _muted.dispose();
+    _speed.dispose();
     super.dispose();
   }
 
@@ -444,6 +450,41 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             // The theme's drag handle (showDragHandle) is the grabber.
             SafeArea(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // Watch faster: the choice holds for the following reels too.
+              ValueListenableBuilder<double>(
+                  valueListenable: _speed,
+                  builder: (_, speed, __) => Padding(
+                      key: const ValueKey('reel-speed'),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                      child: Row(children: [
+                        Icon(Icons.speed_rounded,
+                            color: AppColors.textSecondary),
+                        const SizedBox(width: 16),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text('Хурд',
+                                  style: AppTextStyles.bodyMd
+                                      .copyWith(color: AppColors.textPrimary)),
+                              Text('Дарж барихад 2x',
+                                  style: AppTextStyles.bodyXs.copyWith(
+                                      color: AppColors.textSecondary)),
+                            ])),
+                        for (final option in const [1.0, 1.5, 2.0])
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: ChoiceChip(
+                                key: ValueKey('reel-speed-$option'),
+                                label: Text(option == 1.5
+                                    ? '1.5x'
+                                    : '${option.round()}x'),
+                                selected: speed == option,
+                                showCheckmark: false,
+                                visualDensity: VisualDensity.compact,
+                                onSelected: (_) => _speed.value = option),
+                          ),
+                      ]))),
               ListTile(
                   leading:
                       Icon(Icons.link_rounded, color: AppColors.textSecondary),
@@ -623,6 +664,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                       reel: reel,
                       active: i == _page && canPlay,
                       muted: _muted,
+                      speed: _speed,
                       liked: _liked.contains(id),
                       saved: _savedIds.contains(id),
                       following: uid == _myId || _followingIds.contains(uid),
@@ -640,14 +682,21 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               _topControls(),
             ]),
     );
-    if (kIsWeb) return page;
+    // Opened from the feed or a profile: a swipe to the right anywhere on
+    // the video goes back (the screen edge alone was too easy to miss).
+    final back = _SwipeBack(
+        key: const ValueKey('reels-swipe-back'),
+        enabled: context.canPop(),
+        onBack: () => context.pop(),
+        child: page);
+    if (kIsWeb) return back;
     // Үргэлж харанхуй канвас — light горимд ч системийн дүрс цайвар
     return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light.copyWith(
             statusBarColor: Colors.transparent,
             systemNavigationBarColor: Colors.transparent,
             systemNavigationBarContrastEnforced: false),
-        child: page);
+        child: back);
   }
 
   // The controls participate in layout on state screens; on video they overlay
@@ -782,6 +831,83 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 }
 
 // Дарахад жижигрэх + hover курсор — веб мэдрэмж
+/// Follows a finger moving to the right and goes back once it has gone far
+/// enough or fast enough; otherwise the page slides back into place.
+/// Vertical swipes still move between reels, and the seek line keeps its
+/// own sideways drags.
+class _SwipeBack extends StatefulWidget {
+  final bool enabled;
+  final VoidCallback onBack;
+  final Widget child;
+  const _SwipeBack(
+      {super.key,
+      required this.enabled,
+      required this.onBack,
+      required this.child});
+
+  @override
+  State<_SwipeBack> createState() => _SwipeBackState();
+}
+
+class _SwipeBackState extends State<_SwipeBack>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shift;
+  bool _leaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shift = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 180));
+  }
+
+  @override
+  void dispose() {
+    _shift.dispose();
+    super.dispose();
+  }
+
+  void _settle(double width, double velocity) {
+    if (_leaving) return;
+    if (_shift.value > 0.3 || (velocity > 700 && _shift.value > 0.02)) {
+      _leaving = true;
+      HapticFeedback.selectionClick();
+      widget.onBack();
+    } else {
+      _shift.animateBack(0, curve: Curves.easeOut);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The same tree whether or not going back is possible: switching it
+    // (a page opened on top changes that) must not rebuild the reels.
+    final enabled = widget.enabled;
+    return LayoutBuilder(builder: (context, box) {
+      final width = box.maxWidth <= 0 ? 1.0 : box.maxWidth;
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragUpdate: !enabled
+            ? null
+            : (d) {
+                if (_leaving) return;
+                _shift.value = (_shift.value + (d.primaryDelta ?? 0) / width)
+                    .clamp(0.0, 1.0);
+              },
+        onHorizontalDragEnd:
+            !enabled ? null : (d) => _settle(width, d.primaryVelocity ?? 0),
+        onHorizontalDragCancel: !enabled ? null : () => _settle(width, 0),
+        child: AnimatedBuilder(
+          animation: _shift,
+          builder: (context, child) => Transform.translate(
+              offset: Offset(_shift.value * width, 0), child: child),
+          child: widget.child,
+        ),
+      );
+    });
+  }
+}
+
 class _Pressable extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -896,6 +1022,9 @@ class _ReelPage extends StatefulWidget {
   final Map<String, dynamic> reel;
   final bool active;
   final ValueNotifier<bool> muted;
+
+  /// The chosen speed (1, 1.5 or 2); a held press plays this reel at 2x.
+  final ValueNotifier<double>? speed;
   final bool liked;
   final bool saved;
   final bool following;
@@ -912,6 +1041,7 @@ class _ReelPage extends StatefulWidget {
     required this.reel,
     this.active = true,
     required this.muted,
+    this.speed,
     required this.liked,
     required this.saved,
     required this.following,
@@ -941,6 +1071,10 @@ class _ReelPageState extends State<_ReelPage>
   IconData? _flashIcon;
   Timer? _flashTimer;
 
+  /// What the player plays at: 2 while held, else the chosen speed.
+  final ValueNotifier<double> _playSpeed = ValueNotifier<double>(1);
+  bool _holding = false;
+
   @override
   void initState() {
     super.initState();
@@ -949,6 +1083,22 @@ class _ReelPageState extends State<_ReelPage>
       duration: const Duration(seconds: 7),
     );
     _paused.addListener(_syncSpin);
+    widget.speed?.addListener(_syncSpeed);
+    _syncSpeed();
+  }
+
+  void _syncSpeed() =>
+      _playSpeed.value = _holding ? 2.0 : (widget.speed?.value ?? 1.0);
+
+  /// Instagram: hold a reel to watch it at 2x; let go for the usual speed.
+  void _hold(bool on) {
+    if (_holding == on) return;
+    if (on) {
+      HapticFeedback.selectionClick();
+      if (_paused.value) _paused.value = false;
+    }
+    setState(() => _holding = on);
+    _syncSpeed();
   }
 
   void _syncSpin() {
@@ -971,6 +1121,15 @@ class _ReelPageState extends State<_ReelPage>
   @override
   void didUpdateWidget(covariant _ReelPage old) {
     super.didUpdateWidget(old);
+    if (!identical(old.speed, widget.speed)) {
+      old.speed?.removeListener(_syncSpeed);
+      widget.speed?.addListener(_syncSpeed);
+      _syncSpeed();
+    }
+    if (!widget.active && _holding) {
+      _holding = false;
+      _syncSpeed();
+    }
     // Дахин идэвхжихэд pause төлөвийг цэвэрлэнэ
     if (widget.active && !old.active) _paused.value = false;
     _syncSpin();
@@ -979,6 +1138,8 @@ class _ReelPageState extends State<_ReelPage>
   @override
   void dispose() {
     _paused.removeListener(_syncSpin);
+    widget.speed?.removeListener(_syncSpeed);
+    _playSpeed.dispose();
     _spin.dispose();
     _progress.dispose();
     _seek.dispose();
@@ -1030,6 +1191,9 @@ class _ReelPageState extends State<_ReelPage>
       GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _tapVideo,
+          onLongPressStart: (_) => _hold(true),
+          onLongPressEnd: (_) => _hold(false),
+          onLongPressCancel: () => _hold(false),
           child: StoryVideoView(
               url: reel['media_url'] as String,
               // Өндрийг MediaQuery-ээс таамаглахгүй — Stack(fit: expand) хуудасны
@@ -1042,6 +1206,7 @@ class _ReelPageState extends State<_ReelPage>
               muted: widget.muted,
               progress: _progress,
               seek: _seek,
+              speed: _playSpeed,
               // The still picture made when the reel was posted, until the
               // video itself can play: not a black screen.
               placeholder: _ReelPoster(url: reel['media_url'] as String?))),
@@ -1080,11 +1245,19 @@ class _ReelPageState extends State<_ReelPage>
             1.0
           ])))),
 
+      // A held press: 2x at the top, as on Instagram.
+      if (_holding)
+        Positioned(
+            top: MediaQuery.paddingOf(context).top + 64,
+            left: 0,
+            right: 0,
+            child: const Center(child: SpeedPill())),
+
       // Товшилтын feedback icon (дуу/pause)
       IgnorePointer(
           child: Center(
               child: AnimatedOpacity(
-        opacity: _flashIcon != null ? 1 : 0,
+        opacity: _flashIcon != null && !_holding ? 1 : 0,
         duration: const Duration(milliseconds: 180),
         child: Container(
             width: 72,

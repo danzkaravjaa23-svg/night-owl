@@ -18,8 +18,14 @@ import '../../map/providers/venue_story_activity_provider.dart';
 import '../utils/post_media.dart';
 import '../services/content_publication.dart';
 import '../widgets/text_post_card.dart';
+import '../widgets/post_music.dart';
+import '../../../core/constants/story_music.dart' show StorySong;
 
 const int _maxImages = 10;
+
+/// Videos in one post: each is shrunk and uploaded in turn, so a post of
+/// ten would take minutes. Photos fill the rest of the ten.
+const int _maxVideos = 5;
 // Файлын дээд хэмжээ — placeholder дээр амласантай нийцнэ
 const int _maxVideoBytes = 50 * 1024 * 1024; // Storage bucket limit
 const int _maxImageBytes = 25 * 1024 * 1024; // 25MB
@@ -46,6 +52,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   int _page = 0;
 
   VideoPlayerController? _videoCtrl;
+
+  /// The video [_videoCtrl] previews: the one on the page being shown.
+  PickedMediaFile? _videoFile;
   bool _videoPlaying = false;
 
   final _captionCtrl = TextEditingController();
@@ -75,6 +84,19 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       !widget.videoOnly && !_hasMedia && _captionCtrl.text.trim().isNotEmpty;
   bool get _canShare => _hasMedia || _textPost;
   bool get _isVideoPost => _media.length == 1 && _media.first.isVideo;
+
+  /// A track from the app's own music (photo and words-only posts; a
+  /// video keeps its own sound).
+  StorySong? _song;
+  bool get _musicAllowed =>
+      !widget.videoOnly && !_media.any((media) => media.isVideo);
+
+  Future<void> _chooseSong() async {
+    if (!_canEdit) return;
+    final picked = await pickPostSong(context, current: _song);
+    if (!mounted || !picked.changed || !_canEdit) return;
+    setState(() => _song = picked.song);
+  }
 
   bool get _canEdit =>
       !_loading && !_picking && _pendingRow == null && _session.isCurrent;
@@ -147,8 +169,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     try {
       final picker = widget.mediaPicker ??
           (widget.videoOnly ? pickPostVideo : pickPostMedia);
-      final picked = await picker(
-          multiple: !widget.videoOnly && (!append || !_isVideoPost));
+      final picked = await picker(multiple: !widget.videoOnly);
       if (!mounted || !_session.isCurrent) {
         for (final media in picked) {
           revokePreviewUrl(media.previewUrl);
@@ -156,9 +177,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         return;
       }
       if (picked.isEmpty) return;
-      final acceptVideo = widget.videoOnly || (!append && picked.first.isVideo);
+      // A post is a carousel of photos and videos together (Instagram); the
+      // Reels composer takes one video.
+      final kept = append ? _media : const <PickedMediaFile>[];
+      final room = widget.videoOnly ? 1 : _maxImages - kept.length;
+      var videoRoom = widget.videoOnly
+          ? 1
+          : _maxVideos - kept.where((media) => media.isVideo).length;
       final accepted = <PickedMediaFile>[];
-      final room = acceptVideo ? 1 : _maxImages - (append ? _media.length : 0);
       for (final file in picked) {
         final supported = file.isVideo
             ? const {
@@ -169,25 +195,27 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               }.contains(file.mimeType)
             : file.mimeType.startsWith('image/');
         if (accepted.length >= room ||
-            file.isVideo != acceptVideo ||
+            (file.isVideo ? videoRoom <= 0 : widget.videoOnly) ||
             !supported ||
             file.size <= 0 ||
             file.size > (file.isVideo ? _maxVideoBytes : _maxImageBytes)) {
           revokePreviewUrl(file.previewUrl);
         } else {
           accepted.add(file);
+          if (file.isVideo) videoRoom--;
         }
       }
       if (accepted.isEmpty) {
         setState(() => _error = widget.videoOnly
             ? '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'
-            : 'Тохирох файл алга. Зураг 25MB, видео 50MB хүртэл; MP4, MOV, WebM эсвэл зураг сонгоно уу.');
+            : 'Тохирох файл алга. Нэг пост 10 хүртэл файл, үүнээс 5 хүртэл видео; зураг 25MB, видео 50MB хүртэл.');
         return;
       }
       // Validate replacement before releasing the existing draft.
       if (!append) {
         _videoCtrl?.dispose();
         _videoCtrl = null;
+        _videoFile = null;
         for (final media in _media) {
           revokePreviewUrl(media.previewUrl);
         }
@@ -201,24 +229,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       });
       if (accepted.length < picked.length) {
         _toast(
-            'Зөвшөөрөгдсөн ${accepted.length} файл нэмлээ. Бусад файлыг төрөл, хэмжээ эсвэл тооны хязгаараар алгаслаа.');
+            'Зөвшөөрөгдсөн ${accepted.length} файл нэмлээ. Бусдыг нь төрөл, хэмжээ эсвэл тооны хязгаараар (10 файл, 5 видео) алгаслаа.');
       }
-      if (acceptVideo) {
-        final file = accepted.first;
-        final controller = previewVideoController(file);
-        try {
-          await controller.initialize().timeout(const Duration(seconds: 15));
-          if (mounted && _session.isCurrent && _media.contains(file)) {
-            setState(() => _videoCtrl = controller);
-            return;
-          }
-        } catch (_) {
-          if (mounted && _session.isCurrent) {
-            _toast('Видео урьдчилан тоглуулах боломжгүй байна.');
-          }
-        }
-        controller.dispose();
-      }
+      await _previewVideoAt(_page);
     } catch (_) {
       if (mounted) {
         setState(() => _error =
@@ -229,12 +242,42 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     }
   }
 
+  /// Gets the preview player ready for the video on page [i], one video
+  /// at a time; a photo page releases it.
+  Future<void> _previewVideoAt(int i) async {
+    final file =
+        i >= 0 && i < _media.length && _media[i].isVideo ? _media[i] : null;
+    if (identical(file, _videoFile) && (file == null || _videoCtrl != null)) {
+      return;
+    }
+    _videoCtrl?.dispose();
+    _videoCtrl = null;
+    _videoFile = file;
+    _videoPlaying = false;
+    if (mounted) setState(() {});
+    if (file == null) return;
+    final controller = previewVideoController(file);
+    try {
+      await controller.initialize().timeout(const Duration(seconds: 15));
+      if (mounted && _session.isCurrent && identical(_videoFile, file)) {
+        setState(() => _videoCtrl = controller);
+        return;
+      }
+    } catch (_) {
+      if (mounted && _session.isCurrent && identical(_videoFile, file)) {
+        _toast('Видео урьдчилан тоглуулах боломжгүй байна.');
+      }
+    }
+    controller.dispose();
+  }
+
   void _removeAt(int i) {
     if (!_canEdit || i < 0 || i >= _media.length) return;
     revokePreviewUrl(_media[i].previewUrl);
-    if (_media[i].isVideo) {
+    if (identical(_media[i], _videoFile)) {
       _videoCtrl?.dispose();
       _videoCtrl = null;
+      _videoFile = null;
     }
     setState(() {
       _media.removeAt(i);
@@ -242,6 +285,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         _page = _media.isEmpty ? 0 : _media.length - 1;
       }
     });
+    _previewVideoAt(_page);
   }
 
   /// Best effort: grids load this small picture instead of the full photo
@@ -281,6 +325,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     final venueRef = _venueRef;
     final venueId = _venueId;
     final video = _isVideoPost;
+    final song = _musicAllowed ? _song : null;
     setState(() {
       _loading = true;
       _error = null;
@@ -342,6 +387,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           'media_url': urls.first,
           'media_urls': List<String>.unmodifiable(urls),
           'media_type': video ? 'video' : 'image',
+          if (song != null) ...{
+            'music_title': song.title,
+            'music_artist': song.artist,
+          },
           if (venueName != null) 'venue_name': venueName,
           if (venueRef != null) 'venue_ref': venueRef,
           if (venueId != null) 'venue_id': venueId,
@@ -519,7 +568,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           ]),
 
           // ── Thumbnail strip (зургийн пост дээр) ──
-          if (_hasMedia && !_isVideoPost) ...[
+          if (_hasMedia && !widget.videoOnly) ...[
             const SizedBox(height: 12),
             SizedBox(
               height: 64,
@@ -529,6 +578,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   for (var i = 0; i < _media.length; i++)
                     _Thumb(
                       image: previewImageProvider(_media[i]),
+                      video: _media[i].isVideo,
                       selected: i == _page,
                       onTap: () {
                         setState(() => _page = i);
@@ -579,6 +629,60 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           // After the field, so it never pushes the field while typing.
           if (_textPost) _textStyleRow(),
           const SizedBox(height: 20),
+
+          if (_musicAllowed) ...[
+            Text('ДУУ',
+                style: AppTextStyles.labelSm.copyWith(
+                    color: AppColors.textSecondary, letterSpacing: 0.8)),
+            const SizedBox(height: 8),
+            _Press(
+              key: const ValueKey('post-music-picker'),
+              scale: 0.98,
+              onTap: _canEdit ? _chooseSong : null,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  color: AppColors.bgSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: _song != null
+                          ? AppColors.accentStart.withValues(alpha: 0.4)
+                          : AppColors.hairline),
+                ),
+                child: Row(children: [
+                  Icon(Icons.music_note_rounded,
+                      color: _song != null
+                          ? AppColors.accentStart
+                          : AppColors.textSecondary,
+                      size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: Text(
+                          _song == null
+                              ? 'Дуу нэмэх (сонголтоор)'
+                              : '${_song!.title} · ${_song!.artist}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyMd.copyWith(
+                              color: _song != null
+                                  ? AppColors.textPrimary
+                                  : AppColors.textTertiary))),
+                  if (_song != null)
+                    IconButton(
+                        tooltip: 'Дууг хасах',
+                        onPressed: _canEdit
+                            ? () => setState(() => _song = null)
+                            : null,
+                        icon: Icon(Icons.close,
+                            color: AppColors.textTertiary, size: 18))
+                  else
+                    Icon(Icons.chevron_right, color: AppColors.textTertiary),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
 
           Text('БАЙРШИЛ',
               style: AppTextStyles.labelSm.copyWith(
@@ -736,11 +840,16 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           PageView.builder(
             controller: _pageCtrl,
             itemCount: _media.length,
-            onPageChanged: (i) => setState(() => _page = i),
+            onPageChanged: (i) {
+              setState(() => _page = i);
+              _previewVideoAt(i);
+            },
             itemBuilder: (_, i) {
               final m = _media[i];
               if (m.isVideo) {
-                if (_videoCtrl != null && _videoCtrl!.value.isInitialized) {
+                if (identical(m, _videoFile) &&
+                    _videoCtrl != null &&
+                    _videoCtrl!.value.isInitialized) {
                   return GestureDetector(
                     onTap: () {
                       setState(() {
@@ -943,11 +1052,15 @@ class _PressState extends State<_Press> {
 // ─── Thumbnail ───
 class _Thumb extends StatelessWidget {
   final ImageProvider image;
+
+  /// A video: drawn as a dark tile with a camera, not decoded as a picture.
+  final bool video;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onRemove;
   const _Thumb(
       {required this.image,
+      this.video = false,
       required this.selected,
       required this.onTap,
       this.onRemove});
@@ -968,7 +1081,14 @@ class _Thumb extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(fit: StackFit.expand, children: [
-            Image(image: image, fit: BoxFit.cover),
+            if (video)
+              const ColoredBox(
+                  color: Colors.black87,
+                  child: Center(
+                      child: Icon(Icons.videocam_rounded,
+                          color: Colors.white70, size: 22)))
+            else
+              Image(image: image, fit: BoxFit.cover),
             // The 16pt badge keeps its spot; the hit box is the thumbnail's
             // top-right 24pt corner. A larger box would cover the centre of
             // the 54x62 thumbnail and turn "view this photo" taps into deletes.
@@ -1026,12 +1146,8 @@ class _PickerPlaceholder extends StatelessWidget {
                 size: 38),
           ),
           const SizedBox(height: 16),
-          Text(
-              videoOnly
-                  ? 'Видео сонгох'
-                  : 'Зураг (10 хүртэл) эсвэл видео сонгох',
-              style: AppTextStyles.labelLg,
-              textAlign: TextAlign.center),
+          Text(videoOnly ? 'Видео сонгох' : 'Зураг, видео сонгох (10 хүртэл)',
+              style: AppTextStyles.labelLg, textAlign: TextAlign.center),
           const SizedBox(height: 6),
           Text(
               videoOnly

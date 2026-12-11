@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:html' as html;
 import 'dart:ui_web' as ui_web;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import '../services/media_access.dart';
 
@@ -46,6 +47,9 @@ class VideoView extends StatefulWidget {
   /// Autoplay without cropping: the whole frame stays visible (a full-screen
   /// viewer), instead of the reel-style fill that [autoplay] alone gives.
   final bool contain;
+
+  /// Playback speed (1 = normal); a press held on a video sets it to 2.
+  final ValueListenable<double>? speed;
   const VideoView({
     super.key,
     required this.url,
@@ -60,6 +64,7 @@ class VideoView extends StatefulWidget {
     this.muted = false,
     this.showPlayBadge = true,
     this.contain = false,
+    this.speed,
   });
 
   @override
@@ -84,6 +89,11 @@ class _VideoViewState extends State<VideoView> {
   @override
   void didUpdateWidget(covariant VideoView old) {
     super.didUpdateWidget(old);
+    if (!identical(widget.speed, old.speed)) {
+      old.speed?.removeListener(_applySpeed);
+      widget.speed?.addListener(_applySpeed);
+      _applySpeed();
+    }
     final v = _video;
     if (v == null) return;
     // Жагсаалт recycle хийгдэж өөр пост энэ слотод орж ирвэл —
@@ -145,9 +155,13 @@ class _VideoViewState extends State<VideoView> {
     }
   }
 
+  void _applySpeed() =>
+      _video?.playbackRate = (widget.speed?.value ?? 1.0).toDouble();
+
   @override
   void initState() {
     super.initState();
+    widget.speed?.addListener(_applySpeed);
     _instanceKey = '${_viewCounter++}';
     _liveStates[_instanceKey] = this;
     _registerVideoFactory();
@@ -180,6 +194,7 @@ class _VideoViewState extends State<VideoView> {
       ..setAttribute('playsinline', '')
       ..setAttribute('preload', 'metadata');
     _video = v;
+    v.playbackRate = (widget.speed?.value ?? 1.0).toDouble();
     v.style
       ..width = '100%'
       ..height = '100%'
@@ -228,6 +243,7 @@ class _VideoViewState extends State<VideoView> {
 
   @override
   void dispose() {
+    widget.speed?.removeListener(_applySpeed);
     _gestureSub?.cancel();
     _timeSub?.cancel();
     _playSub?.cancel();

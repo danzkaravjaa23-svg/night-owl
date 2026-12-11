@@ -74,7 +74,8 @@ void main() {
       Size size = const Size(390, 900),
       double textScale = 1,
       Brightness brightness = Brightness.dark,
-      Widget? coveredPage}) async {
+      Widget? coveredPage,
+      bool fromHome = false}) async {
     AppColors.isDarkMode = brightness == Brightness.dark;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -83,21 +84,24 @@ void main() {
       tester.view.resetDevicePixelRatio();
       AppColors.isDarkMode = true;
     });
-    final router = GoRouter(
-        initialLocation: selected.isEmpty ? '/reels' : '/reels?id=$selected',
-        routes: [
-          GoRoute(
-              path: '/reels',
-              builder: (_, state) =>
-                  ReelsScreen(initialReelId: state.uri.queryParameters['id'])),
-          GoRoute(
-              path: '/search',
-              builder: (_, __) =>
-                  coveredPage ?? const Scaffold(body: Text('Covered screen'))),
-          GoRoute(
-              path: '/reels/create',
-              builder: (_, __) => const Scaffold(body: Text('Create screen'))),
-        ]);
+    final reels = selected.isEmpty ? '/reels' : '/reels?id=$selected';
+    final router =
+        GoRouter(initialLocation: fromHome ? '/home' : reels, routes: [
+      GoRoute(
+          path: '/home',
+          builder: (_, __) => const Scaffold(body: Text('Home screen'))),
+      GoRoute(
+          path: '/reels',
+          builder: (_, state) =>
+              ReelsScreen(initialReelId: state.uri.queryParameters['id'])),
+      GoRoute(
+          path: '/search',
+          builder: (_, __) =>
+              coveredPage ?? const Scaffold(body: Text('Covered screen'))),
+      GoRoute(
+          path: '/reels/create',
+          builder: (_, __) => const Scaffold(body: Text('Create screen'))),
+    ]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
         overrides: [
@@ -119,6 +123,10 @@ void main() {
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(textScale)),
                 child: child!))));
+    if (fromHome) {
+      await tester.pump();
+      unawaited(router.push(reels));
+    }
     // The selected page jumps after the async data frame; don't settle an
     // intentionally animated video screen's music-disc ticker.
     for (var frame = 0; frame < 5; frame++) {
@@ -615,6 +623,77 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(players(tester).where((video) => video.active).single.url,
         'https://media.test/clip-2.mp4');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('holding a reel plays it at 2x; the menu keeps a chosen speed',
+      (tester) async {
+    await render(tester);
+    StoryVideoView active() =>
+        players(tester).where((video) => video.active).single;
+    expect(active().speed?.value, 1);
+    expect(find.byKey(const ValueKey('video-speed-pill')), findsNothing);
+
+    final gesture = await tester.startGesture(const Offset(200, 450));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(active().speed?.value, 2);
+    expect(find.byKey(const ValueKey('video-speed-pill')), findsOneWidget);
+    await gesture.up();
+    await tester.pump();
+    expect(active().speed?.value, 1);
+    expect(find.byKey(const ValueKey('video-speed-pill')), findsNothing);
+    // Letting go is not a tap: the reel did not pause.
+    expect(find.byIcon(Icons.pause_rounded), findsNothing);
+
+    // "..." → 1.5x holds for this reel and the next ones.
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('reel-speed-1.5')));
+    await tester.pump();
+    // Close the menu (the reel waits while it is open).
+    await tester.tapAt(const Offset(200, 80));
+    for (var frame = 0; frame < 5; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(active().speed?.value, 1.5);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('a swipe to the right anywhere on a reel goes back',
+      (tester) async {
+    await render(tester, fromHome: true);
+    expect(find.text('Caption for clip-2').hitTestable(), findsOneWidget);
+    expect(find.text('Home screen').hitTestable(), findsNothing);
+
+    // A short, slow sideways drag slides the reel and lets it settle back.
+    await tester.timedDragFrom(const Offset(200, 450), const Offset(60, 0),
+        const Duration(milliseconds: 900));
+    for (var frame = 0; frame < 4; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(ReelsScreen), findsOneWidget);
+    expect(find.text('Home screen').hitTestable(), findsNothing);
+
+    // An upward swipe still moves to another reel, not back.
+    await tester.dragFrom(const Offset(200, 600), const Offset(0, -400));
+    for (var frame = 0; frame < 6; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(ReelsScreen), findsOneWidget);
+    expect(find.text('Home screen').hitTestable(), findsNothing);
+
+    // A long swipe to the right from the middle of the video goes back.
+    await tester.dragFrom(const Offset(120, 450), const Offset(220, 0));
+    for (var frame = 0; frame < 8; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(ReelsScreen), findsNothing);
+    expect(find.text('Home screen').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

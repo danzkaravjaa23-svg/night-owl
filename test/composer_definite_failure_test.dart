@@ -120,7 +120,7 @@ void main() {
         CreatePostScreen(
             publicationService: publisher,
             mediaPicker: ({bool multiple = true}) async => [media]));
-    await tester.tap(find.text('Зураг (10 хүртэл) эсвэл видео сонгох'));
+    await tester.tap(find.text('Зураг, видео сонгох (10 хүртэл)'));
     await tester.pumpAndSettle();
   }
 

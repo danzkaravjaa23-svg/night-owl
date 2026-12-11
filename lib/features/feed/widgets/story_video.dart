@@ -24,6 +24,9 @@ class StoryVideoView extends ConsumerStatefulWidget {
 
   /// Drawn while the video is loading, instead of a black screen.
   final Widget? placeholder;
+
+  /// Playback speed (1 = normal); a press held on a reel sets it to 2.
+  final ValueNotifier<double>? speed;
   const StoryVideoView(
       {super.key,
       required this.url,
@@ -36,7 +39,8 @@ class StoryVideoView extends ConsumerStatefulWidget {
       this.seek,
       this.onDuration,
       this.onEnded,
-      this.placeholder});
+      this.placeholder,
+      this.speed});
   @override
   ConsumerState<StoryVideoView> createState() => _StoryVideoViewState();
 }
@@ -69,7 +73,8 @@ class _StoryVideoViewState extends ConsumerState<StoryVideoView> {
         onDuration: widget.onDuration,
         onEnded: widget.onEnded,
         onRetry: _retry,
-        placeholder: widget.placeholder);
+        placeholder: widget.placeholder,
+        speed: widget.speed);
     if (!protected) return player(widget.url);
     if (_identity != identity) {
       _identity = identity;

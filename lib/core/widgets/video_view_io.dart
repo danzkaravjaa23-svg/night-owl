@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:video_player/video_player.dart';
@@ -32,6 +33,9 @@ class VideoView extends StatefulWidget {
   /// Autoplay without cropping: the whole frame stays visible (a full-screen
   /// viewer), instead of the reel-style fill that [autoplay] alone gives.
   final bool contain;
+
+  /// Playback speed (1 = normal); a press held on a video sets it to 2.
+  final ValueListenable<double>? speed;
   const VideoView({
     super.key,
     required this.url,
@@ -46,6 +50,7 @@ class VideoView extends StatefulWidget {
     this.muted = false,
     this.showPlayBadge = true,
     this.contain = false,
+    this.speed,
   });
 
   @override
@@ -134,11 +139,20 @@ class _VideoViewState extends State<VideoView> {
   @override
   void initState() {
     super.initState();
+    widget.speed?.addListener(_applySpeed);
     if (widget.posterOnly) {
       _createPoster();
     } else {
       _create();
     }
+  }
+
+  /// video_player applies it once the video plays (never starts it).
+  void _applySpeed() {
+    final c = _ctrl;
+    if (c == null || !_ready || _failed) return;
+    final speed = widget.speed?.value ?? 1.0;
+    if (c.value.playbackSpeed != speed) _run(() => c.setPlaybackSpeed(speed));
   }
 
   @override
@@ -160,6 +174,11 @@ class _VideoViewState extends State<VideoView> {
   @override
   void didUpdateWidget(covariant VideoView old) {
     super.didUpdateWidget(old);
+    if (!identical(widget.speed, old.speed)) {
+      old.speed?.removeListener(_applySpeed);
+      widget.speed?.addListener(_applySpeed);
+      _applySpeed();
+    }
     // Жагсаалт recycle хийгдэж өөр пост энэ слотод орж ирвэл — ШИНЭ url ачаална
     if (widget.url != old.url || widget.posterOnly != old.posterOnly) {
       final renewal = widget.posterOnly == old.posterOnly &&
@@ -278,6 +297,7 @@ class _VideoViewState extends State<VideoView> {
     if (!mounted || gen != _gen) return;
     _restoringPosition = false;
     setState(() => _ready = true);
+    _applySpeed();
     if ((resumePlaying ?? widget.autoplay) && widget.active && _onstage) {
       _run(() async {
         await c.setVolume(_activeVolume);
@@ -335,6 +355,7 @@ class _VideoViewState extends State<VideoView> {
 
   @override
   void dispose() {
+    widget.speed?.removeListener(_applySpeed);
     _release();
     super.dispose();
   }

@@ -18,6 +18,11 @@ class Post {
   final DateTime createdAt;
   final String? venueName;
 
+  /// A track from the app's own music (title and artist; every phone plays
+  /// the copy bundled in the app). Null for a post without music.
+  final String? musicTitle;
+  final String? musicArtist;
+
   // Joined
   final UserProfile? author;
   final Venue? venue;
@@ -37,6 +42,8 @@ class Post {
     this.isLikedByMe = false,
     required this.createdAt,
     this.venueName,
+    this.musicTitle,
+    this.musicArtist,
     this.author,
     this.venue,
   });
@@ -86,6 +93,8 @@ class Post {
       createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ??
           DateTime.now(),
       venueName: (json['venue_name'] ?? json['venues']?['name']) as String?,
+      musicTitle: json['music_title'] as String?,
+      musicArtist: json['music_artist'] as String?,
       author: author,
       venue: isRpc ? null : _parseVenue(json['venues']),
     );
@@ -113,6 +122,8 @@ class Post {
         isLikedByMe: isLikedByMe ?? this.isLikedByMe,
         createdAt: createdAt,
         venueName: venueName,
+        musicTitle: musicTitle,
+        musicArtist: musicArtist,
         author: author,
         venue: venue,
       );

@@ -83,6 +83,9 @@ class StoryVideoView extends StatefulWidget {
 
   /// Drawn while the video is loading, instead of black.
   final Widget? placeholder;
+
+  /// Playback speed (1 = normal); a press held on a reel sets it to 2.
+  final ValueNotifier<double>? speed;
   const StoryVideoView({
     super.key,
     required this.url,
@@ -97,6 +100,7 @@ class StoryVideoView extends StatefulWidget {
     this.onEnded,
     this.onRetry,
     this.placeholder,
+    this.speed,
   });
 
   @override
@@ -113,6 +117,9 @@ class _StoryVideoViewState extends State<StoryVideoView> {
   int _generation = 0;
 
   bool get _isPausedByUser => widget.paused?.value ?? false;
+
+  void _onSpeed() =>
+      _video?.playbackRate = (widget.speed?.value ?? 1.0).toDouble();
   bool get _isMuted => widget.muted?.value ?? true;
   bool _current(html.VideoElement v, int generation) =>
       mounted && identical(v, _video) && generation == _generation;
@@ -149,6 +156,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
   @override
   void initState() {
     super.initState();
+    widget.speed?.addListener(_onSpeed);
     _instanceKey = '${_storyVideoCounter++}';
     _liveStoryVideos[_instanceKey] = this;
     _registerStoryVideo();
@@ -168,6 +176,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
       ..border = 'none'
       ..pointerEvents = 'none';
     _video = v;
+    v.playbackRate = (widget.speed?.value ?? 1.0).toDouble();
     _open(v);
     return v;
   }
@@ -256,6 +265,10 @@ class _StoryVideoViewState extends State<StoryVideoView> {
       old.muted?.removeListener(_onMutedChanged);
       widget.muted?.addListener(_onMutedChanged);
     }
+    if (old.speed != widget.speed) {
+      old.speed?.removeListener(_onSpeed);
+      widget.speed?.addListener(_onSpeed);
+    }
     final v = _video;
     if (v == null) return;
     if (old.url != widget.url) {
@@ -282,6 +295,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     _subs.clear();
     widget.paused?.removeListener(_onPausedChanged);
     widget.muted?.removeListener(_onMutedChanged);
+    widget.speed?.removeListener(_onSpeed);
     final v = _video;
     _video = null;
     v?.pause();

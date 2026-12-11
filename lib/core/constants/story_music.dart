@@ -1,4 +1,4 @@
-/// Curated story music. Add tracks only after their reuse rights and accurate
+/// Curated story and post music. Add tracks only after their reuse rights and accurate
 /// title/artist attribution have been recorded in docs/app-store/MEDIA_RIGHTS.md.
 class StorySong {
   final String title;
@@ -29,7 +29,22 @@ const List<StorySong> kStorySongs = [
       'Сарны гэрэл', kNightOwlMusicArtist, 'asset:assets/music/moonlight.m4a'),
   StorySong('Диско шар шувуу', kNightOwlMusicArtist,
       'asset:assets/music/disco_owl.m4a'),
+  StorySong('Хотын гэрэл', kNightOwlMusicArtist,
+      'asset:assets/music/city_lights.m4a'),
+  StorySong(
+      'Гүн шөнө', kNightOwlMusicArtist, 'asset:assets/music/deep_night.m4a'),
+  StorySong(
+      'Зөөлөн бороо', kNightOwlMusicArtist, 'asset:assets/music/soft_rain.m4a'),
+  StorySong(
+      'Хотын хэмнэл', kNightOwlMusicArtist, 'asset:assets/music/city_beat.m4a'),
+  StorySong('Үүр цайх', kNightOwlMusicArtist, 'asset:assets/music/sunrise.m4a'),
+  StorySong('Бүжгийн талбай', kNightOwlMusicArtist,
+      'asset:assets/music/dance_floor.m4a'),
 ];
+
+/// Posts choose from the same tracks; the server accepts only these titles
+/// (supabase/migrations/202612110003_post_music.sql).
+const List<StorySong> kPostSongs = kStorySongs;
 
 /// The bundled track a story names, if any.
 StorySong? bundledStorySong(String? title, String? artist) {

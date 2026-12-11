@@ -26,6 +26,9 @@ class StoryVideoView extends StatelessWidget {
 
   /// Drawn while the video is loading, instead of black.
   final Widget? placeholder;
+
+  /// Playback speed (1 = normal); a press held on a reel sets it to 2.
+  final ValueNotifier<double>? speed;
   const StoryVideoView({
     super.key,
     required this.url,
@@ -40,6 +43,7 @@ class StoryVideoView extends StatelessWidget {
     this.onEnded,
     this.onRetry,
     this.placeholder,
+    this.speed,
   });
 
   @override

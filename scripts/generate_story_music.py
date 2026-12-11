@@ -147,6 +147,19 @@ class Track:
             prev = noise
         self.add(start, out, gain)
 
+    def rain(self, gain=0.03):
+        """Soft rain: low-passed noise with a slow swell (no recording)."""
+        n = len(self.buf)
+        low = 0.0
+        for i in range(n):
+            low += 0.08 * (self.rng.uniform(-1, 1) - low)
+            swell = 0.75 + 0.25 * math.sin(2 * math.pi * i / n)
+            self.buf[i] += low * gain * swell * 3
+        for _ in range(int(self.length * 25)):  # single drops
+            i0 = self.rng.randrange(n)
+            for k in range(60):
+                self.buf[(i0 + k) % n] += self.rng.uniform(-1, 1) * gain * 0.6 * math.exp(-k / 12)
+
     def crackle(self, gain=0.02):
         n = len(self.buf)
         for _ in range(int(self.length * 9)):
@@ -251,18 +264,166 @@ def disco_owl():
     return tr
 
 
+def city_lights():
+    """Chill house, 112 bpm: Fm9 – Dbmaj7 – Eb6 – Cm7, off-beat bass."""
+    tr = Track(112, 8)
+    chords = [[53, 56, 60, 63, 67], [49, 53, 56, 60], [51, 55, 58, 60], [48, 51, 55, 58]]
+    roots = [41, 37, 39, 36]
+    for bar in range(8):
+        c = bar % 4
+        b0 = bar * 4
+        for k in range(4):
+            tr.kick(tr.at(b0 + k), gain=0.45)
+            tr.hat(tr.at(b0 + k + 0.5), gain=0.05, open_=True)
+            tr.bass(tr.at(b0 + k + 0.5), roots[c], tr.beat * 0.4, gain=0.26)
+        for s in (1, 3):
+            tr.snare(tr.at(b0 + s), gain=0.15, tail=0.14)
+        for st in (0, 1.5, 3):
+            tr.epiano(tr.at(b0 + st), chords[c], tr.beat * 0.6, gain=0.12)
+        if bar % 2 == 0:
+            tr.pad(tr.at(b0), [n + 12 for n in chords[c][:3]], tr.beat * 8, gain=0.05, bright=4)
+    return tr
+
+
+def deep_night():
+    """Deep house, 122 bpm: Am9 – Dm9 with a rolling bass."""
+    tr = Track(122, 8)
+    chords = [[57, 60, 64, 67, 71], [50, 53, 57, 60, 64]]
+    roots = [33, 38]
+    bass_steps = [0, 0.75, 1.5, 2, 2.75, 3.5]
+    for bar in range(8):
+        c = (bar // 2) % 2
+        b0 = bar * 4
+        for k in range(4):
+            tr.kick(tr.at(b0 + k), gain=0.5)
+        for s in (1, 3):
+            tr.snare(tr.at(b0 + s), gain=0.12, tail=0.1)
+        for e in range(16):
+            tr.hat(tr.at(b0 + e * 0.25), gain=0.025 if e % 2 else 0.04)
+        for st in bass_steps:
+            tr.bass(tr.at(b0 + st), roots[c] + (12 if st in (1.5, 3.5) else 0), tr.beat * 0.3, gain=0.27)
+        tr.epiano(tr.at(b0 + 0.5), chords[c], tr.beat * 1.2, gain=0.1)
+        tr.epiano(tr.at(b0 + 2.75), chords[c][1:], tr.beat * 0.6, gain=0.07)
+        if bar % 4 == 3:
+            tr.pluck(tr.at(b0 + 3.5), chords[c][-1] + 12, tr.beat * 0.4, gain=0.06)
+    return tr
+
+
+def soft_rain():
+    """Rainy lo-fi, 72 bpm: Gmaj9 – Em9 – Cmaj9 – D6, swung, rain under it."""
+    tr = Track(72, 8)
+    chords = [[55, 59, 62, 66, 69], [52, 55, 59, 62, 66], [48, 52, 55, 59, 62], [50, 54, 57, 59]]
+    roots = [43, 40, 36, 38]
+    for bar in range(8):
+        c = bar % 4
+        b0 = bar * 4
+        tr.epiano(tr.at(b0), chords[c], tr.beat * 2.2, gain=0.16)
+        tr.epiano(tr.at(b0 + 2.66), chords[c][2:], tr.beat * 1.0, gain=0.09)
+        tr.bass(tr.at(b0), roots[c], tr.beat * 1.8, gain=0.24)
+        tr.bass(tr.at(b0 + 2.5), roots[c] + 7, tr.beat * 0.9, gain=0.16)
+        tr.kick(tr.at(b0), gain=0.38)
+        tr.kick(tr.at(b0 + 2.33), gain=0.3)
+        for s in (1, 3):
+            tr.snare(tr.at(b0 + s), gain=0.12, tail=0.2)
+        for e in range(8):
+            tr.hat(tr.at(b0 + e * 0.5 + (0.17 if e % 2 else 0)), gain=0.028)
+    tr.rain(gain=0.03)
+    tr.crackle(gain=0.012)
+    return tr
+
+
+def city_beat():
+    """Boom-bap hip-hop, 90 bpm: Dm7 – Gm7 – Bbmaj7 – A7."""
+    tr = Track(90, 8)
+    chords = [[50, 53, 57, 60], [55, 58, 62, 65], [46, 50, 53, 57], [45, 49, 52, 55]]
+    roots = [38, 43, 34, 33]
+    for bar in range(8):
+        c = bar % 4
+        b0 = bar * 4
+        for k in (0, 1.75, 2.5):
+            tr.kick(tr.at(b0 + k), gain=0.55)
+        for s in (1, 3):
+            tr.snare(tr.at(b0 + s), gain=0.24, tail=0.18)
+        for e in range(8):
+            tr.hat(tr.at(b0 + e * 0.5 + (0.12 if e % 2 else 0)), gain=0.045)
+        tr.bass(tr.at(b0), roots[c], tr.beat * 1.4, gain=0.3)
+        tr.bass(tr.at(b0 + 2.5), roots[c], tr.beat * 0.9, gain=0.24)
+        tr.epiano(tr.at(b0 + 0.5), chords[c], tr.beat * 0.9, gain=0.12)
+        tr.epiano(tr.at(b0 + 2.75), chords[c], tr.beat * 0.5, gain=0.08)
+    tr.crackle(gain=0.008)
+    return tr
+
+
+def sunrise():
+    """Bright pop, 100 bpm: C – G – Am – F with plucked arpeggios."""
+    tr = Track(100, 8)
+    chords = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]]
+    roots = [36, 31, 33, 29]
+    for bar in range(8):
+        c = bar % 4
+        b0 = bar * 4
+        tr.pad(tr.at(b0), chords[c], tr.beat * 4, gain=0.08, bright=4)
+        for e in range(8):
+            note = chords[c][e % 3] + (12 if e >= 4 else 0)
+            tr.pluck(tr.at(b0 + e * 0.5), note, tr.beat * 0.45, gain=0.08)
+        tr.bass(tr.at(b0), roots[c], tr.beat * 1.6, gain=0.24)
+        tr.bass(tr.at(b0 + 2), roots[c] + 12, tr.beat * 1.4, gain=0.18)
+        for k in (0, 2):
+            tr.kick(tr.at(b0 + k), gain=0.4)
+        for s in (1, 3):
+            tr.snare(tr.at(b0 + s), gain=0.14, tail=0.2)
+        if bar % 2 == 1:
+            tr.bell(tr.at(b0 + 3), chords[c][2] + 24, gain=0.05)
+    return tr
+
+
+def dance_floor():
+    """Dance, 126 bpm: Am – F – C – G, off-beat chords, driving bass."""
+    tr = Track(126, 8)
+    chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]
+    roots = [33, 29, 36, 31]
+    for bar in range(8):
+        c = bar % 4
+        b0 = bar * 4
+        for k in range(4):
+            tr.kick(tr.at(b0 + k), gain=0.55)
+            tr.hat(tr.at(b0 + k + 0.5), gain=0.06, open_=True)
+            tr.epiano(tr.at(b0 + k + 0.5), [n + 12 for n in chords[c]], tr.beat * 0.25, gain=0.09)
+        for s in (1, 3):
+            tr.snare(tr.at(b0 + s), gain=0.2, tail=0.12)
+        for e in range(8):
+            tr.bass(tr.at(b0 + e * 0.5), roots[c] + (12 if e % 4 == 3 else 0), tr.beat * 0.4, gain=0.25)
+        if bar >= 4:
+            for step in range(16):
+                tr.pluck(tr.at(b0 + step * 0.25), chords[c][step % 3] + 24, tr.beat * 0.2, gain=0.045)
+    return tr
+
+
 TRACKS = {
     'night_street': night_street,
     'neon_line': neon_line,
     'moonlight': moonlight,
     'disco_owl': disco_owl,
+    'city_lights': city_lights,
+    'deep_night': deep_night,
+    'soft_rain': soft_rain,
+    'city_beat': city_beat,
+    'sunrise': sunrise,
+    'dance_floor': dance_floor,
 }
 
 
 def main():
+    """Builds every track, or only the ones named on the command line."""
+    names = sys.argv[1:] or list(TRACKS)
+    unknown = [n for n in names if n not in TRACKS]
+    if unknown:
+        print('unknown track(s):', ', '.join(unknown))
+        return 2
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for name, build in TRACKS.items():
+        for name in names:
+            build = TRACKS[name]
             wav = Path(tmp) / f'{name}.wav'
             track = build()
             track.write(wav)

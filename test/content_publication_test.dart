@@ -524,7 +524,7 @@ void main() {
     }
 
     Future<void> pickPost(WidgetTester tester) async {
-      await tester.tap(find.text('Зураг (10 хүртэл) эсвэл видео сонгох'));
+      await tester.tap(find.text('Зураг, видео сонгох (10 хүртэл)'));
       await tester.pumpAndSettle();
     }
 
@@ -941,8 +941,8 @@ void main() {
                 picks++;
                 return pending.future;
               }));
-      await tester.tap(find.text('Зураг (10 хүртэл) эсвэл видео сонгох'));
-      await tester.tap(find.text('Зураг (10 хүртэл) эсвэл видео сонгох'));
+      await tester.tap(find.text('Зураг, видео сонгох (10 хүртэл)'));
+      await tester.tap(find.text('Зураг, видео сонгох (10 хүртэл)'));
       expect(picks, 1);
       await tester.pumpWidget(const SizedBox());
       pending.complete([media]);
@@ -1109,6 +1109,111 @@ void main() {
       expect(share.onPressed, isNull);
       expect(publisher.uploads, 0);
       expect(publisher.rows, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a post takes several videos with photos as one carousel',
+        (tester) async {
+      fakeVideoPlayer(tester);
+      final second = PickedMediaFile(
+          null, video.previewUrl.replaceFirst('clip.mp4', 'clip2.mp4'), true);
+      // Real file work runs outside the test clock.
+      await tester.runAsync(() => File(second.previewUrl).writeAsBytes(png));
+      final router = GoRouter(initialLocation: '/post', routes: [
+        GoRoute(
+            path: '/post',
+            builder: (_, __) => CreatePostScreen(
+                publicationService: publisher,
+                mediaPicker: ({bool multiple = true}) async =>
+                    [video, second, media])),
+        GoRoute(
+            path: '/feed',
+            builder: (_, __) => const Scaffold(body: Text('Feed fixture'))),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+          ProviderScope(child: MaterialApp.router(routerConfig: router)));
+      await tester.pumpAndSettle();
+      await pickPost(tester);
+      // All three kept: two videos and a photo, not just the first video.
+      expect(find.text('1/3'), findsOneWidget);
+      expect(find.textContaining('алгаслаа'), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.pumpAndSettle();
+      expect(publisher.uploadContentTypes.where((type) => type != 'image/jpeg'),
+          ['video/mp4', 'video/mp4']);
+      expect(publisher.rows, hasLength(1));
+      final row = publisher.rows.single;
+      expect(row['media_urls'], hasLength(3));
+      final files = publisher.uploadPaths
+          .where((path) => !path.endsWith('.thumb.jpg'))
+          .toList();
+      expect(files, hasLength(3));
+      expect(files[0], endsWith('_0.mp4'));
+      expect(files[1], endsWith('_1.mp4'));
+      expect(files[2], endsWith('_2.jpg'));
+      // A carousel, so it does not count as a single reel.
+      expect(row['media_type'], 'image');
+      expect(find.text('Feed fixture'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a photo post can carry one of the app\'s songs',
+        (tester) async {
+      await pumpRouted(tester);
+      await pickPost(tester);
+      final picker = find.byKey(const ValueKey('post-music-picker'));
+      await tester.scrollUntilVisible(picker, 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Дуу нэмэх (сонголтоор)'), findsOneWidget);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      // The tracks are listed; the fifth one is chosen.
+      expect(find.byKey(const ValueKey('post-song-0')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('post-song-4')));
+      await tester.pumpAndSettle();
+      expect(find.text('Хотын гэрэл · Night Owl'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.pumpAndSettle();
+      expect(publisher.rows.single['music_title'], 'Хотын гэрэл');
+      expect(publisher.rows.single['music_artist'], 'Night Owl');
+      expect(find.text('Feed fixture'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a post with a video offers no song and sends none',
+        (tester) async {
+      fakeVideoPlayer(tester);
+      await pump(
+          tester,
+          CreatePostScreen(
+              publicationService: publisher,
+              mediaPicker: ({bool multiple = true}) async => [media, video]));
+      await pickPost(tester);
+      expect(find.byKey(const ValueKey('post-music-picker')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('more than five videos in one post are left out with a note',
+        (tester) async {
+      fakeVideoPlayer(tester);
+      final clips = [
+        for (var i = 0; i < 7; i++)
+          PickedMediaFile(null, '${video.previewUrl}.$i.mp4', true)
+      ];
+      await tester.runAsync(() async {
+        for (final clip in clips) {
+          await File(clip.previewUrl).writeAsBytes(png);
+        }
+      });
+      await pump(
+          tester,
+          CreatePostScreen(
+              publicationService: publisher,
+              mediaPicker: ({bool multiple = true}) async => clips));
+      await pickPost(tester);
+      expect(find.text('1/5'), findsOneWidget);
+      expect(find.textContaining('5 видео'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

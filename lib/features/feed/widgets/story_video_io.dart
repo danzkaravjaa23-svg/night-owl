@@ -114,6 +114,9 @@ class StoryVideoView extends StatefulWidget {
 
   /// Drawn while the video is loading, instead of black.
   final Widget? placeholder;
+
+  /// Playback speed (1 = normal); a press held on a reel sets it to 2.
+  final ValueNotifier<double>? speed;
   const StoryVideoView({
     super.key,
     required this.url,
@@ -128,6 +131,7 @@ class StoryVideoView extends StatefulWidget {
     this.onEnded,
     this.onRetry,
     this.placeholder,
+    this.speed,
   });
 
   @override
@@ -151,7 +155,15 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     widget.paused?.addListener(_onPausedChanged);
     widget.muted?.addListener(_onMutedChanged);
     widget.seek?.addListener(_onSeek);
+    widget.speed?.addListener(_onSpeed);
     _open();
+  }
+
+  /// video_player applies the rate once the video plays (never starts it).
+  void _onSpeed() {
+    final c = _ctrl;
+    if (c == null || _failed) return;
+    _quiet(c.setPlaybackSpeed(widget.speed?.value ?? 1.0));
   }
 
   /// Jumps to the requested fraction of the video (reel seek bar).
@@ -228,7 +240,10 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     if (widget.active && !_isPausedByUser) _quiet(c.play());
     c.addListener(_onTick);
     c.initialize().then<void>((_) {
-      if (mounted && _ctrl == c) _onTick();
+      if (mounted && _ctrl == c) {
+        if ((widget.speed?.value ?? 1.0) != 1.0) _onSpeed();
+        _onTick();
+      }
     }, onError: (Object _) => _fail(c));
   }
 
@@ -336,6 +351,10 @@ class _StoryVideoViewState extends State<StoryVideoView> {
       old.seek?.removeListener(_onSeek);
       widget.seek?.addListener(_onSeek);
     }
+    if (old.speed != widget.speed) {
+      old.speed?.removeListener(_onSpeed);
+      widget.speed?.addListener(_onSpeed);
+    }
     if (old.url != widget.url) {
       _close();
       _open();
@@ -360,6 +379,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     widget.paused?.removeListener(_onPausedChanged);
     widget.muted?.removeListener(_onMutedChanged);
     widget.seek?.removeListener(_onSeek);
+    widget.speed?.removeListener(_onSpeed);
     _close();
     super.dispose();
   }

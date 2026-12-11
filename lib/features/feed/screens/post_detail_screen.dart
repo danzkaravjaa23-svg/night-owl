@@ -20,6 +20,7 @@ import '../providers/feed_provider.dart';
 import '../providers/saved_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../profile/utils/app_links.dart' show appOrigin;
+import '../../post/widgets/post_music.dart';
 
 /// Сэтгэгдлийн input-д харуулах өөрийн mini профайл (avatar + username)
 final _myMiniProfileProvider =
@@ -833,12 +834,22 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     final post = widget.post;
     final author = post.author;
     final hasMedia = post.mediaUrls.length > 1 || post.mediaUrl != null;
+    final song = postSong(post);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // ── Media full-bleed + sheet булангийн давхарга ──
       if (hasMedia)
         Stack(children: [
-          _media(post),
+          // Music plays with the feed's sound switch (the song's name below
+          // turns it on or off).
+          if (song == null)
+            _media(post)
+          else
+            ValueListenableBuilder<bool>(
+                valueListenable: feedSoundMuted,
+                builder: (_, muted, media) =>
+                    PostMusic(song: song, muted: muted, child: media!),
+                child: _media(post)),
           // Дээд scrim — хөвөгч glass товчнууд цайвар медиа дээр ч тод харагдана
           Positioned(
               top: 0,
@@ -911,6 +922,23 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
                                   style: AppTextStyles.bodyXs.copyWith(
                                       color: AppColors.textSecondary))),
                         ])),
+                  if (song != null)
+                    ValueListenableBuilder<bool>(
+                        valueListenable: feedSoundMuted,
+                        builder: (_, muted, __) => Row(children: [
+                              Flexible(
+                                  child: PostMusicLabel(
+                                      song: song,
+                                      onTap: () =>
+                                          feedSoundMuted.value = !muted)),
+                              const SizedBox(width: 4),
+                              Icon(
+                                  muted
+                                      ? Icons.volume_off_rounded
+                                      : Icons.volume_up_rounded,
+                                  size: 14,
+                                  color: AppColors.textSecondary),
+                            ])),
                 ],
               ),
             ),

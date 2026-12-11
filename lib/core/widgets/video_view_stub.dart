@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -32,6 +33,9 @@ class VideoView extends StatelessWidget {
   /// viewer), instead of the reel-style fill that [autoplay] alone gives.
   final bool contain;
 
+  /// Playback speed (1 = normal); a press held on a video sets it to 2.
+  final ValueListenable<double>? speed;
+
   const VideoView({
     super.key,
     required this.url,
@@ -46,6 +50,7 @@ class VideoView extends StatelessWidget {
     this.muted = false,
     this.showPlayBadge = true,
     this.contain = false,
+    this.speed,
   });
 
   @override
