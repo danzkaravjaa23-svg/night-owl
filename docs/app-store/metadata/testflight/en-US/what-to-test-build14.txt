@@ -1,0 +1,8 @@
+Build 14 - your requests
+
+1. Refresh the feed: tap "Niitlel" at the bottom while you are on the feed. It goes back to the top and loads new posts; the spinner shows while it loads.
+2. Share a post to your story: tap the send button under a post (or on the post page), then "Story-doo nemeh". The post opens in the story editor as a card with its author, picture and caption. Add text, music or a place, then share. People who see the story can tap "Niitlelig harah" to open the post. Posts of private accounts cannot be shared.
+
+Not in this build yet: voice and video calls.
+
+Please report anything that looks wrong.

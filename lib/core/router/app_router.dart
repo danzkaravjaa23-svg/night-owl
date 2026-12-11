@@ -34,6 +34,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/gradient_button.dart';
 import '../../features/feed/screens/feed_screen.dart';
 import '../../features/feed/screens/post_detail_screen.dart';
+import '../../features/feed/services/post_story_card.dart' show StoryShareDraft;
 import '../../features/feed/screens/creator_screen.dart';
 import '../../features/map/screens/explore_screen.dart';
 import '../../features/post/screens/create_post_screen.dart';
@@ -473,8 +474,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               child: LiveViewerScreen(liveId: s.pathParameters['id'] ?? ''))),
       GoRoute(
           path: AppRoutes.createStory,
-          pageBuilder: (ctx, s) => _sheetPage(
-              ctx, s, const DarkSystemUi(child: CreateStoryScreen()))),
+          pageBuilder: (ctx, s) {
+            final shared =
+                s.extra is StoryShareDraft ? s.extra as StoryShareDraft : null;
+            return _sheetPage(
+                ctx,
+                s,
+                DarkSystemUi(
+                    child: CreateStoryScreen(
+                        initialImage: shared?.image,
+                        sharedPostId: shared?.postId)));
+          }),
       GoRoute(
           path: AppRoutes.createReel,
           pageBuilder: (ctx, s) => _sheetPage(

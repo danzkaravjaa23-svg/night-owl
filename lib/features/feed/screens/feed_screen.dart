@@ -39,6 +39,7 @@ import '../../events/widgets/events_rail.dart';
 import '../../events/providers/event_provider.dart';
 import '../../../models/post.dart';
 import '../../post/widgets/post_music.dart';
+import '../services/post_story_card.dart' show sharePostToStory;
 import '../../../core/constants/story_music.dart' show StorySong;
 
 /// Query string-ийг хасаад нийтлэг isVideoUrl-ээр шалгана —
@@ -54,6 +55,7 @@ class FeedScreen extends ConsumerStatefulWidget {
 
 class _FeedScreenState extends ConsumerState<FeedScreen> {
   final _scrollCtrl = ScrollController();
+  final _refreshKey = GlobalKey<RefreshIndicatorState>();
   // Орох анимац зөвхөн эхний build дээр — scroll-оор буцахад дахин тоглохгүй
   // (setState хэрэггүй: дараагийн itemBuilder-ууд шинэ утгыг нь уншина)
   bool _introDone = false;
@@ -64,16 +66,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
-    // Tapping "Нийтлэл" again: back to the top, then fresh posts.
-    ref.listenManual(feedTabReselectProvider, (_, __) {
-      if (!mounted) return;
-      if (_scrollCtrl.hasClients && _scrollCtrl.offset > 0) {
-        _scrollCtrl.animateTo(0,
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutCubic);
-      }
-      _refresh();
-    });
+    // Tapping "Нийтлэл" again: back to the top, then fresh posts with the
+    // pull-to-refresh spinner showing, so the refresh is seen.
+    ref.listenManual(feedTabReselectProvider, (_, __) => _onReselect());
     _introTimer =
         Timer(const Duration(milliseconds: 900), () => _introDone = true);
   }
@@ -94,6 +89,23 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     _scrollCtrl.removeListener(_onScroll);
     _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _onReselect() async {
+    if (!mounted) return;
+    HapticFeedback.selectionClick();
+    if (_scrollCtrl.hasClients && _scrollCtrl.offset > 0) {
+      await _scrollCtrl.animateTo(0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic);
+      if (!mounted) return;
+    }
+    final indicator = _refreshKey.currentState;
+    if (indicator != null) {
+      await indicator.show();
+    } else {
+      await _refresh();
+    }
   }
 
   Future<void> _refresh() async {
@@ -122,6 +134,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           _FeedTopBar(),
           Expanded(
             child: RefreshIndicator(
+              key: _refreshKey,
               color: AppColors.accentStart,
               backgroundColor: AppColors.bgElevated,
               onRefresh: _refresh,
@@ -643,6 +656,15 @@ class _PostCardState extends ConsumerState<_PostCard>
                       );
                     },
                   ),
+                ),
+                ListTile(
+                  key: const ValueKey('share-to-story'),
+                  leading: const Icon(Icons.add_circle_outline_rounded),
+                  title: const Text('Story-доо нэмэх'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    sharePostToStory(context, ref, widget.post);
+                  },
                 ),
                 ListTile(
                   key: const ValueKey('share-copy-link'),

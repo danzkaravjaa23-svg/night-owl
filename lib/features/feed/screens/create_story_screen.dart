@@ -323,8 +323,17 @@ class CreateStoryScreen extends ConsumerStatefulWidget {
   final ContentPublicationService? publicationService;
   final Future<Uint8List?> Function()? imagePicker;
   final VenueCatalogLoader? venueLoader;
+
+  /// A post shared to the story: its drawn picture and its id.
+  final Uint8List? initialImage;
+  final String? sharedPostId;
   const CreateStoryScreen(
-      {super.key, this.publicationService, this.imagePicker, this.venueLoader});
+      {super.key,
+      this.publicationService,
+      this.imagePicker,
+      this.venueLoader,
+      this.initialImage,
+      this.sharedPostId});
   @override
   ConsumerState<CreateStoryScreen> createState() => _CreateStoryScreenState();
 }
@@ -351,6 +360,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   String? _venueId;
   String? _venueRef;
+  // The post this story shows; dropped when other media replaces it.
+  String? _sharedPostId;
   String? _venueName;
   bool _choosingVenue = false;
   final List<Map<String, dynamic>> _mentions = [];
@@ -398,6 +409,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     super.initState();
     _publisher = widget.publicationService ?? ContentPublicationService();
     _session = _publisher.captureSession();
+    if (widget.initialImage != null) {
+      _bytes = widget.initialImage;
+      _sharedPostId = widget.sharedPostId;
+    }
   }
 
   Future<void> _requestClose() async {
@@ -439,6 +454,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     if (!mounted || !_session.isCurrent) return;
     setState(() {
       _bytes = bytes;
+      _sharedPostId = null;
       _isVideo = false;
       _error = null;
       _photoFrame.value = Matrix4.identity();
@@ -551,6 +567,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         _clearVideoPreview();
         _error = null;
         _bytes = video.bytes;
+        _sharedPostId = null;
         _isVideo = true;
         _videoExt = video.ext.toLowerCase();
         _videoDurationSecs = seconds.ceil();
@@ -883,6 +900,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           songArtist: _songArtist),
       if (_venueId != null) 'venue_id': _venueId,
       if (_venueRef != null) 'venue_ref': _venueRef,
+      if (_sharedPostId != null) 'shared_post_id': _sharedPostId,
       if (_mentions.isNotEmpty)
         'mentions':
             _mentions.map((m) => m['id'] as String).toList(growable: false),
@@ -968,6 +986,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           ? error.message
           : 'Нийтэлж чадсангүй. Засварууд хэвээр байна; дахин оролдоно уу.';
       if (error is PublicationRejected) {
+        if (metadata['shared_post_id'] != null && _unconfirmed == null) {
+          message = 'Энэ нийтлэлийг story-д хуваалцах боломжгүй болсон '
+              '(устгагдсан эсвэл хаалттай болсон).';
+        }
         // This request saved nothing, so the draft is editable again and the
         // next attempt uploads it under a new id. After an unanswered attempt
         // the row stays frozen instead, with that attempt's message.

@@ -21,6 +21,7 @@ import '../providers/saved_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../profile/utils/app_links.dart' show appOrigin;
 import '../../post/widgets/post_music.dart';
+import '../services/post_story_card.dart' show sharePostToStory;
 
 /// Сэтгэгдлийн input-д харуулах өөрийн mini профайл (avatar + username)
 final _myMiniProfileProvider =
@@ -797,6 +798,32 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
 
   Future<void> _share() async {
     final link = '${appOrigin()}/#/post/${widget.post.id}';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.bgElevated,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            key: const ValueKey('share-to-story'),
+            leading: const Icon(Icons.add_circle_outline_rounded),
+            title: const Text('Story-доо нэмэх'),
+            onTap: () => Navigator.pop(sheet, 'story'),
+          ),
+          ListTile(
+            key: const ValueKey('share-copy-link'),
+            leading: const Icon(Icons.link_rounded),
+            title: const Text('Холбоос хуулах'),
+            onTap: () => Navigator.pop(sheet, 'link'),
+          ),
+        ]),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'story') {
+      await sharePostToStory(context, ref, widget.post);
+      return;
+    }
     await Clipboard.setData(ClipboardData(text: link));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

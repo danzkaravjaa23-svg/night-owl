@@ -678,6 +678,25 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            // A shared post: open it (Instagram's post sticker).
+                            if (story.sharedPostId != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Center(
+                                  child: InkWell(
+                                    key: const ValueKey('story-shared-post'),
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: () async {
+                                      _pause();
+                                      await context
+                                          .push('/post/${story.sharedPostId}');
+                                      if (mounted && !_closed) _resume();
+                                    },
+                                    child: _storyPill(Icons.grid_view_rounded,
+                                        'Нийтлэлийг харах'),
+                                  ),
+                                ),
+                              ),
                             if (story.venueName != null ||
                                 story.mentions.isNotEmpty)
                               Padding(

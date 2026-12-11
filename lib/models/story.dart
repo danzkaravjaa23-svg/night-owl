@@ -20,6 +20,9 @@ class Story {
   final String? musicTitle;
   final String? musicArtist;
 
+  /// The post this story shares ("Нийтлэлийг харах" opens it).
+  final String? sharedPostId;
+
   const Story({
     required this.id,
     this.moderationStatus = 'approved',
@@ -39,6 +42,7 @@ class Story {
     this.musicUrl,
     this.musicTitle,
     this.musicArtist,
+    this.sharedPostId,
   });
 
   bool get isExpired => DateTime.now().isAfter(expiresAt);
@@ -67,6 +71,7 @@ class Story {
         musicUrl: json['music_url'] as String?,
         musicTitle: json['music_title'] as String?,
         musicArtist: json['music_artist'] as String?,
+        sharedPostId: json['shared_post_id'] as String?,
       );
 
   static UserProfile? _parseProfile(dynamic p) {
