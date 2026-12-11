@@ -97,6 +97,37 @@ void main() {
     expect(out.getPixel(100, 180).b, greaterThan(180));
   });
 
+  testWidgets('the keyboard lifts the caption but leaves the crop alone',
+      (tester) async {
+    final result = await open(tester, _redBlue());
+    await tester.tap(find.byKey(const ValueKey('chat-preview-rotate')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat-preview-shape-1:1')));
+    await tester.pump();
+    final frame = find.byType(InteractiveViewer);
+    final before = tester.getRect(frame);
+    final caption = find.byKey(const ValueKey('chat-preview-caption'));
+    final captionBefore = tester.getRect(caption);
+
+    // The keyboard opens for the caption.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    // Same frame, same place: the crop in progress is not started over.
+    expect(tester.getRect(frame), before);
+    // The caption row rode up above the keyboard.
+    expect(tester.getRect(caption).bottom, lessThanOrEqualTo(844 - 320));
+    expect(tester.getRect(caption).top, lessThan(captionBefore.top));
+
+    tester.view.resetViewInsets();
+    await tester.pump();
+    await send(tester);
+    final (closed, draft) = result();
+    expect(closed, isTrue);
+    final out = img.decodeJpg(draft!.photo!)!;
+    expect((out.width, out.height), (200, 200));
+  });
+
   testWidgets('closing the preview returns nothing', (tester) async {
     final result = await open(tester, _redBlue());
     await tester.tap(find.byTooltip('Болих'));

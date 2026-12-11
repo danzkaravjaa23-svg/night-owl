@@ -25,7 +25,8 @@ import '../widgets/chat_dates.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_video.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthChangeEvent, FileOptions;
 
 class DmThreadScreen extends ConsumerStatefulWidget {
   final String threadId; // partner's user_id
@@ -880,6 +881,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   String _emojiTab = 'emoji'; // 'emoji' | 'sticker'
 
   StreamSubscription? _sub;
+  StreamSubscription? _authSub;
   String? _pendingNote; // note-д хариулж байгаа эсэх
 
   String get _myId => widget.accountId;
@@ -894,6 +896,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     if (n != null && n.isNotEmpty) _pendingNote = n;
     _ctrl.addListener(_syncCanSend);
     _scroll.addListener(_onScroll);
+    // A chat opened right after a cold start can be answered while the
+    // sign-in is still being renewed, as if by a stranger ("messages are
+    // restricted", no name). Ask again the moment the renewal lands instead
+    // of leaving that on screen until the next periodic check.
+    _authSub = SupabaseService.client.auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.tokenRefreshed && _isCurrent) {
+        _loadPartner(force: true);
+        _loadChatState();
+        _loadPinnedMessage();
+      }
+    });
     _loadPartner();
     _subscribe();
     _loadChatState();
@@ -1389,6 +1402,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     WidgetsBinding.instance.removeObserver(this);
     _relationshipTimer?.cancel();
     _sub?.cancel();
+    _authSub?.cancel();
     _ctrl.removeListener(_syncCanSend);
     _ctrl.dispose();
     _canSend.dispose();

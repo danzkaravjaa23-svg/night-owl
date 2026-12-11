@@ -235,119 +235,142 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
         ]),
       );
 
+  /// The caption field and the send button.
+  Widget _captionRow() => Container(
+        color: Colors.black,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                  color: Colors.white12,
+                  borderRadius: BorderRadius.circular(24)),
+              child: TextField(
+                  key: const ValueKey('chat-preview-caption'),
+                  controller: _caption,
+                  enabled: !_busy,
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: 2000,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: AppTextStyles.bodyMd.copyWith(color: Colors.white),
+                  cursorColor: Colors.white,
+                  decoration: InputDecoration(
+                      hintText: 'Тайлбар нэмэх…',
+                      hintStyle:
+                          AppTextStyles.bodyMd.copyWith(color: Colors.white54),
+                      counterText: '',
+                      filled: false,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Semantics(
+            button: true,
+            label: 'Илгээх',
+            child: Tooltip(
+              message: 'Илгээх',
+              child: InkWell(
+                key: const ValueKey('chat-preview-send'),
+                customBorder: const CircleBorder(),
+                onTap: _busy ? null : _send,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: AppColors.accentGradient),
+                  child: _busy
+                      ? const Padding(
+                          padding: EdgeInsets.all(13),
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
+                      : const Icon(Icons.send_rounded,
+                          color: Colors.white, size: 21),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      );
+
+  /// Height the caption row takes at rest (one line).
+  static const _captionRest = 70.0;
+
   @override
   Widget build(BuildContext context) {
     final video = widget.pick.video;
     final editable = video == null && _image != null;
+    final media = MediaQuery.of(context);
+    // How far the keyboard rises above the safe area's bottom edge.
+    final lift = (media.viewInsets.bottom - media.viewPadding.bottom)
+        .clamp(0.0, double.infinity);
     return Scaffold(
       backgroundColor: Colors.black,
+      // The picture keeps its place and size when the keyboard opens: only
+      // the caption row rides up over it. Resizing the picture area would
+      // start the crop over, losing what the person had just framed.
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
-            child: Row(children: [
-              IconButton(
-                  tooltip: 'Болих',
-                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded,
-                      color: Colors.white, size: 28)),
+        maintainBottomViewPadding: true,
+        child: Stack(children: [
+          Positioned.fill(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
+                child: Row(children: [
+                  IconButton(
+                      tooltip: 'Болих',
+                      onPressed:
+                          _busy ? null : () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded,
+                          color: Colors.white, size: 28)),
+                  Expanded(
+                      child: Text('${widget.recipient}-д илгээх',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.labelLg
+                              .copyWith(color: Colors.white))),
+                ]),
+              ),
               Expanded(
-                  child: Text('${widget.recipient}-д илгээх',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: LayoutBuilder(
+                      builder: (context, box) => Center(
+                          child: video != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: NetworkVideo(
+                                      key: const ValueKey('chat-preview-video'),
+                                      url: video.path,
+                                      autoplay: true,
+                                      contain: true,
+                                      showControls: true))
+                              : _photo(box))),
+                ),
+              ),
+              if (editable) ...[
+                _tools(),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text('Хоёр хуруугаар томруулж, чирж тайрна',
                       style:
-                          AppTextStyles.labelLg.copyWith(color: Colors.white))),
+                          AppTextStyles.bodyXs.copyWith(color: Colors.white54)),
+                ),
+              ],
+              const SizedBox(height: _captionRest),
             ]),
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: LayoutBuilder(
-                  builder: (context, box) => Center(
-                      child: video != null
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: NetworkVideo(
-                                  key: const ValueKey('chat-preview-video'),
-                                  url: video.path,
-                                  autoplay: true,
-                                  contain: true,
-                                  showControls: true))
-                          : _photo(box))),
-            ),
-          ),
-          if (editable) ...[
-            _tools(),
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text('Хоёр хуруугаар томруулж, чирж тайрна',
-                  style: AppTextStyles.bodyXs.copyWith(color: Colors.white54)),
-            ),
-          ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                      color: Colors.white12,
-                      borderRadius: BorderRadius.circular(24)),
-                  child: TextField(
-                      key: const ValueKey('chat-preview-caption'),
-                      controller: _caption,
-                      enabled: !_busy,
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: 2000,
-                      textCapitalization: TextCapitalization.sentences,
-                      style: AppTextStyles.bodyMd.copyWith(color: Colors.white),
-                      cursorColor: Colors.white,
-                      decoration: InputDecoration(
-                          hintText: 'Тайлбар нэмэх…',
-                          hintStyle: AppTextStyles.bodyMd
-                              .copyWith(color: Colors.white54),
-                          counterText: '',
-                          filled: false,
-                          isDense: true,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 13),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Semantics(
-                button: true,
-                label: 'Илгээх',
-                child: Tooltip(
-                  message: 'Илгээх',
-                  child: InkWell(
-                    key: const ValueKey('chat-preview-send'),
-                    customBorder: const CircleBorder(),
-                    onTap: _busy ? null : _send,
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: AppColors.accentGradient),
-                      child: _busy
-                          ? const Padding(
-                              padding: EdgeInsets.all(13),
-                              child: CircularProgressIndicator(
-                                  color: Colors.white, strokeWidth: 2))
-                          : const Icon(Icons.send_rounded,
-                              color: Colors.white, size: 21),
-                    ),
-                  ),
-                ),
-              ),
-            ]),
-          ),
+          Positioned(left: 0, right: 0, bottom: lift, child: _captionRow()),
         ]),
       ),
     );

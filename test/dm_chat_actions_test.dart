@@ -104,6 +104,7 @@ void main() {
   late _Picker picker;
   late String? clipboard;
   late List<Map<String, dynamic>> older;
+  late int relationshipChecks;
 
   http.Response json(http.Request request, Object? body, [int status = 200]) =>
       http.Response(jsonEncode(body), status,
@@ -159,6 +160,7 @@ void main() {
       return json(request, {'id': _peer, 'username': 'peer'});
     }
     if (path.endsWith('/get_relationship')) {
+      relationshipChecks++;
       return json(request, {'dm_state': 'accepted', 'can_view': true});
     }
     if (path.endsWith('/messages') && request.method == 'GET') {
@@ -203,6 +205,7 @@ void main() {
     storageUploads = [];
     clipboard = null;
     older = [];
+    relationshipChecks = 0;
     picker = _Picker();
     ChatMediaPicker.instance = picker;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -519,6 +522,20 @@ void main() {
     expect(shown(), 0);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a renewed sign-in asks again who the chat is with',
+      (tester) async {
+    await render(tester);
+    final before = relationshipChecks;
+    expect(before, greaterThan(0));
+    // Right after a cold start the first answer can come while the sign-in
+    // is still being renewed; the renewal must trigger a fresh look.
+    await tester.runAsync(() => Supabase.instance.client.auth.refreshSession());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(relationshipChecks, greaterThan(before));
     await tester.pumpWidget(const SizedBox());
   });
 
