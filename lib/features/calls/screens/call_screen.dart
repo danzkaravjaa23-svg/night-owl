@@ -47,6 +47,9 @@ enum _Stage { ringingOut, ringingIn, connecting, connected, ended }
 class CallScreen extends ConsumerStatefulWidget {
   final CallArgs args;
   const CallScreen({super.key, required this.args});
+
+  /// How many call screens are open; a second call does not ring over one.
+  static int open = 0;
   @override
   ConsumerState<CallScreen> createState() => _CallScreenState();
 }
@@ -69,6 +72,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   @override
   void initState() {
     super.initState();
+    CallScreen.open++;
     _speaker = widget.args.video;
     _cameraOn = widget.args.video;
     _watch = _media
@@ -222,6 +226,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
 
   @override
   void dispose() {
+    CallScreen.open--;
     _ringTimer?.cancel();
     _clock?.cancel();
     _watch?.cancel();

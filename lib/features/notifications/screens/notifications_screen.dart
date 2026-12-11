@@ -226,7 +226,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       final postId = n['post_id'] as String?;
       final type = n['type'] as String? ?? '';
       final actorId = (n['profiles'] as Map?)?['id'] as String?;
-      if (type == 'message' && actorId != null) {
+      if ((type == 'message' || type == 'call') && actorId != null) {
+        // A call notification opens the chat with the caller (call back).
         await context.push('/dm/$actorId');
       } else if (postId != null &&
           (type == 'like' || type == 'comment' || type == 'mention')) {
@@ -444,6 +445,7 @@ class _NotifTile extends StatelessWidget {
       'message' => Icons.mail_rounded,
       'mention' => Icons.alternate_email_rounded,
       'event' => Icons.event_rounded,
+      'call' => Icons.call_rounded,
       _ => Icons.notifications_rounded,
     };
     // Төрлийн өнгө — like=pink, follow/message=cyan, comment=purple, event=lime
@@ -454,6 +456,7 @@ class _NotifTile extends StatelessWidget {
       'message' => AppColors.neonCyan,
       'mention' => AppColors.accentEnd,
       'event' => AppColors.success,
+      'call' => AppColors.success,
       _ => AppColors.textSecondary,
     };
 

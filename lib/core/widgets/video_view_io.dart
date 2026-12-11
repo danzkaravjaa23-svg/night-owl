@@ -83,17 +83,23 @@ VideoPlayerController _controllerFor(String url, VideoPlayerOptions opts) {
 final _videoCache = CacheManager(Config('nightOwlVideos',
     stalePeriod: const Duration(days: 14), maxNrOfCacheObjects: 150));
 
+/// Downloads in progress, by object: two screens showing the same video
+/// (feed and Reels, or a quick scroll back) share one download.
+final _downloading = <String, Future<String>>{};
+
 Future<String?> _deviceCopy(String url, String key,
     {required bool download}) async {
   final hit = await _videoCache.getFileFromCache(key);
+  if (hit != null) return hit.file.path;
   // A grid poster only needs the first frame: never fetch a whole file for it.
-  if (hit == null && !download) return null;
-  return (hit ??
-          await _videoCache
-              .downloadFile(url, key: key)
-              .timeout(const Duration(seconds: 90)))
-      .file
-      .path;
+  if (!download) return null;
+  // A large old upload on a slow network can take minutes; giving up early
+  // would download it again on every view.
+  return _downloading[key] ??= _videoCache
+      .downloadFile(url, key: key)
+      .then((info) => info.file.path)
+      .timeout(const Duration(minutes: 6))
+      .whenComplete(() => _downloading.remove(key));
 }
 
 /// Returns a local copy of a Storage video (downloading it once), or null to
@@ -249,6 +255,13 @@ class _VideoViewState extends State<VideoView> {
       // No cache (tests, full disk, slow network): stream it as before.
     }
     if (!mounted || gen != _gen) return;
+    if (widget.posterOnly && local == null) {
+      // Not on the device yet: a grid shows the plain backdrop rather than
+      // streaming the whole video for one frame (that cost gigabytes).
+      _release();
+      setState(() {});
+      return;
+    }
     _fromCache = local != null;
     _start(local ?? url, gen, resumePosition, resumePlaying, later: true);
   }

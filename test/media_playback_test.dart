@@ -119,6 +119,40 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a grid poster never streams a video that is not on the device',
+      (tester) async {
+    final asked = <String>[];
+    native.videoFileCache = (url, key, {required download}) async {
+      // A poster only asks for an existing copy; it never downloads.
+      expect(download, isFalse);
+      asked.add(key);
+      return null;
+    };
+    const source =
+        '${AppConstants.backendUrl}/storage/v1/object/sign/posts/owner/old.mov';
+    await show(tester,
+        const native.VideoView(url: '$source?token=a', posterOnly: true));
+    expect(asked, ['posts/owner/old.mov']);
+    // No player: streaming the whole file for one frame cost gigabytes.
+    expect(player.created, 0);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('a grid poster shows the frame from a copy already on the device',
+      (tester) async {
+    native.videoFileCache =
+        (url, key, {required download}) async => '/tmp/cached-old.mp4';
+    const source =
+        '${AppConstants.backendUrl}/storage/v1/object/sign/posts/owner/old.mov';
+    await show(tester,
+        const native.VideoView(url: '$source?token=a', posterOnly: true));
+    expect(player.created, 1);
+    expect(player.sources.single.sourceType, DataSourceType.file);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('tapping the seek bar moves a playing video', (tester) async {
     await show(tester, const NetworkVideo(url: 'https://media.test/clip.mp4'));
     await tester.tap(find.byTooltip('Тоглуулах'));

@@ -68,6 +68,8 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
 
   Future<void> _ring(CallInfo call) async {
     if (!mounted ||
+        // Already in a call: this one rings out and shows as missed.
+        CallScreen.open > 0 ||
         call.status != 'ringing' ||
         call.calleeId != _me ||
         !_shown.add(call.id) ||
