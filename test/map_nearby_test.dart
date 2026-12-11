@@ -297,6 +297,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('far away, the places are shown when they arrive after me',
+      (tester) async {
+    // Allowed location, 200 km from every listed place.
+    const me = LatLng(49.49, 105.92);
+    LocationService.ifAllowedOverride =
+        () async => (latitude: me.latitude, longitude: me.longitude);
+    final places = Completer<List<Venue>>();
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          sessionUserIdProvider.overrideWithValue(null),
+          venuesProvider.overrideWith((_) => places.future),
+        ],
+        child: MaterialApp(
+            theme: AppTheme.dark, home: const MapScreen(embedded: true))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    MapCamera camera() => tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!
+        .camera;
+    // Nothing is known about the places yet: my own neighbourhood.
+    expect(camera().center.latitude, closeTo(me.latitude, .02));
+
+    places.complete(_city());
+    await tester.pumpAndSettle();
+    // Not an empty map around me: the listed places.
+    expect(camera().center.latitude, closeTo(_center.latitude, .05));
+    expect(camera().center.longitude, closeTo(_center.longitude, .08));
+    expect(find.text('5 км дотор газар алга'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('far from every place the person is told, not shown nothing',
       (tester) async {
     LocationService.ifAllowedOverride = () async => null;

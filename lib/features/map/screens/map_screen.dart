@@ -79,17 +79,29 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   static const _wideRadius = 5000.0, _closeRadius = 1000.0;
   double _radius = _wideRadius;
   static const _cityCenter = LatLng(AppConstants.ubLat, AppConstants.ubLng);
-  static const _distance = Distance();
+  // Haversine: a list of a thousand places is measured and sorted at once,
+  // and the exact ellipsoid adds nothing to "350 м".
+  static const _distance = Distance(calculator: Haversine());
   Timer? _searchFit;
 
   String get _radiusLabel => _radius >= 1000
       ? '${(_radius / 1000).round()} км'
       : '${_radius.round()} м';
 
+  // Each place is measured once per position of mine, not on every
+  // comparison of a sort and every rebuild of a row.
+  LatLng? _metersOrigin;
+  var _metersOf = Expando<double>();
+
   double? _metersFromMe(Venue venue) {
     final me = _myLocation;
     if (me == null || !venue.hasLocation) return null;
-    return _distance.distance(me, LatLng(venue.lat!, venue.lng!));
+    if (!identical(_metersOrigin, me)) {
+      _metersOrigin = me;
+      _metersOf = Expando<double>();
+    }
+    return _metersOf[venue] ??=
+        _distance.distance(me, LatLng(venue.lat!, venue.lng!));
   }
 
   static String _distanceLabel(double meters) => meters < 950
@@ -322,8 +334,31 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     );
   }
 
+  /// The places arrived after my location did, and none is near me (a
+  /// tester abroad, a trip out of town): show the places, not an empty
+  /// neighbourhood.
+  void _onVenues(
+      AsyncValue<List<Venue>>? previous, AsyncValue<List<Venue>> next) {
+    final venues = next.valueOrNull;
+    if (venues == null ||
+        venues.isEmpty ||
+        previous?.valueOrNull?.isNotEmpty == true) {
+      return;
+    }
+    if (_myLocation != null &&
+        _selectedId == null &&
+        _query.trim().isEmpty &&
+        !_onlySaved &&
+        _nearbyCount(venues) == 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _map.aroundShown != null) _map.fitVenues();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(venuesProvider, _onVenues);
     final state = ref.watch(venuesProvider);
     final storyState = ref.watch(venueStoryActivityProvider);
     final catalogStatus = ref.watch(venueCatalogStatusProvider);
