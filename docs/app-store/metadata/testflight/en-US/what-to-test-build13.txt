@@ -9,7 +9,7 @@ Build 13 - your requests
 7. Archive a chat: press and hold a chat in Messej, then "Arhivlah". Archived chats are under "Arhivlasan chat" at the top of the list.
 8. Copy a message: press and hold it, then "Huulah".
 9. Reels and stories play from the phone after the first time, so they use less data. A new reel shows its picture while the video loads.
-10. Places near you: the map in Gazruud now opens on the places around you. Tap "Tand oir" to see the 5 km around you, tap again for 1 km, and again for 5 km. Zoom out to see the rest of the city. The list (top right) starts with the nearest place and shows how far each one is.
+10. Places near you: the map in Gazruud now opens on the places around you. Tap "Tand oir" to see the 5 km around you, tap again for 1 km, again for the 100 m right around you, and once more for 5 km. Zoom out to see the rest of the city. The list (top right) starts with the nearest place and shows how far each one is.
 11. Feed: tap the title "Niitlel" to switch between all posts, people you follow and events.
 12. The bell shows only activity now (likes, comments, follows). Messages are counted on the Messej tab, and the name is no longer written twice.
 13. Settings show the build number at the bottom (1.0.0 (13)).

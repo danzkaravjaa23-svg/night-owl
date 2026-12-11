@@ -426,7 +426,8 @@ class _VenueMapState extends State<GoogleMapView> {
         bounds: circleBounds(LatLng(lat, lng), radius),
         padding: _fitPadding(8),
         minZoom: 9,
-        maxZoom: 16));
+        // Close enough for the 100 m circle (about zoom 17.6 on a phone).
+        maxZoom: 18));
     _aroundFit = (
       around: (lat: lat, lng: lng, radius: radius),
       center: _map.camera.center,

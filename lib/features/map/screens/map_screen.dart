@@ -75,9 +75,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   /// The map opens on what is near: the circle of [_radius] around the
   /// person once their location is known, around the city centre before.
   /// Everything further away is reached by zooming out or searching.
-  /// "Танд ойр" switches between the two circles: 5 km, then 1 km.
-  static const _wideRadius = 5000.0, _closeRadius = 1000.0;
+  /// "Танд ойр" steps through these circles: 5 km, 1 km, then the 100 m
+  /// right around me (the centre has hundreds of places within 1 km), and
+  /// back to 5 km.
+  static const _radii = [5000.0, 1000.0, 100.0];
+  static const _wideRadius = 5000.0;
   double _radius = _wideRadius;
+
+  static double _nextRadius(double radius) {
+    final i = _radii.indexOf(radius);
+    return _radii[(i + 1) % _radii.length];
+  }
+
   static const _cityCenter = LatLng(AppConstants.ubLat, AppConstants.ubLng);
   // Haversine: a list of a thousand places is measured and sorted at once,
   // and the exact ellipsoid adds nothing to "350 м".
@@ -183,9 +192,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void _message(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message)));
 
-  /// "Танд ойр": the first tap shows the 5 km around me, the next one the
-  /// 1 km, then 5 km again. After looking elsewhere on the map, a tap first
-  /// comes back to the circle that was showing.
+  /// "Танд ойр": the first tap shows the 5 km around me, the next ones the
+  /// 1 km and the 100 m, then 5 km again. After looking elsewhere on the
+  /// map, a tap first comes back to the circle that was showing.
   Future<void> _locate() async {
     if (_locating) return;
     final me = _myLocation;
@@ -197,8 +206,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           shown.radius == _radius &&
           _distance.distance(me, LatLng(shown.lat, shown.lng)) < 50;
       if (onMyCircle) {
-        setState(() =>
-            _radius = _radius == _wideRadius ? _closeRadius : _wideRadius);
+        setState(() => _radius = _nextRadius(_radius));
       }
       _showNearby();
       unawaited(_refreshLocation());

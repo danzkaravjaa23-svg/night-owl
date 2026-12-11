@@ -137,7 +137,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('"Танд ойр" shows the 5 km around me, then the 1 km',
+  testWidgets('"Танд ойр" shows the 5 km around me, then 1 km, then 100 m',
       (tester) async {
     LocationService.ifAllowedOverride = () async => null;
     const me = LatLng(47.93, 106.91);
@@ -169,8 +169,20 @@ void main() {
         1000);
     expect(find.textContaining('1 км дотор'), findsOneWidget);
     expect(find.textContaining('5 км дотор'), findsNothing);
+    final close = camera().zoom;
 
-    // Third tap: back to the 5 km.
+    // Third tap: the 100 m right around me, closer still.
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+    expect(camera().zoom, greaterThan(close + 2.5));
+    expect(camera().zoom, lessThanOrEqualTo(18));
+    expect(camera().center.latitude, closeTo(me.latitude, .001));
+    expect(
+        tester.widget<GoogleMapView>(find.byType(GoogleMapView)).nearbyRadius,
+        100);
+    expect(find.textContaining('100 м дотор'), findsOneWidget);
+
+    // Fourth tap: back to the 5 km.
     await tester.tap(control);
     await tester.pumpAndSettle();
     expect(camera().zoom, closeTo(wide, .05));
