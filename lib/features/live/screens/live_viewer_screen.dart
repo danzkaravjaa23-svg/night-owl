@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:go_router/go_router.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
@@ -146,8 +145,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       backgroundColor: Colors.black,
       body: Stack(fit: StackFit.expand, children: [
         if (video != null)
-          lk.VideoTrackRenderer(video,
-              fit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
+          lk.VideoTrackRenderer(video, fit: lk.VideoViewFit.cover)
         else
           Center(
             child: Padding(

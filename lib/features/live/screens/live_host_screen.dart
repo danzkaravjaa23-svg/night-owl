@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:go_router/go_router.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
@@ -256,7 +255,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       _ => Stack(fit: StackFit.expand, children: [
           if (camera != null)
             lk.VideoTrackRenderer(camera,
-                fit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                fit: lk.VideoViewFit.cover,
                 mirrorMode: _front
                     ? lk.VideoViewMirrorMode.mirror
                     : lk.VideoViewMirrorMode.off)

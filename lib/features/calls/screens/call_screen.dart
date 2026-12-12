@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../../core/theme/app_colors.dart';
@@ -308,8 +307,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
         backgroundColor: Colors.black,
         body: Stack(fit: StackFit.expand, children: [
           if (showVideo)
-            lk.VideoTrackRenderer(remote,
-                fit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
+            lk.VideoTrackRenderer(remote, fit: lk.VideoViewFit.cover)
           else
             const DecoratedBox(
                 decoration: BoxDecoration(
@@ -416,8 +414,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                 child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: lk.VideoTrackRenderer(local,
-                        fit: rtc.RTCVideoViewObjectFit
-                            .RTCVideoViewObjectFitCover))),
+                        fit: lk.VideoViewFit.cover))),
         ]),
       ),
     );

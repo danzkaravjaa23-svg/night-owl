@@ -10,6 +10,10 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  # Build output (Xcode's Swift package checkouts land in build/ios) is not
+  # this app's code.
+  exclude:
+    - build/**
   errors:
     avoid_web_libraries_in_flutter: ignore
     deprecated_member_use: ignore
