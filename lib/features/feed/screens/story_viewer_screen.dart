@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -613,8 +614,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   padding: const EdgeInsets.fromLTRB(5, 5, 14, 5),
                   decoration: BoxDecoration(
                       color: AppColors.bgElevatedDark.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: AppColors.hairline2Dark),
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
                       boxShadow: AppColors.shadowCard),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     // Градиент нот диск — аудио мөрийн дохио
@@ -669,7 +669,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                 child: Center(
                                   child: InkWell(
                                     key: const ValueKey('story-shared-post'),
-                                    borderRadius: BorderRadius.circular(999),
+                                    borderRadius: BorderRadius.circular(AppRadii.pill),
                                     onTap: () async {
                                       _pause();
                                       await context
@@ -856,9 +856,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                       decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           color: AppColors.bgElevatedDark
-                                              .withValues(alpha: 0.72),
-                                          border: Border.all(
-                                              color: AppColors.hairline2Dark)),
+                                              .withValues(alpha: 0.72)),
                                       alignment: Alignment.center,
                                       child: TweenAnimationBuilder<double>(
                                           key: ValueKey(
@@ -911,8 +909,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
           color: AppColors.bgElevatedDark.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: AppColors.hairline2Dark),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
           boxShadow: AppColors.shadowCard),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, color: AppColors.neonCyanDark, size: 13),

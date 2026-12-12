@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../router/app_router.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_radii.dart';
 
 /// Discovery entry remains available even before the first community post.
 class TonightCard extends StatelessWidget {
@@ -15,8 +16,7 @@ class TonightCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.bgElevatedDark,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.hairlineDark),
+        borderRadius: BorderRadius.circular(AppRadii.lg),
       ),
       child: Stack(children: [
         Positioned.fill(child: Image.asset(
@@ -46,7 +46,7 @@ class TonightCard extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.white, foregroundColor: const Color(0xFF242039),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.md))),
               label: const Text('Газрууд нээх'),
               icon: const Icon(Icons.north_east_rounded, size: 16)),
           ],

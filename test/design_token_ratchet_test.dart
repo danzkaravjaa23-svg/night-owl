@@ -23,12 +23,15 @@ import 'package:flutter_test/flutter_test.dart';
 /// screens built on the iOS branch (chat, live and calls, map catalog,
 /// featured places, text posts) brought their own literals. From here the
 /// counts only go down again.
+///
+/// Lowered on 2026-12-13 by the frameless pass: corner radii moved onto the
+/// AppRadii scale (227 → 40 literals).
 const _ceilings = (
-  colorLiterals: 193,
-  radiusLiterals: 227,
-  gapLiterals: 725,
-  fontSizeLiterals: 116,
-  distinctRadii: 20,
+  colorLiterals: 190,
+  radiusLiterals: 40,
+  gapLiterals: 722,
+  fontSizeLiterals: 112,
+  distinctRadii: 12,
   distinctGaps: 28,
 );
 

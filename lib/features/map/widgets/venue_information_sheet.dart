@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
@@ -130,7 +131,8 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                  color: surface, borderRadius: BorderRadius.circular(18)),
+                  color: surface,
+                  borderRadius: BorderRadius.circular(AppRadii.lg)),
               child: const NightOwlMark(size: 40),
             ),
             const SizedBox(width: 14),

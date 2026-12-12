@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/app_avatar.dart';
@@ -652,7 +653,7 @@ class _SetupScreenState extends State<SetupScreen> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AppColors.warning.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.md),
           border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
         ),
         child: Row(children: [
@@ -679,8 +680,8 @@ class _SetupScreenState extends State<SetupScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
           color: AppColors.bgElevated,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.hairline)),
+          boxShadow: AppColors.shadowSoft,
+          borderRadius: BorderRadius.circular(AppRadii.lg)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('18+ · Хүндэтгэлтэй хамтын орчин', style: AppTextStyles.h3),
         const SizedBox(height: 8),
@@ -796,7 +797,7 @@ class _SetupScreenState extends State<SetupScreen> {
                                 ? AppColors.accentStart.withValues(alpha: .14)
                                 : AppColors.bgSurface,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(AppRadii.lg),
                             side: BorderSide(
                                 color: _avatarBytes == null &&
                                         _avatarUrl == preset.value
@@ -868,8 +869,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.hairline),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
                     ),
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1056,12 +1056,13 @@ class _SetupScreenState extends State<SetupScreen> {
                           color: active
                               ? AppColors.accentStart.withValues(alpha: 0.18)
                               : AppColors.bgSurface,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                          // The outline shows the chosen chip only.
                           border: Border.all(
                             color: active
                                 ? AppColors.accentStart
-                                : AppColors.hairline,
-                            width: active ? 1.5 : 1,
+                                : Colors.transparent,
+                            width: 1.5,
                           ),
                           boxShadow: active
                               ? AppColors.glowShadow(AppColors.accentStart,
@@ -1135,13 +1136,12 @@ class _GlassSheet extends StatelessWidget {
         width: double.infinity,
         decoration: BoxDecoration(
           color: AppColors.bgElevated.withValues(alpha: 0.85),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border.all(color: AppColors.hairline2),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
           // Цайвар горимд хар 55% сүүдэр бохир харагдах тул зөөлөн ягаан сүүдэр
           boxShadow: AppColors.isDarkMode ? AppColors.shadowDock : _lightShadow,
         ),
         child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
           child: Column(children: [
             const SizedBox(height: 10),
             // Grabber — bottom-sheet мэдрэмж
@@ -1150,7 +1150,7 @@ class _GlassSheet extends StatelessWidget {
               height: 4,
               decoration: BoxDecoration(
                   color: AppColors.hairline2,
-                  borderRadius: BorderRadius.circular(999)),
+                  borderRadius: BorderRadius.circular(AppRadii.pill)),
             ),
             Expanded(child: child),
           ]),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
@@ -515,16 +516,14 @@ class _NotifTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
         child: Material(
+          // Frameless: a read notice is a quiet card, an unread one is
+          // tinted with the accent.
           color: isRead
-              ? AppColors.bgElevated.withValues(alpha: .5)
-              : Color.alphaBlend(AppColors.accentStart.withValues(alpha: .09),
+              ? AppColors.bgElevated
+              : Color.alphaBlend(AppColors.accentStart.withValues(alpha: .13),
                   AppColors.bgElevated),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-                color: isRead
-                    ? AppColors.hairline
-                    : AppColors.neonCyan.withValues(alpha: .2)),
+            borderRadius: BorderRadius.circular(AppRadii.lg),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -626,8 +625,7 @@ class _PostThumb extends StatelessWidget {
       height: 44,
       decoration: BoxDecoration(
           color: AppColors.bgSurface.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.hairline)),
+          borderRadius: BorderRadius.circular(AppRadii.sm)),
       child: Icon(icon, size: 18, color: color.withValues(alpha: 0.9)));
 
   @override
@@ -638,7 +636,7 @@ class _PostThumb extends StatelessWidget {
           isVideo ? Icons.play_arrow_rounded : Icons.image_outlined);
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadii.sm),
       child: AuthorizedImage(
         imageUrl: url!, width: 44, height: 44, fit: BoxFit.cover,
         memCacheWidth: 120, // жижиг decode — жагсаалт хурдан
@@ -750,7 +748,7 @@ class _SkeletonList extends StatelessWidget {
                       height: 44,
                       decoration: BoxDecoration(
                           color: _skel,
-                          borderRadius: BorderRadius.circular(10))),
+                          borderRadius: BorderRadius.circular(AppRadii.sm))),
                 ]),
               ),
       );

@@ -36,7 +36,8 @@ Future<void> signInWithGoogle({AuthProviderSettings? settings}) async {
 TextStyle get authFieldStyle =>
     AppTextStyles.bodyLg.copyWith(color: AppColors.textPrimary);
 
-// ── Талбарын нийтлэг чимэглэл — шилэн fill, фокус үед cyan hairline ──
+// ── Талбарын нийтлэг чимэглэл — намуун дүүргэлт, хүрээ зөвхөн фокус ба
+// алдаанд гарна ──
 InputDecoration authInputDec({
   required String hint, required IconData icon, Widget? suffix,
 }) {
@@ -50,8 +51,8 @@ InputDecoration authInputDec({
     prefixIcon: Icon(icon, color: AppColors.textTertiary, size: 20),
     suffixIcon: suffix,
     filled: true,
-    fillColor: AppColors.bgElevated.withValues(alpha: 0.70),
-    enabledBorder: b(AppColors.hairline),
+    fillColor: AppColors.bgSurface,
+    enabledBorder: b(Colors.transparent),
     focusedBorder: b(AppColors.neonCyan.withValues(alpha: 0.75), 1.2),
     // Алдааны хүрээ — горимын danger (Day-д #C81E3A, DS-01)
     errorBorder: b(AppColors.danger.withValues(alpha: 0.55)),
@@ -155,7 +156,7 @@ class AuthGlyph extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 56, height: 56,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadii.lg),
       boxShadow: [
         BoxShadow(color: AppColors.neonCyan.withValues(alpha: 0.20),
           blurRadius: 22, spreadRadius: -4),
@@ -164,9 +165,8 @@ class AuthGlyph extends StatelessWidget {
     // Шилэн medallion — blur-гүй glass (web perf)
     child: Container(
       decoration: BoxDecoration(
-        color: AppColors.bgElevated.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.hairline2),
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
       ),
       child: Icon(icon, color: AppColors.neonCyan, size: 26),
     ),
@@ -214,7 +214,7 @@ class AuthErrorBox extends StatelessWidget {
     // 2.9:1 байсан тул текст уншигдахгүй байв (DS-01)
     decoration: BoxDecoration(
       color: AppColors.danger.withValues(alpha: 0.10),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.md),
       border: Border.all(color: AppColors.danger.withValues(alpha: 0.35)),
       // Зөөлөн улаан glow — анхааруулга мэдрэгдэхүйц ч түрэмгий биш
       boxShadow: [BoxShadow(color: AppColors.danger.withValues(alpha: 0.14),

@@ -7,6 +7,7 @@ import '../../../core/widgets/authorized_media.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
@@ -236,7 +237,7 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
             if (mounted) _load();
           },
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadii.md),
             child: SizedBox(
               height: _heights[i % _heights.length],
               width: double.infinity,
@@ -331,7 +332,7 @@ class _SkeletonMasonry extends StatelessWidget {
           height: h,
           decoration: BoxDecoration(
               color: AppColors.bgSurface,
-              borderRadius: BorderRadius.circular(16))));
+              borderRadius: BorderRadius.circular(AppRadii.md))));
 
   @override
   Widget build(BuildContext context) => Shimmer.fromColors(

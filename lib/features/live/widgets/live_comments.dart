@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/theme/app_radii.dart';
 
 /// Comments over a live video, newest at the bottom, and a box to write one.
 class LiveComments extends ConsumerStatefulWidget {
@@ -146,10 +147,10 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
                   borderSide: const BorderSide(color: Colors.white38)),
               enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
                   borderSide: const BorderSide(color: Colors.white38)),
               suffixIcon: IconButton(
                   tooltip: 'Илгээх',

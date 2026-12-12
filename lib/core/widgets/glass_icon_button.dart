@@ -116,36 +116,21 @@ class _GlassIconButtonState extends State<GlassIconButton> {
               duration: AppMotion.duration(context, AppMotion.exit),
               width: widget.size,
               height: widget.size,
+              // Хүрээгүй хавтгай диск: Day — цагаан, зөөлөн сүүдэртэй хөвнө;
+              // Night — сууриас нэг шат цайвар. Медиа дээр тунгалаг бараан.
+              // Хүрээ зөвхөн гарын фокус дээр гарна (өргөн нь тогтмол тул
+              // icon шилжихгүй).
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: widget.onMedia
-                      ? const [Color(0xD9413A55), Color(0xD9171421)]
-                      : Theme.of(context).brightness == Brightness.dark
-                          ? const [Color(0xFF302B46), Color(0xFF151827)]
-                          : const [Color(0xFFFFFFFF), Color(0xFFE5DFF4)],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(
-                          alpha: widget.onMedia || AppColors.isDarkMode
-                              ? .25
-                              : .10),
-                      offset: const Offset(0, 3),
-                      blurRadius: 7),
-                ],
+                color: widget.onMedia
+                    ? const Color(0x99181522)
+                    : AppColors.control,
+                boxShadow: widget.onMedia ? null : AppColors.shadowSoft,
                 border: Border.all(
-                  // Медиа дээр горимоос үл хамааран цагаан шилэн ирмэг
                   color: _focused && _enabled
                       ? (widget.onMedia ? Colors.white : AppColors.neonCyan)
-                      : widget.onMedia
-                          ? AppColors.hairline2Dark
-                          : AppColors.isDarkMode
-                              ? const Color(0xFF4B435F)
-                              : const Color(0xFFD4CCE6),
-                  width: _focused && _enabled ? 2 : 1,
+                      : Colors.transparent,
+                  width: 2,
                 ),
               ),
               child: Center(

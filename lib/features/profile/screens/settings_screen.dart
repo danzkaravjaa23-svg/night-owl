@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/theme_provider.dart';
@@ -515,7 +516,7 @@ class _AppearanceChooser extends StatelessWidget {
                               ? AppColors.silver.withValues(alpha: .08)
                               : AppColors.bgBase,
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppRadii.md),
                               side: BorderSide(
                                   width: selected == option.$1 ? 1.5 : 1,
                                   color: selected == option.$1
@@ -580,7 +581,7 @@ class _AppearancePreview extends StatelessWidget {
             height: 48,
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadii.sm),
                 color: dark ? AppColors.bgBaseDark : AppColors.bgElevatedLight,
                 gradient: mode == ThemeMode.system
                     ? const LinearGradient(colors: [
@@ -646,10 +647,10 @@ class _ProfileCard extends StatelessWidget {
 
     return Material(
       color: AppColors.bgElevated,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadii.lg),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadii.lg),
         child: Container(
           padding: const EdgeInsets.all(18),
           child: Row(
@@ -721,8 +722,8 @@ class _ProfileCardSkeleton extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.bgElevated,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.hairline2),
+        boxShadow: AppColors.shadowSoft,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
       ),
       child: Row(
         children: [
@@ -804,7 +805,7 @@ class _PushStatusLine extends StatelessWidget {
             color: Colors.transparent,
             child: InkWell(
                 onTap: onRetry,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadii.md),
                 child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),
                     child: Align(

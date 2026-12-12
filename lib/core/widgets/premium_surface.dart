@@ -24,7 +24,7 @@ class NightOwlAtmosphere extends StatelessWidget {
       );
 }
 
-/// Shared satin surfaces, with a light-catching rim and soft depth.
+/// Shared satin surfaces: a faint gradient and soft depth, no rim.
 abstract class PremiumSurface {
   static BoxDecoration card({double radius = 24}) => BoxDecoration(
         gradient: LinearGradient(
@@ -35,9 +35,6 @@ abstract class PremiumSurface {
               : const [Color(0xFFFFFFFF), Color(0xFFFAF9FD)],
         ),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-            color: AppColors.silver
-                .withValues(alpha: AppColors.isDarkMode ? .14 : .12)),
         boxShadow: [
           BoxShadow(
             color: Colors.black

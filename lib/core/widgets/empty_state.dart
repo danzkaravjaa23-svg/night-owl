@@ -76,7 +76,6 @@ class EmptyState extends StatelessWidget {
                               AppColors.dynBgSurface
                             ],
                           ),
-                          border: Border.all(color: AppColors.dynHairline2),
                           boxShadow: [
                             BoxShadow(
                                 color: (glow ?? AppColors.neonCyan)

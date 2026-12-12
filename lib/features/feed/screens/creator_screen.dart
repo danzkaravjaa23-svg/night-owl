@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -631,8 +632,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                             decoration: BoxDecoration(
                               color:
                                   AppColors.bgElevated.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(color: AppColors.hairline),
+                              borderRadius: BorderRadius.circular(AppRadii.lg),
                               boxShadow: AppColors.shadowCard,
                             ),
                             padding: const EdgeInsets.symmetric(vertical: 18),
@@ -928,9 +928,8 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                   width: 24,
                   height: 24,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
                     color: AppColors.bgBaseDark.withValues(alpha: 0.5),
-                    border: Border.all(color: AppColors.hairline2Dark),
                   ),
                   child: const Icon(Icons.videocam_rounded,
                       color: AppColors.neonCyanDark, size: 14),
@@ -1010,9 +1009,8 @@ class _BlockedNotice extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         decoration: BoxDecoration(
-          color: AppColors.bgElevated.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.hairline2),
+          color: AppColors.bgSurface,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [

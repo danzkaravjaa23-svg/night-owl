@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
@@ -199,8 +200,8 @@ class ProfileHeader extends StatelessWidget {
                                     decoration: BoxDecoration(
                                         color: AppColors.silver
                                             .withValues(alpha: .08),
-                                        borderRadius:
-                                            BorderRadius.circular(999)),
+                                        borderRadius: BorderRadius.circular(
+                                            AppRadii.pill)),
                                     child: Text(interest,
                                         style: TextStyle(
                                             color: AppColors.textSecondary,
@@ -222,8 +223,8 @@ class ProfileHeader extends StatelessWidget {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 12, vertical: 8),
                                         shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8)),
+                                            borderRadius: BorderRadius.circular(
+                                                AppRadii.pill)),
                                         textStyle: AppTextStyles.btnSm.copyWith(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600)),
@@ -243,8 +244,8 @@ class ProfileHeader extends StatelessWidget {
                                             horizontal: 12, vertical: 8),
                                         side: BorderSide.none,
                                         shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8)),
+                                            borderRadius: BorderRadius.circular(
+                                                AppRadii.pill)),
                                         textStyle: AppTextStyles.btnSm.copyWith(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600)),
@@ -367,7 +368,8 @@ class ProfileContentTabs extends StatelessWidget {
                               padding: EdgeInsets.symmetric(
                                   horizontal: stacked ? 14 : 4, vertical: 14),
                               decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadii.md),
                                   color: stacked && active
                                       ? AppColors.silver.withValues(alpha: .08)
                                       : Colors.transparent),
@@ -463,7 +465,7 @@ class _ProfileStat extends StatelessWidget {
         ? content
         : InkWell(
             onTap: onPressed,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadii.sm),
             child: content);
   }
 }

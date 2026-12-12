@@ -466,7 +466,6 @@ class _IconCover extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.bgSurface,
           borderRadius: AppRadii.smR,
-          border: Border.all(color: AppColors.hairline),
         ),
         child: Icon(icon, color: AppColors.textPrimary),
       );
@@ -724,7 +723,6 @@ class _NewCover extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: AppColors.bgSurface,
-          border: Border.all(color: AppColors.hairline),
           borderRadius: AppRadii.mdR,
         ),
         child: Center(child: Icon(AppIcons.add, color: AppColors.textPrimary)),

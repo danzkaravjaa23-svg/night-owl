@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -336,8 +337,7 @@ class _MemberChip extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4),
       decoration: BoxDecoration(
           color: AppColors.bgSurface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: AppColors.hairline2)),
+          borderRadius: BorderRadius.circular(AppRadii.pill)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         AppAvatar(
             imageUrl: avatarUrl,

@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/services/media_access.dart' show postThumbnailSuffix;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
@@ -490,7 +491,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   backgroundColor:
                       _canShare ? AppColors.accentStart : AppColors.bgSurface,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(AppRadii.sm)),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 ),
@@ -547,8 +548,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                               height: 280,
                               decoration: BoxDecoration(
                                 color: AppColors.bgSurface,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: AppColors.hairline),
+                                borderRadius: BorderRadius.circular(AppRadii.lg),
                               ),
                               clipBehavior: Clip.antiAlias,
                               child:
@@ -598,8 +598,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                             margin: const EdgeInsets.only(right: 8),
                             decoration: BoxDecoration(
                               color: AppColors.bgSurface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.hairline),
+                              borderRadius: BorderRadius.circular(AppRadii.sm),
                             ),
                             child: Icon(AppIcons.add,
                                 color: AppColors.textSecondary, size: 24),
@@ -645,11 +644,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     decoration: BoxDecoration(
                       color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
                       border: Border.all(
                           color: _song != null
                               ? AppColors.accentStart.withValues(alpha: 0.4)
-                              : AppColors.hairline),
+                              : Colors.transparent),
                     ),
                     child: Row(children: [
                       Icon(Icons.music_note_rounded,
@@ -697,11 +696,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   decoration: BoxDecoration(
                     color: AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppRadii.md),
                     border: Border.all(
                         color: _venueName != null
                             ? AppColors.accentStart.withValues(alpha: 0.4)
-                            : AppColors.hairline),
+                            : Colors.transparent),
                   ),
                   child: Row(children: [
                     Icon(_venueName != null ? AppIcons.venueActive : AppIcons.venue,
@@ -764,7 +763,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                           // 6% tint: 11 px danger text stays AA on bgBase
                           // (Day 4.72:1, Night 5.54:1).
                           color: AppColors.danger.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadii.md),
                           border: Border.all(
                               color: AppColors.danger.withValues(alpha: 0.4)),
                         ),
@@ -810,7 +809,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(18)),
+                  borderRadius: BorderRadius.circular(AppRadii.lg)),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 SizedBox(
                     width: 44,
@@ -872,7 +871,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   Widget _buildPreview() {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadii.lg),
       child: SizedBox(
         height: 380,
         child: Stack(children: [
@@ -940,7 +939,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                       color: Colors.black54,
-                      borderRadius: BorderRadius.circular(20)),
+                      borderRadius: BorderRadius.circular(AppRadii.lg)),
                   child: Text('${_page + 1}/${_media.length}',
                       style:
                           AppTextStyles.bodyXs.copyWith(color: Colors.white)),
@@ -1114,7 +1113,7 @@ class _Thumb extends StatelessWidget {
           height: 56,
           margin: const EdgeInsets.only(right: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadii.sm),
             border: Border.all(
                 color: selected ? AppColors.accentStart : AppColors.hairline,
                 width: selected ? 2 : 1),

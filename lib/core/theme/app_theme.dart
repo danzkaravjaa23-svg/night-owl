@@ -116,11 +116,18 @@ class AppTheme {
           labelSmall:    AppTextStyles.labelSm.copyWith(color: textSec),
         );
 
-    // Popup / dropdown цэсний нэг загвар: elevated дэвсгэр, hairline хүрээ.
+    // Хөвөгч гадаргуугийн (цэс, snackbar) сүүдэр — хүрээний оронд.
+    final floatShadow = Colors.black.withValues(alpha: isDark ? 0.5 : 0.18);
+    // Хүрээгүй хяналтын элементийн намуун дэвсгэр (унтраалттай switch).
+    final quietTrack = textPri.withValues(alpha: isDark ? 0.16 : 0.12);
+
+    // Popup / dropdown цэсний нэг загвар: elevated дэвсгэр, хүрээгүй,
+    // зөөлөн сүүдэртэй хөвнө.
     final menuStyle = MenuStyle(
       backgroundColor: WidgetStatePropertyAll(elevated),
       surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-      side: WidgetStatePropertyAll(BorderSide(color: hairline)),
+      elevation: const WidgetStatePropertyAll(8),
+      shadowColor: WidgetStatePropertyAll(floatShadow),
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(borderRadius: AppRadii.mdR),
       ),
@@ -165,22 +172,20 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.lgR,
-          side: BorderSide(color: hairline, width: 1),
-        ),
+        // Хүрээгүй: карт өнгөөрөө (elevated) сууриас ялгарна.
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.lgR),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        // Шилэн талбар — dark горимд бага зэрэг тунгалаг
+        // Намуун дүүргэлттэй талбар — хүрээ зөвхөн фокус ба алдаанд гарна.
         fillColor: surface,
         border: OutlineInputBorder(
           borderRadius: AppRadii.mdR,
-          borderSide: BorderSide(color: hairline),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: AppRadii.mdR,
-          borderSide: BorderSide(color: hairline),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadii.mdR,
@@ -262,7 +267,9 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
           foregroundColor: WidgetStatePropertyAll(textPri),
-          side: WidgetStatePropertyAll(BorderSide(color: hairline, width: 1)),
+          // Хоёрдогч товч — хүрээ биш намуун дүүргэлт (tonal).
+          backgroundColor: WidgetStatePropertyAll(surface),
+          side: const WidgetStatePropertyAll(BorderSide.none),
           minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 52)),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -302,11 +309,11 @@ class AppTheme {
         labelStyle: AppTextStyles.labelLg.copyWith(color: textPri),
         unselectedLabelStyle: AppTextStyles.labelLg.copyWith(color: textSec),
       ),
-      // ─── Чип — pill, hairline хүрээ, check тэмдэггүй. Сонгогдсон чип
-      // violet fill + цагаан бичиг.
+      // ─── Чип — pill, хүрээгүй намуун дүүргэлт, check тэмдэггүй.
+      // Сонгогдсон чип violet fill + цагаан бичиг.
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
-        side: BorderSide(color: hairline2),
+        side: BorderSide.none,
         backgroundColor: surface,
         selectedColor: fill,
         // M3 chip сонгогдсон бичгийн өнгийг labelStyle-ийн төлвөөс авдаг
@@ -334,19 +341,18 @@ class AppTheme {
           if (states.contains(WidgetState.disabled)) {
             return selected ? elevated : textPri.withValues(alpha: 0.38);
           }
-          return selected ? onFill : textSec;
+          // Асаалттай ч, унтраалттай ч цагаан бөмбөлөг — замын өнгө төлөвийг
+          // хэлнэ (хүрээгүй).
+          return onFill;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           if (states.contains(WidgetState.disabled)) {
             return selected ? textPri.withValues(alpha: 0.12) : surface;
           }
-          return selected ? fill : surface;
+          return selected ? fill : quietTrack;
         }),
-        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.transparent;
-          return states.contains(WidgetState.disabled) ? hairline : hairline2;
-        }),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
@@ -372,10 +378,9 @@ class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: elevated,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.mdR,
-          side: BorderSide(color: hairline),
-        ),
+        elevation: 8,
+        shadowColor: floatShadow,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.mdR),
         textStyle: AppTextStyles.bodyMd.copyWith(color: textPri),
         labelTextStyle: WidgetStateProperty.resolveWith((states) =>
             AppTextStyles.bodyMd.copyWith(
@@ -393,10 +398,7 @@ class AppTheme {
       datePickerTheme: DatePickerThemeData(
         backgroundColor: elevated,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.xlR,
-          side: BorderSide(color: hairline),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.xlR),
         headerHeadlineStyle: AppTextStyles.h1.copyWith(color: textPri),
         headerHelpStyle: AppTextStyles.labelLg.copyWith(color: textSec),
         weekdayStyle: AppTextStyles.labelMd.copyWith(color: textSec),
@@ -424,10 +426,7 @@ class AppTheme {
       ),
       timePickerTheme: TimePickerThemeData(
         backgroundColor: elevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.xlR,
-          side: BorderSide(color: hairline),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.xlR),
         hourMinuteColor: WidgetStateColor.resolveWith((states) =>
             states.contains(WidgetState.selected) ? fill : surface),
         hourMinuteTextColor: WidgetStateColor.resolveWith((states) =>
@@ -477,25 +476,23 @@ class AppTheme {
           foregroundColor: textPri,
           selectedForegroundColor: onFill,
           selectedBackgroundColor: fill,
-          side: BorderSide(color: hairline2),
+          backgroundColor: surface,
+          side: BorderSide.none,
           shape: const StadiumBorder(),
           textStyle: AppTextStyles.labelLg.copyWith(color: textPri),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        // Glass dark — хөвөгч, hairline хүрээтэй, радиус 14
-        backgroundColor: isDark ? const Color(0xF0121218) : elevated,
+        // Хөвөгч, хүрээгүй, зөөлөн сүүдэртэй
+        backgroundColor: isDark ? surface : elevated,
         contentTextStyle: TextStyle(
             fontFamily: AppTextStyles.fontFamily,
             color: textPri,
             fontSize: 14, fontWeight: FontWeight.w500),
         actionTextColor: accentText,
-        elevation: 0,
+        elevation: 6,
         insetPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.mdR,
-          side: BorderSide(color: hairline),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.mdR),
         behavior: SnackBarBehavior.floating,
       ),
       // ─── Доод sheet — 23 дуудалт гар аргаар өнгө/радиус дамжуулж
@@ -518,10 +515,7 @@ class AppTheme {
         backgroundColor: elevated,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.lgR,
-          side: BorderSide(color: hairline, width: 1),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.xlR),
         // Sheet-ийн гарчигтай ижил `title` (17/w700) — бүх dialog нэг хэмжээтэй.
         titleTextStyle: AppTextStyles.title.copyWith(color: textPri),
         contentTextStyle: AppTextStyles.bodyMd.copyWith(color: textSec),

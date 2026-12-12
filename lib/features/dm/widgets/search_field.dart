@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 
-/// Shared search input with a visible focus ring and an accessible clear action.
+/// Shared search input: a frameless capsule in a quiet tone. The only outline
+/// is the focus ring. The clear action stays a 48 px target.
 class SearchField extends StatefulWidget {
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
@@ -70,23 +72,17 @@ class _SearchFieldState extends State<SearchField> {
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 160),
-        constraints: const BoxConstraints(minHeight: 54),
+        constraints: const BoxConstraints(minHeight: 48),
         decoration: BoxDecoration(
-          color: AppColors.bgElevated,
-          borderRadius: BorderRadius.circular(18),
+          color: AppColors.bgSurface,
+          borderRadius: AppRadii.pillR,
+          // Same width in both states, so the text never shifts on focus.
           border: Border.all(
             color: _focusNode.hasFocus
                 ? AppColors.neonCyan.withValues(alpha: .65)
-                : AppColors.hairline2,
-            width: _focusNode.hasFocus ? 1.5 : 1,
+                : Colors.transparent,
+            width: 1.5,
           ),
-          boxShadow: _focusNode.hasFocus
-              ? [
-                  BoxShadow(
-                      color: AppColors.accentStart.withValues(alpha: .08),
-                      blurRadius: 14)
-                ]
-              : null,
         ),
         child: Row(children: [
           const SizedBox(width: 16),
@@ -114,7 +110,7 @@ class _SearchFieldState extends State<SearchField> {
                 focusedBorder: InputBorder.none,
                 filled: false,
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
           ),

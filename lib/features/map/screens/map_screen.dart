@@ -10,6 +10,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -66,7 +67,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       _dark ? AppColors.bgElevatedDark : AppColors.bgElevatedLight;
   Color get _control => _dark ? const Color(0xFF161B2B) : Colors.white;
   Color get _accent => _dark ? AppColors.neonCyanDark : AppColors.neonCyanLight;
-  Color get _line => _dark ? const Color(0xFF272C40) : const Color(0xFFD8D4E8);
+  /// Quiet fill of the frameless search capsule and filter pills.
+  Color get _quiet => _dark ? AppColors.bgSurfaceDark : AppColors.bgSurfaceLight;
   final _map = LeafletMapController();
   final _search = TextEditingController();
   String _query = '';
@@ -492,7 +494,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 child: Material(
                                     color: _control,
                                     elevation: 4,
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: BorderRadius.circular(AppRadii.lg),
                                     child: Padding(
                                         padding: const EdgeInsets.fromLTRB(
                                             18, 12, 18, 14),
@@ -641,13 +643,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       Material(
           color: _control,
           elevation: 2,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadii.md),
           child: Tooltip(
             message: error
                 ? 'Газрын хэмнэл ачаалсангүй. Дахин оролдох'
                 : 'Газрын хэмнэлийн 4 түвшин',
             child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadii.md),
                 onTap: error
                     ? () => ref.invalidate(venueStoryActivityProvider)
                     : _showStoryLevels,
@@ -696,7 +698,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         : '${activity.breakdownLabel} · ${activity.level.label}';
     return InkWell(
       onTap: _showStoryLevels,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadii.sm),
       child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
@@ -758,18 +760,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       _fitSearchSoon();
                     }),
             filled: true,
-            fillColor: _surface,
+            fillColor: _quiet,
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            // A frameless capsule; the only outline is the focus ring.
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: _line)),
+                borderRadius: AppRadii.pillR, borderSide: BorderSide.none),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: _line)),
+                borderRadius: AppRadii.pillR, borderSide: BorderSide.none),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: _accent)),
+                borderRadius: AppRadii.pillR,
+                borderSide: BorderSide(color: _accent, width: 1.5)),
           )));
   Widget _filters() => SizedBox(
       height:
@@ -808,15 +809,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               duration: AppMotion.duration(context, AppMotion.release),
               curve: Curves.easeOutCubic,
               decoration: BoxDecoration(
-                color: selected ? _violet : _surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: selected ? _violet : _line),
+                color: selected ? _violet : _quiet,
+                borderRadius: AppRadii.pillR,
               ),
               child: Material(
                   color: Colors.transparent,
                   child: InkWell(
                       onTap: onTap,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AppRadii.pillR,
                       child: Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 7),
@@ -863,12 +863,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Widget _nearbyControl(int? count, {bool compact = false}) => Material(
       color: _control,
       elevation: 4,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(AppRadii.lg),
       child: Tooltip(
           message: 'Миний байршил',
           child: InkWell(
               key: const ValueKey('nearby-places'),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(AppRadii.lg),
               onTap: _locating ? null : _locate,
               child: ConstrainedBox(
                   constraints:
@@ -933,7 +933,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     ]);
     return Material(
         color: _control,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         child: ConstrainedBox(
             constraints:
                 BoxConstraints(maxHeight: maxHeight ?? double.infinity),
@@ -1020,10 +1020,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Material(
                       color: _surface,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
                       child: InkWell(
                           onTap: () => _select(venue),
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(AppRadii.lg),
                           child: Padding(
                               padding: const EdgeInsets.all(12),
                               child: Row(children: [
@@ -1086,7 +1086,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         alignment: Alignment.center,
         child: NightOwlMark(size: size * .55));
     return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         child: SizedBox(
             width: size,
             height: size,
@@ -1122,8 +1122,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               colors: _dark
                   ? const [Color(0xFF201E35), Color(0xFF111522)]
                   : const [Colors.white, Color(0xFFF4F1FA)]),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: _line),
+          borderRadius: BorderRadius.circular(AppRadii.lg),
           boxShadow: [
             BoxShadow(
                 color: Colors.black.withValues(alpha: _dark ? .24 : .08),
@@ -1133,7 +1132,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         ),
         child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(AppRadii.lg),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
                 key: const ValueKey('selected-venue-card'),
@@ -1158,7 +1157,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 Expanded(
                                     child: InkWell(
                                         onTap: () => _openVenue(venue),
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(AppRadii.md),
                                         child: Row(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
@@ -1329,7 +1328,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                     child: _reviewsButton(venue))),
                           ]),
                           if (expanded) ...[
-                            Divider(color: _line, height: 16),
+                            Divider(
+                                color: _dark
+                                    ? AppColors.hairlineDark
+                                    : AppColors.hairlineLight,
+                                height: 16),
                             Text(text,
                                 style: AppTextStyles.bodySm
                                     .copyWith(color: _foreground, height: 1.5)),

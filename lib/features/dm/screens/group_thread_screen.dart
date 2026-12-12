@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/theme_toggle_button.dart';
@@ -540,8 +541,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
           Container(
               decoration: BoxDecoration(
                   color: AppColors.bgElevated.withValues(alpha: 0.9),
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(28)),
+                  borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(AppRadii.xl)),
                   border: Border(top: BorderSide(color: AppColors.hairline2)),
                   boxShadow: AppColors.shadowDock),
               child: SafeArea(
@@ -557,12 +558,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                     constraints:
                                         const BoxConstraints(minHeight: 52),
                                     decoration: BoxDecoration(
-                                        color: AppColors.bgSurface
-                                            .withValues(alpha: 0.7),
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                        border: Border.all(
-                                            color: AppColors.hairline)),
+                                        color: AppColors.bgSurface,
+                                        borderRadius: AppRadii.pillR),
                                     child: Row(children: [
                                       const SizedBox(width: 18),
                                       Expanded(
@@ -630,14 +627,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                                         : null,
                                                     color: lit
                                                         ? null
-                                                        : AppColors.bgSurface
-                                                            .withValues(
-                                                                alpha: 0.7),
-                                                    border: lit
-                                                        ? null
-                                                        : Border.all(
-                                                            color: AppColors
-                                                                .hairline),
+                                                        : AppColors.bgSurface,
                                                     boxShadow: lit
                                                         ? AppColors.glowShadow(AppColors.accentStart,
                                                             alpha: 0.45,
@@ -648,9 +638,20 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                                         : null),
                                                 child: _sending
                                                     ? const Padding(
-                                                        padding: EdgeInsets.all(12),
-                                                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                                    : SculptedIcon(AppIcons.send, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
+                                                        padding:
+                                                            EdgeInsets.all(12),
+                                                        child: CircularProgressIndicator(
+                                                            color: Colors.white,
+                                                            strokeWidth: 2))
+                                                    : SculptedIcon(
+                                                        AppIcons.send,
+                                                        color: lit
+                                                            ? Colors.white
+                                                            : AppColors
+                                                                .textTertiary,
+                                                        size: 19,
+                                                        active: lit,
+                                                        onDark: lit)),
                                           )));
                                 }),
                           ])))),
@@ -697,7 +698,7 @@ class _GroupBubble extends StatelessWidget {
 
   // Группийн байрлалаас хамаарсан radius — зөвхөн сүүлийнх нь "сүүл"-тэй
   BorderRadius get _radius {
-    const r = Radius.circular(18);
+    const r = Radius.circular(AppRadii.lg);
     const mid = Radius.circular(6);
     const tail = Radius.circular(4);
     if (isMe) {
@@ -716,25 +717,15 @@ class _GroupBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Минийх — тунгалаг биш purpleGradient (цагаан текст 5.2:1+) + glow;
-    // тэднийх — glass surface
+    // Минийх — тунгалаг биш purpleGradient (цагаан текст 5.2:1+);
+    // тэднийх — намуун өнгө. Хүрээ, сүүдэргүй.
     final bubble = Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       constraints: BoxConstraints(
           maxWidth: MediaQuery.of(context).size.width * kBubbleMaxWidthFactor),
       decoration: BoxDecoration(
           gradient: isMe ? AppColors.purpleGradient : null,
-          color: isMe ? null : AppColors.bgElevated.withValues(alpha: 0.8),
-          border: isMe ? null : Border.all(color: AppColors.hairline),
-          boxShadow: isMe
-              ? [
-                  BoxShadow(
-                      color: AppColors.accentEnd.withValues(alpha: 0.25),
-                      blurRadius: 16,
-                      spreadRadius: -2,
-                      offset: const Offset(0, 6)),
-                ]
-              : null,
+          color: isMe ? null : AppColors.bgSurface,
           borderRadius: _radius),
       child: Text(text,
           style: AppTextStyles.bodyMd
@@ -792,10 +783,8 @@ class _DateChip extends StatelessWidget {
     // Web perf — BackdropFilter-гүй glass chip
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-          color: AppColors.bgElevated.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: AppColors.hairline)),
+      decoration:
+          BoxDecoration(color: AppColors.quiet, borderRadius: AppRadii.pillR),
       child: Text(label,
           style:
               AppTextStyles.labelSm.copyWith(color: AppColors.textSecondary)),
@@ -825,7 +814,8 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     final topPad = MediaQuery.of(context).padding.top;
     // Web perf — BackdropFilter-гүй glass (өндөр alpha-аар)
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+      borderRadius:
+          const BorderRadius.vertical(bottom: Radius.circular(AppRadii.lg)),
       child: Container(
           padding: EdgeInsets.fromLTRB(12, topPad + 6, 10, 8),
           decoration: BoxDecoration(
@@ -1011,7 +1001,7 @@ class _GroupSkeletonState extends State<_GroupSkeleton>
                   width: w * (0.32 + (i % 3) * 0.12),
                   decoration: BoxDecoration(
                       color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(AppRadii.md)),
                 )),
         ],
       ),

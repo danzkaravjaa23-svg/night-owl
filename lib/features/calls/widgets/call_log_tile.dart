@@ -82,10 +82,9 @@ class CallLogTile extends StatelessWidget {
         ? (call.video ? Icons.missed_video_call_rounded : Icons.phone_missed)
         : (call.video ? Icons.videocam_rounded : Icons.call_rounded);
     final tile = Material(
-        color: AppColors.bgElevated,
+        color: AppColors.bgSurface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            side: BorderSide(color: AppColors.hairline)),
+            borderRadius: BorderRadius.circular(AppRadii.lg)),
         child: InkWell(
             key: ValueKey('call-log-${call.id}'),
             borderRadius: BorderRadius.circular(AppRadii.lg),

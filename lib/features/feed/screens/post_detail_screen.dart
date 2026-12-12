@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
@@ -716,7 +717,8 @@ class _SheetCap extends StatelessWidget {
         height: 28,
         decoration: BoxDecoration(
           color: AppColors.bgBase,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius:
+              const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
         ),
         child: Center(
           child: Container(
@@ -999,9 +1001,8 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                  color: AppColors.bgElevated.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.hairline)),
+                  color: AppColors.bgSurface,
+                  borderRadius: BorderRadius.circular(AppRadii.pill)),
               child: Text(post.timeAgo,
                   style: AppTextStyles.bodyXs
                       .copyWith(color: AppColors.textTertiary))),
@@ -1016,8 +1017,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
         padding: const EdgeInsets.fromLTRB(18, 2, 8, 2),
         decoration: BoxDecoration(
           color: AppColors.bgElevated.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.hairline),
+          borderRadius: BorderRadius.circular(AppRadii.lg),
           boxShadow: AppColors.shadowCard,
         ),
         child: Row(children: [
@@ -1391,13 +1391,14 @@ class _CommentInput extends StatelessWidget {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
-                  color: AppColors.bgSurface.withValues(alpha: 0.65),
-                  borderRadius: BorderRadius.circular(999),
+                  color: AppColors.bgSurface,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  // Frameless; the ring shows while typing only.
                   border: Border.all(
                     color: focusNode.hasFocus
                         ? AppColors.neonCyan.withValues(alpha: .65)
-                        : AppColors.hairline,
-                    width: focusNode.hasFocus ? 1.5 : 1,
+                        : Colors.transparent,
+                    width: 1.5,
                   ),
                 ),
                 child: field,
@@ -1464,7 +1465,7 @@ class _CountBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
           color: AppColors.accentStart.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.md),
         ),
         child: Text('$count',
             style: AppTextStyles.bodyXs.copyWith(
@@ -1526,7 +1527,7 @@ class _DetailCarouselState extends State<_DetailCarousel> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                   color: Colors.black54,
-                  borderRadius: BorderRadius.circular(20)),
+                  borderRadius: BorderRadius.circular(AppRadii.lg)),
               child: Text('${_page + 1}/${widget.urls.length}',
                   style: const TextStyle(
                       color: Colors.white,

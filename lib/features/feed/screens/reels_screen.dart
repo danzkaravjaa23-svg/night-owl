@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -938,8 +939,8 @@ class _Pressable extends StatelessWidget {
           minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.sm))),
           overlayColor: WidgetStateProperty.resolveWith((states) =>
               states.contains(WidgetState.focused)
                   ? Colors.white30
@@ -1420,7 +1421,6 @@ class _ReelPageState extends State<_ReelPage>
                                 AppColors.bgSurfaceDark,
                                 AppColors.bgBaseDark
                               ]),
-                          border: Border.all(color: AppColors.hairline2Dark),
                           boxShadow: [
                             BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.6),
@@ -1473,8 +1473,7 @@ class _ReelPageState extends State<_ReelPage>
                         decoration: BoxDecoration(
                             color: AppColors.bgElevatedDark
                                 .withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: AppColors.hairline2Dark)),
+                            borderRadius: BorderRadius.circular(AppRadii.pill)),
                         child: Text('Дагасан',
                             style: AppTextStyles.labelMd.copyWith(
                                 color: Colors.white70,

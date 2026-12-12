@@ -276,7 +276,14 @@ class EclipseTogglePainter extends CustomPainter {
     }
 
     // ── 2. Трекийн суурь ──
-    canvas.drawRRect(track, Paint()..color = const Color(0xFF101014));
+    // Өдөр: намуун цайвар ягаан зам (хар эм биш) — толгойн бусад хүрээгүй
+    // товчтой нийцнэ. Шөнө рүү шилжихэд плазмын ард хар болно.
+    final night = Curves.easeInOut.transform(_interval(tv, 0.0, 0.5));
+    canvas.drawRRect(
+        track,
+        Paint()
+          ..color = Color.lerp(
+              const Color(0xFFDDD7EE), const Color(0xFF101014), night)!);
 
     // ── 3. Плазм (трек дотор хавчина) ──
     canvas.save();
@@ -366,14 +373,16 @@ class EclipseTogglePainter extends CustomPainter {
     }
     canvas.restore();
 
-    // ── 4. Трекийн хүрээ ──
-    canvas.drawRRect(
-      track.deflate(0.6 * u),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2 * u
-        ..color = const Color(0xFF8E8E94).withValues(alpha: 0.85 - 0.25 * e),
-    );
+    // ── 4. Трекийн ирмэг — зөвхөн шөнө, плазмыг зөөлөн хүрээлнэ ──
+    if (e > 0.01) {
+      canvas.drawRRect(
+        track.deflate(0.5 * u),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0 * u
+          ..color = const Color(0xFFD5C8FF).withValues(alpha: 0.28 * e),
+      );
+    }
 
     // ── 5. Оч + зүүн ирмэгийн алтан нум (зөвхөн шилжих үед) ──
     if (bump > 0.02) {

@@ -475,7 +475,6 @@ class _ActionMark extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.bgSurface,
-          border: Border.all(color: AppColors.hairline),
         ),
         child: Icon(icon, color: AppColors.textPrimary, size: 26),
       );

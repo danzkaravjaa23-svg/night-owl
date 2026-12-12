@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/network_video.dart';
@@ -85,8 +86,8 @@ class ExploreReelsSection extends ConsumerWidget {
                   width: double.infinity,
                   decoration: BoxDecoration(
                       color: AppColors.bgElevated,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppColors.hairline)),
+                      boxShadow: AppColors.shadowSoft,
+                      borderRadius: BorderRadius.circular(AppRadii.lg)),
                   child: Column(children: [
                     // "Богино видео"-ийн НЭГ glyph (DS-09)
                     Icon(AppIcons.shortVideo,
@@ -143,7 +144,7 @@ class _ReelPreview extends StatelessWidget {
         child: PressFeedback(
             child: Material(
           color: AppColors.bgElevatedDark,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(AppRadii.lg),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

@@ -146,11 +146,12 @@ class GradientButton extends StatelessWidget {
                         AppColors.dynBgSurface
                       ]),
                 borderRadius: _pillRadius,
-                // Шилэн ирмэг — дээд гэрлийн нарийн hairline
+                // Шилэн ирмэг — зөвхөн идэвхтэй үед дээд гэрлийн нарийн
+                // зураас; идэвхгүй товч хүрээгүй намуун дэвсгэр.
                 border: Border.all(
                     color: !disabled
                         ? Colors.white.withValues(alpha: 0.14)
-                        : AppColors.dynHairline),
+                        : Colors.transparent),
                 // Неон glow — magenta ойрын + pink холын давхар сүүдэр
                 boxShadow: !disabled
                     ? [
@@ -333,23 +334,10 @@ class OutlineButton extends StatelessWidget {
       child: SizedBox(
         width: fullWidth ? double.infinity : null,
         child: DecoratedBox(
+          // Хоёрдогч товч — хүрээ, сүүдэргүй намуун дүүргэлт (tonal).
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.bgElevated, AppColors.bgSurface]),
+            color: AppColors.bgSurface,
             borderRadius: _pillRadius,
-            border: Border.all(
-                color: disabled
-                    ? AppColors.dynHairline
-                    : AppColors.dynHairline2),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.black
-                      .withValues(alpha: AppColors.isDarkMode ? .16 : .06),
-                  offset: const Offset(0, 3),
-                  blurRadius: 6)
-            ],
           ),
           child: TextButton(
             onPressed: onPressed,

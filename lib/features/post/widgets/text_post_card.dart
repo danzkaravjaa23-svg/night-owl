@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/image_crop.dart';
+import '../../../core/theme/app_radii.dart';
 
 /// Backgrounds for a post made of words only. The words are drawn on one of
 /// these and published as an ordinary picture, so every screen and every
@@ -118,7 +119,7 @@ class TextPostCard extends StatelessWidget {
   Widget build(BuildContext context) => AspectRatio(
         aspectRatio: textCardSize.width / textCardSize.height,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadii.lg),
           child: CustomPaint(
               painter: _TextCardPainter(text, style, _cardFont()),
               child: const SizedBox.expand()),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../constants/stickers.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_radii.dart';
 import 'app_motion.dart';
 
 /// One Night Owl sticker, drawn from its artwork. [text] is the sticker's
@@ -52,7 +53,7 @@ class OwlSticker extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
             gradient: AppColors.accentGradient,
-            borderRadius: BorderRadius.circular(20)),
+            borderRadius: BorderRadius.circular(AppRadii.lg)),
         child: Text(text,
             style: const TextStyle(
                 color: Colors.white,

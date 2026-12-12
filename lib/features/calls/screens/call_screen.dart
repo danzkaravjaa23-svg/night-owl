@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../live/services/media_service.dart';
 import '../services/call_kit.dart';
@@ -512,7 +513,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
                 width: 110,
                 height: 160,
                 child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(AppRadii.md),
                     child: lk.VideoTrackRenderer(local,
                         fit: lk.VideoViewFit.cover))),
         ]),

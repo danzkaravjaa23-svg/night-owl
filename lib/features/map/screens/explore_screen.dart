@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/featured_places_rail.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../events/widgets/featured_events_section.dart';
 import '../../feed/widgets/explore_reels_section.dart';
@@ -74,10 +75,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Material(
                       color: AppColors.accentStart
                           .withValues(alpha: AppColors.isDarkMode ? .12 : .07),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
                       child: InkWell(
                         onTap: _showDiscovery,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadii.lg),
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Row(children: [

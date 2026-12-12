@@ -379,8 +379,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                             height: 150,
                             decoration: BoxDecoration(
                                 color: AppColors.bgElevated,
+                                boxShadow: AppColors.shadowSoft,
                                 borderRadius: AppRadii.mdR,
-                                border: Border.all(color: AppColors.hairline),
                                 image: _cover != null
                                     ? DecorationImage(
                                         image: MemoryImage(_cover!),
@@ -469,8 +469,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
               color: AppColors.bgElevated,
-              borderRadius: AppRadii.mdR,
-              border: Border.all(color: AppColors.hairline)),
+              boxShadow: AppColors.shadowSoft,
+              borderRadius: AppRadii.mdR),
           child: Row(children: [
             Icon(i, size: 18, color: AppColors.textSecondary),
             const SizedBox(width: 10),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -79,7 +80,7 @@ class FeaturedEventsSection extends ConsumerWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadii.lg),
               border: Border.all(color: const Color(0x337654D6))),
           child: Column(children: [
             Row(children: [

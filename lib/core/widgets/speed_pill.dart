@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_radii.dart';
 
 /// "2x ⏩" shown at the top of a video while a held press plays it fast
 /// (Instagram Reels). Always dark: it sits on the video itself.
@@ -17,7 +18,7 @@ class SpeedPill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(20)),
+                borderRadius: BorderRadius.circular(AppRadii.lg)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(_label(speed),
                   style: const TextStyle(

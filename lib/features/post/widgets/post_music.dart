@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/story_music.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../models/post.dart';
@@ -262,14 +263,14 @@ class _SongSheetState extends State<_SongSheet> {
                             ? AppColors.accentStart.withValues(alpha: 0.16)
                             : AppColors.bgSurface,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(AppRadii.md),
                             side: BorderSide(
                                 color: chosen
                                     ? AppColors.accentStart
                                     : AppColors.hairline)),
                         child: InkWell(
                           key: ValueKey('post-song-$i'),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadii.md),
                           onTap: () => Navigator.pop(
                               context, (song: song as StorySong?)),
                           child: Padding(

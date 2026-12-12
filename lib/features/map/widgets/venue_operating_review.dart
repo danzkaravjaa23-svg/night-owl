@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../data/venue_operating_reviews.dart';
 
 /// Public source evidence is intentionally separate from community verification
@@ -136,7 +137,7 @@ class _VenueOperatingReviewState extends State<VenueOperatingReview> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: dark ? AppColors.bgSurfaceDark : AppColors.bgSurfaceLight,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadii.md),
             border: Border.all(color: accent.withValues(alpha: .18)),
           ),
           child: Column(

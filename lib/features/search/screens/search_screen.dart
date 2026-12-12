@@ -6,6 +6,7 @@ import '../../auth/providers/auth_provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
@@ -264,10 +265,8 @@ class _SearchScreenState extends State<_AccountSearch> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 12),
                           decoration: BoxDecoration(
-                              color:
-                                  AppColors.bgElevated.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: AppColors.hairline)),
+                              color: AppColors.bgSurface,
+                              borderRadius: BorderRadius.circular(AppRadii.pill)),
                           // Галын icon — тренд мэдрэмж
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             Icon(Icons.north_east_rounded,
@@ -414,9 +413,8 @@ class _SearchScreenState extends State<_AccountSearch> {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: AppColors.accentStart.withValues(alpha: 0.10),
-                    border: Border.all(color: AppColors.hairline2)),
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    color: AppColors.accentStart.withValues(alpha: 0.10)),
                 child: Center(
                     child: Icon(AppIcons.venue,
                         color: AppColors.neonCyan, size: 23))),
@@ -492,7 +490,7 @@ class _SearchScreenState extends State<_AccountSearch> {
         return _Pressable(
           onTap: () => context.push('/post/${p['id']}'),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadii.md),
             child: Stack(fit: StackFit.expand, children: [
               if (url != null && !isVideo)
                 PostGridThumbnail(
@@ -625,7 +623,7 @@ class _SkeletonGrid extends StatelessWidget {
                       color: AppColors.isDarkMode
                           ? AppColors.bgElevated
                           : AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(14))),
+                      borderRadius: BorderRadius.circular(AppRadii.md))),
             ),
           ),
         ],

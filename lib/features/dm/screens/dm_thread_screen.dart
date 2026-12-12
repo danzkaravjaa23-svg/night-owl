@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/theme_toggle_button.dart';
@@ -907,7 +908,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                           label: 'Хариу үйлдэл $emoji',
                           child: InkWell(
                             key: ValueKey('reaction-$emoji'),
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(AppRadii.lg),
                             onTap: () {
                               Navigator.pop(sheet);
                               _react(messageId, emoji);
@@ -1709,12 +1710,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 12, vertical: 5),
                                         decoration: BoxDecoration(
-                                            color: AppColors.bgElevated
-                                                .withValues(alpha: 0.72),
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                            border: Border.all(
-                                                color: AppColors.hairline)),
+                                            color: AppColors.quiet,
+                                            borderRadius: AppRadii.pillR),
                                         child: Text(_presenceLabel,
                                             style: AppTextStyles.bodyXs
                                                 .copyWith(
@@ -1821,7 +1818,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                               const Duration(milliseconds: 300),
                                           decoration: BoxDecoration(
                                               borderRadius:
-                                                  BorderRadius.circular(14),
+                                                  BorderRadius.circular(AppRadii.md),
                                               color: _flashId == messageId
                                                   ? AppColors.accentPurple
                                                       .withValues(alpha: 0.22)
@@ -1929,14 +1926,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                 vertical: 2),
                                                         decoration: BoxDecoration(
                                                             color: AppColors
-                                                                .bgElevated,
+                                                                .bgSurface,
                                                             borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        99),
+                                                                AppRadii.pillR,
                                                             border: Border.all(
                                                                 color: AppColors
-                                                                    .hairline2)),
+                                                                    .bgBase,
+                                                                width: 2)),
                                                         child: Text(
                                                             _reactions[m['id']]!
                                                                 .values
@@ -2010,7 +2006,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               decoration: BoxDecoration(
                   color: AppColors.bgElevated.withValues(alpha: 0.9),
                   borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(28)),
+                      const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
                   border: Border(top: BorderSide(color: AppColors.hairline2)),
                   boxShadow: AppColors.shadowDock),
               child: SafeArea(
@@ -2071,9 +2067,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                         decoration: BoxDecoration(
-                            color: AppColors.bgSurface.withValues(alpha: 0.8),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.hairline)),
+                            color: AppColors.bgSurface,
+                            borderRadius: AppRadii.mdR),
                         child: Row(children: [
                           Container(
                               width: 3,
@@ -2139,7 +2134,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
                         decoration: BoxDecoration(
                             color: AppColors.bgSurface.withValues(alpha: .8),
-                            borderRadius: BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(AppRadii.md)),
                         child: Row(children: [
                           const Icon(Icons.edit_rounded,
                               size: 18, color: AppColors.accentPurple),
@@ -2173,7 +2168,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
                         decoration: BoxDecoration(
                             color: AppColors.bgSurface.withValues(alpha: .8),
-                            borderRadius: BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(AppRadii.md)),
                         child: Row(children: [
                           Container(
                               width: 3,
@@ -2230,11 +2225,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 child: Container(
                               constraints: const BoxConstraints(minHeight: 52),
                               decoration: BoxDecoration(
-                                  color: AppColors.bgSurface
-                                      .withValues(alpha: 0.7),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border:
-                                      Border.all(color: AppColors.hairline)),
+                                  color: AppColors.bgSurface,
+                                  borderRadius: AppRadii.pillR),
                               child: Row(children: [
                                 const SizedBox(width: 4),
                                 // Emoji/sticker панел toggle (нээлттэй үед keyboard icon)
@@ -2363,14 +2355,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                         : null,
                                                     color: lit
                                                         ? null
-                                                        : AppColors.bgSurface
-                                                            .withValues(
-                                                                alpha: 0.7),
-                                                    border: lit
-                                                        ? null
-                                                        : Border.all(
-                                                            color: AppColors
-                                                                .hairline),
+                                                        : AppColors.bgSurface,
                                                     boxShadow: lit
                                                         ? AppColors.glowShadow(AppColors.accentStart,
                                                             alpha: 0.45,
@@ -2447,9 +2432,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       height: 240,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       decoration: BoxDecoration(
-          color: AppColors.bgSurface.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.hairline)),
+          color: AppColors.bgSurface, borderRadius: AppRadii.lgR),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
         Row(children: [
@@ -2570,7 +2553,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     final topPad = MediaQuery.of(context).padding.top;
     // Web perf — BackdropFilter-гүй glass (өндөр alpha-аар)
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadii.lg)),
       child: Container(
         padding: EdgeInsets.fromLTRB(12, topPad + 6, 10, 8),
         decoration: BoxDecoration(
@@ -2744,7 +2727,7 @@ class _ThreadSkeletonState extends State<_ThreadSkeleton>
                   width: w * (0.35 + (i % 3) * 0.12),
                   decoration: BoxDecoration(
                       color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(18)),
+                      borderRadius: BorderRadius.circular(AppRadii.lg)),
                 )),
         ],
       ),
@@ -2815,9 +2798,7 @@ class _DateChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-          color: AppColors.bgElevated.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: AppColors.hairline)),
+          color: AppColors.quiet, borderRadius: AppRadii.pillR),
       child: Text(label,
           style:
               AppTextStyles.labelSm.copyWith(color: AppColors.textSecondary)),
@@ -2970,7 +2951,7 @@ class _Bubble extends StatelessWidget {
 
   // Группийн байрлалаас хамаарсан radius — зөвхөн сүүлийнх нь "сүүл"-тэй
   BorderRadius get _radius {
-    const r = Radius.circular(18);
+    const r = Radius.circular(AppRadii.lg);
     const mid = Radius.circular(6);
     const tail = Radius.circular(4);
     if (isMe) {
@@ -2987,25 +2968,17 @@ class _Bubble extends StatelessWidget {
         bottomLeft: isLastInGroup ? tail : mid);
   }
 
-  // Тэдний (партнёрын) шилэн bubble
+  // Тэдний (партнёрын) bubble — намуун өнгө, хүрээгүй
   BoxDecoration get _themGlass => BoxDecoration(
-        color: AppColors.bgElevated.withValues(alpha: 0.8),
+        color: AppColors.bgSurface,
         borderRadius: _radius,
-        border: Border.all(color: AppColors.hairline),
       );
 
   // Миний bubble — тунгалаг биш purpleGradient (цагаан текст Day, Night
-  // хоёуланд 5.2:1+) + neon glow
+  // хоёуланд 5.2:1+), сүүдэргүй
   BoxDecoration get _meGrad => BoxDecoration(
         gradient: AppColors.purpleGradient,
         borderRadius: _radius,
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.accentEnd.withValues(alpha: 0.28),
-              blurRadius: 18,
-              spreadRadius: -2,
-              offset: const Offset(0, 6)),
-        ],
       );
 
   @override
@@ -3073,7 +3046,7 @@ class _Bubble extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                   color: AppColors.bgSurface.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadii.md),
                   border: Border(
                       left: BorderSide(color: AppColors.neonCyan, width: 3))),
               child: Text(replyText!,
@@ -3086,7 +3059,7 @@ class _Bubble extends StatelessWidget {
             GestureDetector(
               onTap: onPhotoTap,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadii.md),
                 child: ConstrainedBox(
                   constraints:
                       BoxConstraints(maxWidth: maxW * .85, maxHeight: 320),
@@ -3132,7 +3105,7 @@ class _Bubble extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                   color: AppColors.bgSurface.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadii.md),
                   border: Border(
                       left: BorderSide(color: AppColors.neonCyan, width: 3))),
               child: Text(noteText!,
@@ -3160,7 +3133,7 @@ class _Bubble extends StatelessWidget {
           children: [
             Row(mainAxisSize: MainAxisSize.min, children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadii.sm),
                 child: SizedBox(
                     width: 30,
                     height: 42,

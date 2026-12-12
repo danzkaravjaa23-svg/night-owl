@@ -13,11 +13,12 @@ abstract class AppColors {
   static Color get bgSurface => isDarkMode ? bgSurfaceDark : bgSurfaceLight;
   static const Color bgOverlay = Color(0xC00B0D17); // rgba(5,5,5,0.75)
 
-  // Borders — ultra-thin glass hairline
-  static const Color hairlineDark = Color(0x1FFFFFFF); // rgba(255,255,255,0.12)
+  // Зураас — зөвхөн тусгаарлагч ба үлдсэн цөөн хүрээнд. 2026-12-13-аас
+  // сулруулсан: элементийг хүрээ биш өнгөний ялгаа, зөөлөн сүүдэр ялгана.
+  static const Color hairlineDark = Color(0x14FFFFFF); // rgba(255,255,255,0.08)
   static Color get hairline => isDarkMode ? hairlineDark : hairlineLight;
   static const Color hairline2Dark =
-      Color(0x26FFFFFF); // rgba(255,255,255,0.15)
+      Color(0x1CFFFFFF); // rgba(255,255,255,0.11)
   static Color get hairline2 => isDarkMode ? hairline2Dark : hairline2Light;
 
   // Text — cool white / steel
@@ -128,8 +129,8 @@ abstract class AppColors {
   static const Color bgElevatedLight = Color(0xFFFFFFFF);
   static const Color bgSurfaceLight = Color(0xFFEDEBF5);
 
-  static const Color hairlineLight = Color(0x141A0B2E);
-  static const Color hairline2Light = Color(0x291A0B2E);
+  static const Color hairlineLight = Color(0x0F1A0B2E);
+  static const Color hairline2Light = Color(0x1A1A0B2E);
 
   static const Color textPrimaryLight = Color(0xFF19172B);
   static const Color textSecondaryLight = Color(0xFF57536D);
@@ -246,6 +247,26 @@ abstract class AppColors {
             blurRadius: 6,
             offset: const Offset(0, 2)),
       ];
+  /// Хүрээгүй хяналтын элемент (хайлт, чип, дугуй товч, note bubble) —
+  /// өргөн, бүдэг ганц сүүдэр. Харанхуй горимд өнгөний ялгаа хангалттай тул
+  /// бараг харагдахгүй.
+  static List<BoxShadow> get shadowSoft => [
+        BoxShadow(
+            color: (isDarkMode ? Colors.black : const Color(0xFF2B1B5A))
+                .withValues(alpha: isDarkMode ? .22 : .07),
+            blurRadius: 16,
+            offset: const Offset(0, 4)),
+      ];
+
+  /// Хүрээгүй хяналтын элементийн дэвсгэр: Day — цагаан (суурь дээр
+  /// [shadowSoft]-той хөвнө), Night — суурь дээрээс нэг шат цайвар.
+  static Color get control => isDarkMode ? bgSurfaceDark : bgElevatedLight;
+
+  /// Суурьтай нийлсэн намуун дэвсгэр (идэвхгүй чип, шошго, хайрцаг доторх
+  /// хайрцаг): Day — цайвар саарал ягаан, Night — бүдэг цагаан.
+  static Color get quiet =>
+      isDarkMode ? const Color(0x12FFFFFF) : const Color(0x0D1A0B2E);
+
   // Хөвөгч док/шилэн бар — илүү гүн, өргөн сүүдэр
   static List<BoxShadow> get shadowDock => [
         BoxShadow(

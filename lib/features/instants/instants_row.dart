@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/image_uploader.dart';
 import '../../core/widgets/app_avatar.dart';
@@ -15,7 +16,13 @@ class InstantsRow extends ConsumerWidget {
   /// Test hooks: where the photo comes from.
   final Future<Uint8List?> Function()? takePhoto;
   final Future<Uint8List?> Function()? pickPhoto;
-  const InstantsRow({super.key, this.takePhoto, this.pickPhoto});
+
+  /// Lays the bubbles out as cells of another rail (the Messages notes rail)
+  /// instead of as a scrolling row of its own: they sit on the rail's bottom
+  /// next to the note avatars.
+  final bool inline;
+  const InstantsRow(
+      {super.key, this.takePhoto, this.pickPhoto, this.inline = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,74 +30,76 @@ class InstantsRow extends ConsumerWidget {
         ref.watch(instantInboxProvider).valueOrNull ?? const <InstantSender>[];
     // Grows with the user's text size so the names never clip.
     final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
+    final cells = [
+      _Bubble(
+          key: const ValueKey('instant-camera'),
+          label: 'Яг Одоо',
+          semantics: 'Яг Одоо зураг авах',
+          inline: inline,
+          onTap: () => captureAndSendInstant(context, ref,
+              takePhoto: takePhoto, pickPhoto: pickPhoto),
+          child: Container(
+              width: 64,
+              height: 64,
+              decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFFFFC23D),
+                        Color(0xFFFF2D55),
+                        Color(0xFF8A3CFF)
+                      ])),
+              child: const Icon(Icons.camera_alt_rounded,
+                  color: Colors.white, size: 28))),
+      for (final sender in senders)
+        _Bubble(
+            key: ValueKey('instant-from-${sender.userId}'),
+            label: sender.username,
+            semantics:
+                '${sender.username}-ийн ${sender.instants.length} шинэ Яг Одоо',
+            inline: inline,
+            onTap: () => openInstantsFrom(context, ref, sender),
+            child: Stack(clipBehavior: Clip.none, children: [
+              AppAvatar(
+                  imageUrl: sender.avatarUrl,
+                  initial: sender.username.isEmpty
+                      ? '?'
+                      : sender.username[0].toUpperCase(),
+                  size: 64,
+                  showRing: true),
+              if (sender.instants.length > 1)
+                Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                            color: const Color(0xFFFF2D55),
+                            borderRadius: AppRadii.pillR,
+                            border:
+                                Border.all(color: AppColors.bgBase, width: 2)),
+                        child: Text('${sender.instants.length}',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700)))),
+            ])),
+    ];
+    if (inline) {
+      return Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: cells);
+    }
     return SizedBox(
       height: 84 + labelHeight,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        children: [
-          _Bubble(
-            key: const ValueKey('instant-camera'),
-            label: 'Яг Одоо',
-            semantics: 'Яг Одоо зураг авах',
-            onTap: () => captureAndSendInstant(context, ref,
-                takePhoto: takePhoto, pickPhoto: pickPhoto),
-            child: Container(
-              width: 62,
-              height: 62,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFFFFC23D),
-                    Color(0xFFFF2D55),
-                    Color(0xFF8A3CFF)
-                  ],
-                ),
-              ),
-              child: const Icon(Icons.camera_alt_rounded,
-                  color: Colors.white, size: 28),
-            ),
-          ),
-          for (final sender in senders)
-            _Bubble(
-              key: ValueKey('instant-from-${sender.userId}'),
-              label: sender.username,
-              semantics:
-                  '${sender.username}-ийн ${sender.instants.length} шинэ Яг Одоо',
-              onTap: () => openInstantsFrom(context, ref, sender),
-              child: Stack(clipBehavior: Clip.none, children: [
-                AppAvatar(
-                    imageUrl: sender.avatarUrl,
-                    initial: sender.username.isEmpty
-                        ? '?'
-                        : sender.username[0].toUpperCase(),
-                    size: 62,
-                    showRing: true),
-                if (sender.instants.length > 1)
-                  Positioned(
-                    right: -2,
-                    bottom: -2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF2D55),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: AppColors.bgBase, width: 2),
-                      ),
-                      child: Text('${sender.instants.length}',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-              ]),
-            ),
-        ],
+        children: cells,
       ),
     );
   }
@@ -101,12 +110,17 @@ class _Bubble extends StatelessWidget {
   final String label;
   final String semantics;
   final VoidCallback onTap;
+
+  /// A cell of the notes rail: as tall as its content, 4 px above the name,
+  /// the same metrics as a note cell so the avatars share one line.
+  final bool inline;
   const _Bubble(
       {super.key,
       required this.child,
       required this.label,
       required this.semantics,
-      required this.onTap});
+      required this.onTap,
+      this.inline = false});
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -115,19 +129,22 @@ class _Bubble extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadii.mdR,
           child: SizedBox(
-            width: 76,
-            child: Column(children: [
-              const SizedBox(height: 6),
-              child,
-              const SizedBox(height: 6),
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.bodyXs
-                      .copyWith(color: AppColors.textSecondary)),
-            ]),
+            width: inline ? 84 : 76,
+            child: Column(
+                mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+                children: [
+                  SizedBox(height: inline ? 0 : 6),
+                  child,
+                  SizedBox(height: inline ? 4 : 6),
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyXs.copyWith(
+                          color: AppColors.textSecondary,
+                          height: inline ? 1.2 : null)),
+                ]),
           ),
         ),
       );
@@ -210,7 +227,7 @@ class _SendPreview extends StatelessWidget {
               constraints: BoxConstraints(
                   maxHeight: MediaQuery.sizeOf(context).height * 0.6),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppRadii.lg),
                 child: Image.memory(bytes, fit: BoxFit.contain),
               ),
             ),

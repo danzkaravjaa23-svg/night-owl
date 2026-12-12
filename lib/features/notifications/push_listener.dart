@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/providers/user_settings_provider.dart';
 import '../../core/services/push_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../auth/providers/auth_provider.dart';
 import 'push_nudge.dart';
@@ -287,7 +288,8 @@ class _PushNotificationsListenerState
           enableDrag: false,
           backgroundColor: AppColors.bgElevated,
           shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+              borderRadius:
+                  BorderRadius.vertical(top: Radius.circular(AppRadii.xl))),
           builder: (_) => const PushPermissionSheet());
       // Null: the route was removed (sign-out, navigation), nobody answered.
       if (allow == null) return;

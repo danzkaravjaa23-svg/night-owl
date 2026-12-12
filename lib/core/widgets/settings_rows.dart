@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
+import '../theme/app_radii.dart';
 import '../theme/app_text_styles.dart';
 
 /// Narrow phone with large text: rows drop their icon tile so the copy keeps
@@ -54,7 +55,7 @@ class SettingsSectionLabel extends StatelessWidget {
       );
 }
 
-/// Rounded `bgElevated` card (radius 20, 6 px padding) that stacks its
+/// Rounded `bgElevated` card ([AppRadii.lg], 6 px padding) that stacks its
 /// [children] in a column. Put a [SettingsDivider] between rows yourself.
 ///
 /// The card is a [Material], so the ink ripple of any row inside it (a
@@ -67,7 +68,7 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: AppColors.bgElevated,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.lgR),
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Column(children: children),
@@ -211,7 +212,7 @@ class SettingsRow extends StatelessWidget {
               color: Colors.transparent,
               child: InkWell(
                 onTap: onTap,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadii.md),
                 child: row,
               ),
             ),
@@ -258,20 +259,27 @@ class SettingsSwitch extends StatelessWidget {
                   padding: const EdgeInsets.all(3),
                   alignment:
                       value ? Alignment.centerRight : Alignment.centerLeft,
+                  // Хүрээгүй: замын өнгө төлөвийг хэлнэ, бөмбөлөг үргэлж
+                  // цагаан.
                   decoration: BoxDecoration(
-                    color: value ? AppColors.accentStart : AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color:
-                          value ? AppColors.accentStart : AppColors.hairline2,
-                    ),
+                    color: value
+                        ? AppColors.accentStart
+                        : AppColors.textPrimary.withValues(
+                            alpha: AppColors.isDarkMode ? .16 : .12),
+                    borderRadius: AppRadii.pillR,
                   ),
                   child: Container(
                     width: 22,
                     height: 22,
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       shape: BoxShape.circle,
-                      color: value ? Colors.white : AppColors.textTertiary,
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 3,
+                            offset: Offset(0, 1)),
+                      ],
                     ),
                   ),
                 ),

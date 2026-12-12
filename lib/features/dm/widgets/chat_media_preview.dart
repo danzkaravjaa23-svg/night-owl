@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/image_crop.dart';
 import '../../../core/widgets/network_video.dart';
@@ -179,7 +180,7 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
     _frame = frame;
     _cover = cover;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.md),
       child: SizedBox.fromSize(
         size: frame,
         child: InteractiveViewer(
@@ -246,7 +247,7 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
                   color: Colors.white12,
-                  borderRadius: BorderRadius.circular(24)),
+                  borderRadius: BorderRadius.circular(AppRadii.lg)),
               child: TextField(
                   key: const ValueKey('chat-preview-caption'),
                   controller: _caption,
@@ -348,7 +349,8 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
                       builder: (context, box) => Center(
                           child: video != null
                               ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadii.md),
                                   child: NetworkVideo(
                                       key: const ValueKey('chat-preview-video'),
                                       url: video.path,

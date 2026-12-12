@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -229,7 +230,7 @@ class _ReviewTile extends StatelessWidget {
                   key: ValueKey('place-review-photo-$i'),
                   onTap: () => _showPhoto(context, review.photos[i]),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadii.md),
                     child: AuthorizedImage(
                         imageUrl: review.photos[i],
                         width: 96,
@@ -519,7 +520,8 @@ class _PhotoTile extends StatelessWidget {
         width: 84,
         height: 84,
         child: Stack(fit: StackFit.expand, children: [
-          ClipRRect(borderRadius: BorderRadius.circular(12), child: image),
+          ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.md), child: image),
           if (onRemove != null)
             Positioned(
               top: 0,
@@ -554,10 +556,9 @@ class _AddTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: AppColors.bgSurface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: AppColors.hairline)),
+            borderRadius: BorderRadius.circular(AppRadii.md)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.md),
           onTap: onTap,
           child: SizedBox(
             width: 84,

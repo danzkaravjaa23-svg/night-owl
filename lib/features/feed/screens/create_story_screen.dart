@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -819,18 +820,18 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                       ? AppColors.accentStart
                                           .withValues(alpha: 0.18)
                                       : scheme.surface,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(AppRadii.md),
                                   border: Border.all(
                                       color: sel
                                           ? AppColors.accentStart
-                                          : scheme.outlineVariant)),
+                                          : Colors.transparent)),
                               child: Row(children: [
                                 Container(
                                     width: 38,
                                     height: 38,
                                     decoration: BoxDecoration(
                                         gradient: AppColors.accentGradient,
-                                        borderRadius: BorderRadius.circular(8)),
+                                        borderRadius: BorderRadius.circular(AppRadii.sm)),
                                     child: const Icon(Icons.play_arrow_rounded,
                                         color: Colors.white, size: 22)),
                                 const SizedBox(width: 12),
@@ -1156,7 +1157,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                     decoration: BoxDecoration(
                                         color: Colors.black
                                             .withValues(alpha: 0.55),
-                                        borderRadius: BorderRadius.circular(22),
+                                        borderRadius: BorderRadius.circular(AppRadii.lg),
                                         border:
                                             Border.all(color: Colors.white24)),
                                     child: Row(
@@ -1328,7 +1329,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
                             color: Colors.black54,
-                            borderRadius: BorderRadius.circular(24)),
+                            borderRadius: BorderRadius.circular(AppRadii.lg)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           // Өнгө сонгох
                           for (var i = 0; i < _kTextColors.length; i++)
@@ -1668,7 +1669,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
                   color: AppColors.bgSurfaceDark,
-                  borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(AppRadii.md)),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(icon, color: Colors.white, size: 26),
                 const SizedBox(height: 6),
@@ -1702,7 +1703,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       Container(
           padding: const EdgeInsets.only(left: 10),
           decoration: BoxDecoration(
-              color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+              color: Colors.black54, borderRadius: BorderRadius.circular(AppRadii.lg)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, color: Colors.white, size: 14),
             const SizedBox(width: 4),
@@ -1885,7 +1886,7 @@ class _PickerSheetState extends State<_PickerSheet> {
                     fillColor: scheme.surface,
                     isDense: true,
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadii.md),
                         borderSide: BorderSide.none)),
               ),
               const SizedBox(height: 8),

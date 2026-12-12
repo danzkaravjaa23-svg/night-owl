@@ -4,6 +4,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../models/venue_story_activity.dart';
+import '../../../core/theme/app_radii.dart';
 
 /// Paint-only toy emotions. Map pins share one active animation clock, keeping
 /// camera, tiles, and widget layout out of every animation frame.
@@ -484,7 +485,7 @@ class _VenueStoryLegendState extends State<VenueStoryLegend>
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                       color: VenueStoryBadge.color(level).withValues(alpha: .1),
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
                       border: Border.all(
                           color: VenueStoryBadge.color(level)
                               .withValues(alpha: .24))),

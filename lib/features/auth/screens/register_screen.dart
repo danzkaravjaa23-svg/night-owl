@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/router/app_router.dart';
@@ -470,13 +471,14 @@ class _GlassSheet extends StatelessWidget {
         width: double.infinity,
         decoration: BoxDecoration(
           color: AppColors.bgElevated.withValues(alpha: 0.85),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border.all(color: AppColors.hairline2),
+          borderRadius:
+              const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
           // Цайвар горимд хар 55% сүүдэр бохир харагдах тул зөөлөн ягаан сүүдэр
           boxShadow: AppColors.isDarkMode ? AppColors.shadowDock : _lightShadow,
         ),
         child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius:
+              const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
           child: Column(children: [
             const SizedBox(height: 10),
             // Grabber — bottom-sheet мэдрэмж
@@ -485,7 +487,7 @@ class _GlassSheet extends StatelessWidget {
               height: 4,
               decoration: BoxDecoration(
                   color: AppColors.hairline2,
-                  borderRadius: BorderRadius.circular(999)),
+                  borderRadius: BorderRadius.circular(AppRadii.pill)),
             ),
             Expanded(child: child),
           ]),
@@ -506,9 +508,8 @@ class _GhostBtn extends StatelessWidget {
         width: double.infinity,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: AppColors.bgElevated.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: AppColors.hairline2),
+            color: AppColors.bgSurface,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
           child: TextButton(
             onPressed: onTap,
@@ -541,7 +542,7 @@ class _RegisterGlyph extends StatelessWidget {
         height: 56,
         decoration: BoxDecoration(
           gradient: AppColors.accentGradient,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppRadii.lg),
           boxShadow: [
             BoxShadow(
                 color: AppColors.accentStart.withValues(alpha: 0.45),

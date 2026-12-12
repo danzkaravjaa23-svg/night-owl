@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 
 /// Full-screen "drop a pin" picker: move the map under the fixed pin and
@@ -83,7 +84,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                   color: AppColors.bgElevated.withValues(alpha: .92),
-                  borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(AppRadii.md)),
               child: Text(
                   'Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.',
                   style: AppTextStyles.bodySm),

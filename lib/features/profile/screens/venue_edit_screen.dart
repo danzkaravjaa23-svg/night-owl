@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/image_uploader.dart';
 import '../../../core/widgets/app_header.dart';
@@ -302,9 +303,8 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                                 clipBehavior: Clip.antiAlias,
                                 decoration: BoxDecoration(
                                     color: AppColors.bgElevated,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border:
-                                        Border.all(color: AppColors.hairline)),
+                                    boxShadow: AppColors.shadowSoft,
+                                    borderRadius: BorderRadius.circular(AppRadii.md)),
                                 child: _coverBytes != null
                                     ? Image.memory(_coverBytes!,
                                         fit: BoxFit.cover)
@@ -357,13 +357,9 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                                       decoration: BoxDecoration(
                                           color: active
                                               ? AppColors.accentStart
-                                              : AppColors.bgElevated,
+                                              : AppColors.bgSurface,
                                           borderRadius:
-                                              BorderRadius.circular(20),
-                                          border: Border.all(
-                                              color: active
-                                                  ? AppColors.accentStart
-                                                  : AppColors.hairline)),
+                                              BorderRadius.circular(AppRadii.lg)),
                                       child: Text(e.value,
                                           style: AppTextStyles.bodyXs.copyWith(
                                               color: active

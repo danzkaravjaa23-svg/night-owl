@@ -5,6 +5,7 @@ import '../../auth/providers/auth_provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
@@ -668,9 +669,11 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                 else if (_search.isEmpty) ...[
                   // Notes rail sits right under search, no heading
                   // (Instagram Direct); pull down to refresh.
+                  // One rail: the "Яг Одоо" camera and unopened instants,
+                  // then the notes.
                   const SizedBox(height: 6),
-                  const InstantsRow(),
-                  NotesRow(key: _notesKey),
+                  NotesRow(
+                      key: _notesKey, leading: const InstantsRow(inline: true)),
                 ] else
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
@@ -735,25 +738,15 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   }
 }
 
-/// Яриануудын хэсэг — мөрүүд бүтэн өргөнөөр (full-bleed) урсаж,
-/// хооронд нь зөвхөн indent-тэй hairline зураас тусгаарлана.
-/// (Өмнө нь radius-24 шилэн картад багцлагдсан байсныг Мэдэгдэл/Хайлтын
-/// хавтгай жагсаалттай нийцүүлж хавтгайруулав.)
+/// Яриануудын хэсэг — мөрүүд бүтэн өргөнөөр (full-bleed) урсана. Мөрүүдийг
+/// зураас биш зай тусгаарлана (2026-12-13: хүрээ, зураас хэт их гэсэн
+/// тестерийн санал).
 class _SectionCard extends StatelessWidget {
   final List<Widget> children;
   const _SectionCard({required this.children});
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0)
-            Padding(
-                padding: const EdgeInsets.only(left: 88),
-                child: Divider(
-                    height: 1, thickness: 1, color: AppColors.hairline)),
-          children[i],
-        ],
-      ]);
+  Widget build(BuildContext context) => Column(children: children);
 }
 
 /// Сүүлийн 2 минутад идэвхтэй байсан бол online гэж үзнэ
@@ -1065,47 +1058,35 @@ class _ConvoTileState extends State<_ConvoTile> {
                   : 'Яриа',
           if (!isRead) 'уншаагүй',
         ].join(', '),
-        child: Ink(
-            color: isRead
-                ? Colors.transparent
-                : AppColors.accentStart.withValues(alpha: .055),
+        // Уншаагүй яриаг тод нэр, accent цаг, тоон тэмдэг хэлнэ — мөрийг
+        // бүтнээр нь будсан зурвас байхгүй.
+        child: Material(
+            type: MaterialType.transparency,
             child: InkWell(
               onTap: () => _openThread(partnerId),
               onLongPress: () =>
                   _showOptions(context, partnerId, username, isRead),
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
                 child: Row(children: [
                   Stack(children: [
-                    AppAvatar(imageUrl: avatarUrl, initial: initial, size: 54),
-                    // Online/offline цэг — online үед lime glow-той
-                    Positioned(
-                        bottom: 2,
-                        right: 2,
-                        child: Builder(builder: (_) {
-                          final online =
-                              _isOnline(partner?['last_seen_at'] as String?);
-                          return Container(
-                              width: 13,
-                              height: 13,
+                    AppAvatar(imageUrl: avatarUrl, initial: initial, size: 56),
+                    // Ногоон цэг зөвхөн онлайн үед (офлайн хүн бүр дээр саарал
+                    // цэг тавихгүй).
+                    if (_isOnline(partner?['last_seen_at'] as String?))
+                      Positioned(
+                          bottom: 1,
+                          right: 1,
+                          child: Container(
+                              width: 15,
+                              height: 15,
                               decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: online
-                                      ? AppColors.success
-                                      : const Color(0xFF6E6E78),
-                                  // Хавтгай жагсаалт тул хүрээ нь суурь дэвсгэртэй нийлнэ
+                                  color: AppColors.success,
+                                  // Суурийн өнгөтэй цагираг цэгийг зургаас салгана
                                   border: Border.all(
-                                      color: AppColors.bgBase, width: 2),
-                                  boxShadow: online
-                                      ? [
-                                          BoxShadow(
-                                              color: AppColors.success
-                                                  .withValues(alpha: 0.55),
-                                              blurRadius: 8),
-                                        ]
-                                      : null));
-                        })),
+                                      color: AppColors.bgBase, width: 2.5)))),
                   ]),
                   const SizedBox(width: 14),
                   // Нэр + сүүлийн мессеж (1 мөр)
@@ -1196,7 +1177,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: AppRadii.pillR,
                               gradient: AppColors.accentGradient),
                           alignment: Alignment.center,
                           child: Text(
@@ -1237,18 +1218,15 @@ class _RequestChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
       key: ValueKey(incoming ? 'dm-request-incoming' : 'dm-request-outgoing'),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      // Frameless: an open request is tinted with the accent, a sent one sits
+      // on a quiet tone. Text keeps the theme's primary/secondary colours
+      // (contrast-safe in both themes).
       decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: AppRadii.pillR,
           color: incoming
-              ? AppColors.accentStart.withValues(alpha: .14)
-              : Colors.transparent,
-          border: Border.all(
-              color: incoming
-                  ? AppColors.accentStart.withValues(alpha: .55)
-                  : AppColors.hairline)),
-      // Text uses the theme's primary/secondary text colours (contrast-safe
-      // in both themes); the accent only tints the pill and its outline.
+              ? AppColors.accentStart.withValues(alpha: .16)
+              : AppColors.quiet),
       child: Text(incoming ? 'Хүсэлт' : 'Хүлээгдэж буй',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -1327,9 +1305,7 @@ class _RefreshError extends StatelessWidget {
           margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
           decoration: BoxDecoration(
-              color: AppColors.bgSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.hairline)),
+              color: AppColors.bgSurface, borderRadius: AppRadii.mdR),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.cloud_off_outlined,
                 size: 20, color: AppColors.textSecondary),
@@ -1419,7 +1395,7 @@ class _GroupTile extends StatelessWidget {
           .push('/group/${group['id']}?name=${Uri.encodeComponent(name)}')
           .then((_) => onChanged()),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         child: Row(children: [
           // Stacked avatar — ард гишүүний дугуй, урд gradient групп дугуй
           SizedBox(
@@ -1433,9 +1409,7 @@ class _GroupTile extends StatelessWidget {
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.bgSurface,
-                            border: Border.all(color: AppColors.hairline2)),
+                            shape: BoxShape.circle, color: AppColors.bgSurface),
                         child: SculptedIcon(Icons.person,
                             size: 17, color: AppColors.textTertiary))),
                 Positioned(
@@ -1499,14 +1473,15 @@ class _ActivityPill extends StatelessWidget {
               : 'Идэвхтэй төлөв унтарсан. Дарж асаана',
           child: InkWell(
             key: const ValueKey('activity-pill'),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: AppRadii.pillR,
             onTap: onTap,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              // Frameless, like the round buttons beside it.
               decoration: BoxDecoration(
-                  color: AppColors.bgElevated.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.hairline)),
+                  color: AppColors.control,
+                  borderRadius: AppRadii.pillR,
+                  boxShadow: AppColors.shadowSoft),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(
                     width: 8,
@@ -1564,7 +1539,7 @@ class _ArchiveRow extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: AppRadii.pillR,
                       gradient: AppColors.accentGradient),
                   alignment: Alignment.center,
                   child: Text(unread > 9 ? '9+' : '$unread',

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/content_review_notice.dart';
@@ -235,7 +236,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 10),
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(AppRadii.lg),
                           borderSide: BorderSide.none),
                     ),
                   ),
@@ -320,7 +321,7 @@ class _CommentTile extends StatelessWidget {
           label: liked ? 'Лайкаа болиулах' : 'Лайк',
           child: InkWell(
             onTap: onLike,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadii.lg),
             child: SizedBox(
               width: 44,
               child: Column(mainAxisSize: MainAxisSize.min, children: [

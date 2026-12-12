@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/providers/user_settings_provider.dart';
 import '../../core/services/push_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../auth/providers/auth_provider.dart';
 
@@ -114,7 +115,7 @@ class PushNudgeCard extends ConsumerWidget {
           key: const ValueKey('push-nudge-card'),
           color: AppColors.bgElevated,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadii.lg),
               side: BorderSide(color: AppColors.hairline)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 2, 4),

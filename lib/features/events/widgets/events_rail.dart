@@ -224,14 +224,10 @@ class _EventCard extends StatelessWidget {
       onTap: () => _showDetail(context),
       child: Container(
         width: _posterWidth(context),
-        // Постер хүрээ + гүн сүүдэр (карт агаарт хөвөх мэдрэмж)
+        // Хүрээгүй постер + гүн сүүдэр (карт агаарт хөвөх мэдрэмж)
         decoration: BoxDecoration(
           borderRadius: AppRadii.lgR,
           boxShadow: AppColors.shadowCard,
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: AppRadii.lgR,
-          border: Border.all(color: AppColors.hairline, width: 1),
         ),
         child: ClipRRect(
           borderRadius: AppRadii.lgR,
@@ -272,11 +268,10 @@ class _EventCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      borderRadius: AppRadii.mdR,
-                      // Зурган дээрх шилэн chip — горимоос үл хамааран харанхуй хэв
-                      border:
-                          Border.all(color: AppColors.hairline2Dark, width: 1)),
+                    color: Colors.black.withValues(alpha: 0.45),
+                    borderRadius: AppRadii.mdR,
+                    // Зурган дээрх шилэн chip — горимоос үл хамааран харанхуй хэв
+                  ),
                   // Огноо — токен хэмжээс (өмнө нь сарын шошго 8px, уншигдахгүй байв)
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text(d.day.toString().padLeft(2, '0'),
@@ -301,9 +296,7 @@ class _EventCard extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                   decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.45),
-                      borderRadius: AppRadii.pillR,
-                      border:
-                          Border.all(color: AppColors.hairline2Dark, width: 1)),
+                      borderRadius: AppRadii.pillR),
                   child: Text(
                       event.price == 0 ? 'Үнэгүй' : _fmtPrice(event.price),
                       style: AppTextStyles.labelSm.copyWith(
@@ -426,8 +419,7 @@ class _AttendeeStack extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.5),
-              borderRadius: AppRadii.pillR,
-              border: Border.all(color: AppColors.hairline2Dark, width: 1)),
+              borderRadius: AppRadii.pillR),
           child: Text('+${_fmtCount(count)}',
               style: AppTextStyles.labelSm.copyWith(
                   color: Colors.white,
@@ -644,9 +636,9 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
               color:
                   active ? color.withValues(alpha: 0.18) : AppColors.bgSurface,
               borderRadius: AppRadii.mdR,
+              // The outline shows the chosen answer only.
               border: Border.all(
-                  color: active ? color : AppColors.hairline,
-                  width: active ? 1.5 : 1),
+                  color: active ? color : Colors.transparent, width: 1.5),
             ),
             child: Column(children: [
               Icon(icon,

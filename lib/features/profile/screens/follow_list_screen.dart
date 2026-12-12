@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/app_avatar.dart';
@@ -183,9 +184,8 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: AppColors.bgElevated.withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.hairline),
+                color: AppColors.bgSurface,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
               ),
               child: Row(children: [
                 _TabBtn(
@@ -363,7 +363,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
             MediaQuery.textScalerOf(context).scale(14) > 18;
         final profileLink = InkWell(
           onTap: id.isEmpty ? null : () => context.push('/creator/$id'),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.md),
           child: Semantics(
               button: true,
               child: Padding(
@@ -430,7 +430,7 @@ class _RowSkeleton extends StatelessWidget {
               height: 36,
               decoration: BoxDecoration(
                   color: AppColors.bgSurface,
-                  borderRadius: BorderRadius.circular(999))),
+                  borderRadius: BorderRadius.circular(AppRadii.pill))),
         ]),
       );
 }
@@ -452,7 +452,7 @@ class _TabBtn extends StatelessWidget {
             duration: AppMotion.duration(context, AppMotion.exit),
             decoration: BoxDecoration(
               gradient: selected ? AppColors.accentGradient : null,
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
             ),
             child: TextButton(
               onPressed: onTap,

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_radii.dart';
 import '../theme/app_text_styles.dart';
 
 /// Вэб бус платформын fallback (одоо зөвхөн web дээр ажиллаж байгаа).
@@ -58,7 +59,7 @@ class VideoView extends StatelessWidget {
     final mediaHeight = posterOnly ? 220.0 : (height ?? 360.0);
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadii.lg),
       child: Container(
         height: posterOnly ? null : mediaHeight,
         constraints: posterOnly ? const BoxConstraints(minHeight: 220) : null,
@@ -71,7 +72,6 @@ class VideoView extends StatelessWidget {
               AppColors.bgSurfaceDark,
             ],
           ),
-          border: Border.all(color: AppColors.hairlineDark),
           boxShadow: AppColors.shadowCard,
         ),
         child: Stack(
@@ -133,7 +133,7 @@ class VideoView extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.successDark.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
                           border: Border.all(
                             color: AppColors.successDark.withValues(alpha: 0.4),
                           ),

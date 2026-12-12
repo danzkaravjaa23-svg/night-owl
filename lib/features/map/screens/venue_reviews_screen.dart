@@ -349,7 +349,6 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
       decoration: BoxDecoration(
         color: AppColors.bgElevated.withValues(alpha: 0.72),
         borderRadius: AppRadii.lgR,
-        border: Border.all(color: AppColors.hairline2),
         boxShadow: AppColors.shadowCard,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -466,9 +465,8 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                      color: AppColors.bgElevated.withValues(alpha: 0.72),
-                      borderRadius: AppRadii.lgR,
-                      border: Border.all(color: AppColors.hairline)),
+                      color: AppColors.bgSurface,
+                      borderRadius: AppRadii.lgR),
                   child: Row(children: [
                     Icon(Icons.rate_review_outlined,
                         color: AppColors.textTertiary, size: 22),
@@ -664,9 +662,8 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         // Шилэн эвент карт — glass давхарга + hairline
         decoration: BoxDecoration(
-            color: AppColors.bgElevated.withValues(alpha: 0.72),
-            borderRadius: AppRadii.lgR,
-            border: Border.all(color: AppColors.hairline)),
+            color: AppColors.bgSurface,
+            borderRadius: AppRadii.lgR),
         child: Row(children: [
           ClipRRect(
               borderRadius: const BorderRadius.horizontal(
@@ -727,9 +724,8 @@ class _ReviewCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-          color: AppColors.bgElevated.withValues(alpha: 0.72),
-          borderRadius: AppRadii.lgR,
-          border: Border.all(color: AppColors.hairline)),
+          color: AppColors.bgSurface,
+          borderRadius: AppRadii.lgR),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           AppAvatar(
@@ -998,8 +994,7 @@ class _VenueReviewsSheetState extends State<VenueReviewsSheet> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                       color: AppColors.bgSurface.withValues(alpha: 0.7),
-                      borderRadius: AppRadii.lgR,
-                      border: Border.all(color: AppColors.hairline)),
+                      borderRadius: AppRadii.lgR),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1078,8 +1073,7 @@ class _VenueReviewsSheetState extends State<VenueReviewsSheet> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                             color: AppColors.bgSurface.withValues(alpha: 0.7),
-                            borderRadius: AppRadii.lgR,
-                            border: Border.all(color: AppColors.hairline)),
+                            borderRadius: AppRadii.lgR),
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

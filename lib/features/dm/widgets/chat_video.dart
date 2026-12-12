@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
 
@@ -20,7 +21,7 @@ class ChatVideoTile extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadii.md),
             child: Stack(alignment: Alignment.center, children: [
               ConstrainedBox(
                 constraints: BoxConstraints(

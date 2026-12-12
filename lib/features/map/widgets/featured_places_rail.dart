@@ -7,6 +7,7 @@ import '../../../core/widgets/authorized_media.dart';
 import '../providers/featured_venues_provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../data/featured_places.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -132,7 +133,7 @@ class _FeaturedCardState extends State<_FeaturedCard>
           return Container(
             width: 300,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadii.lg),
               gradient: const LinearGradient(
                   colors: [_neon, Color(0xFFB54385), _violet]),
               boxShadow: [
@@ -198,7 +199,7 @@ class _FeaturedCardState extends State<_FeaturedCard>
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(99),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
                             gradient: const LinearGradient(
                                 colors: [_neon, Color(0xFFFF7A3D)]),
                           ),
@@ -258,7 +259,8 @@ Future<void> showFeaturedPlaceSheet(
       isScrollControlled: true,
       backgroundColor: const Color(0xFF0B0A0E),
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadii.xl))),
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
@@ -374,7 +376,7 @@ class _FeaturedArt extends StatelessWidget {
     }
     final cover = place.coverUrl;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadii.md),
       child: cover != null && cover.isNotEmpty
           ? AuthorizedImage(imageUrl: cover, fit: BoxFit.cover)
           : const ColoredBox(

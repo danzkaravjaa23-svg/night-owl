@@ -178,19 +178,15 @@ class _BottomNav extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.bgElevated, AppColors.bgBase]),
+              color: AppColors.control,
               borderRadius: BorderRadius.circular(36),
-              border: Border.all(
-                  color: AppColors.silver.withValues(alpha: dark ? .22 : .16)),
+              // Хүрээгүй: док зөөлөн сүүдэр дээрээ хөвнө.
               boxShadow: [
                 BoxShadow(
-                    color: AppColors.accentStart
-                        .withValues(alpha: dark ? .12 : .06),
-                    blurRadius: 20,
-                    offset: const Offset(0, 5))
+                    color: (dark ? Colors.black : AppColors.accentStart)
+                        .withValues(alpha: dark ? .45 : .12),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8))
               ],
             ),
             child: ClipRRect(
@@ -533,11 +529,11 @@ class _CreateOption extends StatelessWidget {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         ).copyWith(
-          side: WidgetStateProperty.resolveWith((states) => BorderSide(
-              color: states.contains(WidgetState.focused)
-                  ? AppColors.neonCyan
-                  : AppColors.hairline,
-              width: states.contains(WidgetState.focused) ? 2 : 1)),
+          // Frameless; the ring shows on keyboard focus only.
+          side: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.focused)
+                  ? BorderSide(color: AppColors.neonCyan, width: 2)
+                  : BorderSide.none),
         ),
         child: PressFeedback(
             pressedScale: .985,

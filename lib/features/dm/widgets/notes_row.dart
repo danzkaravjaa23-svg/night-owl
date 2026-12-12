@@ -1,6 +1,7 @@
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +10,7 @@ import '../../post/services/content_publication.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -29,18 +31,73 @@ String _noteTimeAgo(String? iso) {
   return '${diff.inDays}ө өмнө';
 }
 
-double _notesRailHeight(BuildContext context) {
-  final scaledLabelSize = MediaQuery.textScalerOf(context).scale(11);
-  final extraLabelSize = scaledLabelSize > 11 ? scaledLabelSize - 11 : 0.0;
-  // Reserve the same space while loading, including two note lines, a venue,
-  // username and timestamp when accessibility text is enlarged.
-  return 156 + extraLabelSize * 7;
+/// Width of one note cell and of the text inside its bubble.
+const double _noteCellWidth = 104;
+const double _noteBubblePadH = 10;
+const double _noteBubblePadV = 7;
+
+/// How far the bubble's tail reaches down towards the avatar.
+const double _noteTailDrop = 6;
+
+/// Shown in my own bubble while I have no note.
+const String _notePlaceholder = 'Note үлдээх...';
+
+TextStyle _noteBubbleStyle(Color color) =>
+    AppTextStyles.bodyXs.copyWith(color: color, height: 1.15);
+
+/// Height of the rail: avatar, name and the tallest note bubble on show, so a
+/// rail of one-line notes leaves no empty band above the chats. Cells sit on
+/// the bottom; bubbles grow upwards. Grows with the user's text size.
+double _notesRailHeight(BuildContext context,
+    [Iterable<Map<String, dynamic>?> notes = const []]) {
+  final scaler = MediaQuery.textScalerOf(context);
+  // Measured, not assumed: with large text even "Note үлдээх..." wraps.
+  double textHeight(String text) {
+    final painter = TextPainter(
+        text: TextSpan(
+            text: text, style: _noteBubbleStyle(AppColors.textPrimary)),
+        maxLines: 2,
+        textDirection: TextDirection.ltr,
+        textScaler: scaler)
+      ..layout(maxWidth: _noteCellWidth - _noteBubblePadH * 2);
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
+  var bubble = textHeight(_notePlaceholder);
+  for (final note in notes) {
+    if (note == null) continue;
+    final text = (note['text'] as String? ?? '').trim();
+    var height = textHeight(text.isEmpty ? _notePlaceholder : text);
+    if (note['venue_name'] != null) height += scaler.scale(11) * 1.2;
+    if (height > bubble) bubble = height;
+  }
+  final name = scaler.scale(12) * 1.2;
+  // 8: room for the bubble's soft shadow at the top; 4: avatar to name.
+  return 8 + bubble + _noteBubblePadV * 2 + _noteTailDrop + 64 + 4 + name;
+}
+
+/// "5м", "3ц", "2ө" next to the name; the note's sheet shows the long form.
+String _noteAgoShort(String? iso) {
+  if (iso == null) return '';
+  final dt = DateTime.tryParse(iso);
+  if (dt == null) return '';
+  final diff = DateTime.now().toUtc().difference(dt.toUtc());
+  if (diff.isNegative || diff.inMinutes < 1) return 'сая';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}м';
+  if (diff.inHours < 24) return '${diff.inHours}ц';
+  return '${diff.inDays}ө';
 }
 
 /// Instagram-маягийн Note мөр — DM жагсаалтын дээр. Note нь 24ц богино статус,
 /// зөвхөн venue тэмдэглэж болно. Өөрийн bubble дарвал бичих/засах composer нээгдэнэ.
 class NotesRow extends StatefulWidget {
-  const NotesRow({super.key});
+  /// Cells shown before the notes in the same rail. Messages puts the
+  /// "Яг Одоо" camera and unopened instants here, so the top of the screen is
+  /// one row of faces instead of two.
+  final Widget? leading;
+  const NotesRow({super.key, this.leading});
   @override
   State<NotesRow> createState() => NotesRowState();
 }
@@ -232,7 +289,7 @@ class NotesRowState extends State<NotesRow> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                         color: AppColors.bgSurface,
-                        borderRadius: BorderRadius.circular(14)),
+                        borderRadius: BorderRadius.circular(AppRadii.md)),
                     child: Text(n['text'] as String? ?? '',
                         style: AppTextStyles.bodyLg
                             .copyWith(color: AppColors.textPrimary)),
@@ -277,18 +334,19 @@ class NotesRowState extends State<NotesRow> {
   Widget build(BuildContext context) {
     // Ачааллаж байх үед мөрийн өндрийг хадгалж, skeleton харуулна —
     // ингэснээр search bar / жагсаалт доош "үсрэхгүй".
-    if (!_loaded) return const _NotesRowSkeleton();
+    if (!_loaded) return _NotesRowSkeleton(leading: widget.leading);
     final mine = _myNote;
     final others = _notes.where((n) => n['user_id'] != _myId).toList();
 
     return Container(
       padding: const EdgeInsets.only(top: 4, bottom: 6),
       child: SizedBox(
-        height: _notesRailHeight(context),
+        height: _notesRailHeight(context, [mine, ...others]),
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           children: [
+            if (widget.leading != null) widget.leading!,
             // Өөрийн note (эсвэл "Note үлдээх")
             _NoteBubble(
               avatarUrl: _me?['avatar_url'] as String?,
@@ -338,35 +396,36 @@ class _NoteBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final initial = username.isNotEmpty ? username[0].toUpperCase() : '?';
     final hasNote = noteText != null && (noteText as String).trim().isNotEmpty;
-    final bubbleText = hasNote ? noteText! : (isMine ? 'Note үлдээх...' : '');
+    final bubbleText = hasNote ? noteText! : (isMine ? _notePlaceholder : '');
+    final ago = hasNote ? _noteAgoShort(createdAt) : '';
     return _Pressable(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: SizedBox(
-            width: 104,
-            child: Column(children: [
-              // Bubble — glass; "Note үлдээх" үед accent border-той
+            width: _noteCellWidth,
+            // Cells sit on the rail's bottom: every avatar is on one line and
+            // a longer note grows upwards.
+            child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+              // Bubble — хүрээгүй зөөлөн бөмбөлөг: Day цагаан + сүүдэр,
+              // Night сууриас нэг шат цайвар. Сүүл нь avatar руу заана.
               Container(
-                constraints: const BoxConstraints(maxWidth: 104, minWidth: 44),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                constraints: const BoxConstraints(
+                    maxWidth: _noteCellWidth, minWidth: 44),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: _noteBubblePadH, vertical: _noteBubblePadV),
                 decoration: BoxDecoration(
-                    color: AppColors.bgElevated.withValues(alpha: 0.75),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: (isMine && !hasNote)
-                            ? AppColors.accentStart.withValues(alpha: 0.45)
-                            : AppColors.hairline)),
+                    color: AppColors.control,
+                    borderRadius: AppRadii.mdR,
+                    boxShadow: AppColors.shadowSoft),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(bubbleText,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: AppTextStyles.bodyXs.copyWith(
-                          color: hasNote
-                              ? AppColors.textPrimary
-                              : AppColors.textTertiary,
-                          height: 1.15)),
+                      style: _noteBubbleStyle(hasNote
+                          ? AppColors.textPrimary
+                          : AppColors.textTertiary)),
                   if (venueName != null)
                     // Газрын тэмдэг — emoji биш AppIcons.venue (DS-09).
                     // AppColors.warning: Night шар, Day бараан алтан (AA).
@@ -384,7 +443,23 @@ class _NoteBubble extends StatelessWidget {
                     ]),
                 ]),
               ),
-              const SizedBox(height: 2),
+              // Сүүл: бөмбөлгийн доод ирмэгээс цухуйсан жижиг ромбо.
+              SizedBox(
+                  height: _noteTailDrop,
+                  child: OverflowBox(
+                      maxHeight: 10,
+                      alignment: Alignment.topCenter,
+                      child: Transform.translate(
+                          offset: const Offset(0, -5),
+                          child: Transform.rotate(
+                              angle: math.pi / 4,
+                              child: Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                      color: AppColors.control,
+                                      borderRadius: BorderRadius.circular(
+                                          AppRadii.sm / 4))))))),
               // Story-rail 64 avatar — note-той бол storyRingGradient ринг
               Stack(clipBehavior: Clip.none, children: [
                 if (isMine && !hasNote)
@@ -428,24 +503,27 @@ class _NoteBubble extends StatelessWidget {
                           child: const SculptedIcon(AppIcons.add,
                               color: Colors.white, size: 12, onDark: true))),
               ]),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
+              // Нэр ба богино хугацаа нэг мөрөнд ("navch · 3ц") — доод ирмэг
+              // бүх нүдэнд ижил тул avatar-ууд нэг шугаманд сууна.
               SizedBox(
                   width: 100,
-                  child: Text(username,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.bodyXs.copyWith(
-                          color: AppColors.textSecondary, height: 1.2))),
-              if (hasNote && _noteTimeAgo(createdAt).isNotEmpty)
-                Text(_noteTimeAgo(createdAt),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: AppColors.textTertiary,
-                        fontSize: 11,
-                        height: 1.2)),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                            child: Text(username,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodyXs.copyWith(
+                                    color: AppColors.textSecondary,
+                                    height: 1.2))),
+                        if (ago.isNotEmpty)
+                          Text(' · $ago',
+                              maxLines: 1,
+                              style: AppTextStyles.bodyXs.copyWith(
+                                  color: AppColors.textTertiary, height: 1.2)),
+                      ])),
             ])),
       ),
     );
@@ -618,7 +696,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
                   filled: true,
                   fillColor: AppColors.bgSurface,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AppRadii.mdR,
                       borderSide: BorderSide.none)),
             ),
             const SizedBox(height: 8),
@@ -632,13 +710,14 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
                 constraints: const BoxConstraints(minHeight: 46),
                 padding:
                     EdgeInsets.fromLTRB(14, 1, _venueName != null ? 2 : 14, 1),
+                // Хүрээгүй: сонгосон газар accent өнгөөр бага зэрэг будагдана.
                 decoration: BoxDecoration(
-                    color: AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: _venueName != null
-                            ? AppColors.accentText
-                            : AppColors.hairline)),
+                    color: _venueName != null
+                        ? Color.alphaBlend(
+                            AppColors.accentStart.withValues(alpha: .12),
+                            AppColors.bgSurface)
+                        : AppColors.bgSurface,
+                    borderRadius: AppRadii.mdR),
                 child: Row(children: [
                   SculptedIcon(AppIcons.venue,
                       size: 18,
@@ -699,8 +778,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
                             padding: const EdgeInsets.symmetric(horizontal: 18),
                             decoration: BoxDecoration(
                                 color: AppColors.bgSurface,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: AppColors.hairline2)),
+                                borderRadius: AppRadii.pillR),
                             alignment: Alignment.center,
                             child: SculptedIcon(Icons.delete_outline,
                                 color: AppColors.danger)))),
@@ -782,7 +860,7 @@ class _VenueSearchSheetState extends State<_VenueSearchSheet> {
                   fillColor: AppColors.bgSurface,
                   isDense: true,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
                       borderSide: BorderSide.none)),
             ),
             const SizedBox(height: 8),
@@ -862,7 +940,8 @@ class _PressableState extends State<_Pressable> {
 
 /// Notes мөрийн skeleton — үсгийн хэмжээнд таарсан өндрийг хадгална.
 class _NotesRowSkeleton extends StatefulWidget {
-  const _NotesRowSkeleton();
+  final Widget? leading;
+  const _NotesRowSkeleton({this.leading});
   @override
   State<_NotesRowSkeleton> createState() => _NotesRowSkeletonState();
 }
@@ -887,14 +966,15 @@ class _NotesRowSkeletonState extends State<_NotesRowSkeleton>
       padding: const EdgeInsets.only(top: 4, bottom: 6),
       child: SizedBox(
         height: _notesRailHeight(context),
-        child: FadeTransition(
-          opacity: _c,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            children: [for (var i = 0; i < 5; i++) const _NoteSkeletonCell()],
-          ),
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          children: [
+            if (widget.leading != null) widget.leading!,
+            for (var i = 0; i < 4; i++)
+              FadeTransition(opacity: _c, child: const _NoteSkeletonCell()),
+          ],
         ),
       ),
     );
@@ -907,27 +987,26 @@ class _NoteSkeletonCell extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: SizedBox(
-            width: 104,
-            child: Column(children: [
+            width: _noteCellWidth,
+            child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
               Container(
-                  height: 40,
-                  width: 104,
+                  height: 28,
+                  width: 72,
                   decoration: BoxDecoration(
-                      color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(12))),
-              const SizedBox(height: 6),
+                      color: AppColors.bgSurface, borderRadius: AppRadii.mdR)),
+              const SizedBox(height: _noteTailDrop),
               Container(
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
                       shape: BoxShape.circle, color: AppColors.bgSurface)),
-              const SizedBox(height: 8),
+              const SizedBox(height: 7),
               Container(
                   height: 9,
                   width: 60,
                   decoration: BoxDecoration(
-                      color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(5))),
+                      color: AppColors.bgSurface, borderRadius: AppRadii.smR)),
+              const SizedBox(height: 3),
             ])),
       );
 }

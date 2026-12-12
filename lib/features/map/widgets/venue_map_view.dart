@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/night_owl_brand.dart';
@@ -702,7 +703,7 @@ class _VenueMapState extends State<GoogleMapView> {
             top: 12 + widget.topOverlayInset,
             child: Material(
                 color: AppColors.bgElevated,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadii.md),
                 child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -730,7 +731,7 @@ class _VenueMapState extends State<GoogleMapView> {
       color: Theme.of(context).brightness == Brightness.dark
           ? AppColors.bgElevatedDark
           : AppColors.bgElevatedLight,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.md),
       elevation: 2,
       child: IconButton(
           onPressed: onTap,
@@ -1046,7 +1047,7 @@ class _VenueNameLabel extends StatelessWidget {
               maxWidth: _VenueMarkerLayerState._labelWidth),
           padding: const EdgeInsets.symmetric(horizontal: 11),
           decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadii.md),
               gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -1103,7 +1104,7 @@ class _VenueGroupBubble extends StatelessWidget {
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(AppRadii.lg),
           gradient: const LinearGradient(colors: [
             Color(0xFF9879EC),
             Color(0xFF7654D6),

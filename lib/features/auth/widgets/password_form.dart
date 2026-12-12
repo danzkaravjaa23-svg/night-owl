@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/validators.dart';
@@ -66,8 +67,8 @@ class AuthFormScaffold extends StatelessWidget {
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: AppColors.bgElevated,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: AppColors.hairline2),
+                        boxShadow: AppColors.shadowSoft,
+                        borderRadius: BorderRadius.circular(AppRadii.lg),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(20),
