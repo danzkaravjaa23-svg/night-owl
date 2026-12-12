@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:night_owl_ub/features/feed/screens/feed_viewer_screen.dart';
+import 'package:night_owl_ub/models/post.dart';
+
+void main() {
+  setUp(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  // Posts without media keep the test free of network pictures and video.
+  final posts = [
+    for (var i = 0; i < 3; i++)
+      Post(
+          id: 'p$i',
+          userId: 'u$i',
+          caption: 'post $i',
+          createdAt: DateTime.utc(2026, 12, 12)),
+  ];
+
+  Future<void> open(WidgetTester tester, {List<Post>? showing}) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (context) => Scaffold(
+                body: Center(
+                    child: TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => FeedViewerScreen(
+                                    posts: showing ?? posts,
+                                    initialIndex: 0,
+                                    onOpenPost: (_) {},
+                                    onOpenAuthor: (_) {}))),
+                        child: const Text('feed')))))));
+    await tester.tap(find.text('feed'));
+    await tester.pumpAndSettle();
+    expect(find.text((showing ?? posts).first.caption!), findsOneWidget);
+  }
+
+  testWidgets('a swipe to the right in the middle of a post goes back',
+      (tester) async {
+    await open(tester);
+    await tester.fling(find.byKey(const ValueKey('viewer-swipe-back')),
+        const Offset(300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('feed'), findsOneWidget);
+    expect(find.text('post 0'), findsNothing);
+  });
+
+  testWidgets('a short sideways nudge stays; swiping up moves to the next',
+      (tester) async {
+    await open(tester);
+    final viewer = find.byKey(const ValueKey('viewer-swipe-back'));
+    await tester.drag(viewer, const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('post 0'), findsOneWidget, reason: 'not far enough');
+
+    await tester.fling(viewer, const Offset(0, -400), 1500);
+    await tester.pumpAndSettle();
+    expect(find.text('post 1'), findsOneWidget);
+    expect(find.text('feed'), findsNothing);
+  });
+
+  testWidgets(
+      'a carousel swipes between photos; past the first photo it goes back',
+      (tester) async {
+    final carousel = Post(
+        id: 'c',
+        userId: 'u',
+        caption: 'two photos',
+        // Unreachable pictures: the viewer shows its broken-picture tiles.
+        mediaUrls: const [
+          'https://fixture.test/a.jpg',
+          'https://fixture.test/b.jpg'
+        ],
+        createdAt: DateTime.utc(2026, 12, 12));
+    await open(tester, showing: [carousel]);
+    final photos = find.byType(PageView).last;
+    expect(tester.widget<PageView>(photos).scrollDirection, Axis.horizontal);
+
+    // Left: the next photo, still in the viewer.
+    await tester.fling(photos, const Offset(-300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('two photos'), findsOneWidget);
+    // Right twice: back to the first photo, then past it, out of the viewer.
+    await tester.fling(photos, const Offset(300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('two photos'), findsOneWidget);
+    await tester.drag(photos, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('feed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

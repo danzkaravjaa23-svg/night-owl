@@ -20,6 +20,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/app_motion.dart';
+import '../../../core/widgets/swipe_back.dart';
 import '../../../core/services/supabase_service.dart';
 import '../providers/saved_provider.dart';
 import '../providers/reels_provider.dart';
@@ -352,8 +353,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     HapticFeedback.mediumImpact();
     setState(() => _covered = true);
     try {
-      await showSaveToCollectionSheet(context,
-          postId: id, wrap: _themedNavBar);
+      await showSaveToCollectionSheet(context, postId: id, wrap: _themedNavBar);
     } finally {
       if (mounted) setState(() => _covered = false);
     }
@@ -443,8 +443,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       if (mounted) {
         setState(() => _followingIds.remove(userId));
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Дагаж чадсангүй',
-                style: TextStyle(color: Colors.white)),
+            content:
+                Text('Дагаж чадсангүй', style: TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
       }
     }
@@ -460,8 +460,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           context,
           ShareContent(
               url: postLink('${reel['id']}'),
-              title:
-                  postShareTitle(prof?['username'] as String?, video: true)),
+              title: postShareTitle(prof?['username'] as String?, video: true)),
           chatMessage: postChatMessage('${reel['id']}'),
           wrap: _themedNavBar);
     } finally {
@@ -667,8 +666,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Устгаж чадсангүй',
-                style: TextStyle(color: Colors.white)),
+            content:
+                Text('Устгаж чадсангүй', style: TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
       }
     }
@@ -763,7 +762,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
     // Opened from the feed or a profile: a swipe to the right anywhere on
     // the video goes back (the screen edge alone was too easy to miss).
-    final back = _SwipeBack(
+    final back = SwipeBack(
         key: const ValueKey('reels-swipe-back'),
         enabled: context.canPop(),
         onBack: () => context.pop(),
@@ -880,10 +879,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   Widget _empty(BuildContext context) {
     final followingEmpty = !_forYou;
     return _stateContent([
-      Icon(
-          followingEmpty ? Icons.person_search_outlined : AppIcons.shortVideo,
-          color: Colors.white38,
-          size: 72),
+      Icon(followingEmpty ? Icons.person_search_outlined : AppIcons.shortVideo,
+          color: Colors.white38, size: 72),
       const SizedBox(height: 16),
       Text('Контент алга байна',
           textAlign: TextAlign.center,
@@ -916,83 +913,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 }
 
 // Дарахад жижигрэх + hover курсор — веб мэдрэмж
-/// Follows a finger moving to the right and goes back once it has gone far
-/// enough or fast enough; otherwise the page slides back into place.
-/// Vertical swipes still move between reels, and the seek line keeps its
-/// own sideways drags.
-class _SwipeBack extends StatefulWidget {
-  final bool enabled;
-  final VoidCallback onBack;
-  final Widget child;
-  const _SwipeBack(
-      {super.key,
-      required this.enabled,
-      required this.onBack,
-      required this.child});
-
-  @override
-  State<_SwipeBack> createState() => _SwipeBackState();
-}
-
-class _SwipeBackState extends State<_SwipeBack>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _shift;
-  bool _leaving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _shift = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 180));
-  }
-
-  @override
-  void dispose() {
-    _shift.dispose();
-    super.dispose();
-  }
-
-  void _settle(double width, double velocity) {
-    if (_leaving) return;
-    if (_shift.value > 0.3 || (velocity > 700 && _shift.value > 0.02)) {
-      _leaving = true;
-      HapticFeedback.selectionClick();
-      widget.onBack();
-    } else {
-      _shift.animateBack(0, curve: Curves.easeOut);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // The same tree whether or not going back is possible: switching it
-    // (a page opened on top changes that) must not rebuild the reels.
-    final enabled = widget.enabled;
-    return LayoutBuilder(builder: (context, box) {
-      final width = box.maxWidth <= 0 ? 1.0 : box.maxWidth;
-      return GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onHorizontalDragUpdate: !enabled
-            ? null
-            : (d) {
-                if (_leaving) return;
-                _shift.value = (_shift.value + (d.primaryDelta ?? 0) / width)
-                    .clamp(0.0, 1.0);
-              },
-        onHorizontalDragEnd:
-            !enabled ? null : (d) => _settle(width, d.primaryVelocity ?? 0),
-        onHorizontalDragCancel: !enabled ? null : () => _settle(width, 0),
-        child: AnimatedBuilder(
-          animation: _shift,
-          builder: (context, child) => Transform.translate(
-              offset: Offset(_shift.value * width, 0), child: child),
-          child: widget.child,
-        ),
-      );
-    });
-  }
-}
-
 class _Pressable extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;

@@ -5,6 +5,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/swipe_back.dart';
 import '../../../models/post.dart';
 import '../widgets/comments_sheet.dart';
 import '../../post/widgets/post_music.dart';
@@ -57,46 +58,55 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    // A swipe to the right anywhere goes back, like Reels (tester request:
+    // the screen edge alone was easy to miss). A photo carousel keeps its
+    // own sideways swipes; pulling right past its first photo goes back.
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(children: [
-        PageView.builder(
-          controller: _pages,
-          scrollDirection: Axis.vertical,
-          itemCount: widget.posts.length,
-          onPageChanged: (i) => setState(() => _current = i),
-          itemBuilder: (_, i) => _ViewerPage(
-            key: ValueKey(widget.posts[i].id),
-            post: widget.posts[i],
-            active: i == _current,
-            muted: _muted,
-            onOpenPost: () => _leaveThen(widget.onOpenPost, widget.posts[i]),
-            onOpenAuthor: () =>
-                _leaveThen(widget.onOpenAuthor, widget.posts[i]),
-            onLike: widget.onLike == null
-                ? null
-                : (wasLiked) => widget.onLike!(widget.posts[i], wasLiked),
+      body: SwipeBack(
+        key: const ValueKey('viewer-swipe-back'),
+        enabled: Navigator.of(context).canPop(),
+        onBack: () => Navigator.of(context).maybePop(),
+        child: Stack(children: [
+          PageView.builder(
+            controller: _pages,
+            scrollDirection: Axis.vertical,
+            itemCount: widget.posts.length,
+            onPageChanged: (i) => setState(() => _current = i),
+            itemBuilder: (_, i) => _ViewerPage(
+              key: ValueKey(widget.posts[i].id),
+              post: widget.posts[i],
+              active: i == _current,
+              muted: _muted,
+              onOpenPost: () => _leaveThen(widget.onOpenPost, widget.posts[i]),
+              onOpenAuthor: () =>
+                  _leaveThen(widget.onOpenAuthor, widget.posts[i]),
+              onLike: widget.onLike == null
+                  ? null
+                  : (wasLiked) => widget.onLike!(widget.posts[i], wasLiked),
+              onSwipeBack: () => Navigator.of(context).maybePop(),
+            ),
           ),
-        ),
-        Positioned(
-          top: top + 6,
-          left: 8,
-          child: _RoundButton(
-            icon: Icons.close_rounded,
-            label: 'Хаах',
-            onTap: () => Navigator.of(context).pop(),
+          Positioned(
+            top: top + 6,
+            left: 8,
+            child: _RoundButton(
+              icon: Icons.close_rounded,
+              label: 'Хаах',
+              onTap: () => Navigator.of(context).pop(),
+            ),
           ),
-        ),
-        Positioned(
-          top: top + 6,
-          right: 8,
-          child: _RoundButton(
-            icon: _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-            label: _muted ? 'Дуу асаах' : 'Дуу хаах',
-            onTap: () => setState(() => _muted = !_muted),
+          Positioned(
+            top: top + 6,
+            right: 8,
+            child: _RoundButton(
+              icon: _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+              label: _muted ? 'Дуу асаах' : 'Дуу хаах',
+              onTap: () => setState(() => _muted = !_muted),
+            ),
           ),
-        ),
-      ]),
+        ]),
+      ),
     );
   }
 }
@@ -108,6 +118,10 @@ class _ViewerPage extends StatefulWidget {
   final VoidCallback onOpenPost;
   final VoidCallback onOpenAuthor;
   final Future<bool> Function(bool wasLiked)? onLike;
+
+  /// A carousel keeps its sideways swipes; pulling right past its first
+  /// photo goes back like the rest of the viewer.
+  final VoidCallback? onSwipeBack;
   const _ViewerPage({
     super.key,
     required this.post,
@@ -116,6 +130,7 @@ class _ViewerPage extends StatefulWidget {
     required this.onOpenPost,
     required this.onOpenAuthor,
     this.onLike,
+    this.onSwipeBack,
   });
 
   @override
@@ -127,6 +142,28 @@ class _ViewerPageState extends State<_ViewerPage> {
   late bool _liked = widget.post.isLikedByMe;
   late int _likes = widget.post.likesCount;
   bool _heart = false;
+
+  /// How far a finger has pulled right past the carousel's first photo.
+  double _edgePull = 0;
+  bool _wentBack = false;
+
+  bool _onCarouselScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.horizontal) return false;
+    if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll < 0 &&
+        n.metrics.pixels <= n.metrics.minScrollExtent) {
+      _edgePull -= n.overscroll;
+      if (_edgePull > 56 && !_wentBack) {
+        _wentBack = true;
+        HapticFeedback.selectionClick();
+        widget.onSwipeBack?.call();
+      }
+    } else if (n is ScrollStartNotification || n is ScrollEndNotification) {
+      _edgePull = 0;
+    }
+    return false;
+  }
 
   Future<void> _like({bool onlyLike = false}) async {
     final onLike = widget.onLike;
@@ -195,7 +232,15 @@ class _ViewerPageState extends State<_ViewerPage> {
             ? const SizedBox.shrink()
             : urls.length == 1
                 ? media(urls.first)
-                : PageView(children: [for (final u in urls) media(u)]),
+                : NotificationListener<ScrollNotification>(
+                    onNotification: _onCarouselScroll,
+                    // Clamped, so a pull past the first photo is reported
+                    // instead of bouncing.
+                    child: PageView(
+                        physics: const PageScrollPhysics(
+                            parent: ClampingScrollPhysics()),
+                        children: [for (final u in urls) media(u)]),
+                  ),
       ),
       IgnorePointer(
         child: Center(
