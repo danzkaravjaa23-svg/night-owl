@@ -3,7 +3,10 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/owl_loading.dart';
@@ -84,31 +87,28 @@ class ProfileHeader extends StatelessWidget {
                                 value: SystemUiOverlayStyle.light.copyWith(
                                     statusBarColor: Colors.transparent),
                                 child: cover)),
+                    // Нүүр зураг дээрх нэгдсэн толгой (DS-06): status bar-ыг
+                    // өөрөө тооцож, медиа дээр шилэн товчтой.
                     Positioned(
                         top: 0,
-                        left: 20,
-                        right: 20,
-                        child: SafeArea(
-                            bottom: false,
-                            child: Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Row(children: [
-                                  _CoverAction(
-                                      icon: Icons.more_horiz_rounded,
-                                      label: 'Профайлын үйлдлүүд',
-                                      onPressed: onActions),
-                                  const Expanded(
-                                      child: Text('Миний профайл',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600))),
-                                  _CoverAction(
-                                      icon: Icons.settings_outlined,
-                                      label: 'Тохиргоо',
-                                      onPressed: onSettings),
-                                ])))),
+                        left: 0,
+                        right: 0,
+                        child: AppHeader.media(
+                            title: 'Миний профайл',
+                            centerTitle: true,
+                            scrim: true,
+                            leading: GlassIconButton(
+                                icon: AppIcons.more,
+                                onMedia: true,
+                                tooltip: 'Профайлын үйлдлүүд',
+                                onTap: onActions),
+                            actions: [
+                              GlassIconButton(
+                                  icon: Icons.settings_outlined,
+                                  onMedia: true,
+                                  tooltip: 'Тохиргоо',
+                                  onTap: onSettings),
+                            ])),
                   ]),
                 ),
                 Padding(
@@ -156,39 +156,37 @@ class ProfileHeader extends StatelessWidget {
                           Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                // Instagram-style name: 15 px Inter Bold
+                                // (h3 token at w700, DS-04).
                                 Flexible(
                                     child: Text(title,
-                                        style: TextStyle(
-                                            color: AppColors.textPrimary,
-                                            fontSize: 15,
+                                        style: AppTextStyles.h3.copyWith(
                                             fontWeight: FontWeight.w700,
                                             height: 1.3))),
                                 if (profile.isVerified) ...[
                                   const SizedBox(width: 6),
-                                  const Padding(
-                                      padding: EdgeInsets.only(top: 3),
+                                  Padding(
+                                      padding: const EdgeInsets.only(top: 3),
                                       child: Tooltip(
                                           message: 'Баталгаажсан профайл',
                                           child: Icon(Icons.verified,
-                                              color: AppColors.accentStart,
+                                              color: AppColors.accentText,
                                               size: 18))),
                                 ],
                               ]),
                           if (name.isNotEmpty && username.isNotEmpty) ...[
                             const SizedBox(height: 5),
                             Text('@$username',
-                                style: TextStyle(
+                                style: AppTextStyles.bodyMd.copyWith(
                                     color: AppColors.textSecondary,
-                                    fontSize: 14,
                                     fontWeight: FontWeight.w500,
                                     height: 1.3)),
                           ],
                           if (bio.isNotEmpty) ...[
                             const SizedBox(height: 10),
                             Text(bio,
-                                style: TextStyle(
+                                style: AppTextStyles.bodyMd.copyWith(
                                     color: AppColors.textSecondary,
-                                    fontSize: 14,
                                     height: 1.5)),
                           ],
                           if (profile.interests.isNotEmpty) ...[
@@ -250,7 +248,7 @@ class ProfileHeader extends StatelessWidget {
                                         textStyle: AppTextStyles.btnSm.copyWith(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600)),
-                                    icon: SculptedIcon(Icons.ios_share_rounded,
+                                    icon: SculptedIcon(AppIcons.share,
                                         size: 16, color: AppColors.textPrimary),
                                     label: const Text('Хуваалцах',
                                         textAlign: TextAlign.center)));
@@ -275,13 +273,16 @@ class ProfileHeader extends StatelessWidget {
                         ])),
               ]),
               // Keep the entire cover-edit target hittable across the overlapping edge.
+              // The 44 px hit box has a 2 px inset, so right 18 puts the 40 px
+              // disc on the 20 px gutter, like AppHeader's actions above it.
               Positioned(
-                  right: 20,
-                  top: coverHeight - 54,
-                  child: _CoverAction(
+                  right: 18,
+                  top: coverHeight - 52,
+                  child: GlassIconButton(
                       icon: Icons.photo_camera_outlined,
-                      label: 'Нүүр зураг солих',
-                      onPressed: coverBusy ? null : onEditCover)),
+                      onMedia: true,
+                      tooltip: 'Нүүр зураг солих',
+                      onTap: coverBusy ? null : onEditCover)),
             ])));
   }
 }
@@ -310,15 +311,18 @@ class ProfileContentTabs extends StatelessWidget {
           return doesNotFit;
         });
 
+        // DS-09: идэвхгүй — outline, идэвхтэй — filled (shared AppIcons for
+        // saved and short video).
+        IconData glyph(int index, bool active) => switch (index) {
+              0 => Icons.grid_on_rounded,
+              1 => active ? AppIcons.saveActive : AppIcons.save,
+              2 => active ? AppIcons.shortVideoActive : AppIcons.shortVideo,
+              _ => Icons.repeat_rounded,
+            };
+
         Widget tab(int index) {
           final active = selected == index;
-          final icon = SculptedIcon(
-              [
-                Icons.grid_on_rounded,
-                Icons.bookmark_border_rounded,
-                Icons.play_circle_outline_rounded,
-                Icons.repeat_rounded
-              ][index],
+          final icon = SculptedIcon(glyph(index, active),
               size: 21,
               color: active ? AppColors.silver : AppColors.textTertiary);
           final label = Text(labels[index],
@@ -341,13 +345,7 @@ class ProfileContentTabs extends StatelessWidget {
                         child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Center(
-                                child: SculptedIcon(
-                                    [
-                                      Icons.grid_on_rounded,
-                                      Icons.bookmark_border_rounded,
-                                      Icons.play_circle_outline_rounded,
-                                      Icons.repeat_rounded
-                                    ][index],
+                                child: SculptedIcon(glyph(index, active),
                                     size: 24,
                                     color: active
                                         ? AppColors.textPrimary
@@ -452,18 +450,14 @@ class _ProfileStat extends StatelessWidget {
     final content = Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // Статистик — AppTextStyles token (DS-04)
           Text(formatted,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  height: 1.2)),
+              style: AppTextStyles.h2.copyWith(height: 1.2)),
           const SizedBox(height: 4),
           Text(label,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: AppColors.textSecondary, fontSize: 12, height: 1.4)),
+              style: AppTextStyles.caption.copyWith(height: 1.4)),
         ]));
     return onPressed == null
         ? content
@@ -472,26 +466,6 @@ class _ProfileStat extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: content);
   }
-}
-
-class _CoverAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-  const _CoverAction({required this.icon, required this.label, this.onPressed});
-
-  @override
-  Widget build(BuildContext context) => PressFeedback(
-      enabled: onPressed != null,
-      child: IconButton(
-          tooltip: label,
-          onPressed: onPressed,
-          style: IconButton.styleFrom(
-              backgroundColor: const Color(0x450B0D17),
-              foregroundColor: Colors.white,
-              minimumSize: const Size(44, 44)),
-          icon:
-              SculptedIcon(icon, size: 22, color: Colors.white, onDark: true)));
 }
 
 class _ProfileCover extends StatelessWidget {

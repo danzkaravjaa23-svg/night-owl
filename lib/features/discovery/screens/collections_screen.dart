@@ -1,15 +1,23 @@
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/glass_icon_button.dart';
+import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/owl_loading.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/discovery_service.dart';
-import '../widgets/discovery_back_button.dart';
 import '../widgets/venue_picker.dart';
 import 'discovery_screen.dart';
 import '../../profile/utils/app_links.dart';
+import '../../../core/share/share_sheet.dart';
 
 class CollectionsScreen extends ConsumerStatefulWidget {
   final String userId;
@@ -94,12 +102,32 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
                       child: const Text('Болих')),
-                  TextButton(
+                  // Destructive confirmation (DS-03): white on dangerFill.
+                  FilledButton(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.dangerFill,
+                          foregroundColor: Colors.white),
                       onPressed: () => Navigator.pop(c, true),
                       child: const Text('Устгах'))
                 ]));
     if (yes == true) {
       await _change(() => _service.deleteCollection(row['id'] as String));
+    }
+  }
+
+  // Нийтийн цуглуулгыг хуваалцах цонх (хувийн жагсаалтыг бусад нээж чадахгүй).
+  Future<void> _share(JsonRow row) => showShareSheet(
+      context,
+      ShareContent(
+          url: '${appOrigin()}/#/collections/${Uri.encodeComponent(widget.userId)}'
+              '?list=${Uri.encodeQueryComponent('${row['id']}')}',
+          title: placeShareTitle(row['title'] as String?)));
+
+  Future<void> _addPlace(JsonRow row) async {
+    final venue = await pickDiscoveryVenue(context);
+    if (venue != null) {
+      await _change(
+          () => _service.addPlace(row['id'] as String, venue['ref'] as String));
     }
   }
 
@@ -112,15 +140,16 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     );
     if (requestKey != _requestKey) _reload();
     return Scaffold(
-        appBar: AppBar(
-            leading: const DiscoveryBackButton(),
-            title: const Text('Газрын цуглуулга'),
+        appBar: AppHeader.title(
+            title: 'Газрын цуглуулга',
+            compact: true,
+            fallbackLocation: '/discovery',
             actions: [
               if (_own)
-                IconButton(
+                GlassIconButton(
+                    icon: AppIcons.add,
                     tooltip: 'Цуглуулга нэмэх',
-                    onPressed: _busy ? null : _create,
-                    icon: const Icon(Icons.add))
+                    onTap: _busy ? null : _create)
             ]),
         body: FutureBuilder<List<JsonRow>>(
             future: _data,
@@ -131,7 +160,7 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
               }
               if (snapshot.connectionState != ConnectionState.done ||
                   !snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: OwlLoading());
               }
               final data = snapshot.data!
                   .where((r) =>
@@ -141,130 +170,124 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
               if (data.isEmpty) {
                 // Someone else's page, or one shared list that is gone.
                 if (!_own || widget.collectionId != null) {
-                  return const Center(child: Text('Цуглуулга алга'));
+                  return const EmptyState(
+                      icon: Icons.bookmarks_outlined, title: 'Цуглуулга алга');
                 }
                 // My own empty page says what this is for and how to start.
-                return Center(
-                    child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child:
-                            Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.collections_bookmark_outlined,
-                              size: 44,
-                              color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(height: 12),
-                          Text('Цуглуулга алга',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          const SizedBox(height: 6),
-                          const Text(
-                              'Дуртай газруудаа нэг дор цуглуулаад '
-                              'найзуудтайгаа хуваалцаарай.',
-                              textAlign: TextAlign.center),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                              key: const ValueKey('collections-create'),
-                              onPressed: _busy ? null : _create,
-                              icon: const Icon(Icons.add),
-                              label: const Text('Цуглуулга үүсгэх')),
-                        ])));
+                return EmptyState(
+                    icon: AppIcons.collection,
+                    title: 'Цуглуулга алга',
+                    subtitle: 'Дуртай газруудаа нэг дор цуглуулаад '
+                        'найзуудтайгаа хуваалцаарай.',
+                    action: GradientButton(
+                        key: const ValueKey('collections-create'),
+                        size: GradientButtonSize.md,
+                        fullWidth: false,
+                        icon: const Icon(AppIcons.add),
+                        label: 'Цуглуулга үүсгэх',
+                        onPressed: _busy ? null : _create));
               }
-              return ListView(children: [
-                if (_busy) const LinearProgressIndicator(),
-                for (final row in data) ...[
-                  ListTile(
-                      title: Text(row['title'] as String,
-                          style: Theme.of(context).textTheme.titleLarge),
-                      subtitle: Text(row['is_public'] == true
-                          ? 'Нийтийн цуглуулга'
-                          : 'Зөвхөн надад'),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        IconButton(
-                            tooltip: 'Холбоос хуулах',
-                            icon: const Icon(Icons.ios_share),
-                            onPressed: () async {
-                              await Clipboard.setData(ClipboardData(
-                                  text:
-                                      '${appOrigin()}/#/collections/${widget.userId}?list=${row['id']}'));
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text('Холбоос хууллаа')));
-                              }
-                            }),
-                        if (!_own)
-                          IconButton(
-                              tooltip: 'Цуглуулгыг мэдээлэх',
-                              icon: const Icon(Icons.flag_outlined),
-                              onPressed: () => showReportSheet(context,
-                                  targetType: 'collection',
-                                  targetId: row['id'] as String)),
-                        if (_own)
-                          PopupMenuButton<String>(
-                              tooltip: 'Цуглуулгын үйлдэл',
-                              onSelected: (v) {
-                                if (v == 'delete') {
-                                  _delete(row);
-                                } else {
-                                  _change(() => _service.collectionVisibility(
-                                      row['id'] as String,
-                                      row['is_public'] != true));
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                    PopupMenuItem(
-                                        value: 'visibility',
-                                        child: Text(row['is_public'] == true
-                                            ? 'Хувийн болгох'
-                                            : 'Нийтийн болгох')),
-                                    const PopupMenuItem(
-                                        value: 'delete', child: Text('Устгах'))
-                                  ])
-                      ])),
-                  if (_own)
-                    Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: ContentReviewNotice(
-                            status: row['moderation_status'] as String? ??
-                                'approved')),
-                  for (final item in (row['collection_places'] as List? ?? []))
-                    ListTile(
-                        leading: const Icon(Icons.place_outlined),
-                        title: Text((item['venue_catalog'] as Map?)?['name']
-                                as String? ??
-                            'Газар'),
-                        subtitle: Text(item['note'] as String? ?? ''),
-                        onTap: () => context.push(
-                            '/place/${Uri.encodeComponent(item['venue_ref'] as String)}'),
-                        trailing: _own
-                            ? IconButton(
-                                tooltip: 'Цуглуулгаас хасах',
-                                icon: const Icon(Icons.remove_circle_outline),
-                                onPressed: _busy
-                                    ? null
-                                    : () => _change(() => _service.removePlace(
-                                        row['id'] as String,
-                                        item['venue_ref'] as String)))
-                            : null),
-                  if (_own)
-                    Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: OutlinedButton.icon(
-                            icon: const Icon(Icons.add_location_alt_outlined),
-                            label: const Text('Газар нэмэх'),
-                            onPressed: _busy
-                                ? null
-                                : () async {
-                                    final venue =
-                                        await pickDiscoveryVenue(context);
-                                    if (venue != null) {
-                                      await _change(() => _service.addPlace(
-                                          row['id'] as String,
-                                          venue['ref'] as String));
-                                    }
-                                  })),
-                  const Divider(height: 32),
-                ]
-              ]);
+              return ListView(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.page,
+                      AppSpacing.x2, AppSpacing.page, AppSpacing.x8),
+                  children: [
+                    if (_busy)
+                      const Padding(
+                          padding: EdgeInsets.only(bottom: AppSpacing.x3),
+                          child: LinearProgressIndicator()),
+                    for (final row in data)
+                      Padding(
+                          padding:
+                              const EdgeInsets.only(bottom: AppSpacing.x4),
+                          child: _collection(row)),
+                  ]);
             }));
   }
+
+  /// One collection on the shared card surface: title row, its places and,
+  /// for the owner, "Газар нэмэх".
+  Widget _collection(JsonRow row) => Card(
+      child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.x2),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                    title: Text(row['title'] as String,
+                        style: AppTextStyles.title),
+                    subtitle: Text(row['is_public'] == true
+                        ? 'Нийтийн цуглуулга'
+                        : 'Зөвхөн надад'),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (row['is_public'] == true)
+                        IconButton(
+                            tooltip: 'Хуваалцах',
+                            icon: Icon(AppIcons.share),
+                            onPressed: () => _share(row)),
+                      if (!_own)
+                        IconButton(
+                            tooltip: 'Цуглуулгыг мэдээлэх',
+                            icon: const Icon(Icons.flag_outlined),
+                            onPressed: () => showReportSheet(context,
+                                targetType: 'collection',
+                                targetId: row['id'] as String)),
+                      if (_own)
+                        PopupMenuButton<String>(
+                            tooltip: 'Цуглуулгын үйлдэл',
+                            icon: const Icon(AppIcons.more),
+                            onSelected: (v) {
+                              if (v == 'delete') {
+                                _delete(row);
+                              } else {
+                                _change(() => _service.collectionVisibility(
+                                    row['id'] as String,
+                                    row['is_public'] != true));
+                              }
+                            },
+                            itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                      value: 'visibility',
+                                      child: Text(row['is_public'] == true
+                                          ? 'Хувийн болгох'
+                                          : 'Нийтийн болгох')),
+                                  const PopupMenuItem(
+                                      value: 'delete', child: Text('Устгах'))
+                                ])
+                    ])),
+                if (_own)
+                  Padding(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: AppSpacing.x4),
+                      child: ContentReviewNotice(
+                          status: row['moderation_status'] as String? ??
+                              'approved')),
+                for (final item in (row['collection_places'] as List? ?? []))
+                  ListTile(
+                      leading: const Icon(AppIcons.venue),
+                      title: Text((item['venue_catalog'] as Map?)?['name']
+                              as String? ??
+                          'Газар'),
+                      subtitle: Text(item['note'] as String? ?? ''),
+                      onTap: () => context.push(
+                          '/place/${Uri.encodeComponent(item['venue_ref'] as String)}'),
+                      trailing: _own
+                          ? IconButton(
+                              tooltip: 'Цуглуулгаас хасах',
+                              icon: const Icon(Icons.remove_circle_outline),
+                              onPressed: _busy
+                                  ? null
+                                  : () => _change(() => _service.removePlace(
+                                      row['id'] as String,
+                                      item['venue_ref'] as String)))
+                          : null),
+                if (_own)
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.x4,
+                          AppSpacing.x1, AppSpacing.x4, AppSpacing.x2),
+                      child: OutlineButton(
+                          size: GradientButtonSize.md,
+                          icon: const Icon(Icons.add_location_alt_outlined),
+                          label: 'Газар нэмэх',
+                          onPressed: _busy ? null : () => _addPlace(row))),
+              ])));
 }

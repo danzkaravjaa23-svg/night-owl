@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../feed/providers/feed_provider.dart';
 import '../../feed/providers/stories_provider.dart';
 import '../services/safety_controls.dart';
@@ -11,10 +12,8 @@ import '../services/safety_controls.dart';
 /// the feed. They are not told, and their profile still shows everything.
 Future<void> showMuteSheet(BuildContext context,
         {required String userId, required String username}) =>
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
         context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
         builder: (_) => _MuteSheet(userId: userId, username: username));
 
 class _MuteSheet extends ConsumerStatefulWidget {

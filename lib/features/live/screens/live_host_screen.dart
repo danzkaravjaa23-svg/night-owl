@@ -9,6 +9,7 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
@@ -170,11 +171,15 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
                   TextButton(
                       onPressed: () => Navigator.pop(dialog, false),
                       child: const Text('Үргэлжлүүлэх')),
-                  TextButton(
+                  // Буцаалтгүй үйлдлийн баталгаажуулалт — dangerFill дээр
+                  // цагаан (DS-03).
+                  FilledButton(
                       key: const ValueKey('live-end-confirm'),
                       onPressed: () => Navigator.pop(dialog, true),
-                      child: const Text('Дуусгах',
-                          style: TextStyle(color: AppColors.error))),
+                      style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.dangerFill,
+                          foregroundColor: Colors.white),
+                      child: const Text('Дуусгах')),
                 ],
               )) ==
       true;
@@ -286,7 +291,8 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
                   child: FilledButton.icon(
                       key: const ValueKey('live-start'),
                       style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.error),
+                          backgroundColor: AppColors.dangerFill,
+                          foregroundColor: Colors.white),
                       onPressed: camera == null || _stage == _Stage.starting
                           ? null
                           : _start,
@@ -334,7 +340,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
                             _close();
                           }
                         },
-                        icon: const Icon(Icons.close_rounded,
+                        icon: const Icon(AppIcons.close,
                             color: Colors.white, size: 30)),
                     const Spacer(),
                     if (_stage == _Stage.live) ...[
@@ -342,7 +348,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                              color: AppColors.error,
+                              color: AppColors.dangerFill,
                               borderRadius: BorderRadius.circular(6)),
                           child: const Text('LIVE',
                               style: TextStyle(

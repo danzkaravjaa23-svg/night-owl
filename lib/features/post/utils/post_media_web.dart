@@ -22,8 +22,14 @@ class PickedMediaFile {
 
 /// Файл сонгох диалог. Cancel хийвэл хоосон list буцаана —
 /// window focus + delay guard тул dangling await үлдэхгүй.
-Future<List<PickedMediaFile>> pickPostMedia({bool multiple = true}) async {
-  return _pickMedia(accept: 'image/*,video/*', multiple: multiple);
+/// Браузерын сонгогч тоог хязгаарлаж чаддаггүй; [limit]-ээс илүүг composer
+/// хасна. [imagesOnly] бол зөвхөн зураг.
+Future<List<PickedMediaFile>> pickPostMedia(
+    {bool multiple = true, int? limit, bool imagesOnly = false}) async {
+  return _pickMedia(
+    accept: imagesOnly ? 'image/*' : 'image/*,video/*',
+    multiple: multiple && (limit == null || limit >= 2),
+  );
 }
 
 Future<List<PickedMediaFile>> pickPostVideo({bool multiple = false}) async {

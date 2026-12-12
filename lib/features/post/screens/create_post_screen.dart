@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/services/media_access.dart' show postThumbnailSuffix;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
@@ -33,7 +34,8 @@ const int _maxImageBytes = 25 * 1024 * 1024; // 25MB
 class CreatePostScreen extends ConsumerStatefulWidget {
   final bool videoOnly;
   final ContentPublicationService? publicationService;
-  final Future<List<PickedMediaFile>> Function({bool multiple})? mediaPicker;
+  final Future<List<PickedMediaFile>> Function(
+      {bool multiple, int? limit, bool imagesOnly})? mediaPicker;
   final VenueCatalogLoader? venueLoader;
   const CreatePostScreen(
       {super.key,
@@ -136,7 +138,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
                       child: const Text('Үргэлжлүүлэх')),
-                  TextButton(
+                  // Ноорог хаях баталгаа — dangerFill дээр цагаан (DS-03)
+                  FilledButton(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.dangerFill,
+                          foregroundColor: Colors.white),
                       onPressed: () => Navigator.pop(ctx, true),
                       child: const Text('Гарах'))
                 ],
@@ -162,14 +168,23 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   // ─── Media сонгох (олон зураг эсвэл нэг видео) ───
   Future<void> _pickMedia({bool append = false}) async {
     if (!_canEdit) return;
+    if (append && _media.length >= _maxImages) return;
     setState(() {
       _picking = true;
       _error = null;
     });
     try {
-      final picker = widget.mediaPicker ??
-          (widget.videoOnly ? pickPostVideo : pickPostMedia);
-      final picked = await picker(multiple: !widget.videoOnly);
+      // Reels use the gallery's single-video picker. A post's gallery stops
+      // at the free slots ("up to N"); a post is a carousel of photos and
+      // videos, so adding offers photos only once it holds its five videos.
+      final picker = widget.mediaPicker;
+      final picked = widget.videoOnly
+          ? await (picker == null ? pickPostVideo() : picker(multiple: false))
+          : await (picker ?? pickPostMedia)(
+              multiple: true,
+              limit: _maxImages - (append ? _media.length : 0),
+              imagesOnly: append &&
+                  _media.where((media) => media.isVideo).length >= _maxVideos);
       if (!mounted || !_session.isCurrent) {
         for (final media in picked) {
           revokePreviewUrl(media.previewUrl);
@@ -235,7 +250,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     } catch (_) {
       if (mounted) {
         setState(() => _error =
-            'Медиа сонгож чадсангүй. Зөвшөөрлөө шалгаад дахин оролдоно уу.');
+            'Медиа сонгож чадсангүй. Дахин оролдоно уу.');
       }
     } finally {
       if (mounted) setState(() => _picking = false);
@@ -463,9 +478,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           leading: IconButton(
               tooltip: 'Хаах',
               onPressed: (_loading || _picking) ? null : _requestClose,
-              icon: const Icon(Icons.close)),
+              icon: const Icon(AppIcons.close)),
           title: Text(widget.videoOnly ? 'Богино видео' : 'Шинэ пост',
-              style: AppTextStyles.h2),
+              style: AppTextStyles.title),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -494,265 +509,290 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             ),
           ],
         ),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          if (_picking)
-            const Padding(
-                padding: EdgeInsets.only(bottom: 16),
-                child: Row(children: [
-                  SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2)),
-                  SizedBox(width: 12),
-                  Expanded(child: Text('Медиа сонгож байна…'))
-                ])),
-          if (_error != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border:
-                    Border.all(color: AppColors.error.withValues(alpha: 0.4)),
-              ),
-              child: Row(children: [
-                const Icon(Icons.error_outline,
-                    color: AppColors.error, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                    child: Text(_error!,
-                        style: AppTextStyles.bodyXs
-                            .copyWith(color: AppColors.error))),
-              ]),
-            ),
-
-          // ── Media picker / carousel preview ──
-          // One list child whatever it shows: the fields below keep their
-          // place (and the keyboard) while the words-only card comes and goes.
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _hasMedia
-                ? _buildPreview()
-                : _textPost
-                    ? _buildTextCard()
-                    : _Press(
-                        scale: 0.98,
-                        onTap: _canEdit
-                            ? () => _pickMedia()
-                            : (!_session.isCurrent
-                                ? _explainSessionChanged
-                                : null),
-                        child: Container(
-                          height: 280,
-                          decoration: BoxDecoration(
-                            color: AppColors.bgSurface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.hairline),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child:
-                              _PickerPlaceholder(videoOnly: widget.videoOnly),
-                        ),
-                      ),
-            if (!_hasMedia && !widget.videoOnly)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                    _textPost
-                        ? 'Зураггүй пост: бичвэр тань энэ өнгөт карт болж нийтлэгдэнэ.'
-                        : 'Зураггүй бол доор бичвэрээ бичээд шууд хуваалцаж болно.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodyXs
-                        .copyWith(color: AppColors.textSecondary)),
-              ),
-          ]),
-
-          // ── Thumbnail strip (зургийн пост дээр) ──
-          if (_hasMedia && !widget.videoOnly) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 64,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
+        body: Column(children: [
+          Expanded(
+            // The whole (short) form stays built, so a field scrolled out of
+            // view keeps its text, focus and keyboard.
+            child: ListView(
+                padding: const EdgeInsets.all(20),
+                cacheExtent: 2000,
                 children: [
-                  for (var i = 0; i < _media.length; i++)
-                    _Thumb(
-                      image: previewImageProvider(_media[i]),
-                      video: _media[i].isVideo,
-                      selected: i == _page,
-                      onTap: () {
-                        setState(() => _page = i);
-                        _pageCtrl.animateToPage(i,
-                            duration: const Duration(milliseconds: 250),
-                            curve: Curves.easeOut);
-                      },
-                      onRemove: _canEdit ? () => _removeAt(i) : null,
-                    ),
-                  if (_media.length < _maxImages)
-                    _Press(
-                      onTap: _canEdit ? () => _pickMedia(append: true) : null,
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        margin: const EdgeInsets.only(right: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.bgSurface,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.hairline),
-                        ),
-                        child: Icon(Icons.add,
-                            color: AppColors.textSecondary, size: 24),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 24),
-
-          Text('ТАЙЛБАР',
-              style: AppTextStyles.labelSm.copyWith(
-                  color: AppColors.textSecondary, letterSpacing: 0.8)),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _captionCtrl,
-            enabled: _canEdit,
-            maxLines: 4,
-            maxLength: 300,
-            style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
-            decoration: InputDecoration(
-                hintText: 'Өнөө шөнө юу болов?...',
-                counterStyle: AppTextStyles.bodyXs
-                    .copyWith(color: AppColors.textTertiary)),
-          ),
-          // After the field, so it never pushes the field while typing.
-          if (_textPost) _textStyleRow(),
-          const SizedBox(height: 20),
-
-          if (_musicAllowed) ...[
-            Text('ДУУ',
-                style: AppTextStyles.labelSm.copyWith(
-                    color: AppColors.textSecondary, letterSpacing: 0.8)),
-            const SizedBox(height: 8),
-            _Press(
-              key: const ValueKey('post-music-picker'),
-              scale: 0.98,
-              onTap: _canEdit ? _chooseSong : null,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.bgSurface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                      color: _song != null
-                          ? AppColors.accentStart.withValues(alpha: 0.4)
-                          : AppColors.hairline),
-                ),
-                child: Row(children: [
-                  Icon(Icons.music_note_rounded,
-                      color: _song != null
-                          ? AppColors.accentStart
-                          : AppColors.textSecondary,
-                      size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: Text(
-                          _song == null
-                              ? 'Дуу нэмэх (сонголтоор)'
-                              : '${_song!.title} · ${_song!.artist}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.bodyMd.copyWith(
-                              color: _song != null
-                                  ? AppColors.textPrimary
-                                  : AppColors.textTertiary))),
-                  if (_song != null)
-                    IconButton(
-                        tooltip: 'Дууг хасах',
-                        onPressed: _canEdit
-                            ? () => setState(() => _song = null)
-                            : null,
-                        icon: Icon(Icons.close,
-                            color: AppColors.textTertiary, size: 18))
-                  else
-                    Icon(Icons.chevron_right, color: AppColors.textTertiary),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
-
-          Text('БАЙРШИЛ',
-              style: AppTextStyles.labelSm.copyWith(
-                  color: AppColors.textSecondary, letterSpacing: 0.8)),
-          const SizedBox(height: 8),
-          _Press(
-            key: const ValueKey('post-location-picker'),
-            scale: 0.98,
-            onTap: _canEdit && !_choosingVenue ? _showVenuePicker : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.bgSurface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color: _venueName != null
-                        ? AppColors.accentStart.withValues(alpha: 0.4)
-                        : AppColors.hairline),
-              ),
-              child: Row(children: [
-                Icon(Icons.location_on_outlined,
-                    color: _venueName != null
-                        ? AppColors.accentStart
-                        : AppColors.textSecondary,
-                    size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Text(_venueName ?? 'Байршил нэмэх (сонголтоор)',
-                        style: AppTextStyles.bodyMd.copyWith(
-                            color: _venueName != null
-                                ? AppColors.textPrimary
-                                : AppColors.textTertiary))),
-                if (_venueName != null)
-                  IconButton(
-                      tooltip: 'Байршлыг хасах',
-                      onPressed: _canEdit
-                          ? () => setState(() {
-                                _venueName = null;
-                                _venueRef = null;
-                                _venueId = null;
-                              })
-                          : null,
-                      icon: Icon(Icons.close,
-                          color: AppColors.textTertiary, size: 18))
-                else
-                  Icon(Icons.chevron_right, color: AppColors.textTertiary),
+              if (_picking)
+                const Padding(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: Row(children: [
+                      SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                      SizedBox(width: 12),
+                      Expanded(child: Text('Медиа сонгож байна…'))
+                    ])),
+              // ── Media picker / carousel preview ──
+              // One list child whatever it shows: the fields below keep their
+              // place (and the keyboard) while the words-only card comes and goes.
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _hasMedia
+                    ? _buildPreview()
+                    : _textPost
+                        ? _buildTextCard()
+                        : _Press(
+                            scale: 0.98,
+                            onTap: _canEdit
+                                ? () => _pickMedia()
+                                : (!_session.isCurrent
+                                    ? _explainSessionChanged
+                                    : null),
+                            child: Container(
+                              height: 280,
+                              decoration: BoxDecoration(
+                                color: AppColors.bgSurface,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: AppColors.hairline),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child:
+                                  _PickerPlaceholder(videoOnly: widget.videoOnly),
+                            ),
+                          ),
+                if (!_hasMedia && !widget.videoOnly)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                        _textPost
+                            ? 'Зураггүй пост: бичвэр тань энэ өнгөт карт болж нийтлэгдэнэ.'
+                            : 'Зураггүй бол доор бичвэрээ бичээд шууд хуваалцаж болно.',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodyXs
+                            .copyWith(color: AppColors.textSecondary)),
+                  ),
               ]),
+
+              // ── Thumbnail strip (зургийн пост дээр) ──
+              if (_hasMedia && !widget.videoOnly) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 64,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (var i = 0; i < _media.length; i++)
+                        _Thumb(
+                          image: previewImageProvider(_media[i]),
+                          video: _media[i].isVideo,
+                          selected: i == _page,
+                          onTap: () {
+                            setState(() => _page = i);
+                            _pageCtrl.animateToPage(i,
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeOut);
+                          },
+                          onRemove: _canEdit ? () => _removeAt(i) : null,
+                        ),
+                      if (_media.length < _maxImages)
+                        _Press(
+                          onTap: _canEdit ? () => _pickMedia(append: true) : null,
+                          child: Container(
+                            width: 56,
+                            height: 56,
+                            margin: const EdgeInsets.only(right: 8),
+                            decoration: BoxDecoration(
+                              color: AppColors.bgSurface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.hairline),
+                            ),
+                            child: Icon(AppIcons.add,
+                                color: AppColors.textSecondary, size: 24),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 24),
+
+              Text('ТАЙЛБАР',
+                  style: AppTextStyles.labelSm.copyWith(
+                      color: AppColors.textSecondary, letterSpacing: 0.8)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _captionCtrl,
+                enabled: _canEdit,
+                maxLines: 4,
+                maxLength: 300,
+                style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
+                decoration: InputDecoration(
+                    hintText: 'Өнөө шөнө юу болов?...',
+                    counterStyle: AppTextStyles.bodyXs
+                        .copyWith(color: AppColors.textTertiary)),
+              ),
+              // After the field, so it never pushes the field while typing.
+              if (_textPost) _textStyleRow(),
+              const SizedBox(height: 20),
+
+              if (_musicAllowed) ...[
+                Text('ДУУ',
+                    style: AppTextStyles.labelSm.copyWith(
+                        color: AppColors.textSecondary, letterSpacing: 0.8)),
+                const SizedBox(height: 8),
+                _Press(
+                  key: const ValueKey('post-music-picker'),
+                  scale: 0.98,
+                  onTap: _canEdit ? _chooseSong : null,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: AppColors.bgSurface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: _song != null
+                              ? AppColors.accentStart.withValues(alpha: 0.4)
+                              : AppColors.hairline),
+                    ),
+                    child: Row(children: [
+                      Icon(Icons.music_note_rounded,
+                          color: _song != null
+                              ? AppColors.accentText
+                              : AppColors.textSecondary,
+                          size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                          child: Text(
+                              _song == null
+                                  ? 'Дуу нэмэх (сонголтоор)'
+                                  : '${_song!.title} · ${_song!.artist}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodyMd.copyWith(
+                                  color: _song != null
+                                      ? AppColors.textPrimary
+                                      : AppColors.textTertiary))),
+                      if (_song != null)
+                        IconButton(
+                            tooltip: 'Дууг хасах',
+                            onPressed: _canEdit
+                                ? () => setState(() => _song = null)
+                                : null,
+                            icon: Icon(AppIcons.close,
+                                color: AppColors.textTertiary, size: 18))
+                      else
+                        Icon(AppIcons.forward, color: AppColors.textTertiary),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+
+              Text('БАЙРШИЛ',
+                  style: AppTextStyles.labelSm.copyWith(
+                      color: AppColors.textSecondary, letterSpacing: 0.8)),
+              const SizedBox(height: 8),
+              _Press(
+                key: const ValueKey('post-location-picker'),
+                scale: 0.98,
+                onTap: _canEdit && !_choosingVenue ? _showVenuePicker : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.bgSurface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                        color: _venueName != null
+                            ? AppColors.accentStart.withValues(alpha: 0.4)
+                            : AppColors.hairline),
+                  ),
+                  child: Row(children: [
+                    Icon(_venueName != null ? AppIcons.venueActive : AppIcons.venue,
+                        color: _venueName != null
+                            ? AppColors.accentText
+                            : AppColors.textSecondary,
+                        size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: Text(_venueName ?? 'Байршил нэмэх (сонголтоор)',
+                            style: AppTextStyles.bodyMd.copyWith(
+                                color: _venueName != null
+                                    ? AppColors.textPrimary
+                                    : AppColors.textTertiary))),
+                    if (_venueName != null)
+                      IconButton(
+                          tooltip: 'Байршлыг хасах',
+                          onPressed: _canEdit
+                              ? () => setState(() {
+                                    _venueName = null;
+                                    _venueRef = null;
+                                    _venueId = null;
+                                  })
+                              : null,
+                          icon: Icon(AppIcons.close,
+                              color: AppColors.textTertiary, size: 18))
+                    else
+                      Icon(AppIcons.forward, color: AppColors.textTertiary),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.videoOnly
+                    ? 'Байршилтай видео газрын хэмнэлд 7 хоног тооцогдоно. Видео болон байршил хэвээр үлдэнэ.'
+                    : 'Байршилтай пост газрын хэмнэлд 7 хоног тооцогдоно. Пост болон байршил хэвээр үлдэнэ.',
+                style:
+                    AppTextStyles.bodyXs.copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 16),
+            ]),
+          ),
+          // "Хуваалцах" гүйлгэх хэсгийн гадна, доор нь бэхлэгдсэн: жижиг
+          // дэлгэц, гар нээлттэй үед ч харагдана. Алдааны мэдэгдэл товчны
+          // дээр, хэрэглэгчийн харж буй газарт гарна. (Дээд мөрний
+          // "Хуваалцах" мөн хэвээр.)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          // 6% tint: 11 px danger text stays AA on bgBase
+                          // (Day 4.72:1, Night 5.54:1).
+                          color: AppColors.danger.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: AppColors.danger.withValues(alpha: 0.4)),
+                        ),
+                        child: Row(children: [
+                          Icon(Icons.error_outline,
+                              color: AppColors.danger, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                              child: Text(_error!,
+                                  style: AppTextStyles.bodyXs
+                                      .copyWith(color: AppColors.danger))),
+                        ]),
+                      ),
+                    GradientButton(
+                      key: const ValueKey('post-publish'),
+                      busy: _loading,
+                      label: _pendingRow != null
+                          ? 'Дахин шалгах'
+                          : widget.videoOnly
+                              ? 'Reel хуваалцах'
+                              : _media.length > 1
+                                  ? 'Хуваалцах (${_media.length})'
+                                  : 'Хуваалцах',
+                      onPressed: (!_canShare || _loading || _picking) ? null : _post,
+                    ),
+                  ]),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            widget.videoOnly
-                ? 'Байршилтай видео газрын хэмнэлд 7 хоног тооцогдоно. Видео болон байршил хэвээр үлдэнэ.'
-                : 'Байршилтай пост газрын хэмнэлд 7 хоног тооцогдоно. Пост болон байршил хэвээр үлдэнэ.',
-            style:
-                AppTextStyles.bodyXs.copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 40),
-
-          GradientButton(
-            label: _pendingRow != null
-                ? 'Дахин шалгах'
-                : widget.videoOnly
-                    ? 'Reel хуваалцах'
-                    : _media.length > 1
-                        ? 'Хуваалцах (${_media.length})'
-                        : 'Хуваалцах',
-            onPressed: (!_canShare || _loading || _picking) ? null : _post,
-          ),
-          const SizedBox(height: 40),
         ]),
       ));
 
@@ -923,7 +963,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         padding: const EdgeInsets.all(6),
                         decoration: const BoxDecoration(
                             color: Colors.black54, shape: BoxShape.circle),
-                        child: const Icon(Icons.close,
+                        child: const Icon(AppIcons.close,
                             color: Colors.white, size: 16),
                       ),
                     ),
@@ -1110,7 +1150,7 @@ class _Thumb extends StatelessWidget {
                             padding: const EdgeInsets.all(2),
                             decoration: const BoxDecoration(
                                 color: Colors.black54, shape: BoxShape.circle),
-                            child: const Icon(Icons.close,
+                            child: const Icon(AppIcons.close,
                                 color: Colors.white, size: 12),
                           ),
                         ),
@@ -1138,11 +1178,12 @@ class _PickerPlaceholder extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: AppColors.accentGradientSoft,
             ),
+            // Icon = текстийн accent (accentStart нь зөвхөн fill-д, DS-01)
             child: Icon(
                 videoOnly
                     ? Icons.slow_motion_video_outlined
                     : Icons.perm_media_outlined,
-                color: AppColors.accentStart,
+                color: AppColors.accentText,
                 size: 38),
           ),
           const SizedBox(height: 16),

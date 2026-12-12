@@ -1,6 +1,5 @@
 import '../../../core/widgets/content_review_notice.dart';
 import '../../profile/widgets/block_report_sheet.dart';
-import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +8,9 @@ import 'package:flutter/services.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import '../../../core/services/supabase_service.dart';
@@ -52,10 +53,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   bool _userMuted = false; // хэрэглэгч speaker-ээр өөрөө хаасан
   bool _soundUnlocked = !kIsWeb;
 
-  // Doube-tap лайкийн том зүрх
-  bool _bigHeart = false;
-  Timer? _bigHeartTimer;
-
   // Доош чирж хаах
   double _dragY = 0;
   bool _dragging = false;
@@ -77,7 +74,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   void initState() {
     super.initState();
     _ringIndex = widget.initialRingIndex;
-    _progressCtrl = AnimationController(vsync: this);
+    // Цаг хэмждэг таймер: системийн "animation унтраах" тохиргоо (0x) үед
+    // Flutter normal controller-ийн хугацааг 5% болгодог тул preserve —
+    // 5 секундийн story жинхэнэ 5 секунд үргэлжилнэ.
+    _progressCtrl = AnimationController(
+      vsync: this,
+      animationBehavior: AnimationBehavior.preserve,
+    );
     // Зөвхөн жинхэнэ дуустал л дараагийн story руу шилжинэ.
     // (stop() дуудахад .then() callback давхар ажиллаж story-г хурдасгадаг
     //  байсныг status listener-ээр зассан.)
@@ -99,7 +102,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     _musicPlayer.dispose();
     _videoPaused.dispose();
     _videoMuted.dispose();
-    _bigHeartTimer?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -142,12 +144,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         .rpc('story_viewers', params: {'p_story': storyId})
         .timeout(const Duration(seconds: 10))
         .then((rows) => (rows as List).cast<Map<String, dynamic>>());
-    await showModalBottomSheet<void>(
+    // Always-dark screen, so a dark sheet (DS-02); the theme draws the handle.
+    await showAppSheet<void>(
       context: context,
-      backgroundColor: AppColors.bgElevated,
-      showDragHandle: true,
-      isScrollControlled: true,
+      dark: true,
       builder: (sheet) => SafeArea(
+        top: false,
         child: ConstrainedBox(
           constraints:
               BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .6),
@@ -243,16 +245,18 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       await DiscoveryService().send(authorId, text, story: _currentStory.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Илгээлээ ✓'),
+            content: Text('Илгээлээ'),
             duration: Duration(seconds: 1),
             behavior: SnackBarBehavior.floating));
       }
     } catch (_) {
       if (mounted) {
         _replyCtrl.text = text;
+        // dangerFill дээр цагаан текст (Day-ийн SnackBar текст бараан тул).
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Илгээж чадсангүй'),
-            backgroundColor: AppColors.error));
+            content: Text('Илгээж чадсангүй',
+                style: TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.dangerFill));
       }
     }
     // үргэлжлүүлэх (дуустал нь status listener шилжүүлнэ)
@@ -306,17 +310,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     setState(() => _likedMap[id] = now);
     final ok = await StoryService.toggleLike(id, now);
     if (!ok && mounted) setState(() => _likedMap[id] = !now);
-  }
-
-  // Double-tap → лайк + том зүрхний анимац
-  void _doubleTapLike() {
-    _unlockSound();
-    if (!(_likedMap[_currentStory.id] ?? false)) _toggleLike();
-    _bigHeartTimer?.cancel();
-    setState(() => _bigHeart = true);
-    _bigHeartTimer = Timer(const Duration(milliseconds: 650), () {
-      if (mounted) setState(() => _bigHeart = false);
-    });
   }
 
   void _nextStory() {
@@ -393,7 +386,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               }
             }
           },
-          onDoubleTap: _doubleTapLike,
+          // onDoubleTap байхгүй: байвал Flutter товшилт бүрийг ~300 ms
+          // саатуулдаг. Лайк нь доорх зүрх товчоор хийгдэнэ.
           onLongPressStart: (_) {
             _unlockSound();
             _pause();
@@ -436,10 +430,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                 imageUrl: story.mediaUrl,
                 fit: BoxFit.cover,
                 placeholder: (_, __) => const _ShimmerBox(),
+                // Эвдэрсэн зураг — emoji биш icon (DS-09), харанхуй дээр цайвар
                 errorWidget: (_, __, ___) => Container(
                   color: const Color(0xFF1a0a2e),
                   child: const Center(
-                      child: Text('📸', style: TextStyle(fontSize: 64))),
+                      child: Icon(AppIcons.imageBroken,
+                          color: AppColors.textTertiaryDark, size: 56)),
                 ),
               ),
 
@@ -596,7 +592,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   onTap: _close,
                   child: const Padding(
                       padding: EdgeInsets.all(8),
-                      child: Icon(Icons.close, color: Colors.white, size: 32)),
+                      child:
+                          Icon(AppIcons.close, color: Colors.white, size: 32)),
                 ),
               ]),
             ),
@@ -645,24 +642,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   ]),
                 ),
               ),
-
-            // ── Double-tap том зүрх ──
-            IgnorePointer(
-                child: Center(
-                    child: AnimatedScale(
-                        scale: _bigHeart ? 1.0 : 0.4,
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutBack,
-                        child: AnimatedOpacity(
-                          opacity: _bigHeart ? 1 : 0,
-                          duration: const Duration(milliseconds: 180),
-                          child: const Icon(Icons.favorite,
-                              color: AppColors.like,
-                              size: 96,
-                              shadows: [
-                                Shadow(color: Colors.black45, blurRadius: 18)
-                              ]),
-                        )))),
 
             // ── Доод хэсэг: venue/mention + caption + reply ──
             Positioned(
@@ -716,7 +695,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                   : () => context.push(
                                                       '/place/${Uri.encodeComponent(story.venueRef!)}'),
                                               child: _storyPill(
-                                                  Icons.location_on,
+                                                  AppIcons.venue,
                                                   story.venueName!)),
                                         if (story.mentions.isNotEmpty)
                                           _storyPill(
@@ -858,8 +837,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                   )),
                                             ))),
                                 const SizedBox(width: 8),
-                                // Зүрх — шилэн дугуй товч, дарахад pop анимац
-                                _Pressable(
+                                // Зүрх — шилэн дугуй товч, дарахад pop анимац.
+                                // Double-tap лайк хасагдсан тул лайкийн цорын ганц зам.
+                                Semantics(
+                                  button: true,
+                                  toggled: _likedMap[story.id] ?? false,
+                                  label: 'Таалагдах',
+                                  child: _Pressable(
                                     onTap: _toggleLike,
                                     child: Container(
                                       width: 44,
@@ -881,16 +865,18 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                           builder: (_, s, child) =>
                                               Transform.scale(
                                                   scale: s, child: child),
+                                          // Харанхуй медиа дээр Day горимд ч likeOnMedia
                                           child: Icon(
                                               (_likedMap[story.id] ?? false)
-                                                  ? Icons.favorite
-                                                  : Icons.favorite_border,
+                                                  ? AppIcons.likeActive
+                                                  : AppIcons.like,
                                               color:
                                                   (_likedMap[story.id] ?? false)
-                                                      ? AppColors.like
+                                                      ? AppColors.likeOnMedia
                                                       : Colors.white,
                                               size: 24)),
                                     )),
+                                ),
                                 const SizedBox(width: 8),
                                 // Илгээх — градиент дугуй CTA + glow
                                 _Pressable(
@@ -904,7 +890,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                             boxShadow: AppColors.glowShadow(
                                                 AppColors.accentStart)),
                                         alignment: Alignment.center,
-                                        child: const Icon(Icons.send_rounded,
+                                        child: const Icon(AppIcons.send,
                                             color: Colors.white, size: 20))),
                               ]),
                           ])),

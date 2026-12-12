@@ -285,7 +285,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                     ? s.btnStart
                                     : s.btnContinue,
                                 onPressed: _next,
-                                borderRadius: 999,
                                 trailing: Icon(
                                     _slideNumber == 3
                                         ? Icons.auto_awesome_rounded

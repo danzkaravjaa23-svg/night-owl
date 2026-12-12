@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../services/auth_provider_settings.dart';
-import 'auth_ui.dart' show OrDivider;
+import 'auth_ui.dart' show AppleSignInButton, OrDivider;
 
 /// Allows auth routes and their sign-in actions to share the same settings
 /// source. Outside a supplied scope the app-wide public-settings cache is used.
@@ -98,7 +98,11 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                   ])));
         }
         final providers = snapshot.requireData;
-        if (!providers.anyEnabled) return const SizedBox.shrink();
+        // Apple only where its button is allowed (native iOS; elsewhere once
+        // AppleSignInButton.oauthOffIosEnabled is on), and only when the
+        // server enables it.
+        final apple = providers.apple && AppleSignInButton.isAvailable;
+        if (!providers.google && !apple) return const SizedBox.shrink();
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -108,7 +112,7 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                 const SizedBox(height: 20),
               ],
               if (providers.google) widget.googleButton,
-              if (providers.apple) widget.appleButton,
+              if (apple) widget.appleButton,
             ]);
       });
 }

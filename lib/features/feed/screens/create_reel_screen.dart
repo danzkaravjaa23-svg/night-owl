@@ -20,10 +20,18 @@ class CreateReelScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => CreatePostScreen(
-        videoOnly: true,
-        publicationService: publicationService,
-        mediaPicker: mediaPicker,
-        venueLoader: venueLoader,
-      );
+  Widget build(BuildContext context) {
+    final picker = mediaPicker;
+    return CreatePostScreen(
+      videoOnly: true,
+      publicationService: publicationService,
+      // A reel is one video: the post picker's gallery limit and photos-only
+      // flag do not apply, so only `multiple` is passed on.
+      mediaPicker: picker == null
+          ? null
+          : ({bool multiple = false, int? limit, bool imagesOnly = false}) =>
+              picker(multiple: multiple),
+      venueLoader: venueLoader,
+    );
+  }
 }

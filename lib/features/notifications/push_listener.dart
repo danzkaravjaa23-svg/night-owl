@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../auth/providers/auth_provider.dart';
 import 'push_nudge.dart';
+import '../../core/widgets/app_sheet.dart';
 
 /// Keeps this device's push registration in step with the signed-in account
 /// and the "Push мэдэгдэл" setting, asks (softly, then iOS) for permission,
@@ -277,7 +278,7 @@ class _PushNotificationsListenerState
       await Future<void>.delayed(widget.promptDelay);
       if (!mounted || ref.read(sessionUserIdProvider) != me) return;
       _promptShown = true;
-      final allow = await showModalBottomSheet<bool>(
+      final allow = await showAppSheet<bool>(
           context: context,
           // Only the two buttons close it: a stray swipe is not an answer.
           isDismissible: false,

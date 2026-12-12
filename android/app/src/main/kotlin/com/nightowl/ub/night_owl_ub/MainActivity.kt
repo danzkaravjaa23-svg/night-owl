@@ -1,5 +1,100 @@
 package com.nightowl.ub.night_owl_ub
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 
-class MainActivity : FlutterActivity()
+/**
+ * Direct sharing to one app (Messenger, Facebook, Instagram, Telegram, ...).
+ * share_plus always opens the system chooser, so the share sheet asks here
+ * which of the allowed apps are installed (with their launcher icons) and
+ * sends the text to the chosen package. The packages must also be listed in
+ * <queries> in AndroidManifest.xml (package visibility, Android 11+).
+ */
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "night_owl/share")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "installed" -> {
+                        val packages = call.argument<List<String>>("packages") ?: emptyList()
+                        val size = (call.argument<Int>("iconSize") ?: 96).coerceIn(24, 256)
+                        // Icon loading and PNG encoding stay off the UI thread.
+                        Thread {
+                            val found = try {
+                                installed(packages, size)
+                            } catch (_: Exception) {
+                                emptyMap<String, ByteArray?>()
+                            }
+                            runOnUiThread { result.success(found) }
+                        }.start()
+                    }
+                    "send" -> {
+                        val pkg = call.argument<String>("package")
+                        val text = call.argument<String>("text")
+                        if (pkg.isNullOrEmpty() || text.isNullOrEmpty()) {
+                            result.success(false)
+                        } else {
+                            result.success(send(pkg, text, call.argument<String>("subject")))
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /** Installed and enabled packages from [packages], each with its icon as PNG bytes. */
+    private fun installed(packages: List<String>, size: Int): Map<String, ByteArray?> {
+        val found = LinkedHashMap<String, ByteArray?>()
+        for (pkg in packages) {
+            try {
+                val info = packageManager.getApplicationInfo(pkg, 0)
+                if (!info.enabled) continue
+                found[pkg] = try {
+                    iconPng(packageManager.getApplicationIcon(info), size)
+                } catch (_: Exception) {
+                    null
+                }
+            } catch (_: PackageManager.NameNotFoundException) {
+                // Not installed (or not visible): the sheet hides this app.
+            }
+        }
+        return found
+    }
+
+    private fun iconPng(drawable: android.graphics.drawable.Drawable, size: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
+    /** Sends [text] to [pkg] with ACTION_SEND; false when the app cannot take it. */
+    private fun send(pkg: String, text: String, subject: String?): Boolean {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (!subject.isNullOrEmpty()) putExtra(Intent.EXTRA_SUBJECT, subject)
+            setPackage(pkg)
+        }
+        return try {
+            startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+}

@@ -13,6 +13,9 @@ import 'package:image/image.dart' as image;
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/feed/screens/create_reel_screen.dart';
+import 'package:night_owl_ub/core/constants/stickers.dart';
+import 'package:night_owl_ub/core/theme/app_icons.dart';
+import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/map/providers/venue_story_activity_provider.dart';
@@ -512,7 +515,7 @@ void main() {
             path: '/post',
             builder: (_, __) => CreatePostScreen(
                 publicationService: publisher,
-                mediaPicker: ({bool multiple = true}) async => [media])),
+                mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media])),
         GoRoute(
             path: '/feed',
             builder: (_, __) => const Scaffold(body: Text('Feed fixture'))),
@@ -541,6 +544,31 @@ void main() {
     Future<void> pickReel(WidgetTester tester) async {
       await tester.tap(find.text('Видео сонгох'));
       await tester.pumpAndSettle();
+    }
+
+    // The primary publish button is pinned under the scrolling form, so it
+    // is always on screen without scrolling (the app bar keeps its own
+    // "Хуваалцах" too, as in Instagram).
+    Finder publishButton() => find.byKey(const ValueKey('post-publish'));
+
+    void expectOnScreen(WidgetTester tester, Finder finder) {
+      final rect = tester.getRect(finder);
+      final screen = Offset.zero & tester.view.physicalSize;
+      expect(screen.contains(rect.topLeft) && screen.contains(rect.bottomRight),
+          isTrue,
+          reason: '$rect is not fully inside $screen');
+      expect(finder.hitTestable(), findsOneWidget);
+    }
+
+    Future<void> revealPublish(WidgetTester tester, String label) async {
+      expectOnScreen(tester, publishButton());
+      expect(find.descendant(of: publishButton(), matching: find.text(label)),
+          findsOneWidget);
+    }
+
+    Future<void> tapPublish(WidgetTester tester, String label) async {
+      await revealPublish(tester, label);
+      await tester.tap(publishButton());
     }
 
     Future<void> pickStoryImage(WidgetTester tester) async {
@@ -788,7 +816,7 @@ void main() {
           tester,
           CreatePostScreen(
               publicationService: publisher,
-              mediaPicker: ({bool multiple = true}) async => [media],
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media],
               venueLoader: storyVenueLoader));
       await pickPost(tester);
       await choosePostVenue(tester, 'Community газар');
@@ -801,7 +829,7 @@ void main() {
       await tester.tap(remove);
       await tester.pumpAndSettle();
       expect(find.text('Байршил нэмэх (сонголтоор)'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tapPublish(tester, 'Хуваалцах');
       await tester.pumpAndSettle();
       expect(publisher.rows, hasLength(1));
       expect(publisher.rows.single.containsKey('venue_ref'), isFalse);
@@ -819,11 +847,12 @@ void main() {
           tester,
           CreatePostScreen(
               publicationService: publisher,
-              mediaPicker: ({bool multiple = true}) async => [media],
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media],
               venueLoader: storyVenueLoader));
       await pickPost(tester);
       await choosePostVenue(tester, 'Газрын зураг дахь газар');
-      final share = find.widgetWithText(TextButton, 'Хуваалцах');
+      await revealPublish(tester, 'Хуваалцах');
+      final share = publishButton();
       await tester.tap(share);
       await tester.tap(share);
       await tester.pump();
@@ -837,7 +866,7 @@ void main() {
       expect(remove.onPressed, isNull);
       publisher.pendingPublish!.complete();
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Дахин шалгах'));
+      await tapPublish(tester, 'Дахин шалгах');
       await tester.pumpAndSettle();
       expect(publisher.uploads, 1);
       expect(publisher.rows, hasLength(2));
@@ -863,7 +892,7 @@ void main() {
             path: '/post',
             builder: (_, __) => CreatePostScreen(
                 publicationService: publisher,
-                mediaPicker: ({bool multiple = true}) async => [media],
+                mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media],
                 venueLoader: storyVenueLoader)),
         GoRoute(
             path: '/feed',
@@ -876,7 +905,7 @@ void main() {
       await tester.pumpAndSettle();
       await pickPost(tester);
       await choosePostVenue(tester, 'Community газар');
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tapPublish(tester, 'Хуваалцах');
       await tester.pumpAndSettle();
       expect(publisher.rows.single['venue_ref'], other);
       expect(publisher.rows.single['venue_id'], other);
@@ -902,7 +931,7 @@ void main() {
           tester,
           CreatePostScreen(
               publicationService: publisher,
-              mediaPicker: ({bool multiple = true}) async => [media],
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media],
               venueLoader: loader));
       await pickPost(tester);
       final picker = find.byKey(const ValueKey('post-location-picker'));
@@ -917,14 +946,40 @@ void main() {
       await tester.tap(find.text('Community газар'));
       await tester.pumpAndSettle();
       expect(find.text('Community газар'), findsNothing);
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tapPublish(tester, 'Хуваалцах');
       await tester.pumpAndSettle();
       expect(publisher.rows, isEmpty);
       expect(publisher.uploads, 0);
-      await tester.scrollUntilVisible(
-          find.textContaining('Нэвтрэх хаяг өөрчлөгдсөн'), -200,
-          scrollable: find.byType(Scrollable).first);
+      // The error is pinned right above the publish button, where the user is.
       expect(find.textContaining('Нэвтрэх хаяг өөрчлөгдсөн'), findsOneWidget);
+      expectOnScreen(tester, find.textContaining('Нэвтрэх хаяг өөрчлөгдсөн'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('post gallery stops at the free photo slots', (tester) async {
+      final asks = <String>[];
+      await pump(
+          tester,
+          CreatePostScreen(
+              publicationService: publisher,
+              mediaPicker: (
+                  {bool multiple = true,
+                  int? limit,
+                  bool imagesOnly = false}) async {
+                asks.add('multiple=$multiple limit=$limit images=$imagesOnly');
+                return [media];
+              }));
+      await pickPost(tester);
+      // A new post: photos or one video, at most 10 items in the gallery.
+      expect(asks, ['multiple=true limit=10 images=false']);
+      // The + tile adds up to the 9 free slots (photos or videos: a post
+      // carousel takes up to five videos).
+      final add = find.byIcon(AppIcons.add);
+      expect(add, findsOneWidget);
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(asks.last, 'multiple=true limit=9 images=false');
       expect(tester.takeException(), isNull);
     });
 
@@ -937,7 +992,7 @@ void main() {
           tester,
           CreatePostScreen(
               publicationService: publisher,
-              mediaPicker: ({bool multiple = true}) {
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) {
                 picks++;
                 return pending.future;
               }));
@@ -960,8 +1015,11 @@ void main() {
           tester,
           CreatePostScreen(
               publicationService: publisher,
-              mediaPicker: ({bool multiple = true}) async => [media]));
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media]));
       await pickPost(tester);
+      // The caption field sits below the media preview in the lazy form.
+      await tester.scrollUntilVisible(find.byType(TextField), 200,
+          scrollable: find.byType(Scrollable).first);
       await tester.enterText(
           find.byType(TextField).first, 'my original caption');
       await tester.tap(find.byTooltip('Хаах'));
@@ -970,7 +1028,8 @@ void main() {
       await tester.tap(find.text('Үргэлжлүүлэх'));
       await tester.pumpAndSettle();
       expect(find.text('my original caption'), findsOneWidget);
-      final share = find.widgetWithText(TextButton, 'Хуваалцах');
+      await revealPublish(tester, 'Хуваалцах');
+      final share = publishButton();
       await tester.tap(share);
       await tester.tap(share);
       await tester.pump();
@@ -980,7 +1039,7 @@ void main() {
           isFalse);
       publisher.pendingPublish!.complete();
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Дахин шалгах'));
+      await tapPublish(tester, 'Дахин шалгах');
       await tester.pumpAndSettle();
       expect(publisher.uploads, 1);
       expect(publisher.rows, hasLength(2));
@@ -996,15 +1055,24 @@ void main() {
           tester,
           CreatePostScreen(
               publicationService: publisher,
-              mediaPicker: ({bool multiple = true}) async => [media]));
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media]));
       await pickPost(tester);
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tapPublish(tester, 'Хуваалцах');
       await tester.pump();
       publisher.scope.active = false;
       publisher.pendingUpload!.complete('https://fixture.test/media.png');
       await tester.pumpAndSettle();
       expect(publisher.rows, isEmpty);
+      // The error is pinned right above the publish button, where the user is.
       expect(find.textContaining('Нэвтрэх хаяг өөрчлөгдсөн'), findsOneWidget);
+      expectOnScreen(tester, find.textContaining('Нэвтрэх хаяг өөрчлөгдсөн'));
+      expect(
+          tester
+                  .getBottomLeft(
+                      find.textContaining('Нэвтрэх хаяг өөрчлөгдсөн'))
+                  .dy <
+              tester.getTopLeft(publishButton()).dy,
+          isTrue);
       expect(tester.takeException(), isNull);
     });
 
@@ -1055,8 +1123,11 @@ void main() {
           isTrue);
       expect(share().onPressed, isNotNull);
 
-      final style = find.byKey(const ValueKey('text-post-style-2'));
+      // Below the pinned publish button's top edge until scrolled to.
+      final style =
+          find.byKey(const ValueKey('text-post-style-2'), skipOffstage: false);
       await tester.ensureVisible(style);
+      await tester.pump();
       await tester.tap(style);
       await tester.pump();
       await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
@@ -1081,8 +1152,10 @@ void main() {
       await pumpRouted(tester);
       await tester.enterText(find.byType(TextField).first, 'caption text');
       await tester.pump();
-      final pick = find.byKey(const ValueKey('text-post-pick-media'));
+      final pick =
+          find.byKey(const ValueKey('text-post-pick-media'), skipOffstage: false);
       await tester.ensureVisible(pick);
+      await tester.pump();
       await tester.tap(pick);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('text-post-card')), findsNothing);
@@ -1124,7 +1197,7 @@ void main() {
             path: '/post',
             builder: (_, __) => CreatePostScreen(
                 publicationService: publisher,
-                mediaPicker: ({bool multiple = true}) async =>
+                mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async =>
                     [video, second, media])),
         GoRoute(
             path: '/feed',
@@ -1188,7 +1261,7 @@ void main() {
           tester,
           CreatePostScreen(
               publicationService: publisher,
-              mediaPicker: ({bool multiple = true}) async => [media, video]));
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media, video]));
       await pickPost(tester);
       expect(find.byKey(const ValueKey('post-music-picker')), findsNothing);
       expect(tester.takeException(), isNull);
@@ -1210,7 +1283,7 @@ void main() {
           tester,
           CreatePostScreen(
               publicationService: publisher,
-              mediaPicker: ({bool multiple = true}) async => clips));
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => clips));
       await pickPost(tester);
       expect(find.text('1/5'), findsOneWidget);
       expect(find.textContaining('5 видео'), findsOneWidget);
@@ -1294,6 +1367,60 @@ void main() {
       expect(find.text('Reels fixture'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+    // Large text is applied after picking: the empty picker placeholder has
+    // its own fixed-height layout, unrelated to the pinned footer.
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets(
+          'publish button is visible without scrolling on a 320x640 phone (text x$textScale)',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final scale = ValueNotifier<double>(1);
+        addTearDown(scale.dispose);
+        await tester.pumpWidget(ProviderScope(
+            child: MaterialApp(
+                builder: (context, child) => ValueListenableBuilder<double>(
+                    valueListenable: scale,
+                    builder: (context, value, _) => MediaQuery(
+                        data: MediaQuery.of(context)
+                            .copyWith(textScaler: TextScaler.linear(value)),
+                        child: child!)),
+                home: CreatePostScreen(
+                    publicationService: publisher,
+                    mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async =>
+                        [media, media, media]))));
+        await tester.pumpAndSettle();
+        await pickPost(tester);
+        scale.value = textScale;
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.byType(TextField), 200,
+            scrollable: find.byType(Scrollable).first);
+        await tester.enterText(find.byType(TextField).first,
+            'line one\nline two\nline three\nline four');
+        await tester.pumpAndSettle();
+        // The form (preview, thumbnails, caption, location) is taller than
+        // the screen, yet the single publish action needs no scrolling.
+        final form =
+            tester.state<ScrollableState>(find.byType(Scrollable).first);
+        expect(form.position.maxScrollExtent, greaterThan(0));
+        form.position.jumpTo(0);
+        await tester.pumpAndSettle();
+        await revealPublish(tester, 'Хуваалцах (3)');
+        expect(tester.widget<GradientButton>(publishButton()).onPressed,
+            isNotNull);
+        // The last form field can still scroll fully into view above it.
+        final hint = find.textContaining('Байршилтай пост газрын хэмнэлд');
+        await tester.scrollUntilVisible(hint, 200,
+            scrollable: find.byType(Scrollable).first);
+        await tester.pumpAndSettle();
+        expect(tester.getBottomLeft(hint).dy,
+            lessThanOrEqualTo(tester.getTopLeft(publishButton()).dy));
+        expectOnScreen(tester, publishButton());
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets(
         'story upload preserves media on error and freezes a single publish attempt',
@@ -1324,6 +1451,34 @@ void main() {
       expect(publisher.uploads, 1);
       expect(publisher.rows, hasLength(2));
       expect(publisher.rows[0], publisher.rows[1]);
+      expect(tester.takeException(), isNull);
+    });
+
+    // Sheets open on the ROOT navigator (showAppSheet). The editor sits in a
+    // nested navigator here, like a page under the shell: closing the sheet
+    // with the page's context would pop the editor and leave the sheet open.
+    testWidgets('story sticker sheet closes itself and keeps the editor open',
+        (tester) async {
+      await tester.pumpWidget(ProviderScope(
+          child: MaterialApp(
+              home: Navigator(
+                  onGenerateRoute: (_) => MaterialPageRoute<void>(
+                      builder: (_) => CreateStoryScreen(
+                          publicationService: publisher,
+                          imagePicker: () async => png))))));
+      await tester.pumpAndSettle();
+      await pickStoryImage(tester);
+      await tester.tap(find.byIcon(Icons.emoji_emotions_outlined));
+      await tester.pumpAndSettle();
+      // One title row, without an emoji in the chrome.
+      expect(find.text('Owl stickers'), findsOneWidget);
+      await tester.tap(find.text(kOwlStickers.first));
+      await tester.pumpAndSettle();
+      expect(find.text('Owl stickers'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Story-д хуваалцах'), findsOneWidget);
+      // The sticker is now the story text on the canvas.
+      expect(find.text(kOwlStickers.first), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

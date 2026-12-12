@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/widgets/owl_loading.dart';
@@ -580,7 +582,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
           child: Row(children: [
             if (context.canPop()) ...[
               GlassIconButton(
-                  icon: Icons.chevron_left_rounded,
+                  icon: AppIcons.back,
                   iconSize: 24,
                   tooltip: 'Буцах',
                   onTap: () => context.pop()),
@@ -600,7 +602,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                 if (unreadCount > 0)
                   Text('$unreadCount шинэ',
                       style: AppTextStyles.bodySm.copyWith(
-                          color: AppColors.neonCyan,
+                          color: AppColors.accentText,
                           fontWeight: FontWeight.w600,
                           fontSize: 12)),
               ],
@@ -637,7 +639,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
         // ── Бүх контент НЭГ scroll дотор — notes rail + шилэн section картууд ──
         Expanded(
             child: RefreshIndicator(
-          color: AppColors.accentStart,
+          color: AppColors.accentText,
           backgroundColor: AppColors.bgElevated,
           onRefresh: () {
             ref.invalidate(instantInboxProvider);
@@ -799,8 +801,9 @@ class _ConvoTileState extends State<_ConvoTile> {
     } catch (_) {
       if (context.mounted && _active) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.'),
-            backgroundColor: AppColors.error));
+            content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
+                style: TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.dangerFill));
       }
     } finally {
       if (_active) setState(() => _readInFlight = false);
@@ -821,10 +824,12 @@ class _ConvoTileState extends State<_ConvoTile> {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString().contains('Pin limit')
-              ? 'Дээд тал нь 3 чат pin хийж болно.'
-              : 'Амжилтгүй боллоо. Дахин оролдоно уу.'),
-          backgroundColor: AppColors.error));
+          content: Text(
+              e.toString().contains('Pin limit')
+                  ? 'Дээд тал нь 3 чат pin хийж болно.'
+                  : 'Амжилтгүй боллоо. Дахин оролдоно уу.',
+              style: const TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.dangerFill));
     }
   }
 
@@ -849,20 +854,19 @@ class _ConvoTileState extends State<_ConvoTile> {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.'),
-          backgroundColor: AppColors.error));
+          content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
+              style: TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.dangerFill));
     }
   }
 
   void _showOptions(
       BuildContext context, String partnerId, String username, bool isRead) {
     if (!_active || _readInFlight) return;
-    showModalBottomSheet(
+    // Root navigator дээр нээгдэж dock-ийг бүрхэнэ (DS-02). Sheet-ийг зөвхөн
+    // өөрийнх нь sheetCtx-ээр хаана; дараагийн үйлдэл нь мөрийн context-оор.
+    showAppSheet<void>(
       context: context,
-      backgroundColor: AppColors.bgElevated,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      isScrollControlled: true,
       builder: (sheetCtx) => SafeArea(
           // The theme's drag handle (showDragHandle) is the grabber. Long
           // menus scroll instead of running off a small screen.
@@ -871,14 +875,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                   maxHeight: MediaQuery.sizeOf(context).height * 0.75),
               child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(children: [
-                      Expanded(
-                          child: Text(username.replaceAll('@', ''),
-                              style: AppTextStyles.labelLg)),
-                    ])),
-                const SizedBox(height: 8),
+                AppSheetHeader(title: username.replaceAll('@', '')),
                 if (!isRead)
                   _OptTile(
                       icon: Icons.mark_chat_read_outlined,
@@ -898,7 +895,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                         if (context.mounted && _active) onChanged();
                       }),
                 _OptTile(
-                    icon: Icons.chat_bubble_outline,
+                    icon: AppIcons.message,
                     label: 'Чат нээх',
                     onTap: () {
                       Navigator.pop(sheetCtx);
@@ -907,7 +904,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                       }
                     }),
                 _OptTile(
-                    icon: Icons.person_outline,
+                    icon: AppIcons.profile,
                     label: 'Профайл харах',
                     onTap: () {
                       Navigator.pop(sheetCtx);
@@ -958,10 +955,14 @@ class _ConvoTileState extends State<_ConvoTile> {
                             TextButton(
                                 onPressed: () => Navigator.pop(d, false),
                                 child: const Text('Болих')),
-                            TextButton(
+                            // Устгах баталгаажуулалт — dangerFill дээр
+                            // цагаан (DS-03).
+                            FilledButton(
                                 onPressed: () => Navigator.pop(d, true),
-                                child: const Text('Устгах',
-                                    style: TextStyle(color: AppColors.error))),
+                                style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.dangerFill,
+                                    foregroundColor: Colors.white),
+                                child: const Text('Устгах')),
                           ],
                         ),
                       );
@@ -1117,7 +1118,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                             fontSize: 12,
                             color: isRead
                                 ? AppColors.textSecondary
-                                : AppColors.accentStart,
+                                : AppColors.accentText,
                             fontWeight:
                                 isRead ? FontWeight.w400 : FontWeight.w600)),
                     const SizedBox(height: 5),
@@ -1216,9 +1217,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => states.EmptyState(
-        icon: isSearching
-            ? Icons.search_off_rounded
-            : Icons.chat_bubble_outline_rounded,
+        icon: isSearching ? Icons.search_off_rounded : AppIcons.message,
         title: isSearching ? 'Тохирох мессеж олдсонгүй' : 'Мессеж алга байна',
         subtitle: isSearching
             ? 'Хэрэглэгчийн нэр эсвэл мессежийн өөр үгээр хайгаарай.'
@@ -1226,8 +1225,7 @@ class _EmptyState extends StatelessWidget {
         action: TextButton.icon(
           onPressed:
               isSearching ? onClearSearch : () => context.push('/search'),
-          icon: Icon(isSearching ? Icons.close_rounded : Icons.search_rounded,
-              size: 20),
+          icon: Icon(isSearching ? AppIcons.close : AppIcons.search, size: 20),
           label: Text(isSearching ? 'Хайлтыг цэвэрлэх' : 'Хүн хайх'),
         ),
       );
@@ -1281,7 +1279,7 @@ class _RefreshError extends StatelessWidget {
                       onPressed: onRetry,
                       child: Text('Дахин оролдох',
                           style: AppTextStyles.btnSm
-                              .copyWith(color: AppColors.accentStart))),
+                              .copyWith(color: AppColors.accentText))),
                 ])),
           ]),
         ),
@@ -1407,7 +1405,7 @@ class _GroupTile extends StatelessWidget {
                         .copyWith(color: AppColors.textSecondary)),
               ])),
           const SizedBox(width: 10),
-          SculptedIcon(Icons.chevron_right,
+          SculptedIcon(AppIcons.forward,
               color: AppColors.textTertiary, size: 20),
         ]),
       ),
@@ -1511,8 +1509,7 @@ class _ArchiveRow extends StatelessWidget {
             Text('$count',
                 style: AppTextStyles.bodySm
                     .copyWith(color: AppColors.textSecondary)),
-            Icon(Icons.chevron_right_rounded,
-                size: 20, color: AppColors.textTertiary),
+            Icon(AppIcons.forward, size: 20, color: AppColors.textTertiary),
           ]),
         ),
       );
@@ -1532,8 +1529,7 @@ class _ArchiveHeader extends StatelessWidget {
               key: const ValueKey('archive-back'),
               tooltip: 'Мессежүүд рүү буцах',
               onPressed: onBack,
-              icon: Icon(Icons.chevron_left_rounded,
-                  color: AppColors.textPrimary)),
+              icon: Icon(AppIcons.back, color: AppColors.textPrimary)),
           Expanded(
               child: Text('Архивласан чат',
                   maxLines: 1,

@@ -9,13 +9,14 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import '../../../models/comment.dart';
 import '../providers/comment_provider.dart';
+import '../../../core/widgets/app_sheet.dart';
 
 /// Instagram-style comments sheet: the list and the input in one place.
 /// It opens for reading: the keyboard comes up only when the person taps the
 /// input or "Хариулах" (testers found it rising on every tap in the feed).
 Future<void> showCommentsSheet(BuildContext context, String postId,
     {bool focusInput = false}) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/core/theme/app_spacing.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/events/providers/event_provider.dart';
 import 'package:night_owl_ub/features/feed/providers/saved_provider.dart';
@@ -16,6 +17,7 @@ import 'package:night_owl_ub/features/feed/screens/feed_screen.dart';
 import 'package:night_owl_ub/features/notifications/providers/notification_provider.dart';
 import 'package:night_owl_ub/core/widgets/tonight_card.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
+import 'package:night_owl_ub/core/theme/app_icons.dart';
 import 'package:night_owl_ub/features/feed/providers/feed_provider.dart';
 import 'package:night_owl_ub/models/post.dart';
 
@@ -79,7 +81,8 @@ void main() {
 
   Future<GoRouter> render(WidgetTester tester, double width,
       {Brightness brightness = Brightness.dark,
-      bool emptyFollowing = false}) async {
+      bool emptyFollowing = false,
+      int unread = 0}) async {
     AppColors.isDarkMode = brightness == Brightness.dark;
     addTearDown(() => AppColors.isDarkMode = true);
     tester.view.physicalSize = Size(width, 900);
@@ -104,7 +107,7 @@ void main() {
           followingFeedProvider.overrideWith((_) =>
               emptyFollowing ? _EmptyFollowingFixture() : _FollowingFixture()),
           upcomingEventsProvider.overrideWith((_) async => []),
-          unreadNotifCountProvider.overrideWithValue(0),
+          unreadNotifCountProvider.overrideWithValue(unread),
         ],
         child: MaterialApp.router(
           routerConfig: router,
@@ -198,7 +201,7 @@ void main() {
     expect(find.text('destination /dm'), findsOneWidget);
     router.go('/feed');
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(AppIcons.add));
     await tester.pumpAndSettle();
     expect(find.text('destination /story/create'), findsOneWidget);
     router.go('/feed');
@@ -206,6 +209,35 @@ void main() {
     await tester.tap(find.byTooltip('Reels'));
     await tester.pumpAndSettle();
     expect(find.text('destination /reels'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Header bell badge announces unread notifications',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await render(tester, 320, unread: 3);
+    // AppHeader-ийн GlassIconButton: тоо нь шошгонд, tooltip тоогүй хэвээр.
+    expect(find.bySemanticsLabel('Мэдэгдэл, 3 шинэ'), findsOneWidget);
+    expect(find.byTooltip('Мэдэгдэл'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    semantics.dispose();
+  });
+
+  testWidgets('posts follow each other with a narrow 8 px gap',
+      (tester) async {
+    await render(tester, 420);
+    // Instagram-style posts have no card frame: the gap is between one
+    // post's content (its Column) and the next one's, 8 px below plus the
+    // 2 px above the next author row.
+    Rect content(String id) => tester.getRect(find
+        .descendant(of: find.byKey(ValueKey(id)), matching: find.byType(Column))
+        .first);
+    final posts = [content('post-alpha'), content('post-beta')]
+      ..sort((a, b) => a.top.compareTo(b.top));
+    expect(posts[1].top - posts[0].bottom,
+        moreOrLessEquals(AppSpacing.x2 + 2, epsilon: 0.5));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

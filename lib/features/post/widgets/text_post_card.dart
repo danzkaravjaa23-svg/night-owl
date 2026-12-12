@@ -2,8 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/image_crop.dart';
 
 /// Backgrounds for a post made of words only. The words are drawn on one of
@@ -24,7 +24,9 @@ const textCardSize = Size(1080, 1350);
 /// Longest text a card takes (the composer's caption limit).
 const textCardMaxLength = 300;
 
-TextStyle _cardFont() => GoogleFonts.inter(fontWeight: FontWeight.w700);
+// Inter is a bundled pubspec family, registered at launch: nothing to load.
+TextStyle _cardFont() => const TextStyle(
+    fontFamily: AppTextStyles.fontFamily, fontWeight: FontWeight.w700);
 
 /// Draws [text] centered on background [style], as large as fits. All
 /// measures scale with [size], so the small preview matches the picture.
@@ -92,11 +94,6 @@ void paintTextCard(Canvas canvas, Size size, String text, int style,
 /// The JPEG that is uploaded for a words-only post.
 Future<Uint8List> renderTextCardJpeg(String text, int style) async {
   final font = _cardFont();
-  try {
-    await GoogleFonts.pendingFonts([font]);
-  } catch (_) {
-    // The fallback font still draws the words.
-  }
   final recorder = ui.PictureRecorder();
   paintTextCard(Canvas(recorder), textCardSize, text, style, font: font);
   final picture = recorder.endRecording();

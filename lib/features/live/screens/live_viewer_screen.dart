@@ -9,7 +9,9 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import '../../../core/router/app_router.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/glass_icon_button.dart';
 import '../../calls/screens/call_screen.dart' show roomConnectorProvider;
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
@@ -189,16 +191,13 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                 child: Row(children: [
-                  SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: IconButton(
-                        padding: EdgeInsets.zero,
-                        tooltip: 'Буцах',
-                        onPressed: _close,
-                        icon: const Icon(Icons.arrow_back_ios_new,
-                            color: Colors.white, size: 20)),
-                  ),
+                  // Буцах — апп-ын нэгдсэн шилэн товч (DS-06), видео дээр onMedia.
+                  GlassIconButton(
+                      icon: AppIcons.back,
+                      iconSize: 24,
+                      onMedia: true,
+                      tooltip: 'Буцах',
+                      onTap: _close),
                   const SizedBox(width: 4),
                   AppAvatar(
                       imageUrl: _hostAvatar,
@@ -221,7 +220,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                            color: AppColors.error,
+                            // Цагаан текстийн ард dangerFill (DS-01).
+                            color: AppColors.dangerFill,
                             borderRadius: BorderRadius.circular(6)),
                         child: const Text('LIVE',
                             style: TextStyle(

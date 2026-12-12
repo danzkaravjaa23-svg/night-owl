@@ -22,6 +22,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:night_owl_ub/core/theme/app_icons.dart';
 import 'package:night_owl_ub/core/theme/app_text_styles.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/core/widgets/night_owl_scaffold.dart';
@@ -310,7 +311,7 @@ void main() {
     expect(rect.height, moreOrLessEquals(_screenHeight, epsilon: 0.5));
     // Top bar: SafeArea top + 8pt padding + a 40pt button. Before the fix
     // the bar was centred vertically (back button at y≈422).
-    final back = tester.getRect(find.byIcon(Icons.arrow_back_ios_new));
+    final back = tester.getRect(find.byIcon(AppIcons.back));
     expect(back.top, greaterThanOrEqualTo(_topInset));
     expect(back.bottom, lessThanOrEqualTo(_topInset + 8 + 40 + 0.5));
     expect(tester.takeException(), isNull);

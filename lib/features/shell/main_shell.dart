@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/router/app_router.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/providers/user_settings_provider.dart';
 import '../feed/providers/feed_provider.dart' show feedTabReselectProvider;
 import '../calls/widgets/incoming_call_watcher.dart';
+import '../../core/widgets/app_sheet.dart';
+import '../../core/widgets/gradient_button.dart';
 import '../../core/widgets/night_owl_brand.dart';
 import '../../core/widgets/sculpted_icon.dart';
 import '../../core/widgets/app_motion.dart';
@@ -148,6 +151,12 @@ class _MainShellState extends ConsumerState<MainShell>
 
   // Feed биш tab дээр pop хийх зүйлгүй бол back → Feed (аппаас гарахгүй)
   Future<bool> _onBack() async {
+    // A dialog, sheet or page on the ROOT navigator covers the shell: close
+    // that first. go_router 13 would send back to the nested tab navigator
+    // and pop the page underneath it instead.
+    if (ModalRoute.isCurrentOf(context) == false) {
+      return Navigator.of(context, rootNavigator: true).maybePop();
+    }
     if (_atFeed || GoRouter.of(context).canPop()) return false;
     context.go(AppRoutes.feed);
     return true;
@@ -186,55 +195,61 @@ class _BottomNav extends ConsumerWidget {
             child: ClipRRect(
                 borderRadius: BorderRadius.circular(36),
                 child: SizedBox(
-                  height: 72 +
-                      (MediaQuery.textScalerOf(context).scale(12) - 12)
-                              .clamp(0, 24) *
-                          3,
-                  child: Stack(children: [
-                    Positioned.fill(
-                      child: NavigationSpotlight(selectedIndex: index),
-                    ),
-                    Row(children: [
-                      // Posts first: the feed is the home tab people return
-                      // to most, so it sits under the thumb's resting spot.
-                      _NavItem(
-                          icon: Icons.people_outline_rounded,
-                          activeIcon: Icons.people_rounded,
-                          label: 'Нийтлэл',
-                          isActive: index == 0,
-                          onTap: () {
-                            if (index == 0) {
-                              ref
-                                  .read(feedTabReselectProvider.notifier)
-                                  .state++;
-                            }
-                            context.go(AppRoutes.feed);
-                          }),
-                      _NavItem(
-                          icon: Icons.location_on_outlined,
-                          activeIcon: Icons.location_on_rounded,
-                          label: 'Газрууд',
-                          isActive: index == 1,
-                          onTap: () => context.go(AppRoutes.explore)),
-                      Expanded(
-                          child: Center(
-                              child: _CreateFab(
-                                  onTap: () => _showCreateSheet(context)))),
-                      _NavItem(
-                          icon: Icons.send_outlined,
-                          activeIcon: Icons.send_rounded,
-                          label: 'Мессеж',
-                          isActive: index == 3,
-                          badge: unread,
-                          onTap: () => context.go(AppRoutes.dmList)),
-                      _NavItem(
-                          icon: Icons.person_outline_rounded,
-                          activeIcon: Icons.person_rounded,
-                          label: 'Профайл',
-                          isActive: index == 4,
-                          onTap: () => context.go(AppRoutes.profile)),
+                  // Labels are one line with text scaling clamped to 1.3x
+                  // (4 + 32 + 2 + 12 * 1.2 * 1.3 + 4 ≈ 61), so the 64 px tap
+                  // target always fits and the dock no longer grows.
+                  height: 72,
+                  // Side inset keeps the first and last labels clear of the dock's
+                  // rounded corners; the spotlight shares it, so it stays aligned.
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Stack(children: [
+                      Positioned.fill(
+                        child: NavigationSpotlight(selectedIndex: index),
+                      ),
+                      Row(children: [
+                        // Posts first: the feed is the home tab people return
+                        // to most, so it sits under the thumb's resting spot.
+                        _NavItem(
+                            icon: AppIcons.feed,
+                            activeIcon: AppIcons.feedActive,
+                            label: 'Нийтлэл',
+                            isActive: index == 0,
+                            onTap: () {
+                              if (index == 0) {
+                                ref
+                                    .read(feedTabReselectProvider.notifier)
+                                    .state++;
+                              }
+                              context.go(AppRoutes.feed);
+                            }),
+                        _NavItem(
+                            icon: AppIcons.venue,
+                            activeIcon: AppIcons.venueActive,
+                            label: 'Газрууд',
+                            isActive: index == 1,
+                            onTap: () => context.go(AppRoutes.explore)),
+                        Expanded(
+                            child: Center(
+                                child: _CreateFab(
+                                    onTap: () => _showCreateSheet(context)))),
+                        // Instagram Direct-style paper plane for Messages.
+                        _NavItem(
+                            icon: Icons.send_outlined,
+                            activeIcon: Icons.send_rounded,
+                            label: 'Мессеж',
+                            isActive: index == 3,
+                            badge: unread,
+                            onTap: () => context.go(AppRoutes.dmList)),
+                        _NavItem(
+                            icon: AppIcons.profile,
+                            activeIcon: AppIcons.profileActive,
+                            label: 'Профайл',
+                            isActive: index == 4,
+                            onTap: () => context.go(AppRoutes.profile)),
+                      ]),
                     ]),
-                  ]),
+                  ),
                 )),
           ),
         ),
@@ -244,31 +259,19 @@ class _BottomNav extends ConsumerWidget {
 
   void _showCreateSheet(BuildContext context) {
     FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet(
+    // The theme supplies the background, the radius and the one drag handle.
+    // Each option closes the sheet with the SHEET's context, then navigates
+    // with the dock's context.
+    showAppSheet<void>(
       context: context,
-      backgroundColor: AppColors.bgElevated,
-      isScrollControlled: true, // контентдээ багтаж overflow гарахгүй
-      showDragHandle: false,
-      sheetAnimationStyle: AppMotion.reduced(context)
-          ? AnimationStyle.noAnimation
-          : const AnimationStyle(
-              duration: AppMotion.enter, reverseDuration: AppMotion.exit),
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (_) => SafeArea(
+      builder: (sheetContext) => SafeArea(
+        top: false,
         child: SingleChildScrollView(
             child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: AppColors.hairline,
-                    borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 20),
-            Text('Шинээр үүсгэх', style: AppTextStyles.h2),
-            const SizedBox(height: 20),
+            const AppSheetHeader(
+                title: 'Шинээр үүсгэх', padding: EdgeInsets.only(bottom: 20)),
 
             // Нийтлэл
             _CreateOption(
@@ -277,7 +280,7 @@ class _BottomNav extends ConsumerWidget {
               subtitle: 'Зураг, видео эсвэл бичвэр хуваалцах',
               gradient: AppColors.accentGradient,
               onTap: () {
-                Navigator.pop(context);
+                Navigator.of(sheetContext).pop();
                 context.push(AppRoutes.createPost);
               },
             ),
@@ -289,7 +292,7 @@ class _BottomNav extends ConsumerWidget {
               subtitle: 'Өнөө оройн мөчөө хуваалцах',
               gradient: AppColors.accentGradient,
               onTap: () {
-                Navigator.pop(context);
+                Navigator.of(sheetContext).pop();
                 context.push(AppRoutes.createStory);
               },
             ),
@@ -297,12 +300,12 @@ class _BottomNav extends ConsumerWidget {
 
             // Богино видео (зөвхөн venue эзэд)
             _CreateOption(
-              icon: Icons.explore_outlined,
+              icon: AppIcons.shortVideo,
               label: 'Богино видео',
               subtitle: 'Өөрийн туршлага, дуртай газраа хуваалцах',
               gradient: AppColors.accentGradient,
               onTap: () {
-                Navigator.pop(context);
+                Navigator.of(sheetContext).pop();
                 context.push(AppRoutes.createReel);
               },
             ),
@@ -315,7 +318,7 @@ class _BottomNav extends ConsumerWidget {
               subtitle: 'Дагагчидтайгаа шууд холбогдох (100+ дагагч)',
               gradient: AppColors.accentGradient,
               onTap: () {
-                Navigator.pop(context);
+                Navigator.of(sheetContext).pop();
                 context.push(AppRoutes.goLive);
               },
             ),
@@ -328,7 +331,7 @@ class _BottomNav extends ConsumerWidget {
               subtitle: 'Үйл явдал зарлах (бизнес)',
               gradient: AppColors.accentGradient,
               onTap: () {
-                Navigator.pop(context);
+                Navigator.of(sheetContext).pop();
                 context.push(AppRoutes.createEvent);
               },
             ),
@@ -341,7 +344,7 @@ class _BottomNav extends ConsumerWidget {
               subtitle: 'Газрын зураг дээр шинэ газар нэмэх',
               gradient: AppColors.accentGradient,
               onTap: () {
-                Navigator.pop(context);
+                Navigator.of(sheetContext).pop();
                 context.push('${AppRoutes.venueEdit}?new=1');
               },
             ),
@@ -434,14 +437,23 @@ class _NavItem extends StatelessWidget {
                                     child: _UnreadBadge(count: badge))),
                         ]),
                         const SizedBox(height: 2),
-                        Text(label,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                fontSize: 12,
-                                height: 1.2,
-                                fontWeight: FontWeight.w600)),
+                        // One line that never breaks mid-word: grows a little
+                        // with the system font, then shrinks to fit the slot.
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.3,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(label,
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.visible,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                        ),
                       ]),
                     )))),
       );
@@ -485,7 +497,7 @@ class _CreateFab extends StatelessWidget {
               iconSize: 28,
               style: IconButton.styleFrom(
                   fixedSize: const Size(48, 48), foregroundColor: Colors.white),
-              icon: const Icon(Icons.add_rounded, color: Colors.white),
+              icon: const Icon(AppIcons.add, color: Colors.white),
             ),
           ),
         ),
@@ -548,7 +560,7 @@ class _CreateOption extends StatelessWidget {
                           style: AppTextStyles.bodyXs
                               .copyWith(color: AppColors.textSecondary)),
                     ])),
-                Icon(Icons.chevron_right, color: AppColors.textTertiary),
+                Icon(AppIcons.forward, color: AppColors.textTertiary),
               ]),
             )),
       );
@@ -559,13 +571,20 @@ class _DesktopNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
+    // (route, icon, selected icon, label): outline glyph, filled when selected.
     const destinations = [
-      (AppRoutes.feed, Icons.people_outline_rounded, 'Нийтлэл'),
-      (AppRoutes.explore, Icons.location_on_outlined, 'Газрууд'),
-      (AppRoutes.reels, Icons.smart_display_outlined, 'Богино видео'),
-      (AppRoutes.dmList, Icons.send_outlined, 'Мессеж'),
-      (AppRoutes.profile, Icons.person_outline_rounded, 'Профайл'),
-      (AppRoutes.saved, Icons.bookmark_border_rounded, 'Хадгалсан'),
+      (AppRoutes.feed, AppIcons.feed, AppIcons.feedActive, 'Нийтлэл'),
+      (AppRoutes.explore, AppIcons.venue, AppIcons.venueActive, 'Газрууд'),
+      (
+        AppRoutes.reels,
+        AppIcons.shortVideo,
+        AppIcons.shortVideoActive,
+        'Богино видео'
+      ),
+      // Instagram Direct-style paper plane for Messages (as in the dock).
+      (AppRoutes.dmList, Icons.send_outlined, Icons.send_rounded, 'Мессеж'),
+      (AppRoutes.profile, AppIcons.profile, AppIcons.profileActive, 'Профайл'),
+      (AppRoutes.saved, AppIcons.save, AppIcons.saveActive, 'Хадгалсан'),
     ];
     return SafeArea(
         child: LayoutBuilder(
@@ -599,11 +618,13 @@ class _DesktopNavigation extends StatelessWidget {
                                                 borderRadius:
                                                     BorderRadius.circular(14)),
                                             leading: SculptedIcon(
-                                                destination.$2,
+                                                location == destination.$1
+                                                    ? destination.$3
+                                                    : destination.$2,
                                                 size: 22,
                                                 active:
                                                     location == destination.$1),
-                                            title: Text(destination.$3,
+                                            title: Text(destination.$4,
                                                 style: const TextStyle(
                                                     fontSize: 13)),
                                             contentPadding:
@@ -612,15 +633,12 @@ class _DesktopNavigation extends StatelessWidget {
                                             onTap: () =>
                                                 context.go(destination.$1))),
                                   const SizedBox(height: 16),
-                                  FilledButton.icon(
+                                  GradientButton(
+                                      label: 'Нийтлэх',
+                                      size: GradientButtonSize.md,
+                                      icon: const Icon(AppIcons.add, size: 18),
                                       onPressed: () => _BottomNav()
-                                          ._showCreateSheet(context),
-                                      icon: const SculptedIcon(
-                                          Icons.add_rounded,
-                                          size: 18,
-                                          color: Colors.white,
-                                          onDark: true),
-                                      label: const Text('Нийтлэх')),
+                                          ._showCreateSheet(context)),
                                   const Spacer(),
                                   Text('УЛААНБААТАР\nAFTER HOURS',
                                       style: AppTextStyles.labelSm),

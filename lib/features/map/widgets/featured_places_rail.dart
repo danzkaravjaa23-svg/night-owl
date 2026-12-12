@@ -9,6 +9,7 @@ import '../providers/featured_venues_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../data/featured_places.dart';
+import '../../../core/widgets/app_sheet.dart';
 
 /// "Онцлох газрууд": a horizontal rail of highlighted places above the map.
 class FeaturedPlacesRail extends ConsumerWidget {
@@ -252,7 +253,7 @@ class _FeaturedCardState extends State<_FeaturedCard>
 /// Details sheet: logo, description, address, hours and contact actions.
 Future<void> showFeaturedPlaceSheet(
         BuildContext context, FeaturedPlace place) =>
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF0B0A0E),

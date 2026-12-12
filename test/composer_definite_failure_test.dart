@@ -119,7 +119,7 @@ void main() {
         tester,
         CreatePostScreen(
             publicationService: publisher,
-            mediaPicker: ({bool multiple = true}) async => [media]));
+            mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media]));
     await tester.tap(find.text('Зураг, видео сонгох (10 хүртэл)'));
     await tester.pumpAndSettle();
   }
@@ -152,7 +152,11 @@ void main() {
       (tester) async {
     publisher.failure = const PublicationRejected();
     await pumpPost(tester);
-    await tester.enterText(find.byType(TextField).first, 'refused caption');
+    // The caption sits under the preview: scroll it into view first.
+    final captionField = find.byType(TextField, skipOffstage: false).first;
+    await tester.ensureVisible(captionField);
+    await tester.pumpAndSettle();
+    await tester.enterText(captionField, 'refused caption');
     await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
     await tester.pumpAndSettle();
 

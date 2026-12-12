@@ -52,6 +52,7 @@ import '../../features/profile/screens/venue_edit_screen.dart';
 import '../../features/map/screens/venue_reviews_screen.dart';
 import '../../features/search/screens/search_screen.dart';
 import '../../features/feed/screens/saved_posts_screen.dart';
+import '../../features/feed/screens/saved_collection_screen.dart';
 import '../../features/admin/screens/admin_reports_screen.dart';
 import '../../features/admin/screens/admin_panel_screen.dart';
 import '../../features/admin/screens/admin_featured_events_screen.dart';
@@ -119,6 +120,7 @@ abstract class AppRoutes {
   static const venueReviews = '/venue/reviews/:id';
   static const search = '/search';
   static const saved = '/saved';
+  static const savedCollection = '/saved/:collectionId';
   static const adminPanel = '/admin';
   static const adminFeaturedEvents = '/admin/featured-events';
   static const adminFeaturedVenues = '/admin/featured-venues';
@@ -526,6 +528,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: AppRoutes.saved,
           pageBuilder: (ctx, s) =>
               _slidePage(ctx, s, const SavedPostsScreen())),
+      GoRoute(
+          path: AppRoutes.savedCollection,
+          pageBuilder: (ctx, s) => _slidePage(
+              ctx,
+              s,
+              SavedCollectionScreen(
+                  key: ValueKey(s.pathParameters['collectionId']),
+                  collectionId: s.pathParameters['collectionId'] ?? ''))),
       GoRoute(
           path: AppRoutes.adminFeaturedEvents,
           pageBuilder: (ctx, s) => _slidePage(

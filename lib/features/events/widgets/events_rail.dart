@@ -2,8 +2,10 @@ import '../../../core/widgets/content_review_notice.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../providers/event_provider.dart';
@@ -336,7 +338,7 @@ class _EventCard extends StatelessWidget {
                                 ])),
                         const SizedBox(height: 5),
                         Row(children: [
-                          const Icon(Icons.location_on,
+                          const Icon(AppIcons.venue,
                               size: 12, color: Colors.white70),
                           const SizedBox(width: 3),
                           Flexible(
@@ -437,12 +439,12 @@ class _AttendeeStack extends StatelessWidget {
 
 /// Event detail-ийг RSVP-тэй sheet-ээр нээх (feed rail + venue detail-аас дуудна)
 void showEventDetailSheet(BuildContext context, EventItem event) {
-  showModalBottomSheet(
-    context: context, backgroundColor: AppColors.bgElevated,
-    // Урт тайлбартай эвент overflow хийхгүй — өндөр нь дотроо scroll-тай
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl))),
+  // Урт тайлбартай эвент overflow хийхгүй — өндөр нь дотроо scroll-тай.
+  // Өнгө, радиус, бариулыг bottomSheetTheme (showDragHandle) өгнө. Root
+  // navigator дээр нээгддэг тул snackbar sheet-ийн ДООР гарна — алдааг
+  // sheet дотор харуулна.
+  showAppSheet<void>(
+    context: context,
     builder: (_) => _EventDetailSheet(event: event),
   );
 }
@@ -459,18 +461,24 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
   bool _busy = false;
   int _ticket = 0;
 
+  /// RSVP-ийн алдаа. Sheet root navigator дээр байх тул SnackBar түүний
+  /// ДООР зурагдана — үйлдлийн дэргэд энд харуулж, дахин оролдоход цэвэрлэнэ.
+  String? _error;
+
   Future<void> _toggle(String status) async {
     final value = ref.read(eventRsvpProvider(widget.event.id));
     if (_busy || value.isLoading || value.hasError || !value.hasValue) return;
     if (ref.read(sessionUserIdProvider) == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Нэвтэрнэ үү')));
+      setState(() => _error = 'Нэвтэрнэ үү');
       return;
     }
     final service = ref.read(eventServiceProvider);
     final session = service.captureSession();
     final ticket = ++_ticket;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await service.setRsvp(session, widget.event.id,
           value.requireValue.mine == status ? null : status);
@@ -479,10 +487,9 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
       ref.invalidate(upcomingEventsProvider);
     } catch (error) {
       if (!mounted || ticket != _ticket) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(error is PublicationFailure
-              ? error.message
-              : 'Оролцооны өөрчлөлтийг баталж чадсангүй. Дахин шалгана уу.')));
+      setState(() => _error = error is PublicationFailure
+          ? error.message
+          : 'Оролцооны өөрчлөлтийг баталж чадсангүй. Дахин шалгана уу.');
     } finally {
       session.close();
       if (mounted && ticket == _ticket) {
@@ -500,6 +507,7 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
         setState(() {
           _ticket++;
           _busy = false;
+          _error = null;
         });
       }
     });
@@ -515,21 +523,13 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
     return SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxH),
             child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                      child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                              color: AppColors.hairline,
-                              borderRadius: BorderRadius.circular(2)))),
-                  const SizedBox(height: 16),
                   // ── Scroll болох хэсэг (урт тайлбар) — RSVP мөр доор нь тогтмол ──
                   Flexible(
                       child: SingleChildScrollView(
@@ -546,7 +546,7 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
                               icon: const Icon(Icons.flag_outlined, size: 18),
                               label: const Text('Эвентийн агуулгыг мэдээлэх')),
                           const SizedBox(height: 8),
-                          _line(Icons.location_on_outlined, e.venueName ?? '—'),
+                          _line(AppIcons.venue, e.venueName ?? '—'),
                           _line(
                               Icons.schedule, _EventCard._dateStr(e.startsAt)),
                           _line(
@@ -589,10 +589,19 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
                             active: ready && current.mine == 'interested',
                             disabled: disabled,
                             icon: Icons.star,
-                            color: AppColors.accentStart,
+                            // Текст/icon/хүрээнд — accentText (DS-01)
+                            color: AppColors.accentText,
                             onTap: () => _toggle('interested'))),
                   ]),
                   const SizedBox(height: 8),
+                  if (_error != null)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Semantics(
+                            liveRegion: true,
+                            child: Text(_error!,
+                                style: AppTextStyles.bodyXs
+                                    .copyWith(color: AppColors.danger)))),
                   if (ready)
                     Text(
                         '${current.going} очно · ${current.interested} сонирхож байна',
@@ -656,7 +665,7 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
   Widget _line(IconData i, String t) => Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(children: [
-        Icon(i, size: 16, color: AppColors.accentStart),
+        Icon(i, size: 16, color: AppColors.accentText),
         const SizedBox(width: 8),
         Expanded(
             child: Text(t,

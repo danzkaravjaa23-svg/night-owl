@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
 
 /// The owl chosen in the approved design reference.
 class NightOwlMark extends StatelessWidget {
@@ -28,8 +29,11 @@ class NightOwlBrand extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           NightOwlMark(size: size + 2),
           const SizedBox(width: 8),
-          Text('night owl',
+          Text('Night Owl',
               style: TextStyle(
+                // The bundled Inter family: w700 renders Inter-Bold, also
+                // where no app theme sets the font (DS-04).
+                fontFamily: AppTextStyles.fontFamily,
                 fontSize: size * .78,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -.65,

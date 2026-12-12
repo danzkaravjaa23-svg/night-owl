@@ -13,6 +13,11 @@ if (releasePropertiesFile.exists()) {
     releaseProperties.load(FileInputStream(releasePropertiesFile))
 }
 
+// A test copy that installs next to the real app ("Night Owl Test",
+// id ...night_owl_ub.test), e.g. for the staging server:
+//   flutter build apk --android-project-arg=nightowlTest=true ...
+val nightowlTest = (project.findProperty("nightowlTest") as String?) == "true"
+
 android {
     namespace = "com.nightowl.ub.night_owl_ub"
     compileSdk = flutter.compileSdkVersion
@@ -31,6 +36,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        if (nightowlTest) applicationIdSuffix = ".test"
+        manifestPlaceholders["appLabel"] = if (nightowlTest) "Night Owl Test" else "Night Owl"
     }
 
     signingConfigs {

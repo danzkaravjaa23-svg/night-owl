@@ -7,6 +7,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/image_uploader.dart';
 import '../../core/widgets/app_avatar.dart';
 import 'instants_service.dart';
+import '../../core/widgets/app_sheet.dart';
 
 /// Instants (Instagram-style) at the top of Messages: take a quick photo for
 /// mutual followers, and open friends' photos once.
@@ -173,7 +174,7 @@ Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
   }
   if (bytes == null || !context.mounted) return;
   final photo = bytes;
-  final send = await showModalBottomSheet<bool>(
+  final send = await showAppSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.black,

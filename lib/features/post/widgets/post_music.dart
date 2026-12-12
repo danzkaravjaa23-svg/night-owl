@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../models/post.dart';
+import '../../../core/widgets/app_sheet.dart';
 
 /// The app's own track a post names; null without music or for a title
 /// this build does not have.
@@ -185,7 +186,7 @@ Future<({bool changed, StorySong? song})> pickPostSong(BuildContext context,
     {StorySong? current}) async {
   final preview = WebAudio();
   try {
-    final result = await showModalBottomSheet<({StorySong? song})>(
+    final result = await showAppSheet<({StorySong? song})>(
       context: context,
       backgroundColor: AppColors.bgElevated,
       isScrollControlled: true,

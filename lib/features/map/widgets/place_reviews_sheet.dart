@@ -10,6 +10,7 @@ import '../../../core/widgets/authorized_media.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../services/place_reviews.dart';
+import '../../../core/widgets/app_sheet.dart';
 
 /// Where a review's photos come from: the camera (one) or the library
 /// (up to [limit]). Tests replace it; it never touches anything else.
@@ -38,7 +39,7 @@ Future<List<Uint8List>> _pickFromDevice(
 /// A place's reviews: everyone's, newest first, and a way to write one's own.
 Future<void> showPlaceReviews(BuildContext context,
         {required PlaceKey place, required String name}) =>
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

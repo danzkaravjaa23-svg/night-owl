@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../services/block_report_service.dart';
 import '../services/report_submission_service.dart';
 import '../../post/services/content_publication.dart';
@@ -97,6 +100,10 @@ Future<void> _blockWithConfirmation(BuildContext context,
 /// The selected target is reviewed under the account that opened this form.
 /// [authorId] and [authorName] (the person behind the content) let "Надад
 /// зүгээр л таалагдахгүй байна" offer to mute or block them instead.
+///
+/// Sheet нь root navigator дээр (showAppSheet, DS-02): sheet-ийг зөвхөн
+/// sheet-ийн context-оор хаана; toast нь [context]-оор, sheet хаагдсаны
+/// дараа.
 Future<void> showReportSheet(
   BuildContext context, {
   required String targetType,
@@ -105,10 +112,8 @@ Future<void> showReportSheet(
   String? authorId,
   String? authorName,
 }) async {
-  final sent = await showModalBottomSheet<bool>(
+  final sent = await showAppSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => _ReportForm(
         targetType: targetType,
         targetId: targetId,
@@ -210,19 +215,21 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(children: [
-                        Expanded(
-                            child: Text(
-                                _stale
-                                    ? 'Юунд мэдээлэх вэ?'
-                                    : widget.title ?? 'Юунд мэдээлэх вэ?',
-                                style: AppTextStyles.h3)),
-                        IconButton(
-                            tooltip: 'Хаах',
-                            onPressed:
-                                _busy ? null : () => Navigator.pop(context),
-                            icon: const Icon(Icons.close))
-                      ]),
+                      // Sheet-ийн гарчиг (DS-02). Хаах товч илгээж байх үед
+                      // идэвхгүй тул header-ийн өөрийн хаах товчийг биш
+                      // trailing-ийг ашиглана.
+                      AppSheetHeader(
+                          title: _stale
+                              ? 'Юунд мэдээлэх вэ?'
+                              : widget.title ?? 'Юунд мэдээлэх вэ?',
+                          padding:
+                              const EdgeInsets.only(bottom: AppSpacing.x2),
+                          trailing: IconButton(
+                              tooltip: 'Хаах',
+                              onPressed:
+                                  _busy ? null : () => Navigator.pop(context),
+                              icon: Icon(AppIcons.close,
+                                  color: AppColors.textSecondary))),
                       if (const {'message', 'group_message'}
                           .contains(widget.targetType))
                         const Padding(
@@ -264,8 +271,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                           Padding(
                               padding: const EdgeInsets.only(bottom: 12),
                               child: Text(_error!,
-                                  style:
-                                      const TextStyle(color: AppColors.error))),
+                                  style: TextStyle(color: AppColors.danger))),
                         FilledButton.icon(
                             onPressed: _reason == null || _busy || _stale
                                 ? null
@@ -326,7 +332,8 @@ class _DislikeChoices extends StatelessWidget {
           const SizedBox(height: 8),
           OutlinedButton.icon(
               key: const ValueKey('report-dislike-block'),
-              style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+              style:
+                  OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
               onPressed: () {
                 final container =
                     ProviderScope.containerOf(context, listen: false);
@@ -361,12 +368,9 @@ Future<void> showUserOptionsSheet(
   final session = service.captureSession();
   Future<void>? blockAction;
   try {
-    await showModalBottomSheet(
+    // Өнгө, булан, drag handle, scroll/safe area-г showAppSheet + theme өгнө.
+    await showAppSheet<void>(
       context: context,
-      // Өндөр агуулга халихаас сэргийлж — scroll + safe area
-      // (өнгө, булан, drag handle-ийг theme өгнө)
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (sheetCtx) => SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -375,10 +379,10 @@ Future<void> showUserOptionsSheet(
             children: [
               const SizedBox(height: 4),
               ListTile(
-                leading: const Icon(Icons.block, color: AppColors.error),
+                leading: Icon(Icons.block, color: AppColors.danger),
                 title: Text('@$username-г блоклох',
                     style:
-                        AppTextStyles.bodyMd.copyWith(color: AppColors.error)),
+                        AppTextStyles.bodyMd.copyWith(color: AppColors.danger)),
                 onTap: () {
                   if (blockAction != null) return;
                   Navigator.of(sheetCtx).pop();
@@ -476,12 +480,9 @@ Future<void> showPostOptionsSheet(
   final session = service.captureSession();
   Future<void>? blockAction;
   try {
-    await showModalBottomSheet(
+    // Өнгө, булан, drag handle, scroll/safe area-г showAppSheet + theme өгнө.
+    await showAppSheet<void>(
       context: context,
-      // Өндөр агуулга халихаас сэргийлж — scroll + safe area
-      // (өнгө, булан, drag handle-ийг theme өгнө)
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (sheetCtx) => SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -516,11 +517,10 @@ Future<void> showPostOptionsSheet(
                     },
                   ),
                 ListTile(
-                  leading:
-                      const Icon(Icons.delete_outline, color: AppColors.error),
+                  leading: Icon(Icons.delete_outline, color: AppColors.danger),
                   title: Text('Постыг устгах',
                       style: AppTextStyles.bodyMd
-                          .copyWith(color: AppColors.error)),
+                          .copyWith(color: AppColors.danger)),
                   onTap: () async {
                     Navigator.of(sheetCtx).pop();
                     final ok = await _confirmDeletePost(context);
@@ -563,10 +563,10 @@ Future<void> showPostOptionsSheet(
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.block, color: AppColors.error),
+                  leading: Icon(Icons.block, color: AppColors.danger),
                   title: Text('@$authorUsername-г блоклох',
                       style: AppTextStyles.bodyMd
-                          .copyWith(color: AppColors.error)),
+                          .copyWith(color: AppColors.danger)),
                   onTap: () {
                     if (blockAction != null) return;
                     Navigator.of(sheetCtx).pop();
@@ -604,7 +604,7 @@ Future<String?> _editCaptionDialog(BuildContext context, String initial) {
     context: context,
     builder: (dCtx) => AlertDialog(
       backgroundColor: AppColors.bgElevated,
-      title: Text('Тайлбар засах', style: AppTextStyles.h3),
+      title: const Text('Тайлбар засах'),
       content: TextField(
         controller: ctrl,
         maxLines: 4,
@@ -624,7 +624,7 @@ Future<String?> _editCaptionDialog(BuildContext context, String initial) {
             onPressed: () => Navigator.of(dCtx).pop(ctrl.text),
             child: Text('Хадгалах',
                 style: AppTextStyles.bodyMd.copyWith(
-                    color: AppColors.accentStart,
+                    color: AppColors.accentText,
                     fontWeight: FontWeight.w600))),
       ],
     ),
@@ -636,7 +636,7 @@ Future<bool?> _confirmDeletePost(BuildContext context) {
     context: context,
     builder: (dCtx) => AlertDialog(
       backgroundColor: AppColors.bgElevated,
-      title: Text('Постыг устгах уу?', style: AppTextStyles.h3),
+      title: const Text('Постыг устгах уу?'),
       content: Text('Энэ постыг бүрмөсөн устгана. Буцаах боломжгүй.',
           style: AppTextStyles.bodySm
               .copyWith(color: AppColors.textSecondary, height: 1.5)),
@@ -646,11 +646,13 @@ Future<bool?> _confirmDeletePost(BuildContext context) {
             child: Text('Болих',
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary))),
-        TextButton(
+        // Устгах баталгаа — dangerFill дээр цагаан (DS-03)
+        FilledButton(
             onPressed: () => Navigator.of(dCtx).pop(true),
-            child: Text('Устгах',
-                style: AppTextStyles.bodyMd.copyWith(
-                    color: AppColors.error, fontWeight: FontWeight.w600))),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.dangerFill,
+                foregroundColor: Colors.white),
+            child: const Text('Устгах')),
       ],
     ),
   );
@@ -661,7 +663,7 @@ Future<bool?> _confirmBlock(BuildContext context, String username) {
     context: context,
     builder: (dCtx) => AlertDialog(
       backgroundColor: AppColors.bgElevated,
-      title: Text('@$username-г блоклох уу?', style: AppTextStyles.h3),
+      title: Text('@$username-г блоклох уу?'),
       content: Text('Түүний постууд таны feed-д харагдахгүй болно.',
           style: AppTextStyles.bodySm
               .copyWith(color: AppColors.textSecondary, height: 1.5)),
@@ -671,11 +673,13 @@ Future<bool?> _confirmBlock(BuildContext context, String username) {
             child: Text('Болих',
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary))),
-        TextButton(
+        // Блоклох баталгаа — dangerFill дээр цагаан (DS-03)
+        FilledButton(
             onPressed: () => Navigator.of(dCtx).pop(true),
-            child: Text('Блоклох',
-                style: AppTextStyles.bodyMd.copyWith(
-                    color: AppColors.error, fontWeight: FontWeight.w600))),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.dangerFill,
+                foregroundColor: Colors.white),
+            child: const Text('Блоклох')),
       ],
     ),
   );

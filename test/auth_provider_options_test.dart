@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -129,24 +130,35 @@ void main() {
     (false, true),
     (true, true)
   ]) {
-    testWidgets('only explicitly enabled provider buttons appear: $flags',
-        (tester) async {
-      final client = MockClient(
-          (_) async => settingsResponse(google: flags.$1, apple: flags.$2));
-      addTearDown(client.close);
-      await render(tester, AuthProviderSettings(client: client));
-      await tester.pumpAndSettle();
-      expect(find.text('Google'), flags.$1 ? findsOneWidget : findsNothing);
-      expect(find.text('Apple'), flags.$2 ? findsOneWidget : findsNothing);
-      expect(find.byType(OrDivider),
-          flags.$1 || flags.$2 ? findsOneWidget : findsNothing);
-      expect(
-          tester
-              .widget<TextButton>(
-                  find.widgetWithText(TextButton, 'Email sign in'))
-              .onPressed,
-          isNotNull);
-    });
+    // Apple's button is placed only on native iOS (AppleSignInButton
+    // .isAvailable), even when the server enables Apple.
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+      testWidgets(
+          'only explicitly enabled provider buttons appear: $flags on ${platform.name}',
+          (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        try {
+          final client = MockClient(
+              (_) async => settingsResponse(google: flags.$1, apple: flags.$2));
+          addTearDown(client.close);
+          await render(tester, AuthProviderSettings(client: client));
+          await tester.pumpAndSettle();
+          final apple = flags.$2 && platform == TargetPlatform.iOS;
+          expect(find.text('Google'), flags.$1 ? findsOneWidget : findsNothing);
+          expect(find.text('Apple'), apple ? findsOneWidget : findsNothing);
+          expect(find.byType(OrDivider),
+              flags.$1 || apple ? findsOneWidget : findsNothing);
+          expect(
+              tester
+                  .widget<TextButton>(
+                      find.widgetWithText(TextButton, 'Email sign in'))
+                  .onPressed,
+              isNotNull);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
   }
 
   testWidgets(

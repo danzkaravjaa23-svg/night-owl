@@ -119,7 +119,7 @@ class PushNudgeCard extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 2, 4),
             child: Row(children: [
-              const ExcludeSemantics(
+              ExcludeSemantics(
                   child: Icon(Icons.notifications_off_outlined,
                       size: 20, color: AppColors.warning)),
               const SizedBox(width: 10),

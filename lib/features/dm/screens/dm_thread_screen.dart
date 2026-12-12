@@ -4,10 +4,12 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
@@ -202,10 +204,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString().contains('Pin limit')
-              ? 'Дээд тал нь 3 чат pin хийж болно.'
-              : 'Амжилтгүй боллоо. Дахин оролдоно уу.'),
-          backgroundColor: AppColors.error));
+          content: Text(
+              e.toString().contains('Pin limit')
+                  ? 'Дээд тал нь 3 чат pin хийж болно.'
+                  : 'Амжилтгүй боллоо. Дахин оролдоно уу.',
+              style: const TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.dangerFill));
     }
   }
 
@@ -228,8 +232,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.'),
-          backgroundColor: AppColors.error));
+          content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
+              style: TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.dangerFill));
     }
   }
 
@@ -245,10 +250,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           TextButton(
               onPressed: () => Navigator.pop(d, false),
               child: const Text('Болих')),
-          TextButton(
+          // Устгах баталгаажуулалт — dangerFill дээр цагаан (DS-03).
+          FilledButton(
               onPressed: () => Navigator.pop(d, true),
-              child: const Text('Устгах',
-                  style: TextStyle(color: AppColors.error))),
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.dangerFill,
+                  foregroundColor: Colors.white),
+              child: const Text('Устгах')),
         ],
       ),
     );
@@ -276,8 +284,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   void _mediaFailed(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: AppColors.error));
+    // dangerFill дээр цагаан текст (DS-01).
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(message, style: const TextStyle(color: Colors.white)),
+        backgroundColor: AppColors.dangerFill));
   }
 
   /// Sends the message for an uploaded photo or video.
@@ -379,10 +389,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// The camera: take a photo or record a short video, then preview it.
   Future<void> _openCamera() async {
-    final choice = await showModalBottomSheet<String>(
+    // showAppSheet (DS-02): root navigator; the theme draws the handle.
+    final choice = await showAppSheet<String>(
       context: context,
-      backgroundColor: AppColors.bgElevated,
-      showDragHandle: true,
       builder: (sheet) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
@@ -456,8 +465,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Pin хийж чадсангүй. Дахин оролдоно уу.'),
-          backgroundColor: AppColors.error));
+          content: Text('Pin хийж чадсангүй. Дахин оролдоно уу.',
+              style: TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.dangerFill));
     }
   }
 
@@ -542,7 +552,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             IconButton(
                 tooltip: 'Pin-ийг болиулах',
                 onPressed: () => _pinMessage(id, false),
-                icon: Icon(Icons.close_rounded,
+                icon: Icon(AppIcons.close,
                     size: 18, color: AppColors.textSecondary)),
           ]),
         ),
@@ -594,8 +604,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _msgs = before;
       });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Мессежийг буцааж авч чадсангүй'),
-          backgroundColor: AppColors.error));
+          content: Text('Мессежийг буцааж авч чадсангүй',
+              style: TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.dangerFill));
     }
   }
 
@@ -616,11 +627,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           TextButton(
               onPressed: () => Navigator.pop(d, false),
               child: const Text('Болих')),
-          TextButton(
+          // Устгах баталгаажуулалт — dangerFill дээр цагаан (DS-03).
+          FilledButton(
               key: const ValueKey('confirm-delete-for-me'),
               onPressed: () => Navigator.pop(d, true),
-              child: const Text('Устгах',
-                  style: TextStyle(color: AppColors.error))),
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.dangerFill,
+                  foregroundColor: Colors.white),
+              child: const Text('Устгах')),
         ],
       ),
     );
@@ -644,8 +658,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _msgs = before;
       });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Мессежийг устгаж чадсангүй. Дахин оролдоно уу.'),
-          backgroundColor: AppColors.error));
+          content: Text('Мессежийг устгаж чадсангүй. Дахин оролдоно уу.',
+              style: TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.dangerFill));
     }
   }
 
@@ -716,10 +731,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('$error'.contains('Edit window closed')
-              ? 'Засах хугацаа (15 минут) дууссан байна.'
-              : 'Мессежийг засаж чадсангүй. Дахин оролдоно уу.'),
-          backgroundColor: AppColors.error));
+          content: Text(
+              '$error'.contains('Edit window closed')
+                  ? 'Засах хугацаа (15 минут) дууссан байна.'
+                  : 'Мессежийг засаж чадсангүй. Дахин оролдоно уу.',
+              style: const TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.dangerFill));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -741,11 +758,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         !(_photoUrl(m) != null &&
             (body == chatPhotoLabel || body == chatVideoLabel));
     final editable = _canEdit(m);
-    await showModalBottomSheet<void>(
+    // showAppSheet (DS-02): root navigator; the theme draws the handle.
+    await showAppSheet<void>(
       context: context,
-      backgroundColor: AppColors.bgElevated,
-      showDragHandle: true,
-      isScrollControlled: true,
       builder: (sheet) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -1184,22 +1199,21 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       _markedUnread = false; // амжилтгүй — авто-read-ийг дахин зөвшөөрнө
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.'),
-            backgroundColor: AppColors.error));
+            content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
+                style: TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.dangerFill));
       }
     }
   }
 
-  // App bar-ийн ⋮ товч — Профайл / Уншаагүй болгох
+  // App bar-ийн "Бусад" (…) товч — Профайл / Уншаагүй болгох
   void _showThreadOptions() {
     final username =
         (_partner?['username'] as String? ?? 'User').replaceAll('@', '');
-    showModalBottomSheet(
+    // showAppSheet (DS-02): бариул, дэвсгэрийг theme өгнө. Sheet-ийг зөвхөн
+    // өөрийнх нь sheetCtx-ээр хаана, дараа нь хуудасны context-оор шилжинэ.
+    showAppSheet<void>(
       context: context,
-      backgroundColor: AppColors.bgElevated,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      isScrollControlled: true,
       builder: (sheetCtx) => SafeArea(
           // The theme's drag handle (showDragHandle) is the grabber. Long
           // menus scroll instead of running off a small screen.
@@ -1208,14 +1222,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   maxHeight: MediaQuery.sizeOf(context).height * 0.75),
               child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(children: [
-                      Text(username, style: AppTextStyles.labelLg)
-                    ])),
-                const SizedBox(height: 8),
+                AppSheetHeader(title: username),
                 ListTile(
-                    leading: SculptedIcon(Icons.person_outline,
+                    leading: SculptedIcon(AppIcons.profile,
                         color: AppColors.textSecondary, size: 22),
                     title: Text('Профайл харах',
                         style: AppTextStyles.bodyMd
@@ -1258,11 +1267,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     }),
                 ListTile(
                     key: const ValueKey('thread-delete'),
-                    leading: const Icon(Icons.delete_outline_rounded,
-                        color: AppColors.error),
+                    leading: Icon(Icons.delete_outline_rounded,
+                        color: AppColors.danger),
                     title: Text('Чатыг устгах',
                         style: AppTextStyles.bodyMd
-                            .copyWith(color: AppColors.error)),
+                            .copyWith(color: AppColors.danger)),
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       _confirmDeleteChat();
@@ -1383,8 +1392,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         // The composer and note were never cleared; failure cannot overwrite
         // text entered after this request began.
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(discoveryError(error)),
-            backgroundColor: AppColors.error));
+            content: Text(discoveryError(error),
+                style: const TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.dangerFill));
         await _loadPartner(force: true);
       }
     }
@@ -1804,7 +1814,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 tooltip: 'Татгалзах',
                                 onPressed:
                                     _responding ? null : () => _respond(false),
-                                icon: const Icon(Icons.close)),
+                                icon: const Icon(AppIcons.close)),
                             IconButton(
                                 tooltip: 'Зөвшөөрөх',
                                 onPressed:
@@ -1862,7 +1872,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                               onPressed: _sending
                                   ? null
                                   : () => setState(() => _pendingNote = null),
-                              icon: SculptedIcon(Icons.close,
+                              icon: SculptedIcon(AppIcons.close,
                                   size: 18, color: AppColors.textTertiary)),
                         ]),
                       ),
@@ -1877,7 +1887,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                           trailing: IconButton(
                               tooltip: 'Хаах',
                               onPressed: _dismissClipboardOffer,
-                              icon: const Icon(Icons.close_rounded, size: 18))),
+                              icon: const Icon(AppIcons.close, size: 18))),
                     if (_sendingPhoto)
                       Padding(
                         key: const ValueKey('media-sending'),
@@ -1923,7 +1933,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                           IconButton(
                               tooltip: 'Засахыг болих',
                               onPressed: _sending ? null : _cancelEdit,
-                              icon: SculptedIcon(Icons.close,
+                              icon: SculptedIcon(AppIcons.close,
                                   size: 18, color: AppColors.textTertiary)),
                         ]),
                       ),
@@ -1964,7 +1974,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                           IconButton(
                               tooltip: 'Хариултыг болих',
                               onPressed: () => setState(() => _replyTo = null),
-                              icon: SculptedIcon(Icons.close,
+                              icon: SculptedIcon(AppIcons.close,
                                   size: 18, color: AppColors.textTertiary)),
                         ]),
                       ),
@@ -2144,7 +2154,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                     ? const Padding(
                                                         padding: EdgeInsets.all(12),
                                                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                                    : SculptedIcon(_editing != null ? Icons.check_rounded : Icons.send_rounded, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
+                                                    : SculptedIcon(_editing != null ? Icons.check_rounded : AppIcons.send, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
                                           )));
                                 }),
                           ]),
@@ -2331,7 +2341,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
         child: Row(children: [
           // round glass back button — апп даяар нэг л хэлбэр
           GlassIconButton(
-            icon: Icons.chevron_left_rounded,
+            icon: AppIcons.back,
             iconSize: 24,
             tooltip: 'Буцах',
             onTap: onBack,
@@ -2405,7 +2415,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             const ThemeToggleButton(),
           const SizedBox(width: 4),
           GlassIconButton(
-              icon: Icons.more_vert,
+              icon: AppIcons.more,
               iconSize: 20,
               tooltip: 'Бусад',
               onTap: onMore),
@@ -2745,9 +2755,10 @@ class _Bubble extends StatelessWidget {
         border: Border.all(color: AppColors.hairline),
       );
 
-  // Миний bubble — accent gradient (зөөлөн ~0.9) + neon glow
+  // Миний bubble — тунгалаг биш purpleGradient (цагаан текст Day, Night
+  // хоёуланд 5.2:1+) + neon glow
   BoxDecoration get _meGrad => BoxDecoration(
-        gradient: AppColors.accentGradient.scale(0.9),
+        gradient: AppColors.purpleGradient,
         borderRadius: _radius,
         boxShadow: [
           BoxShadow(
@@ -2920,7 +2931,7 @@ class _Bubble extends StatelessWidget {
                         fit: BoxFit.cover,
                         errorWidget: (_, __, ___) => Container(
                             color: AppColors.bgSurface,
-                            child: SculptedIcon(Icons.auto_stories,
+                            child: SculptedIcon(AppIcons.imageBroken,
                                 size: 16, color: AppColors.textTertiary)))),
               ),
               const SizedBox(width: 6),

@@ -8,32 +8,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/night_owl_brand.dart';
+import '../../../core/widgets/glass_icon_button.dart';
+import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/app_motion.dart';
-import '../../../core/widgets/premium_surface.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/share/share_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/feed_provider.dart';
 import '../providers/stories_provider.dart';
 import '../providers/saved_provider.dart';
 import '../providers/repost_provider.dart';
-import '../../discovery/services/discovery_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../widgets/live_story_bar.dart';
 import 'feed_viewer_screen.dart';
 import '../widgets/comments_sheet.dart';
+import '../services/saved_collections_service.dart';
+import '../widgets/saved_collections_widgets.dart';
 import '../../notifications/providers/notification_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
-import '../../profile/utils/app_links.dart' show appOrigin;
+import '../../profile/utils/app_links.dart'
+    show postChatMessage, postLink, postShareTitle;
 import '../../profile/providers/follow_provider.dart';
 import '../../events/widgets/events_rail.dart';
 import '../../events/providers/event_provider.dart';
@@ -137,7 +143,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           Expanded(
             child: RefreshIndicator(
               key: _refreshKey,
-              color: AppColors.accentStart,
+              color: AppColors.accentText,
               backgroundColor: AppColors.bgElevated,
               onRefresh: _refresh,
               child: CustomScrollView(
@@ -292,11 +298,10 @@ class _FeedToolbar extends StatelessWidget {
                     initialValue: followingOnly ? 'following' : 'all',
                     onSelected: (value) {
                       if (value == 'events') {
-                        showModalBottomSheet<void>(
+                        // Root navigator дээр нээгдэж dock-ийг бүрхэнэ (DS-02);
+                        // дэвсгэр, булан, бариулыг theme өгнө.
+                        showAppSheet<void>(
                           context: context,
-                          backgroundColor: AppColors.bgBase,
-                          useSafeArea: true,
-                          isScrollControlled: true,
                           builder: (_) => const _FeedEventsSheet(),
                         );
                       } else {
@@ -338,7 +343,7 @@ class _FeedToolbar extends StatelessWidget {
           IconButton(
             tooltip: 'Хүн, газар хайх',
             onPressed: () => context.push('/search'),
-            icon: SculptedIcon(Icons.search_rounded,
+            icon: SculptedIcon(AppIcons.search,
                 color: AppColors.textSecondary, size: 22),
           ),
           IconButton(
@@ -359,18 +364,11 @@ class _FeedEventsSheet extends ConsumerWidget {
     final events = ref.watch(upcomingEventsProvider);
     return SafeArea(
         child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      // Гарчиг theme-ийн бариулын яг доор эхэлнэ (AppSheetHeader дээд зайгүй).
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(children: [
-            Expanded(child: Text('Эвентүүд', style: AppTextStyles.h2)),
-            IconButton(
-                tooltip: 'Хаах',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close)),
-          ]),
-        ),
+        // "Хаах" нь sheet-ийн өөрийн context-оор pop хийнэ.
+        const AppSheetHeader(title: 'Эвентүүд', showClose: true),
         if (events.hasError)
           Padding(
               padding: const EdgeInsets.all(20),
@@ -392,121 +390,31 @@ class _FeedEventsSheet extends ConsumerWidget {
   }
 }
 
-// ─── Compact brand bar with the existing notification and message controls ───
+// ─── Брэндийн толгой: мэдэгдэл ба мессежийн товчтой (DS-06 AppHeader) ───
+// Theme toggle өмнөх байрандаа (эхний үйлдэл). Уншаагүй мэдэгдлийн тоог
+// GlassIconButton-ийн badge харуулна; дэлгэц уншигч "Мэдэгдэл, N шинэ".
 class _FeedTopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadNotifCountProvider);
-    return NightOwlAtmosphere(
-        child: Container(
-      height: 64,
-      decoration: BoxDecoration(
-          border: Border(
-              bottom:
-                  BorderSide(color: AppColors.silver.withValues(alpha: .10)))),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(children: [
-        // Лого зай хүрэлцэхгүй (360px утас) үед багасна — overflow болохгүй
-        const Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: NightOwlBrand(size: 28),
-            ),
-          ),
-        ),
+    return AppHeader.brand(
+      showDivider: true,
+      actions: [
         const ThemeToggleButton(),
-        const SizedBox(width: 4),
-        _TopIconBtn(
-          icon: SculptedIcon(Icons.notifications_rounded,
-              color: AppColors.textPrimary, size: 22),
+        GlassIconButton(
+          icon: AppIcons.notifications,
           tooltip: 'Мэдэгдэл',
-          bare: false,
           badgeCount: unread,
           onTap: () => context.push(AppRoutes.notifications),
         ),
-        const SizedBox(width: 8),
-        _TopIconBtn(
+        // Instagram Direct шиг цаасан онгоц.
+        GlassIconButton(
+          icon: Icons.send_rounded,
           tooltip: 'Мессеж',
-          bare: false,
-          icon: SculptedIcon(Icons.send_rounded,
-              color: AppColors.textPrimary, size: 22),
           onTap: () => context.push(AppRoutes.dmList),
         ),
-      ]),
-    ));
-  }
-}
-
-// Шилэн дугуй icon товч (40) — badge/tooltip дэмжинэ
-class _TopIconBtn extends StatelessWidget {
-  final Widget icon;
-  final VoidCallback onTap;
-  final int badgeCount;
-  final String? tooltip;
-
-  /// Дэвсгэр/хүрээгүй — icon өөрөө дугуй хэлбэртэй үед (ж: гэрийн зураг).
-  final bool bare;
-
-  const _TopIconBtn({
-    required this.icon,
-    required this.onTap,
-    this.badgeCount = 0,
-    this.tooltip,
-    this.bare = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    Widget btn = _Press(
-      scale: 0.9,
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: bare
-            ? null
-            : BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.bgElevated.withValues(alpha: 0.72),
-                border: Border.all(color: AppColors.hairline, width: 1)),
-        alignment: Alignment.center,
-        child: icon,
-      ),
+      ],
     );
-    if (tooltip != null) btn = Tooltip(message: tooltip!, child: btn);
-    if (badgeCount > 0) {
-      btn = Stack(clipBehavior: Clip.none, children: [
-        btn,
-        Positioned(
-          right: -2,
-          top: -2,
-          child: IgnorePointer(
-              child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            constraints: const BoxConstraints(minWidth: 16),
-            decoration: BoxDecoration(
-                color: AppColors.error, // улаан — мэдэгдэл ирсэн
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.bgBase, width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                      color: AppColors.error.withValues(alpha: 0.55),
-                      blurRadius: 6,
-                      spreadRadius: 0)
-                ]),
-            child: Text(badgeCount > 99 ? '99+' : '$badgeCount',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800)),
-          )),
-        ),
-      ]);
-    }
-    return btn;
   }
 }
 
@@ -514,8 +422,10 @@ class _TopIconBtn extends StatelessWidget {
 class _Press extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final double scale;
-  const _Press({required this.child, this.onTap, this.scale = 0.92});
+  const _Press(
+      {required this.child, this.onTap, this.onLongPress, this.scale = 0.92});
 
   @override
   Widget build(BuildContext context) => MouseRegion(
@@ -525,6 +435,7 @@ class _Press extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
+              onLongPress: onLongPress,
               child: child,
             )),
       );
@@ -579,115 +490,29 @@ class _PostCardState extends ConsumerState<_PostCard>
       (ref.watch(repostIdsProvider).valueOrNull?.contains(widget.post.id) ??
           false);
 
-  /// Instagram-style share sheet: send the post to a chat, or copy its link.
-  Future<void> _sharePost() async {
-    final link = '${appOrigin()}/#/post/${widget.post.id}';
-    final messenger = ScaffoldMessenger.of(context);
-    Future<List<Map<String, dynamic>>> chats() async {
-      try {
-        final rows = await SupabaseService.client
-            .rpc('dm_conversations')
-            .timeout(const Duration(seconds: 10));
-        return (rows as List).cast<Map<String, dynamic>>().take(30).toList();
-      } catch (_) {
-        return const [];
-      }
-    }
-
-    final future = chats();
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.bgElevated,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheet) {
-        final sent = <String>{};
-        return SafeArea(
-          child: StatefulBuilder(
-            builder: (_, setSheet) => ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(sheet).height * .6),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Хуваалцах', style: AppTextStyles.h3)),
-                ),
-                Flexible(
-                  child: FutureBuilder<List<Map<String, dynamic>>>(
-                    future: future,
-                    builder: (_, snap) {
-                      final list = snap.data ?? const [];
-                      if (list.isEmpty) return const SizedBox.shrink();
-                      return ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: list.length,
-                        itemBuilder: (_, i) {
-                          final id = list[i]['partner_id'] as String? ?? '';
-                          final name =
-                              list[i]['partner_username'] as String? ?? '';
-                          final done = sent.contains(id);
-                          return ListTile(
-                            leading: AppAvatar(
-                                imageUrl:
-                                    list[i]['partner_avatar_url'] as String?,
-                                initial:
-                                    name.isEmpty ? '?' : name[0].toUpperCase(),
-                                size: 40),
-                            title: Text(name,
-                                maxLines: 1, overflow: TextOverflow.ellipsis),
-                            trailing: FilledButton.tonal(
-                              onPressed: done || id.isEmpty
-                                  ? null
-                                  : () async {
-                                      setSheet(() => sent.add(id));
-                                      try {
-                                        await DiscoveryService()
-                                            .send(id, 'Пост хуваалцлаа: $link');
-                                      } catch (_) {
-                                        setSheet(() => sent.remove(id));
-                                        messenger.showSnackBar(const SnackBar(
-                                            content: Text('Илгээж чадсангүй')));
-                                      }
-                                    },
-                              child: Text(done ? 'Илгээсэн' : 'Илгээх'),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-                ListTile(
-                  key: const ValueKey('share-to-story'),
-                  leading: const Icon(Icons.add_circle_outline_rounded),
-                  title: const Text('Story-доо нэмэх'),
-                  onTap: () {
-                    Navigator.pop(sheet);
-                    sharePostToStory(context, ref, widget.post);
-                  },
-                ),
-                ListTile(
-                  key: const ValueKey('share-copy-link'),
-                  leading: const Icon(Icons.link_rounded),
-                  title: const Text('Холбоос хуулах'),
-                  onTap: () async {
-                    Navigator.pop(sheet);
-                    // Deploy хийсэн домэйноо ашиглана — үхмэл линк өгөхгүй
-                    await Clipboard.setData(ClipboardData(text: link));
-                    messenger.showSnackBar(const SnackBar(
-                        content: Text('Холбоос хуулагдлаа 🔗'),
-                        duration: Duration(seconds: 2)));
-                  },
-                ),
-              ]),
-            ),
-          ),
-        );
-      },
-    );
-  }
+  /// Хуваалцах цонх (Instagram шиг): дээр нь сүүлийн чатууд руу шууд
+  /// илгээх, доор нь Messenger, Facebook, Instagram, Telegram г.м., холбоос
+  /// хуулах, Story-доо нэмэх.
+  Future<void> _sharePost() => showShareSheet(
+      context,
+      ShareContent(
+          url: postLink(widget.post.id),
+          title: postShareTitle(widget.post.author?.username,
+              video: widget.post.mediaUrls.length <= 1 &&
+                  _isVideoUrl(widget.post.mediaUrl ??
+                      (widget.post.mediaUrls.isNotEmpty
+                          ? widget.post.mediaUrls.first
+                          : null)))),
+      chatMessage: postChatMessage(widget.post.id),
+      actions: [
+        ShareAction(
+            key: const ValueKey('share-to-story'),
+            label: 'Story-доо нэмэх',
+            icon: Icons.add_circle_outline_rounded,
+            onSelected: () {
+              if (mounted) sharePostToStory(context, ref, widget.post);
+            }),
+      ]);
 
   Future<void> _toggleRepost() async {
     if (_reposting) return;
@@ -746,6 +571,16 @@ class _PostCardState extends ConsumerState<_PostCard>
         false;
   }
 
+  void _openCollections() {
+    if (SupabaseService.currentUser == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Нэвтэрнэ үү')));
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    showSaveToCollectionSheet(context, postId: widget.post.id);
+  }
+
   Future<void> _toggleSave() async {
     if (_saving) return;
     _saving = true;
@@ -782,11 +617,14 @@ class _PostCardState extends ConsumerState<_PostCard>
       if (err != null) {
         // Бүтэлгүйтвэл rollback + мэдэгдэнэ (чимээгүй алдахгүй)
         setState(() => _savedOverride = was);
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(err), backgroundColor: AppColors.error));
+        // dangerFill дээр цагаан текст — хоёр горимд AA (DS-01)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(err, style: const TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.dangerFill));
         return;
       }
       wrote = true;
+      if (was) ref.invalidate(savedCollectionsProvider);
       // Refetch дуустал override-оо барина — icon буцаж анивчихгүй
       ref.invalidate(savedPostIdsProvider);
       await ref.read(savedPostIdsProvider.future);
@@ -795,6 +633,7 @@ class _PostCardState extends ConsumerState<_PostCard>
           ref.read(sessionUserIdProvider) == owner &&
           widget.post.id == postId) {
         setState(() => _savedOverride = null);
+        if (!was) showSavedSnack(context, ref, postId);
       }
     } catch (_) {
       if (mounted &&
@@ -802,8 +641,9 @@ class _PostCardState extends ConsumerState<_PostCard>
           ref.read(sessionUserIdProvider) == owner &&
           widget.post.id == postId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(wrote ? savedPostRefreshError : savedPostReadError),
-            backgroundColor: AppColors.error));
+            content: Text(wrote ? savedPostRefreshError : savedPostReadError,
+                style: const TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.dangerFill));
       }
     } finally {
       _saving = false;
@@ -849,7 +689,8 @@ class _PostCardState extends ConsumerState<_PostCard>
 
     // Instagram-style: full-width media, no card frame around the post.
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 18),
+      // Постуудын хооронд нарийн зай: feed тасралтгүй гүйлгэгдэнэ.
+      padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.x2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // ── Зохиогч: нэр · хугацаа / газар ──
         Padding(
@@ -982,7 +823,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                   width: 44,
                   height: 44,
                   child: Center(
-                    child: Icon(Icons.more_horiz_rounded,
+                    child: Icon(AppIcons.more,
                         color: AppColors.textSecondary, size: 22),
                   ),
                 ),
@@ -1120,9 +961,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                         HapticFeedback.lightImpact();
                         widget.onLike();
                       },
-                      icon: liked
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
+                      icon: liked ? AppIcons.likeActive : AppIcons.like,
                       color: liked ? AppColors.like : AppColors.textPrimary,
                       glow: liked,
                       label: inlineCounts ? likes : '',
@@ -1133,11 +972,16 @@ class _PostCardState extends ConsumerState<_PostCard>
                       color: AppColors.textPrimary,
                       label: inlineCounts ? comments : '',
                     ),
-                    _ActionBtn(
-                      onTap: _sharePost,
-                      icon: Icons.send_outlined,
-                      color: AppColors.textPrimary,
-                      label: '',
+                    Tooltip(
+                      message: 'Хуваалцах',
+                      child: _ActionBtn(
+                        // Чат руу илгээх, Messenger, Facebook, Instagram,
+                        // Telegram г.м. руу шууд, эсвэл холбоос хуулах.
+                        onTap: _sharePost,
+                        icon: Icons.send_outlined,
+                        color: AppColors.textPrimary,
+                        label: '',
+                      ),
                     ),
                     // Repost (not on my own posts), Instagram-style.
                     if (showRepost)
@@ -1156,9 +1000,13 @@ class _PostCardState extends ConsumerState<_PostCard>
                     // Хадгалах — баруун талд ганцаараа
                     Tooltip(
                       message: _saved ? 'Хадгалснаас хасах' : 'Хадгалах',
+                      // Урт даралт цуглуулгын цонхонд — tooltip hover-оор л.
+                      triggerMode: TooltipTriggerMode.manual,
                       child: _Press(
                         scale: 0.85,
                         onTap: _toggleSave,
+                        // Удаан дарвал цуглуулга сонгох цонх.
+                        onLongPress: _openCollections,
                         child: SizedBox(
                           width: 44,
                           height: 44,
@@ -1171,9 +1019,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                                   scale: Tween(begin: 0.7, end: 1.0).animate(a),
                                   child: c),
                               child: SculptedIcon(
-                                  _saved
-                                      ? Icons.bookmark_rounded
-                                      : Icons.bookmark_border_rounded,
+                                  _saved ? AppIcons.saveActive : AppIcons.save,
                                   key: ValueKey(_saved),
                                   color: _saved
                                       ? AppColors.saved
@@ -1471,7 +1317,7 @@ class _PostCarouselState extends State<_PostCarousel> {
                 errorWidget: (_, __, ___) => Container(
                   color: AppColors.bgSurface,
                   child: Center(
-                      child: Icon(Icons.image_not_supported_outlined,
+                      child: Icon(AppIcons.imageBroken,
                           size: 34, color: AppColors.textTertiary)),
                 ),
               );
@@ -1673,10 +1519,13 @@ class _EmptyFeed extends StatelessWidget {
                 onPressed: onBrowse,
                 icon: const Icon(Icons.explore_outlined),
                 label: const Text('Бүх нийтлэл үзэх'))
-            : ElevatedButton.icon(
+            // Хоосон төлвийн primary CTA — нэг GradientButton (DS-03)
+            : GradientButton(
+                label: 'Зураг оруулах',
+                icon: const Icon(AppIcons.add, size: 18),
+                size: GradientButtonSize.md,
+                fullWidth: false,
                 onPressed: onPost,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Зураг оруулах'),
               ),
       );
 }
@@ -1706,7 +1555,7 @@ class _SkeletonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         // Match the card gutters and image ratio while content loads.
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.x2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
