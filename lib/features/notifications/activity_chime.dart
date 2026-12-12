@@ -7,6 +7,7 @@ import '../../core/providers/user_settings_provider.dart';
 import '../../core/services/notification_sound.dart';
 import '../../core/services/supabase_service.dart';
 import '../auth/providers/auth_provider.dart';
+import '../dm/services/chat_mutes.dart';
 import 'providers/notification_provider.dart';
 
 /// Decides when new activity deserves a chime. Every stream's first snapshot
@@ -168,6 +169,8 @@ class _ActivityChimeListenerState extends ConsumerState<ActivityChimeListener> {
     // snapshot must count as "already there", not as new. Listening (not
     // watching) keeps the shell from rebuilding when settings load.
     ref.listen(sessionUserIdProvider, (_, __) => _tracker.reset());
+    // Muted chats load with the shell, before the first message arrives.
+    ref.listen(mutedChatsProvider, (_, __) {});
     // Only the notifications stream restarts on these settings; the message
     // stream keeps running, so its baseline must survive a sound toggle.
     ref.listen(userSettingsProvider, (previous, next) {
@@ -184,10 +187,15 @@ class _ActivityChimeListenerState extends ConsumerState<ActivityChimeListener> {
     ref.listen(latestIncomingMessageProvider, (_, next) {
       if (next.isLoading || next.hasError) return;
       final row = next.valueOrNull;
+      final sender = row?['sender_id'] as String?;
       if (_tracker.onLatestIncomingMessage(
           id: row?['id']?.toString(),
-          senderId: row?['sender_id'] as String?,
+          senderId: sender,
           openThreadPartnerId: _openThreadPartner())) {
+        // A muted chat stays quiet, like its push.
+        if (sender != null && ref.read(mutedChatsProvider).contains(sender)) {
+          return;
+        }
         _chimeIfAllowed();
       }
     });

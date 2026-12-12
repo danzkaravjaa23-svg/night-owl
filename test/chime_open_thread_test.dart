@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:night_owl_ub/core/services/notification_sound.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
+import 'package:night_owl_ub/features/dm/services/chat_mutes.dart';
 import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 import 'package:night_owl_ub/features/notifications/providers/notification_provider.dart';
 
@@ -19,6 +20,13 @@ class _CountingSound extends NotificationSound {
     chimes++;
     return true;
   }
+}
+
+class _MuteApi extends ChatMuteApi {
+  final Set<String> muted;
+  const _MuteApi(this.muted);
+  @override
+  Future<Set<String>> load() async => muted;
 }
 
 /// The app's shape: tabs inside a shell that hosts the chime listener, and
@@ -48,11 +56,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Future<
-      (
-        GoRouter,
-        StreamController<List<Map<String, dynamic>>>,
-        _CountingSound
-      )> pump(WidgetTester tester, {String initialLocation = '/dm'}) async {
+          (
+            GoRouter,
+            StreamController<List<Map<String, dynamic>>>,
+            _CountingSound
+          )>
+      pump(WidgetTester tester,
+          {String initialLocation = '/dm',
+          Set<String> muted = const {}}) async {
     SharedPreferences.setMockInitialValues({});
     final router = _router(initialLocation: initialLocation);
     addTearDown(router.dispose);
@@ -64,6 +75,7 @@ void main() {
       notificationsProvider.overrideWith((_) => const Stream.empty()),
       incomingMessagesProvider.overrideWith((_) => incoming.stream),
       notificationSoundProvider.overrideWithValue(sound),
+      chatMuteApiProvider.overrideWithValue(_MuteApi(muted)),
     ], child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle(); // settings load from preferences
     return (router, incoming, sound);
@@ -165,6 +177,27 @@ void main() {
     await tester.pumpAndSettle();
     await message(_partner);
     expect(sound.chimes, 3, reason: 'back on the list it chimes again');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a muted chat never chimes; other chats still do',
+      (tester) async {
+    final (_, incoming, sound) = await pump(tester, muted: {_partner});
+    var next = 0;
+    Future<void> message(String senderId) async {
+      incoming.add([
+        {'id': 'm${next++}', 'sender_id': senderId}
+      ]);
+      await tester.pumpAndSettle();
+    }
+
+    await message(_other); // baseline
+    await message(_partner);
+    expect(sound.chimes, 0, reason: 'the chat is muted');
+    await message(_other);
+    expect(sound.chimes, 1);
+    await message(_partner);
+    expect(sound.chimes, 1);
     expect(tester.takeException(), isNull);
   });
 }

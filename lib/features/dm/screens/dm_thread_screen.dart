@@ -23,6 +23,8 @@ import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/services/clipboard_image.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import '../services/chat_media.dart';
+import '../services/chat_mutes.dart';
+import '../../../core/utils/chat_links.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_video.dart';
@@ -194,6 +196,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   DateTime? _hiddenAt;
   bool _pinned = false;
   bool _archived = false;
+
+  /// This chat's message notifications are off (see [MutedChats]).
+  bool _muted = false;
   bool _sendingPhoto = false; // a photo or video is being uploaded
 
   static const photoLabel = chatPhotoLabel;
@@ -203,6 +208,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       final rows = await SupabaseService.client
           .rpc('my_chat_state')
           .timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      ProviderScope.containerOf(context, listen: false)
+          .read(mutedChatsProvider.notifier)
+          .absorb(rows);
       for (final r in (rows as List).cast<Map<String, dynamic>>()) {
         if (r['partner_id'] != widget.threadId) continue;
         final hidden = DateTime.tryParse(r['hidden_at'] as String? ?? '');
@@ -211,6 +220,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           _hiddenAt = hidden;
           _pinned = r['pinned_at'] != null;
           _archived = r['archived_at'] != null;
+          _muted = r['muted_at'] != null;
           if (hidden != null) {
             _msgs = _msgs.where(_visibleAfterHide).toList();
           }
@@ -277,6 +287,77 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               style: TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
+  }
+
+  /// Tapping a message with a link opens it (several links: pick one).
+  VoidCallback? _linkTap(String text) {
+    final links = findLinks(text);
+    if (links.isEmpty) return null;
+    return () => _openLinks(links);
+  }
+
+  void _openLinks(List<TextLink> links) {
+    if (links.length == 1) {
+      _openLink(links.first.uri);
+      return;
+    }
+    showAppSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const AppSheetHeader(title: 'Холбоос нээх'),
+        for (final link in links)
+          ListTile(
+              leading: Icon(Icons.link_rounded, color: AppColors.textSecondary),
+              title: Text(link.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodyMd
+                      .copyWith(color: AppColors.textPrimary)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _openLink(link.uri);
+              }),
+      ])),
+    );
+  }
+
+  /// Night Owl's own profile, post and place links open in the app; any
+  /// other link opens in the site's app or the browser.
+  Future<void> _openLink(Uri uri) async {
+    final route = appRouteForLink(uri);
+    if (route != null) {
+      context.push(route);
+      return;
+    }
+    var opened = false;
+    try {
+      opened = await openExternalLink(uri);
+    } catch (_) {}
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Холбоосыг нээж чадсангүй')));
+  }
+
+  /// Turns this chat's message notifications off or on again.
+  Future<void> _setMuted(bool muted) async {
+    final ok = await ProviderScope.containerOf(context, listen: false)
+        .read(mutedChatsProvider.notifier)
+        .setMuted(widget.threadId, muted);
+    if (!mounted) return;
+    if (ok) setState(() => _muted = muted);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(ok
+          ? SnackBar(
+              content: Text(muted
+                  ? 'Энэ чатын мэдэгдлийг хаалаа'
+                  : 'Энэ чатын мэдэгдлийг нээлээ'),
+              duration: const Duration(seconds: 2))
+          : const SnackBar(
+              content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
+                  style: TextStyle(color: Colors.white)),
+              backgroundColor: AppColors.dangerFill));
   }
 
   Future<void> _confirmDeleteChat() async {
@@ -1309,6 +1390,27 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                       _setArchived(!_archived);
                     }),
                 ListTile(
+                    key: const ValueKey('thread-mute'),
+                    leading: SculptedIcon(
+                        _muted
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_off_outlined,
+                        color: AppColors.textSecondary,
+                        size: 22),
+                    title: Text(_muted ? 'Мэдэгдлийг нээх' : 'Мэдэгдлийг хаах',
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.textPrimary)),
+                    subtitle: Text(
+                        _muted
+                            ? 'Энэ хүний мессеж ирэхэд дахин мэдэгдэнэ'
+                            : 'Мессеж нь чатад ирсээр байна, зөвхөн мэдэгдэл ирэхгүй. Дуудлага дуугарна.',
+                        style: AppTextStyles.bodyXs
+                            .copyWith(color: AppColors.textSecondary)),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _setMuted(!_muted);
+                    }),
+                ListTile(
                     key: const ValueKey('thread-delete'),
                     leading: Icon(Icons.delete_outline_rounded,
                         color: AppColors.danger),
@@ -1710,10 +1812,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                                 as String),
                                                                   },
                                                         child: GestureDetector(
-                                                            onTap: sharedPost == null
-                                                                ? null
-                                                                : () => context.push(
-                                                                    '/post/$sharedPost'),
+                                                            onTap: sharedPost != null
+                                                                ? () => context.push(
+                                                                    '/post/$sharedPost')
+                                                                : _linkTap(
+                                                                    text),
                                                             onHorizontalDragEnd:
                                                                 (d) {
                                                               if ((d.primaryVelocity ??
@@ -2984,9 +3087,8 @@ class _Bubble extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               constraints: BoxConstraints(maxWidth: maxW),
               decoration: isMe ? _meGrad : _themGlass,
-              child: Text(text,
-                  style: AppTextStyles.bodyMd.copyWith(
-                      color: isMe ? Colors.white : AppColors.textPrimary)),
+              child: _messageText(AppTextStyles.bodyMd.copyWith(
+                  color: isMe ? Colors.white : AppColors.textPrimary)),
             ),
           ]);
     }
@@ -3026,9 +3128,8 @@ class _Bubble extends StatelessWidget {
                       left: BorderSide(
                           color: isMe ? Colors.white54 : AppColors.neonCyan,
                           width: 3))),
-              child: Text(text,
-                  style: AppTextStyles.bodyMd.copyWith(
-                      color: isMe ? Colors.white : AppColors.textPrimary)),
+              child: _messageText(AppTextStyles.bodyMd.copyWith(
+                  color: isMe ? Colors.white : AppColors.textPrimary)),
             ),
           ]);
     }
@@ -3061,9 +3162,31 @@ class _Bubble extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       constraints: BoxConstraints(maxWidth: maxW),
       decoration: isMe ? _meGrad : _themGlass,
-      child: Text(text,
-          style: AppTextStyles.bodyMd
-              .copyWith(color: isMe ? Colors.white : AppColors.textPrimary)),
+      child: _messageText(AppTextStyles.bodyMd
+          .copyWith(color: isMe ? Colors.white : AppColors.textPrimary)),
     );
+  }
+
+  /// The message text with its links underlined (the whole bubble is the
+  /// tap target, see `_linkTap`).
+  Widget _messageText(TextStyle style) {
+    final links = findLinks(text);
+    if (links.isEmpty) return Text(text, style: style);
+    final linkStyle = TextStyle(
+        color: isMe ? style.color : AppColors.accentText,
+        fontWeight: FontWeight.w600,
+        decoration: TextDecoration.underline,
+        decorationColor: isMe ? style.color : AppColors.accentText);
+    final spans = <InlineSpan>[];
+    var at = 0;
+    for (final link in links) {
+      if (link.start > at) {
+        spans.add(TextSpan(text: text.substring(at, link.start)));
+      }
+      spans.add(TextSpan(text: link.text, style: linkStyle));
+      at = link.end;
+    }
+    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(TextSpan(style: style, children: spans));
   }
 }

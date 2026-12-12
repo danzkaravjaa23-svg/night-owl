@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:night_owl_ub/core/utils/chat_links.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_media_preview.dart';
@@ -559,5 +561,65 @@ void main() {
   test('the fixture picture is a real PNG', () {
     expect(_png, isA<Uint8List>());
     expect(_png.sublist(1, 4), [0x50, 0x4E, 0x47]);
+  });
+
+  testWidgets('a chat is muted from its menu and can be unmuted',
+      (tester) async {
+    await render(tester);
+    await tester.tap(find.byTooltip('Бусад'));
+    await tester.pumpAndSettle();
+    expect(find.text('Мэдэгдлийг хаах'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('thread-mute')));
+    await tester.pumpAndSettle();
+    expect(calls['mute_chat'], [
+      {'p_partner': _peer, 'p_muted': true}
+    ]);
+    expect(find.text('Энэ чатын мэдэгдлийг хаалаа'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Бусад'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('thread-mute')));
+    await tester.pumpAndSettle();
+    expect(calls['mute_chat']!.last, {'p_partner': _peer, 'p_muted': false});
+    expect(find.text('Энэ чатын мэдэгдлийг нээлээ'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a link in a message is underlined and opens on a tap',
+      (tester) async {
+    final opened = <Uri>[];
+    final before = openExternalLink;
+    openExternalLink = (uri) async {
+      opened.add(uri);
+      return true;
+    };
+    addTearDown(() => openExternalLink = before);
+    older = [
+      {
+        'id': '30000000-0000-0000-0000-0000000000b1',
+        'sender_id': _peer,
+        'receiver_id': _me,
+        'body': 'look instagram.com/p/xyz tonight',
+        'created_at': '2026-10-19T04:00:00Z',
+      },
+    ];
+    await render(tester);
+    final message =
+        find.textContaining('instagram.com/p/xyz', findRichText: true);
+    expect(message, findsOneWidget);
+    TextSpan? link;
+    tester.widget<RichText>(message).text.visitChildren((span) {
+      if (span is TextSpan && span.text == 'instagram.com/p/xyz') link = span;
+      return link == null;
+    });
+    expect(link?.style?.decoration, TextDecoration.underline);
+
+    await tester.tap(message);
+    // A bubble also takes a double tap (a heart), so one tap counts once
+    // the double-tap time has passed.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(opened, [Uri.parse('https://instagram.com/p/xyz')]);
+    await tester.pumpWidget(const SizedBox());
   });
 }

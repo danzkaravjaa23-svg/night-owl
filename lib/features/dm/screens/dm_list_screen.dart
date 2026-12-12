@@ -25,6 +25,7 @@ import '../../instants/instants_service.dart';
 import '../widgets/create_group_sheet.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
+import '../services/chat_mutes.dart';
 import '../../../core/providers/user_settings_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart'
     show showUserOptionsSheet;
@@ -366,6 +367,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
       final rows = await SupabaseService.client
           .rpc('my_chat_state')
           .timeout(const Duration(seconds: 8));
+      if (_active) ref.read(mutedChatsProvider.notifier).absorb(rows);
       final state = {
         for (final r in (rows as List).cast<Map<String, dynamic>>())
           r['partner_id']: r
@@ -860,6 +862,26 @@ class _ConvoTileState extends State<_ConvoTile> {
     }
   }
 
+  /// No push and no chime for this person's messages (they still arrive).
+  Future<void> _mute(BuildContext context, String partnerId, bool muted) async {
+    final ok = await ProviderScope.containerOf(context, listen: false)
+        .read(mutedChatsProvider.notifier)
+        .setMuted(partnerId, muted);
+    if (!context.mounted || !_active) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(ok
+          ? SnackBar(
+              content: Text(muted
+                  ? 'Энэ чатын мэдэгдлийг хаалаа. Мессеж нь ирсээр байна.'
+                  : 'Энэ чатын мэдэгдлийг нээлээ'),
+              duration: const Duration(seconds: 3))
+          : const SnackBar(
+              content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
+                  style: TextStyle(color: Colors.white)),
+              backgroundColor: AppColors.dangerFill));
+  }
+
   void _showOptions(
       BuildContext context, String partnerId, String username, bool isRead) {
     if (!_active || _readInFlight) return;
@@ -938,6 +960,22 @@ class _ConvoTileState extends State<_ConvoTile> {
                       await _archive(
                           context, partnerId, convo['archived'] != true);
                     }),
+                Builder(builder: (_) {
+                  final muted =
+                      ProviderScope.containerOf(context, listen: false)
+                          .read(mutedChatsProvider)
+                          .contains(partnerId);
+                  return _OptTile(
+                      key: const ValueKey('chat-mute'),
+                      icon: muted
+                          ? Icons.notifications_active_outlined
+                          : Icons.notifications_off_outlined,
+                      label: muted ? 'Мэдэгдлийг нээх' : 'Мэдэгдлийг хаах',
+                      onTap: () async {
+                        Navigator.pop(sheetCtx);
+                        await _mute(context, partnerId, !muted);
+                      });
+                }),
                 _OptTile(
                     icon: Icons.delete_outline_rounded,
                     label: 'Чатыг устгах',
@@ -1083,6 +1121,25 @@ class _ConvoTileState extends State<_ConvoTile> {
                                         semanticLabel: 'Pin хийсэн',
                                         color: AppColors.textTertiary),
                                   ],
+                                  Consumer(
+                                      builder: (context, ref, _) => ref
+                                              .watch(mutedChatsProvider)
+                                              .contains(partnerId)
+                                          ? Padding(
+                                              padding: const EdgeInsets.only(
+                                                  left: 4),
+                                              child:
+                                                  Icon(
+                                                      Icons
+                                                          .notifications_off_rounded,
+                                                      key: ValueKey(
+                                                          'chat-muted-$partnerId'),
+                                                      size: 13,
+                                                      semanticLabel:
+                                                          'Мэдэгдэл хаасан',
+                                                      color: AppColors
+                                                          .textTertiary))
+                                          : const SizedBox.shrink()),
                                   if (request == 'incoming' ||
                                       request == 'requested') ...[
                                     const SizedBox(width: 6),

@@ -48,6 +48,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Set<String> archived;
   late List<Map<String, dynamic>> archiveCalls;
+  late List<Map<String, dynamic>> muteCalls;
 
   Map<String, dynamic> row(String id, String name, String body, int unread) => {
         'partner_id': id,
@@ -65,6 +66,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     archived = {_anna};
     archiveCalls = [];
+    muteCalls = [];
     await Supabase.initialize(
         url: 'https://fixture.example.test',
         anonKey: 'fixture-public-key',
@@ -116,6 +118,10 @@ void main() {
             archiveCalls.add(body);
             final id = body['p_partner'] as String;
             body['p_archived'] == true ? archived.add(id) : archived.remove(id);
+            return _reply(request, null);
+          }
+          if (path == '/rest/v1/rpc/mute_chat') {
+            muteCalls.add(jsonDecode(request.body) as Map<String, dynamic>);
             return _reply(request, null);
           }
           if (path == '/rest/v1/rpc/get_relationship') {
@@ -232,6 +238,33 @@ void main() {
     await tester.ensureVisible(delete);
     await tester.pumpAndSettle();
     expect(delete, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a chat is muted from its menu and shows a quiet bell',
+      (tester) async {
+    await _pumpDm(tester);
+    expect(find.byKey(const ValueKey('chat-muted-$_bold')), findsNothing);
+    await tester.longPress(find.text('bold'));
+    await tester.pumpAndSettle();
+    expect(find.text('Мэдэгдлийг хаах'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('chat-mute')));
+    await tester.pumpAndSettle();
+    expect(muteCalls, [
+      {'p_partner': _bold, 'p_muted': true}
+    ]);
+    // Still in the main list, now with the muted bell by the name.
+    expect(find.text('bold'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-muted-$_bold')), findsOneWidget);
+
+    await tester.longPress(find.text('bold'));
+    await tester.pumpAndSettle();
+    expect(find.text('Мэдэгдлийг нээх'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('chat-mute')));
+    await tester.pumpAndSettle();
+    expect(muteCalls.last, {'p_partner': _bold, 'p_muted': false});
+    expect(find.byKey(const ValueKey('chat-muted-$_bold')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
