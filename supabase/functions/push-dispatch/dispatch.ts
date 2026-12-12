@@ -1,5 +1,6 @@
 // push-dispatch: sends one APNs alert for a new message, notification or
-// self-test.
+// self-test, and for a ringing call also a PushKit VoIP push to the phones
+// that ring calls through CallKit (build 16+; those phones get no alert).
 //
 // Called by the push_dispatch_enqueue() trigger through pg_net with only
 // {kind, id}. All decisions (once-only claim, freshness, rate limit, blocks,
@@ -20,6 +21,7 @@ import {
   ApnsConfigurationError,
   type ApnsEnvironment,
   type ApnsResult,
+  type PushType,
   tokenIsGone,
 } from "./apns.ts";
 
@@ -29,6 +31,9 @@ export interface Claim {
   route: string;
   thread: string;
   tokens: { token: string; environment: ApnsEnvironment }[];
+  /** VoIP tokens for a call that still rings (with [call]). */
+  voip?: { token: string; environment: ApnsEnvironment }[];
+  call?: { id: string; caller: string; caller_id: string; video: boolean } | null;
 }
 
 /** What happened for one device. Never contains the token or any text. */
@@ -43,7 +48,12 @@ export interface DeviceResult {
 export interface Dependencies {
   claim(kind: string, id: string): Promise<Claim | null>;
   dropToken(token: string): Promise<void>;
-  send(token: string, environment: ApnsEnvironment, payload: unknown): ReturnType<ApnsClient["send"]>;
+  send(
+    token: string,
+    environment: ApnsEnvironment,
+    payload: unknown,
+    pushType?: PushType,
+  ): ReturnType<ApnsClient["send"]>;
   record(kind: string, id: string, results: DeviceResult[]): Promise<void>;
   /** Forget the cached provider token (Apple answered ExpiredProviderToken). */
   renewProviderToken?(): void;
@@ -73,6 +83,26 @@ export function apnsPayload(claim: Claim) {
     },
     route: ROUTE.test(claim.route) ? claim.route : "/notifications",
   };
+}
+
+/** What the app's CallKit side reads (ios/Runner/AppDelegate.swift). */
+export function voipPayload(call: NonNullable<Claim["call"]>) {
+  return {
+    call: {
+      id: call.id,
+      caller: String(call.caller ?? "").slice(0, 60),
+      caller_id: call.caller_id,
+      video: call.video === true,
+    },
+  };
+}
+
+function callOf(claim: Claim): NonNullable<Claim["call"]> | null {
+  const call = claim.call;
+  if (!call || typeof call !== "object") return null;
+  if (typeof call.id !== "string" || !UUID.test(call.id)) return null;
+  if (typeof call.caller_id !== "string" || !UUID.test(call.caller_id)) return null;
+  return call;
 }
 
 export async function handle(req: Request, deps: Dependencies): Promise<Response> {
@@ -106,16 +136,25 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
     }
   };
   const claim = await deps.claim(kind, id);
-  if (!claim || !Array.isArray(claim.tokens) || claim.tokens.length === 0) {
+  const alerts = claim && Array.isArray(claim.tokens) ? claim.tokens : [];
+  const call = claim ? callOf(claim) : null;
+  const voips = claim && call && Array.isArray(claim.voip) ? claim.voip : [];
+  if (!claim || (alerts.length === 0 && voips.length === 0)) {
     // Not claimed, or claimed and skipped: push_claim logs the skip reason.
     log({ claimed: false });
     return accepted();
   }
 
   const payload = apnsPayload(claim);
-  const results = await Promise.all(
-    claim.tokens.slice(0, 10).map(({ token, environment }) => deliver(deps, token, environment, payload)),
-  );
+  const callPayload = call ? voipPayload(call) : null;
+  // VoIP results first: the log keeps 10 rows per push, and the call matters most.
+  const results = await Promise.all([
+    ...voips.slice(0, 5).map(async ({ token, environment }) => {
+      const result = await deliver(deps, token, environment, callPayload, "voip");
+      return { ...result, reason: `voip_${result.reason ?? "ok"}`.slice(0, 64) };
+    }),
+    ...alerts.slice(0, 10).map(({ token, environment }) => deliver(deps, token, environment, payload)),
+  ]);
   let recorded = true;
   try {
     await deps.record(kind, id, results);
@@ -152,13 +191,14 @@ async function deliver(
   token: string,
   environment: ApnsEnvironment,
   payload: unknown,
+  pushType: PushType = "alert",
 ): Promise<DeviceResult> {
   let last: ApnsResult = { status: 0, reason: "network" };
   let attempts = 0;
   while (attempts < 2) {
     attempts++;
     try {
-      last = await deps.send(token, environment, payload);
+      last = await deps.send(token, environment, payload, pushType);
     } catch (error) {
       last = { status: 0, reason: failureReason(error) };
     }
@@ -191,7 +231,7 @@ export function liveDependencies(): Dependencies {
     async dropToken(token) {
       await db.rpc("push_drop_token", { p_token: token });
     },
-    send: (token, environment, payload) => apns.send(token, environment, payload),
+    send: (token, environment, payload, pushType) => apns.send(token, environment, payload, pushType),
     async record(kind, id, results) {
       const { error } = await db.rpc("push_record", { p_kind: kind, p_id: id, p_results: results });
       if (error) throw new Error("record_failed");

@@ -21,6 +21,7 @@ const HOSTS = {
   development: "https://api.sandbox.push.apple.com",
 } as const;
 export type ApnsEnvironment = keyof typeof HOSTS;
+export type PushType = "alert" | "voip";
 
 function base64url(value: Uint8Array): string {
   let binary = "";
@@ -88,7 +89,16 @@ export class ApnsClient {
     this.cached = undefined;
   }
 
-  async send(deviceToken: string, environment: ApnsEnvironment, payload: unknown): Promise<ApnsResult> {
+  /**
+   * One push. "voip" is a PushKit call push: the app's ".voip" topic, and it
+   * expires with the ring (a call delivered later would ring for nobody).
+   */
+  async send(
+    deviceToken: string,
+    environment: ApnsEnvironment,
+    payload: unknown,
+    pushType: PushType = "alert",
+  ): Promise<ApnsResult> {
     if (!/^[0-9a-f]{64,200}$/.test(deviceToken)) return { status: 400, reason: "BadDeviceToken" };
     const host = HOSTS[environment];
     if (!host) return { status: 400, reason: "BadEnvironment" };
@@ -96,10 +106,10 @@ export class ApnsClient {
       method: "POST",
       headers: {
         authorization: `bearer ${await this.providerToken()}`,
-        "apns-topic": this.config.topic,
-        "apns-push-type": "alert",
+        "apns-topic": pushType === "voip" ? `${this.config.topic}.voip` : this.config.topic,
+        "apns-push-type": pushType,
         "apns-priority": "10",
-        "apns-expiration": String(Math.floor(this.clock() / 1000) + 24 * 3600),
+        "apns-expiration": String(Math.floor(this.clock() / 1000) + (pushType === "voip" ? 45 : 24 * 3600)),
         "content-type": "application/json",
       },
       body: JSON.stringify(payload),

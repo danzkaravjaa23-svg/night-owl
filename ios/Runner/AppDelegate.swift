@@ -1,6 +1,8 @@
 import AVFoundation
 import AudioToolbox
+import CallKit
 import Flutter
+import PushKit
 import UIKit
 import UserNotifications
 
@@ -13,6 +15,9 @@ import UserNotifications
     // Set before launch finishes so a tap that cold-starts the app is delivered.
     UNUserNotificationCenter.current().delegate = self
     NightOwlPushHub.shared.installNotificationSound()
+    // PushKit must be ready before launch finishes: a call push may be what
+    // launched the app.
+    NightOwlCalls.shared.start()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -30,7 +35,11 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlPush") {
       NightOwlPushHub.shared.attach(registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlCalls") {
+      NightOwlCalls.shared.attach(registrar)
+    }
   }
+
 
   override func application(
     _ application: UIApplication,
@@ -55,6 +64,16 @@ import UserNotifications
     withCompletionHandler completionHandler:
       @escaping (UNNotificationPresentationOptions) -> Void
   ) {
+    #if DEBUG
+      // Simulator only: PushKit does not run there, so `xcrun simctl push`
+      // of an alert carrying "debug_voip_call" stands in for a VoIP push to
+      // try the CallKit screens. Not in release builds.
+      if let call = notification.request.content.userInfo["debug_voip_call"] as? [String: Any] {
+        NightOwlCalls.shared.reportIncoming(call) {}
+        completionHandler([])
+        return
+      }
+    #endif
     let thread = notification.request.content.threadIdentifier
     if thread == "test" {
       completionHandler([.banner, .sound, .list])
@@ -206,6 +225,234 @@ final class NightOwlPushHub: NSObject {
     try? fm.createDirectory(at: sounds, withIntermediateDirectories: true)
     try? fm.removeItem(at: target)
     try? fm.copyItem(atPath: source, toPath: target.path)
+  }
+}
+
+/// Calls that ring like a phone call, also with the app closed or the phone
+/// locked: a PushKit VoIP push is shown through CallKit (system call screen,
+/// ringtone) and bridged to Dart on "night_owl/calls". iOS requires every
+/// VoIP push to be reported to CallKit at once, so that happens here before
+/// anything else, even for a push that cannot be read.
+final class NightOwlCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
+  static let shared = NightOwlCalls()
+  /// A call rings at most this long here (the caller gives up at 45 s).
+  private static let ringSeconds: TimeInterval = 50
+
+  private let provider: CXProvider
+  private var registry: PKPushRegistry?
+  private var channel: FlutterMethodChannel?
+  private var voipToken: String?
+  /// Dart asked for the waiting events; later ones go straight to it.
+  private var listening = false
+  /// Events from before Dart listened (a cold start from a call).
+  private var pending: [[String: Any]] = []
+  /// Calls CallKit shows: id -> answered here.
+  private var calls: [UUID: Bool] = [:]
+  private var ringTimers: [UUID: Timer] = [:]
+  /// An answered call waits for CallKit's audio session before Dart joins.
+  private var answerWaitingForAudio: UUID?
+
+  private override init() {
+    let config = CXProviderConfiguration()
+    config.supportsVideo = true
+    config.maximumCallGroups = 1
+    config.maximumCallsPerCallGroup = 1
+    config.supportedHandleTypes = [.generic]
+    // Night Owl calls stay out of the Phone app's Recents.
+    config.includesCallsInRecents = false
+    provider = CXProvider(configuration: config)
+    super.init()
+    provider.setDelegate(self, queue: nil)
+  }
+
+  private var environment: String {
+    #if DEBUG
+      return "development"
+    #else
+      return "production"
+    #endif
+  }
+
+  func start() {
+    guard registry == nil else { return }
+    let registry = PKPushRegistry(queue: .main)
+    registry.delegate = self
+    registry.desiredPushTypes = [.voIP]
+    self.registry = registry
+  }
+
+  func attach(_ registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "night_owl/calls", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+    self.channel = channel
+    listening = false  // a new engine asks for the waiting events again
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "voipToken":
+      result(voipToken.map { ["token": $0, "environment": environment] })
+    case "takeEvents":
+      listening = true
+      let events = pending
+      pending = []
+      result(events)
+    case "end":
+      let args = call.arguments as? [String: Any]
+      if let id = args?["id"] as? String, let uuid = UUID(uuidString: id) {
+        end(uuid, reason: args?["reason"] as? String ?? "remote")
+      }
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func emit(_ event: [String: Any]) {
+    if listening, let channel = channel {
+      channel.invokeMethod("onEvent", arguments: event)
+    } else {
+      pending.append(event)
+      if pending.count > 20 { pending.removeFirst() }
+    }
+  }
+
+  private static func key(_ uuid: UUID) -> String { uuid.uuidString.lowercased() }
+
+  // MARK: PushKit
+
+  func pushRegistry(
+    _ registry: PKPushRegistry, didUpdate credentials: PKPushCredentials, for type: PKPushType
+  ) {
+    let hex = credentials.token.map { String(format: "%02x", $0) }.joined()
+    voipToken = hex
+    if listening {
+      channel?.invokeMethod("onVoipToken", arguments: ["token": hex, "environment": environment])
+    }
+  }
+
+  func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
+    voipToken = nil
+  }
+
+  func pushRegistry(
+    _ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload,
+    for type: PKPushType, completion: @escaping () -> Void
+  ) {
+    reportIncoming(payload.dictionaryPayload["call"] as? [String: Any], completion: completion)
+  }
+
+  /// Shows the system incoming-call screen for one call push.
+  func reportIncoming(_ call: [String: Any]?, completion: @escaping () -> Void) {
+    let id = (call?["id"] as? String).flatMap { UUID(uuidString: $0) }
+    let uuid = id ?? UUID()
+    let name = String((call?["caller"] as? String ?? "Night Owl").prefix(60))
+    let callerId = call?["caller_id"] as? String ?? ""
+    let video = call?["video"] as? Bool ?? false
+    let update = CXCallUpdate()
+    update.remoteHandle = CXHandle(type: .generic, value: callerId.isEmpty ? name : callerId)
+    update.localizedCallerName = name
+    update.hasVideo = video
+    update.supportsHolding = false
+    update.supportsGrouping = false
+    update.supportsUngrouping = false
+    update.supportsDTMF = false
+    provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
+      DispatchQueue.main.async {
+        defer { completion() }
+        guard let self = self, error == nil else { return }  // e.g. Do Not Disturb
+        guard id != nil else {
+          // Unreadable push: it had to be reported; end it straight away.
+          self.provider.reportCall(with: uuid, endedAt: Date(), reason: .failed)
+          return
+        }
+        self.calls[uuid] = false
+        self.ringTimers[uuid]?.invalidate()
+        self.ringTimers[uuid] = Timer.scheduledTimer(
+          withTimeInterval: Self.ringSeconds, repeats: false
+        ) { [weak self] _ in
+          if self?.calls[uuid] == false { self?.end(uuid, reason: "unanswered") }
+        }
+        self.emit([
+          "type": "incoming", "id": Self.key(uuid), "caller": name,
+          "callerId": callerId, "video": video,
+        ])
+      }
+    }
+  }
+
+  /// Dart (or the ring timer) ends a call CallKit is showing.
+  func end(_ uuid: UUID, reason: String) {
+    guard calls[uuid] != nil else { return }
+    let why: CXCallEndedReason
+    switch reason {
+    case "unanswered": why = .unanswered
+    case "answeredElsewhere": why = .answeredElsewhere
+    case "declinedElsewhere": why = .declinedElsewhere
+    case "failed": why = .failed
+    default: why = .remoteEnded
+    }
+    provider.reportCall(with: uuid, endedAt: Date(), reason: why)
+    forget(uuid)
+  }
+
+  private func forget(_ uuid: UUID) {
+    calls[uuid] = nil
+    ringTimers[uuid]?.invalidate()
+    ringTimers[uuid] = nil
+    if answerWaitingForAudio == uuid { answerWaitingForAudio = nil }
+  }
+
+  // MARK: CallKit
+
+  func providerDidReset(_ provider: CXProvider) {
+    for uuid in calls.keys { emit(["type": "end", "id": Self.key(uuid), "answered": calls[uuid] ?? false]) }
+    for uuid in Array(calls.keys) { forget(uuid) }
+  }
+
+  func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+    let uuid = action.callUUID
+    guard calls[uuid] != nil else {
+      action.fail()
+      return
+    }
+    calls[uuid] = true
+    ringTimers[uuid]?.invalidate()
+    ringTimers[uuid] = nil
+    answerWaitingForAudio = uuid
+    action.fulfill()
+    // Join once CallKit's audio session is active, or after 1.5 s anyway.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+      self?.releaseAnswer(uuid)
+    }
+  }
+
+  func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
+    if let uuid = answerWaitingForAudio { releaseAnswer(uuid) }
+  }
+
+  func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {}
+
+  private func releaseAnswer(_ uuid: UUID) {
+    guard answerWaitingForAudio == uuid else { return }
+    answerWaitingForAudio = nil
+    emit(["type": "answer", "id": Self.key(uuid)])
+  }
+
+  func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+    let uuid = action.callUUID
+    let answered = calls[uuid] ?? false
+    forget(uuid)
+    action.fulfill()
+    emit(["type": "end", "id": Self.key(uuid), "answered": answered])
+  }
+
+  func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+    action.fulfill()
+    emit(["type": "mute", "id": Self.key(action.callUUID), "muted": action.isMuted])
   }
 }
 

@@ -274,6 +274,8 @@ Future<void> unregisterPushDevice(
 Future<void> _unregister(
     PushChannel push, PushRegistration registration) async {
   try {
+    // Calls through CallKit stop too; a sign-out never waits on that.
+    unawaited(_unregisterVoip(registration));
     final token =
         push.lastToken ?? await push.token() ?? await PushTokenStore.read();
     await push.unregisterDevice();
@@ -289,6 +291,18 @@ Future<void> _unregister(
   } catch (_) {
     // Sign-out must never fail because of push clean-up.
   }
+}
+
+/// The phone's VoIP token (calls through CallKit, "night_owl/calls") stops
+/// ringing for the account that signs out. Best effort: the next account to
+/// sign in takes the token over anyway.
+Future<void> _unregisterVoip(PushRegistration registration) async {
+  try {
+    final value = await const MethodChannel('night_owl/calls')
+        .invokeMethod<Object>('voipToken');
+    final token = PushToken.fromMap(value);
+    if (token != null) await registration.unregister(token);
+  } catch (_) {}
 }
 
 /// Finish an unregister that could not reach the server earlier.

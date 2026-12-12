@@ -8,19 +8,24 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../live/services/media_service.dart';
+import '../services/call_kit.dart';
 
 /// Who is on the other end of a call, and which way it rings.
 class CallArgs {
   final String callId, partnerId, partnerName;
   final String? partnerAvatar;
   final bool video, outgoing;
+
+  /// Already answered on the system call screen (CallKit): join at once.
+  final bool answered;
   const CallArgs(
       {required this.callId,
       required this.partnerId,
       required this.partnerName,
       this.partnerAvatar,
       required this.video,
-      required this.outgoing});
+      required this.outgoing,
+      this.answered = false});
 }
 
 /// Connects to a LiveKit room. Replaced in tests, which have no WebRTC.
@@ -32,8 +37,19 @@ Future<lk.Room> connectLiveKitRoom(MediaGrant grant,
   final room = lk.Room(
       roomOptions: const lk.RoomOptions(adaptiveStream: true, dynacast: true));
   await room.connect(grant.url, grant.token);
-  if (microphone) await room.localParticipant?.setMicrophoneEnabled(true);
-  if (camera) await room.localParticipant?.setCameraEnabled(true);
+  // A call answered on the lock screen cannot use the camera (and may not
+  // be allowed the microphone yet): it still connects, and they can be
+  // turned on from the call screen.
+  if (microphone) {
+    try {
+      await room.localParticipant?.setMicrophoneEnabled(true);
+    } catch (_) {}
+  }
+  if (camera) {
+    try {
+      await room.localParticipant?.setCameraEnabled(true);
+    } catch (_) {}
+  }
   return room;
 }
 
@@ -49,11 +65,18 @@ class CallScreen extends ConsumerStatefulWidget {
 
   /// How many call screens are open; a second call does not ring over one.
   static int open = 0;
+
+  /// Calls that have a call screen open now.
+  static final openIds = <String>{};
+
+  /// Ticks when a call screen closes, so chats reload their call history.
+  static final history = ValueNotifier<int>(0);
   @override
   ConsumerState<CallScreen> createState() => _CallScreenState();
 }
 
-class _CallScreenState extends ConsumerState<CallScreen> {
+class _CallScreenState extends ConsumerState<CallScreen>
+    with WidgetsBindingObserver {
   static const ringFor = Duration(seconds: 45);
   late _Stage _stage =
       widget.args.outgoing ? _Stage.ringingOut : _Stage.ringingIn;
@@ -61,23 +84,44 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   lk.Room? _room;
   lk.EventsListener<lk.RoomEvent>? _events;
   StreamSubscription<CallInfo>? _watch;
+  StreamSubscription<CallKitEvent>? _callKitEvents;
+
+  /// The camera was turned off by hand (not because the app was away).
+  bool _cameraOffByHand = false;
   Timer? _ringTimer, _clock;
   DateTime? _connectedAt;
   bool _micOn = true, _cameraOn = true, _speaker = false, _front = true;
   bool _closing = false, _busy = false;
 
-  MediaService get _media => ref.read(mediaServiceProvider);
+  late final MediaService _media = ref.read(mediaServiceProvider);
+
+  /// Read once: it is also needed while the screen is being disposed.
+  late final CallKitChannel _callKit = ref.read(callKitProvider);
+
+  bool get _appActive =>
+      WidgetsBinding.instance.lifecycleState == null ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   @override
   void initState() {
     super.initState();
     CallScreen.open++;
+    CallScreen.openIds.add(widget.args.callId);
+    WidgetsBinding.instance.addObserver(this);
+    _media; // both read now, while ref is usable (dispose needs them)
+    _callKit;
     _speaker = widget.args.video;
     _cameraOn = widget.args.video;
     _watch = _media
         .watchCall(widget.args.callId)
         .listen(_onCall, onError: (Object _) {});
-    if (widget.args.outgoing) {
+    _callKitEvents = _callKit.events
+        .where((event) => event.callId == widget.args.callId)
+        .listen(_onCallKit);
+    if (widget.args.answered) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _accept(viaCallKit: true));
+    } else if (widget.args.outgoing) {
       _ringTimer = Timer(ringFor, () {
         if (_stage == _Stage.ringingOut) {
           _finish('Хариу өгсөнгүй', missed: true);
@@ -89,6 +133,42 @@ class _CallScreenState extends ConsumerState<CallScreen> {
       _ringTimer = Timer(ringFor, () {
         if (_stage == _Stage.ringingIn) _close('Дуудлага дууссан');
       });
+    }
+  }
+
+  /// The system call screen answered, declined, hung up or muted this call.
+  void _onCallKit(CallKitEvent event) {
+    if (!mounted || _stage == _Stage.ended) return;
+    switch (event) {
+      case CallKitAnswered():
+        if (_stage == _Stage.ringingIn) _accept(viaCallKit: true);
+      case CallKitEnded():
+        if (_stage == _Stage.ringingIn) {
+          _decline();
+        } else {
+          _finish('Дуудлага дууслаа');
+        }
+      case CallKitMuted(:final muted):
+        if (_micOn == muted) _toggleMic();
+      case CallKitIncoming():
+        // Rang here first: this screen answers, the system one goes away.
+        if (_stage == _Stage.ringingIn) {
+          unawaited(
+              _callKit.end(widget.args.callId, reason: 'answeredElsewhere'));
+        }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Answered on the lock screen: the camera comes on once the app is seen.
+    if (state == AppLifecycleState.resumed &&
+        widget.args.video &&
+        !_cameraOn &&
+        !_cameraOffByHand &&
+        _room != null &&
+        _stage == _Stage.connected) {
+      _toggleCamera(byHand: false);
     }
   }
 
@@ -128,8 +208,9 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     try {
       final grant = await _media.grant('call', widget.args.callId);
       if (!mounted || _stage == _Stage.ended) return;
-      final room = await ref.read(roomConnectorProvider)(grant,
-          camera: widget.args.video);
+      final camera = widget.args.video && _appActive;
+      if (!camera && _cameraOn) setState(() => _cameraOn = false);
+      final room = await ref.read(roomConnectorProvider)(grant, camera: camera);
       if (!mounted || _stage == _Stage.ended) {
         await room.disconnect();
         await room.dispose();
@@ -160,13 +241,17 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _accept() async {
-    if (_busy) return;
+  Future<void> _accept({bool viaCallKit = false}) async {
+    if (_busy || _stage == _Stage.ended) return;
     setState(() {
       _busy = true;
       _stage = _Stage.connecting;
     });
     _ringTimer?.cancel();
+    // Answered here: the system call screen (if it also rang) goes away.
+    if (!viaCallKit) {
+      unawaited(_callKit.end(widget.args.callId, reason: 'answeredElsewhere'));
+    }
     try {
       await _media.answerCall(widget.args.callId, accept: true);
       await _join();
@@ -198,6 +283,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   void _close(String text) {
     if (!mounted || _closing) return;
     _closing = true;
+    unawaited(_callKit.end(widget.args.callId));
     _ringTimer?.cancel();
     _clock?.cancel();
     setState(() {
@@ -226,6 +312,11 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   @override
   void dispose() {
     CallScreen.open--;
+    CallScreen.openIds.remove(widget.args.callId);
+    CallScreen.history.value++;
+    WidgetsBinding.instance.removeObserver(this);
+    _callKitEvents?.cancel();
+    unawaited(_callKit.end(widget.args.callId));
     _ringTimer?.cancel();
     _clock?.cancel();
     _watch?.cancel();
@@ -272,13 +363,22 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   Future<void> _toggleMic() async {
     final on = !_micOn;
     setState(() => _micOn = on);
-    await _room?.localParticipant?.setMicrophoneEnabled(on);
+    try {
+      await _room?.localParticipant?.setMicrophoneEnabled(on);
+    } catch (_) {
+      if (mounted) setState(() => _micOn = false);
+    }
   }
 
-  Future<void> _toggleCamera() async {
+  Future<void> _toggleCamera({bool byHand = true}) async {
     final on = !_cameraOn;
+    if (byHand) _cameraOffByHand = !on;
     setState(() => _cameraOn = on);
-    await _room?.localParticipant?.setCameraEnabled(on);
+    try {
+      await _room?.localParticipant?.setCameraEnabled(on);
+    } catch (_) {
+      if (mounted) setState(() => _cameraOn = false);
+    }
   }
 
   Future<void> _flip() async {

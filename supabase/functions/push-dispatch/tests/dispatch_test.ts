@@ -364,3 +364,88 @@ Deno.test("responses never echo message text or tokens", async () => {
   assert(!text.includes("Орой"));
   assert(!text.includes(TOKEN));
 });
+
+// ── Calls through CallKit (VoIP pushes) ─────────────────────────────────────
+const CALL = "00000000-0000-4000-8000-0000000000c1";
+const callClaim: Claim = {
+  ...claim,
+  thread: "call",
+  tokens: [{ token: "c".repeat(64), environment: "production" }],
+  voip: [{ token: "d".repeat(64), environment: "production" }],
+  call: { id: CALL, caller: "alice", caller_id: SENDER, video: true },
+};
+
+Deno.test("a ringing call goes to VoIP tokens as a VoIP push, alerts as alerts", async () => {
+  const sent: { token: string; type?: string; payload: unknown }[] = [];
+  let recorded: DeviceResult[] = [];
+  const response = await handle(
+    request({ kind: "notification", id: ID }),
+    deps({
+      claim: () => Promise.resolve(callClaim),
+      send: (token, _environment, payload, pushType) => {
+        sent.push({ token: token.slice(0, 1), type: pushType, payload });
+        return Promise.resolve({ status: 200 });
+      },
+      record: (_kind, _id, results) => {
+        recorded = results;
+        return Promise.resolve();
+      },
+    }),
+  );
+  assertEquals(response.status, 202);
+  assertEquals(sent.map((s) => `${s.token} ${s.type}`).sort(), ["c alert", "d voip"]);
+  const voip = sent.find((s) => s.type === "voip")!.payload as { call: Record<string, unknown> };
+  assertEquals(voip.call, { id: CALL, caller: "alice", caller_id: SENDER, video: true });
+  assertEquals(recorded[0].reason, "voip_ok");
+});
+
+Deno.test("a call with only VoIP tokens is still sent", async () => {
+  const sent: string[] = [];
+  await handle(
+    request({ kind: "notification", id: ID }),
+    deps({
+      claim: () => Promise.resolve({ ...callClaim, tokens: [] }),
+      send: (_token, _environment, _payload, pushType) => {
+        sent.push(pushType ?? "alert");
+        return Promise.resolve({ status: 200 });
+      },
+    }),
+  );
+  assertEquals(sent, ["voip"]);
+});
+
+Deno.test("no VoIP push without a readable call", async () => {
+  const sent: string[] = [];
+  await handle(
+    request({ kind: "notification", id: ID }),
+    deps({
+      claim: () => Promise.resolve({ ...callClaim, call: { ...callClaim.call!, id: "not-a-uuid" } }),
+      send: (_token, _environment, _payload, pushType) => {
+        sent.push(pushType ?? "alert");
+        return Promise.resolve({ status: 200 });
+      },
+    }),
+  );
+  assertEquals(sent, ["alert"]);
+});
+
+Deno.test("APNs VoIP pushes use the .voip topic and expire with the ring", async () => {
+  const { pem } = await testKey();
+  let headers: Headers | undefined;
+  const client = new ApnsClient(
+    apnsConfiguration((name) =>
+      ({ APNS_TEAM_ID: "ABCDE12345", APNS_KEY_ID: "KEY1234567", APNS_PRIVATE_KEY: pem, APNS_TOPIC: "com.example.app" })[
+        name
+      ]
+    ),
+    (_url, init) => {
+      headers = new Headers(init?.headers);
+      return Promise.resolve(new Response(null, { status: 200 }));
+    },
+    () => 1_000_000,
+  );
+  await client.send(TOKEN, "production", { call: {} }, "voip");
+  assertEquals(headers?.get("apns-topic"), "com.example.app.voip");
+  assertEquals(headers?.get("apns-push-type"), "voip");
+  assertEquals(headers?.get("apns-expiration"), String(1000 + 45));
+});

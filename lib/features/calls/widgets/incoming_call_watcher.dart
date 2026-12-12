@@ -11,6 +11,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../live/services/media_service.dart';
 import '../screens/call_screen.dart';
+import '../services/call_kit.dart';
 
 /// Who may be rung on this phone. Only a real session listens (tests and
 /// signed-out screens do not); tests replace it.
@@ -67,7 +68,23 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
   StreamSubscription<PushEvent>? _pushes;
   StreamSubscription<AuthChangeEvent>? _auth;
 
+  // CallKit (iOS): calls ring on the system call screen, also when the app
+  // is closed. Events wait here until the account is known.
+  StreamSubscription<CallKitEvent>? _callKitEvents;
+  StreamSubscription<PushToken>? _voipTokens;
+  final _callKitQueue = <CallKitEvent>[];
+  ({String user, String token, String? alert})? _voipRegistered;
+
+  /// The server has this phone's VoIP token: call pushes ring CallKit, so
+  /// the in-app ringing screen waits a moment for it instead of doubling.
+  bool _voipReady = false;
+  final _tracking = <String, Timer>{};
+
+  /// How long a ringing call waits for the system call screen.
+  static const callKitWait = Duration(seconds: 3);
+
   MediaService get _media => ref.read(mediaServiceProvider);
+  CallKitChannel get _callKit => ref.read(callKitProvider);
 
   @override
   void initState() {
@@ -76,7 +93,18 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
     _pushes = ref.read(pushChannelProvider).events.listen((event) {
       if (event is PushCallEvent) _checkNow();
+      // The notification token pairs with the VoIP one on the server.
+      if (event is PushTokenEvent) unawaited(_registerVoip());
     });
+    final callKit = ref.read(callKitProvider);
+    if (callKit.supported) {
+      _callKitEvents = callKit.events.listen((event) {
+        _callKitQueue.add(event);
+        _drainCallKit();
+      });
+      _voipTokens =
+          callKit.voipTokens.listen((_) => unawaited(_registerVoip()));
+    }
     try {
       _auth = ref.read(incomingCallAuthEventsProvider).listen((event) {
         if (event == AuthChangeEvent.tokenRefreshed) _refresh(reconnect: true);
@@ -99,6 +127,107 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
       _listen(me);
     }
     _checkNow();
+    unawaited(_registerVoip());
+    _drainCallKit();
+  }
+
+  Future<void> _registerVoip() async {
+    final callKit = _callKit;
+    final me = _me;
+    if (!mounted || !callKit.supported || me == null) return;
+    final token = await callKit.voipToken();
+    if (token == null || !mounted || _me != me) return;
+    final alert = ref.read(pushChannelProvider).lastToken?.token;
+    final key = (user: me, token: token.token, alert: alert);
+    if (_voipRegistered == key) return;
+    try {
+      await _media.registerVoipToken(token.token, token.environment,
+          alertToken: alert);
+      if (mounted && _me == me) {
+        _voipRegistered = key;
+        _voipReady = true;
+      }
+    } catch (_) {
+      // Tried again on the next return to the app.
+    }
+  }
+
+  void _drainCallKit() {
+    if (!mounted || _me == null) return;
+    final events = List.of(_callKitQueue);
+    _callKitQueue.clear();
+    for (final event in events) {
+      unawaited(_onCallKit(event));
+    }
+  }
+
+  /// The system call screen rang, was answered or was declined. A call that
+  /// has a call screen open is handled there (CallScreen).
+  Future<void> _onCallKit(CallKitEvent event) async {
+    final id = event.callId;
+    switch (event) {
+      case CallKitIncoming():
+        _shown.add(id); // never also the in-app ringing screen
+        _trackRinging(id);
+      case CallKitAnswered():
+        _stopTracking(id);
+        if (CallScreen.openIds.contains(id)) return;
+        await _openAnswered(id);
+      case CallKitEnded(:final answered):
+        _stopTracking(id);
+        if (CallScreen.openIds.contains(id) || answered) return;
+        try {
+          await _media.answerCall(id, accept: false);
+        } catch (_) {}
+      case CallKitMuted():
+        break;
+    }
+  }
+
+  /// While the system screen rings, ends it when the caller gives up.
+  void _trackRinging(String id) {
+    if (_tracking.containsKey(id)) return;
+    var checks = 0;
+    _tracking[id] = Timer.periodic(const Duration(seconds: 3), (_) async {
+      if (++checks > 20) return _stopTracking(id);
+      final status = await _media.callStatus(id);
+      if (!mounted || !_tracking.containsKey(id)) return;
+      if (status != null && status != 'ringing') {
+        _stopTracking(id);
+        if (!CallScreen.openIds.contains(id)) {
+          await _callKit.end(id,
+              reason: status == 'accepted' ? 'answeredElsewhere' : 'remote');
+        }
+      }
+    });
+  }
+
+  void _stopTracking(String id) => _tracking.remove(id)?.cancel();
+
+  /// Answered on the system call screen with no call screen open yet.
+  Future<void> _openAnswered(String id) async {
+    final me = _me;
+    if (me == null || !mounted) return;
+    CallInfo? call;
+    try {
+      call = await _media.callById(id);
+    } catch (_) {}
+    if (!mounted) return;
+    if (call == null || call.calleeId != me) {
+      await _callKit.end(id, reason: 'failed');
+      return;
+    }
+    final caller = await _media.callerProfile(call.callerId);
+    if (!mounted) return;
+    unawaited(GoRouter.of(context).push(AppRoutes.call,
+        extra: CallArgs(
+            callId: call.id,
+            partnerId: call.callerId,
+            partnerName: caller.name,
+            partnerAvatar: caller.avatar,
+            video: call.video,
+            outgoing: false,
+            answered: true)));
   }
 
   /// Leaves the old channel and joins a new one for [me].
@@ -204,6 +333,12 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
         DateTime.now().difference(call.createdAt.toLocal()).inSeconds > 60) {
       return;
     }
+    // With a VoIP token on the server the system call screen rings for this
+    // call; the in-app one only shows if that does not happen.
+    if (_voipReady && await _callKit.waitForReport(call.id, callKitWait)) {
+      return;
+    }
+    if (!mounted || CallScreen.open > 0) return;
     String name = 'Хэрэглэгч';
     String? avatar;
     try {
@@ -233,6 +368,12 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
     _poll?.cancel();
     unawaited(_pushes?.cancel());
     unawaited(_auth?.cancel());
+    unawaited(_callKitEvents?.cancel());
+    unawaited(_voipTokens?.cancel());
+    for (final timer in _tracking.values) {
+      timer.cancel();
+    }
+    _tracking.clear();
     final channel = _channel;
     _channel = null;
     _generation++;

@@ -24,13 +24,16 @@ class MediaFailure implements Exception {
 class CallInfo {
   final String id, callerId, calleeId, kind, status;
   final DateTime createdAt;
+  final DateTime? answeredAt, endedAt;
   const CallInfo(
       {required this.id,
       required this.callerId,
       required this.calleeId,
       required this.kind,
       required this.status,
-      required this.createdAt});
+      required this.createdAt,
+      this.answeredAt,
+      this.endedAt});
 
   factory CallInfo.fromJson(Map<String, dynamic> row) => CallInfo(
       id: row['id'] as String,
@@ -39,7 +42,9 @@ class CallInfo {
       kind: row['kind'] as String? ?? 'audio',
       status: row['status'] as String? ?? 'ended',
       createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
-          DateTime.now());
+          DateTime.now(),
+      answeredAt: DateTime.tryParse(row['answered_at']?.toString() ?? ''),
+      endedAt: DateTime.tryParse(row['ended_at']?.toString() ?? ''));
 
   bool get video => kind == 'video';
   bool get open => status == 'ringing' || status == 'accepted';
@@ -165,6 +170,74 @@ class MediaService {
       .eq('id', callId)
       .where((rows) => rows.isNotEmpty)
       .map((rows) => CallInfo.fromJson(rows.first));
+
+  /// One call, or null when it is not mine to read.
+  Future<CallInfo?> callById(String callId) async {
+    final row = await _db.from('calls').select().eq('id', callId).maybeSingle();
+    return row == null ? null : CallInfo.fromJson(row);
+  }
+
+  /// The status of one call now, or null when it cannot be read.
+  Future<String?> callStatus(String callId) async {
+    try {
+      final row = await _db
+          .from('calls')
+          .select('status')
+          .eq('id', callId)
+          .maybeSingle();
+      return row?['status'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The caller's name and picture for a call screen.
+  Future<({String name, String? avatar})> callerProfile(String userId) async {
+    try {
+      final profile = await _db
+          .from('profiles')
+          .select('username, avatar_url')
+          .eq('id', userId)
+          .maybeSingle();
+      return (
+        name: (profile?['username'] as String? ?? 'Хэрэглэгч')
+            .replaceAll('@', ''),
+        avatar: profile?['avatar_url'] as String?
+      );
+    } catch (_) {
+      return (name: 'Хэрэглэгч', avatar: null);
+    }
+  }
+
+  /// This phone's VoIP token, so calls ring through CallKit when the app is
+  /// closed. [alertToken] is the same phone's notification token: call
+  /// notifications skip it (the system call screen already rings).
+  Future<void> registerVoipToken(String token, String environment,
+          {String? alertToken}) =>
+      _guard(() => _db.rpc('register_voip_token', params: {
+            'p_token': token,
+            'p_environment': environment,
+            'p_alert_token': alertToken,
+          }));
+
+  Future<void> unregisterVoipToken(String token) => _guard(
+      () => _db.rpc('unregister_push_token', params: {'p_token': token}));
+
+  /// Calls between me and [partnerId], newest first, for the chat history.
+  Future<List<CallInfo>> callsWith(String me, String partnerId,
+      {int limit = 50}) async {
+    final rows = await _db
+        .from('calls')
+        .select()
+        .or('and(caller_id.eq.$me,callee_id.eq.$partnerId),'
+            'and(caller_id.eq.$partnerId,callee_id.eq.$me)')
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return (rows as List)
+        .cast<Map<String, dynamic>>()
+        .map(CallInfo.fromJson)
+        .toList();
+  }
 
   /// A call ringing me right now, if any (opening the app from a push).
   Future<CallInfo?> ringingForMe(String me) async {

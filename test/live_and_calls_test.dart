@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:night_owl_ub/core/services/push_service.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/calls/screens/call_screen.dart';
+import 'package:night_owl_ub/features/calls/services/call_kit.dart';
 import 'package:night_owl_ub/features/calls/widgets/incoming_call_watcher.dart';
 import 'package:night_owl_ub/features/feed/widgets/live_story_bar.dart';
 import 'package:night_owl_ub/features/live/providers/live_provider.dart';
@@ -85,6 +86,34 @@ class _Media extends MediaService {
     lookups++;
     return ringing;
   }
+
+  // CallKit side.
+  final voip = <String>[];
+  String callState = 'ringing';
+  @override
+  Future<void> registerVoipToken(String token, String environment,
+          {String? alertToken}) async =>
+      voip.add('$environment alert=$alertToken');
+  @override
+  Future<CallInfo?> callById(String callId) async => _ringingMe();
+  @override
+  Future<String?> callStatus(String callId) async => callState;
+  @override
+  Future<({String name, String? avatar})> callerProfile(String userId) async =>
+      (name: 'night_owl', avatar: null);
+}
+
+class _CallKit extends CallKitChannel {
+  _CallKit() : super.forTesting();
+  final ended = <String>[];
+  @override
+  bool get supported => true;
+  @override
+  Future<PushToken?> voipToken() async => PushToken('ab' * 32, 'production');
+  @override
+  Future<void> end(String callId, {String reason = 'remote'}) async {
+    if (reported.remove(callId)) ended.add('$callId $reason');
+  }
 }
 
 class _Push extends PushChannel {
@@ -101,6 +130,9 @@ CallInfo _ringingMe() => CallInfo(
     kind: 'audio',
     status: 'ringing',
     createdAt: DateTime.now());
+
+/// What the last opened call screen was given.
+CallArgs? lastCallArgs;
 
 CallInfo _info(String state) => CallInfo(
     id: _call,
@@ -145,9 +177,12 @@ void main() {
       GoRoute(path: '/', builder: (_, __) => home),
       GoRoute(
           path: '/call',
-          builder: (_, state) => Scaffold(
-              body: Text('call screen ${(state.extra as CallArgs?)?.callId} '
-                  '${(state.extra as CallArgs?)?.video}'))),
+          builder: (_, state) {
+            lastCallArgs = state.extra as CallArgs?;
+            return Scaffold(
+                body: Text('call screen ${lastCallArgs?.callId} '
+                    '${lastCallArgs?.video}'));
+          }),
       GoRoute(
           path: '/live/view/:id',
           builder: (_, state) =>
@@ -300,6 +335,52 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
+    testWidgets('answering on the system call screen joins the call',
+        (tester) async {
+      final callKit = _CallKit();
+      await pump(tester, CallScreen(args: args(outgoing: false)),
+          overrides: [callKitProvider.overrideWithValue(callKit)]);
+      callKit.add(const CallKitIncoming(_call,
+          caller: 'night_owl', callerId: _peer, video: false));
+      await tester.pump();
+      // The in-app screen was ringing first: the system one goes away.
+      expect(callKit.ended, ['$_call answeredElsewhere']);
+      callKit.add(const CallKitAnswered(_call));
+      await tester.pump();
+      await tester.pump();
+      expect(media.calls.take(2), ['answer $_call true', 'grant call $_call']);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('a call answered on the lock screen joins at once',
+        (tester) async {
+      media.grantHold = Completer<MediaGrant>();
+      await pump(
+          tester,
+          const CallScreen(
+              args: CallArgs(
+                  callId: _call,
+                  partnerId: _peer,
+                  partnerName: 'night_owl',
+                  video: true,
+                  outgoing: false,
+                  answered: true)));
+      await tester.pump();
+      expect(media.calls, ['answer $_call true', 'grant call $_call']);
+      expect(find.text('Холбогдож байна…'), findsOneWidget);
+    });
+
+    testWidgets('declining on the system call screen declines the call',
+        (tester) async {
+      final callKit = _CallKit();
+      await pump(tester, CallScreen(args: args(outgoing: false)),
+          overrides: [callKitProvider.overrideWithValue(callKit)]);
+      callKit.add(const CallKitEnded(_call, answered: false));
+      await tester.pump();
+      expect(media.calls, ['answer $_call false']);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
     testWidgets('calling from a chat rings and opens the call screen',
         (tester) async {
       await pump(
@@ -352,13 +433,86 @@ void main() {
       await auth.close();
     });
 
-    Future<void> watch(WidgetTester tester) =>
+    Future<GoRouter> watch(WidgetTester tester, {CallKitChannel? callKit}) =>
         pump(tester, const IncomingCallWatcher(child: Text('home')),
             overrides: [
               incomingCallUserProvider.overrideWithValue(() => _me),
               incomingCallAuthEventsProvider.overrideWithValue(auth.stream),
               pushChannelProvider.overrideWithValue(push),
+              if (callKit != null) callKitProvider.overrideWithValue(callKit),
             ]);
+
+    testWidgets('the phone registers for calls that ring with the app closed',
+        (tester) async {
+      await watch(tester, callKit: _CallKit());
+      await tester.pump();
+      expect(media.voip, ['production alert=null']);
+    });
+
+    testWidgets('a call ringing on the system screen does not ring twice',
+        (tester) async {
+      final callKit = _CallKit();
+      await watch(tester, callKit: callKit);
+      await tester.pump();
+      media.channelStatus!(RealtimeSubscribeStatus.subscribed);
+      media.onIncoming!(_ringingMe());
+      await tester.pump(const Duration(seconds: 1));
+      callKit.add(const CallKitIncoming(_call,
+          caller: 'night_owl', callerId: _peer, video: false));
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.textContaining('call screen'), findsNothing);
+    });
+
+    testWidgets('without the system screen the app rings after a moment',
+        (tester) async {
+      await watch(tester, callKit: _CallKit());
+      await tester.pump();
+      media.channelStatus!(RealtimeSubscribeStatus.subscribed);
+      media.onIncoming!(_ringingMe());
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('call screen'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('call screen $_call false'), findsOneWidget);
+    });
+
+    testWidgets('answered on the system screen opens the call, joined',
+        (tester) async {
+      final callKit = _CallKit();
+      await watch(tester, callKit: callKit);
+      callKit.add(const CallKitIncoming(_call,
+          caller: 'night_owl', callerId: _peer, video: false));
+      callKit.add(const CallKitAnswered(_call));
+      await tester.pumpAndSettle();
+      expect(find.text('call screen $_call false'), findsOneWidget);
+      expect(lastCallArgs?.answered, isTrue);
+      expect(lastCallArgs?.partnerName, 'night_owl');
+    });
+
+    testWidgets('declined on the system screen declines the call',
+        (tester) async {
+      final callKit = _CallKit();
+      await watch(tester, callKit: callKit);
+      callKit.add(const CallKitIncoming(_call,
+          caller: 'night_owl', callerId: _peer, video: false));
+      callKit.add(const CallKitEnded(_call, answered: false));
+      await tester.pump();
+      await tester.pump();
+      expect(media.calls, contains('answer $_call false'));
+    });
+
+    testWidgets('the system screen stops when the caller gives up',
+        (tester) async {
+      final callKit = _CallKit();
+      await watch(tester, callKit: callKit);
+      callKit.add(const CallKitIncoming(_call,
+          caller: 'night_owl', callerId: _peer, video: false));
+      await tester.pump();
+      media.callState = 'cancelled';
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(callKit.ended, ['$_call remote']);
+    });
 
     testWidgets('a call ringing over the live channel opens the call screen',
         (tester) async {
