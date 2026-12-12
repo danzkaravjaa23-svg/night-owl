@@ -23,6 +23,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../providers/comment_provider.dart';
 import '../providers/feed_provider.dart';
+import '../../../core/services/screen_cache.dart';
 import '../providers/saved_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../post/widgets/post_music.dart';
@@ -83,8 +84,31 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     _fetchPost(notify: false);
   }
 
+  /// Posts opened earlier in this session: opening one again (or one the
+  /// feed already holds) shows it at once and refreshes it quietly.
+  static final _seen = ScreenCache<Post>(capacity: 60);
+
+  Post? _seenPost((String?, String, int) scope) {
+    final seen = _seen.get(ScreenCache.key(scope.$1, scope.$2, scope.$3));
+    if (seen != null) return seen;
+    if (scope.$1 == null) return null;
+    for (final post in ref.read(feedProvider).valueOrNull ?? const <Post>[]) {
+      if (post.id == scope.$2) return post;
+    }
+    return null;
+  }
+
+  void _rememberSeen() {
+    final post = _post;
+    final scope = _scope;
+    if (post == null || scope == null || _postLoading || _postError) return;
+    _seen.put(ScreenCache.key(scope.$1, scope.$2, scope.$3), post);
+  }
+
   @override
   void dispose() {
+    // With the like and the counts as they were on screen last.
+    _rememberSeen();
     _commentCtrl.dispose();
     _scrollCtrl.dispose();
     _focusNode.dispose();
@@ -112,8 +136,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     _scope = scope;
     final request = ++_postRequest;
     void reset() {
-      _post = null;
-      _postLoading = true;
+      // What was seen last shows while the fresh copy loads; never after
+      // the account or a follow/block/privacy state changed.
+      _post = changed ? null : _seenPost(scope);
+      _postLoading = _post == null;
       _postError = false;
       if (changed) {
         _commentCtrl.clear();
@@ -139,6 +165,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           .maybeSingle();
       if (!_isCurrent(request)) return;
       if (raw == null) {
+        // Deleted or hidden since: not shown from memory either.
+        _seen.remove(ScreenCache.key(scope.$1, scope.$2, scope.$3));
         if (mounted) {
           setState(() {
             _post = null;
@@ -166,13 +194,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           _post = Post.fromJson(map);
           _postLoading = false;
         });
+        _rememberSeen();
       }
     } catch (_) {
-      // Сүлжээний алдаа — "олдсонгүй" гэж хуурахгүй, retry харуулна
+      // Сүлжээний алдаа — "олдсонгүй" гэж хуурахгүй, retry харуулна.
+      // A post already on screen from memory stays; only an empty page
+      // turns into the retry box.
       if (_isCurrent(request)) {
         setState(() {
           _postLoading = false;
-          _postError = true;
+          _postError = _post == null;
         });
       }
     }
@@ -793,8 +824,8 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           SupabaseService.currentUser?.id == owner &&
           ref.read(sessionUserIdProvider) == owner &&
           widget.post.id == postId) {
-        ScaffoldMessenger.of(context).showSnackBar(_errorSnack(
-            wrote ? savedPostRefreshError : savedPostReadError));
+        ScaffoldMessenger.of(context).showSnackBar(
+            _errorSnack(wrote ? savedPostRefreshError : savedPostReadError));
       }
     } finally {
       _saving = false;
@@ -1414,8 +1445,7 @@ class _CommentInput extends StatelessWidget {
                       padding: const EdgeInsets.all(13),
                       child: CircularProgressIndicator(
                           color: AppColors.accentText, strokeWidth: 2))
-                  : const Icon(AppIcons.send,
-                      color: Colors.white, size: 20),
+                  : const Icon(AppIcons.send, color: Colors.white, size: 20),
             ),
           ),
         ]),

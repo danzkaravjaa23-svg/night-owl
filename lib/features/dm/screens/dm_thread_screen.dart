@@ -25,6 +25,7 @@ import 'package:image_picker/image_picker.dart' show XFile;
 import '../services/chat_media.dart';
 import '../services/chat_mutes.dart';
 import '../../../core/utils/chat_links.dart';
+import '../../../core/services/screen_cache.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_video.dart';
@@ -245,6 +246,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       }).timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (hide) {
+        // A deleted chat must not come back from memory when reopened.
+        _forgotten = true;
+        _seen.remove(_seenKey);
         context.canPop() ? context.pop() : context.go('/dm');
         return;
       }
@@ -1049,6 +1053,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _loadPinnedMessage();
       }
     });
+    _restoreSeen();
     _loadPartner();
     _subscribe();
     _loadChatState();
@@ -1065,6 +1070,45 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _loadPinnedMessage();
       }
     });
+  }
+
+  /// Chats opened earlier in this session: opening one again shows its
+  /// last messages at once (no loading page) while the live copy arrives.
+  static final _seen = ScreenCache<_ThreadSeen>(capacity: 20);
+  static const _seenMessages = 80;
+
+  String? get _seenKey => ScreenCache.key(_myId, widget.threadId);
+
+  void _restoreSeen() {
+    final seen = _seen.get(_seenKey);
+    if (seen == null) return;
+    _msgs = seen.messages;
+    _partner = seen.partner;
+    _relationship = seen.relationship;
+    _loading = false;
+    _syncCanSend();
+  }
+
+  bool _forgotten = false;
+
+  void _rememberSeen() {
+    final partner = _partner;
+    if (partner == null ||
+        _forgotten ||
+        _loading ||
+        _streamError ||
+        _relationshipError ||
+        _relationship.blocked) {
+      return;
+    }
+    final from =
+        _msgs.length > _seenMessages ? _msgs.length - _seenMessages : 0;
+    _seen.put(
+        _seenKey,
+        _ThreadSeen(
+            messages: _msgs.sublist(from),
+            partner: partner,
+            relationship: _relationship));
   }
 
   @override
@@ -1116,6 +1160,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           if (relation.blocked) {
             _msgs = [];
             _loading = false;
+            // Nor from memory the next time this chat is opened.
+            _seen.remove(_seenKey);
           }
         });
         _syncCanSend();
@@ -1559,6 +1605,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   @override
   void dispose() {
+    _rememberSeen();
     WidgetsBinding.instance.removeObserver(this);
     CallScreen.history.removeListener(_onCallHistory);
     _relationshipTimer?.cancel();
@@ -2475,6 +2522,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 }
 
 // ── Glass app bar (chevron back · neon-ring avatar w/ live dot · name + 'онлайн' · phone/video/more) ──
+/// What a chat showed last time (see [ScreenCache]).
+class _ThreadSeen {
+  final List<Map<String, dynamic>> messages;
+  final Map<String, dynamic> partner;
+  final SocialRelationship relationship;
+  const _ThreadSeen(
+      {required this.messages,
+      required this.partner,
+      required this.relationship});
+}
+
 class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final double height;
   final String username;

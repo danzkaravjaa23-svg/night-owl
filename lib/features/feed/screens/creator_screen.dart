@@ -16,6 +16,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/services/screen_cache.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../auth/providers/auth_provider.dart'
     show currentProfileProvider, sessionUserIdProvider;
@@ -66,11 +67,57 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       p['media_type'] == 'video' ||
       isVideoUrl((p['media_url'] as String?)?.split('?').first);
 
+  /// Profiles opened earlier in this session: opening one again shows it
+  /// at once and refreshes it quietly.
+  static final _seen = ScreenCache<_CreatorSeen>();
+
+  String? get _seenKey => ScreenCache.key(_scope.$1, widget.creatorId, _scope.$2);
+
+  bool _restoreSeen() {
+    final seen = _seen.get(_seenKey);
+    if (seen == null) return false;
+    _profile = seen.profile;
+    _isFollowing = seen.following;
+    _followRequested = seen.requested;
+    _canView = seen.canView;
+    _isBlocked = seen.blocked;
+    _loading = false;
+    _postsPager
+      ..items.addAll(seen.posts)
+      ..cursor = seen.cursor
+      ..hasMore = seen.hasMore
+      ..touched = true;
+    return true;
+  }
+
+  void _rememberSeen() {
+    final profile = _profile;
+    if (profile == null || _error || _loading) return;
+    _seen.put(
+        _seenKey,
+        _CreatorSeen(
+            profile: profile,
+            following: _isFollowing,
+            requested: _followRequested,
+            canView: _canView,
+            blocked: _isBlocked,
+            posts: List.of(_postsPager.items),
+            cursor: _postsPager.cursor,
+            hasMore: _postsPager.hasMore));
+  }
+
   @override
   void initState() {
     super.initState();
     _scope = _readScope();
-    _load();
+    _load(silent: _restoreSeen());
+  }
+
+  @override
+  void dispose() {
+    // With what was on screen last (a follow, more posts loaded).
+    _rememberSeen();
+    super.dispose();
   }
 
   (String?, int, String) _readScope() => (
@@ -185,6 +232,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
         _loading = false;
         _error = false;
       });
+      _rememberSeen();
     } catch (_) {
       await pages; // _reloadPager өөрөө алдаагаа барьдаг
       if (!_current(epoch) || gen != _loadGen) return;
@@ -496,8 +544,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                 icon: Icons.settings_outlined,
                                 onMedia: true,
                                 tooltip: 'Тохиргоо',
-                                onTap: () =>
-                                    context.push(AppRoutes.settings),
+                                onTap: () => context.push(AppRoutes.settings),
                               )
                             else
                               GlassIconButton(
@@ -921,6 +968,24 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
 }
 
 /// Нэг табын cursor хуудаслалтын төлөв (Постууд / Reels тус тусдаа)
+/// What a profile showed last time (see [ScreenCache]).
+class _CreatorSeen {
+  final Map<String, dynamic> profile;
+  final bool following, requested, canView, blocked;
+  final List<Map<String, dynamic>> posts;
+  final String? cursor;
+  final bool hasMore;
+  const _CreatorSeen(
+      {required this.profile,
+      required this.following,
+      required this.requested,
+      required this.canView,
+      required this.blocked,
+      required this.posts,
+      required this.cursor,
+      required this.hasMore});
+}
+
 class _Pager {
   final bool reelsOnly;
   _Pager({this.reelsOnly = false});
@@ -1140,8 +1205,7 @@ class _FollowBtn extends StatelessWidget {
       // төлөв ба дагагчдын жагсаалтын follow товчтой ижил.
       icon: loading
           ? const OwlLoading(size: 16, compact: true)
-          : Icon(isFollowing ? Icons.check : Icons.person_add_alt_1,
-              size: 16),
+          : Icon(isFollowing ? Icons.check : Icons.person_add_alt_1, size: 16),
       onPressed: loading ? null : onTap,
     );
   }

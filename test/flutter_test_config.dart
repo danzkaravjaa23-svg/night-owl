@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:night_owl_ub/core/services/screen_cache.dart';
 import 'package:night_owl_ub/core/theme/app_text_styles.dart';
 import 'package:night_owl_ub/core/widgets/eclipse_theme_toggle.dart';
 
@@ -10,6 +11,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   await _loadBundledInter();
   EclipseThemeToggle.ambientFlow = false;
+  // What screens remember is static: every test starts with none of it.
+  setUp(ScreenCache.clearAll);
   await testMain();
 }
 

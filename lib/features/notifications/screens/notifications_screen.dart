@@ -16,6 +16,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/premium_surface.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/services/screen_cache.dart';
 import '../providers/notification_provider.dart';
 import '../push_nudge.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -58,10 +59,36 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
   final _markingIds = <String>{};
   bool get _markingSeen => _markingIds.isNotEmpty;
 
+  /// The list as it was last time: shown at once on the next visit while
+  /// the fresh rows load.
+  static final _seen = ScreenCache<_NotificationsSeen>(capacity: 3);
+
+  String? get _seenKey => ScreenCache.key(widget.ownerId, 'notifications');
+
   @override
   void initState() {
     super.initState();
+    final seen = _seen.get(_seenKey);
+    if (seen != null) {
+      _notifs = seen.rows;
+      _thumbs = seen.thumbs;
+      _loading = false;
+    }
     _load();
+  }
+
+  @override
+  void dispose() {
+    if (!_loading && !_error && _notifs.isNotEmpty) {
+      _seen.put(
+          _seenKey,
+          _NotificationsSeen(rows: [
+            // Rows read during this visit come back as read.
+            for (final n in _notifs)
+              _seenOnServer.contains(n['id']) ? {...n, 'is_read': true} : n
+          ], thumbs: _thumbs));
+    }
+    super.dispose();
   }
 
   /// Rows still unread on the server.
@@ -121,7 +148,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       if (!mounted || !_active) return;
       setState(() {
         _notifs = (data as List).cast<Map<String, dynamic>>();
-        _thumbs = {};
+        // The pictures already on screen stay until the new ones arrive.
         _loading = false;
         _error = false;
       });
@@ -727,4 +754,11 @@ class _SkeletonList extends StatelessWidget {
                 ]),
               ),
       );
+}
+
+/// What the notifications list showed last time (see [ScreenCache]).
+class _NotificationsSeen {
+  final List<Map<String, dynamic>> rows;
+  final Map<String, String> thumbs;
+  const _NotificationsSeen({required this.rows, required this.thumbs});
 }

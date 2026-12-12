@@ -622,4 +622,27 @@ void main() {
     expect(opened, [Uri.parse('https://instagram.com/p/xyz')]);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a chat opened again shows its messages at once', (tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const chat = ProviderScope(
+        child: MaterialApp(home: DmThreadScreen(threadId: _peer)));
+    // The first visit loads: nothing to show on the first frame.
+    await tester.pumpWidget(chat);
+    expect(find.text('meet at nine'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('meet at nine'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    // The second visit has them on its very first frame, with the name.
+    await tester.pumpWidget(chat);
+    expect(find.text('meet at nine'), findsOneWidget);
+    expect(find.text('peer'), findsWidgets);
+    await tester.pumpAndSettle();
+    expect(find.text('meet at nine'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

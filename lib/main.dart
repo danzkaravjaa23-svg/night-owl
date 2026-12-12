@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'core/utils/auth_return.dart';
+import 'core/services/screen_cache.dart';
 import 'features/discovery/services/discovery_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -53,6 +54,8 @@ Future<void> main() async {
   SupabaseService.authStream.listen((state) {
     if (state.event == AuthChangeEvent.signedOut) {
       unawaited(unregisterPushDevice());
+      // Nothing an account saw stays in memory after it signs out.
+      ScreenCache.clearAll();
     }
   });
 
