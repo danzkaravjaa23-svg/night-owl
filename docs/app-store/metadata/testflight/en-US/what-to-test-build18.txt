@@ -1,0 +1,8 @@
+Build 18 - Night Owl stickers
+
+1. Owl stickers: in a chat, tap the emoji button and open the "Owl" tab. There are 10 stickers drawn with the Night Owl owl. Tap one to send it.
+2. Stickers move: a sticker in a chat moves (flames, tears of laughter, two owls clinking glasses, a beating heart). In the picker they stay still.
+3. Stickers on a story: in the story editor, open the stickers and pick one. It sits on your photo. On a video story it shows over the video.
+4. If Reduce Motion is turned on in the phone settings, stickers stay still.
+
+Please tell us if a sticker looks blurry, has a white edge, or if a chat with many stickers scrolls slowly.
