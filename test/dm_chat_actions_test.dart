@@ -646,7 +646,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Emoji / Sticker'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('🦉 Owl'));
+    await tester.tap(find.text('Owl'));
     await tester.pumpAndSettle();
     final love = kOwlStickers.last;
     await tester.ensureVisible(find.byKey(ValueKey('owl-sticker-$love')));

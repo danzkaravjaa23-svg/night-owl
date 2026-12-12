@@ -14,6 +14,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/constants/stickers.dart';
+import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/owl_sticker.dart';
 import '../widgets/chat_tokens.dart';
 import '../../discovery/services/discovery_service.dart';
@@ -2454,7 +2455,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         Row(children: [
           _emojiTabBtn('emoji', 'Emoji'),
           _emojiTabBtn('sticker', 'Sticker'),
-          _emojiTabBtn('owl', '🦉 Owl'),
+          // The app's own owl, not the system emoji.
+          _emojiTabBtn('owl', 'Owl',
+              icon: const OwlEmotion(mood: OwlMood.wink, size: 20)),
         ]),
         Divider(height: 1, color: AppColors.hairline),
         Expanded(
@@ -2491,7 +2494,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     );
   }
 
-  Widget _emojiTabBtn(String key, String label) {
+  Widget _emojiTabBtn(String key, String label, {Widget? icon}) {
     final active = _emojiTab == key;
     return Expanded(
         child: GestureDetector(
@@ -2505,14 +2508,16 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                           color:
                               active ? AppColors.neonCyan : Colors.transparent,
                           width: 2))),
-              child: Center(
-                  child: Text(label,
-                      style: AppTextStyles.bodyMd.copyWith(
-                          color: active
-                              ? AppColors.textPrimary
-                              : AppColors.textSecondary,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.w500))),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (icon != null) ...[icon, const SizedBox(width: 6)],
+                Text(label,
+                    style: AppTextStyles.bodyMd.copyWith(
+                        color: active
+                            ? AppColors.textPrimary
+                            : AppColors.textSecondary,
+                        fontWeight:
+                            active ? FontWeight.w700 : FontWeight.w500)),
+              ]),
             )));
   }
 }
