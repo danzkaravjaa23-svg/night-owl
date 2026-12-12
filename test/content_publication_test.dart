@@ -16,6 +16,7 @@ import 'package:night_owl_ub/features/feed/screens/create_reel_screen.dart';
 import 'package:night_owl_ub/core/constants/stickers.dart';
 import 'package:night_owl_ub/core/theme/app_icons.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
+import 'package:night_owl_ub/core/widgets/owl_sticker.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/map/providers/venue_story_activity_provider.dart';
@@ -1472,13 +1473,17 @@ void main() {
       await tester.pumpAndSettle();
       // One title row, without an emoji in the chrome.
       expect(find.text('Owl stickers'), findsOneWidget);
-      await tester.tap(find.text(kOwlStickers.first));
+      await tester
+          .tap(find.byKey(ValueKey('owl-sticker-${kOwlStickers.first}')));
       await tester.pumpAndSettle();
       expect(find.text('Owl stickers'), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.text('Story-д хуваалцах'), findsOneWidget);
-      // The sticker is now the story text on the canvas.
-      expect(find.text(kOwlStickers.first), findsOneWidget);
+      // The sticker is now on the canvas, as its picture.
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is OwlSticker && w.text == kOwlStickers.first),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

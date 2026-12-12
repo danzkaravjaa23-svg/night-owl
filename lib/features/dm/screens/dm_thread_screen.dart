@@ -14,6 +14,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/constants/stickers.dart';
+import '../../../core/widgets/owl_sticker.dart';
 import '../widgets/chat_tokens.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
@@ -2458,25 +2459,20 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         Divider(height: 1, color: AppColors.hairline),
         Expanded(
             child: isOwl
-                ? SingleChildScrollView(
-                    padding: const EdgeInsets.all(10),
-                    child: Wrap(spacing: 8, runSpacing: 8, children: [
+                ? GridView.count(
+                    crossAxisCount: 4,
+                    padding: const EdgeInsets.all(8),
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    children: [
                       for (final s in kOwlStickers)
                         _ScaleTap(
+                          key: ValueKey('owl-sticker-$s'),
                           onTap: () => _onEmojiTap(s),
-                          child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                  gradient: AppColors.accentGradient,
-                                  borderRadius: BorderRadius.circular(16)),
-                              child: Text(s,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700))),
+                          child: OwlSticker(s),
                         ),
-                    ]))
+                    ],
+                  )
                 : GridView.count(
                     crossAxisCount: isSticker ? 5 : 8,
                     padding: const EdgeInsets.all(8),
@@ -3191,26 +3187,8 @@ class _Bubble extends StatelessWidget {
             ),
           ]);
     }
-    // 🦉 Owl sticker → онцгой gradient pill
-    if (isOwlSticker(text)) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-            gradient: AppColors.accentGradient,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                  color: AppColors.accentEnd.withValues(alpha: 0.4),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8)),
-            ]),
-        child: Text(text,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w800)),
-      );
-    }
+    // 🦉 Owl sticker → its picture, without a bubble
+    if (isOwlSticker(text)) return OwlSticker(text, size: 148);
     // Sticker / emoji-only → дэвсгэргүй, том хэмжээгээр
     if (_isEmojiOnly(text)) {
       return Text(text, style: const TextStyle(fontSize: 46));

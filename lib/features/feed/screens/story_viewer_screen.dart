@@ -17,7 +17,9 @@ import '../../../core/services/supabase_service.dart';
 import '../../../models/story.dart';
 import '../providers/stories_provider.dart';
 import '../widgets/story_video.dart';
+import '../../../core/constants/stickers.dart';
 import '../../../core/constants/story_music.dart';
+import '../../../core/widgets/owl_sticker.dart';
 
 class StoryViewerScreen extends StatefulWidget {
   final List<StoryRing> rings;
@@ -705,18 +707,20 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                             if (story.caption?.isNotEmpty == true)
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
-                                  child: Text(story.caption!,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w500,
-                                          height: 1.4,
-                                          shadows: [
-                                            Shadow(
-                                                blurRadius: 8,
-                                                color: Colors.black54)
-                                          ]))),
+                                  child: isOwlSticker(story.caption!)
+                                      ? OwlSticker(story.caption!, size: 150)
+                                      : Text(story.caption!,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w500,
+                                              height: 1.4,
+                                              shadows: [
+                                                Shadow(
+                                                    blurRadius: 8,
+                                                    color: Colors.black54)
+                                              ]))),
                             // Own story: who saw it (Instagram "Activity").
                             if (story.userId == _myId)
                               Align(

@@ -23,6 +23,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/utils/image_uploader.dart';
 import '../../../core/constants/stickers.dart';
+import '../../../core/widgets/owl_sticker.dart';
 import '../../../core/constants/story_music.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../core/utils/web_media_picker.dart';
@@ -684,23 +685,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(spacing: 8, runSpacing: 8, children: [
+                          Wrap(spacing: 10, runSpacing: 10, children: [
                             for (final s in kOwlStickers)
                               GestureDetector(
+                                  key: ValueKey('owl-sticker-$s'),
                                   onTap: () =>
                                       Navigator.of(sheetContext).pop(s),
-                                  child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 10),
-                                      decoration: BoxDecoration(
-                                          gradient: AppColors.accentGradient,
-                                          borderRadius:
-                                              BorderRadius.circular(16)),
-                                      child: Text(s,
-                                          style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w700)))),
+                                  child: OwlSticker(s, size: 76)),
                           ]),
                           const SizedBox(height: 18),
                           Text('Emoji',
@@ -1122,10 +1113,16 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                           : _editText,
                                       child: SizedBox(
                                           width: w * 0.8,
-                                          child: Text(_text,
-                                              textAlign: TextAlign.center,
-                                              style: _textStyle(30).copyWith(
-                                                  shadows: const [
+                                          // A sticker is baked into the
+                                          // photo as its picture.
+                                          child: isOwlSticker(_text)
+                                              ? Center(
+                                                  child: OwlSticker(_text,
+                                                      size: w * 0.5))
+                                              : Text(_text,
+                                                  textAlign: TextAlign.center,
+                                                  style: _textStyle(30)
+                                                      .copyWith(shadows: const [
                                                     Shadow(
                                                         blurRadius: 12,
                                                         color: Colors.black54)
@@ -1208,11 +1205,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           Center(
               child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(_text,
-                      textAlign: TextAlign.center,
-                      style: _textStyle(28).copyWith(shadows: const [
-                        Shadow(blurRadius: 12, color: Colors.black)
-                      ])))),
+                  child: isOwlSticker(_text)
+                      ? OwlSticker(_text, size: 180)
+                      : Text(_text,
+                          textAlign: TextAlign.center,
+                          style: _textStyle(28).copyWith(shadows: const [
+                            Shadow(blurRadius: 12, color: Colors.black)
+                          ])))),
 
         const IgnorePointer(
             child: DecoratedBox(
@@ -1263,7 +1262,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     child: SingleChildScrollView(
                         child: Column(children: [
                       _toolBtn(Icons.text_fields_rounded, _editText),
-                      if (hasText && !_isVideo) ...[
+                      if (hasText && !_isVideo && !isOwlSticker(_text)) ...[
                         _toolBtnChild(
                             Text('Aa',
                                 style: _textStyle(15)

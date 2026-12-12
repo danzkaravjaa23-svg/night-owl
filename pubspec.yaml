@@ -86,6 +86,7 @@ flutter:
     - assets/icons/
     - assets/animations/
     - assets/sounds/
+    - assets/stickers/
     - assets/music/
 
   # Inter нь 5 жинтэй НЭГ family: w500-w800 бүр өөрийн файлаар (жинхэнэ тод)

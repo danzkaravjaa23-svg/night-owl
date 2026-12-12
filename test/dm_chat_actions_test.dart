@@ -14,7 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:night_owl_ub/core/constants/stickers.dart';
 import 'package:night_owl_ub/core/utils/chat_links.dart';
+import 'package:night_owl_ub/core/widgets/owl_sticker.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_media_preview.dart';
@@ -621,6 +623,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, [Uri.parse('https://instagram.com/p/xyz')]);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an owl sticker shows as its picture and is sent from the tab',
+      (tester) async {
+    final fire = kOwlStickers.first;
+    Finder picture(String text) =>
+        find.byWidgetPredicate((w) => w is OwlSticker && w.text == text);
+    older = [
+      {
+        'id': '30000000-0000-0000-0000-0000000000c1',
+        'sender_id': _peer,
+        'receiver_id': _me,
+        'body': fire,
+        'created_at': '2026-10-19T04:00:00Z',
+      },
+    ];
+    await render(tester);
+    // The message is the picture, not its text in a bubble.
+    expect(picture(fire), findsOneWidget);
+    expect(find.text(fire), findsNothing);
+
+    await tester.tap(find.byTooltip('Emoji / Sticker'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('🦉 Owl'));
+    await tester.pumpAndSettle();
+    final love = kOwlStickers.last;
+    await tester.ensureVisible(find.byKey(ValueKey('owl-sticker-$love')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('owl-sticker-$love')));
+    await tester.pumpAndSettle();
+    // It travels as its text, so older builds still show it.
+    expect(calls['send_direct_message']!.single['p_body'], love);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a chat opened again shows its messages at once', (tester) async {
