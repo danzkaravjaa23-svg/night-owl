@@ -1,0 +1,8 @@
+Build 16 - calls like a phone call
+
+1. Calls now ring like a normal phone call, also when Night Owl is closed or the phone is locked: the iPhone call screen shows the caller's name with Answer and Decline, with the ringtone.
+2. Answer on the lock screen: the call connects. For a video call, open Night Owl (the app button on the call screen) to turn the camera on.
+3. Decline or hang up on the iPhone call screen ends the call for both people.
+4. Call history in the chat: every call shows among the messages, with how long it lasted, or "Avaagui duudlaga" in red for a missed call. Tap it to call back.
+
+Please try with two phones: the other phone with the app open, in the background, closed, and locked. Tell us which case did not ring or connect.
