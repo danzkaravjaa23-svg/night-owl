@@ -708,7 +708,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: isOwlSticker(story.caption!)
-                                      ? OwlSticker(story.caption!, size: 150)
+                                      ? OwlSticker(story.caption!,
+                                          size: 150, animated: true)
                                       : Text(story.caption!,
                                           textAlign: TextAlign.center,
                                           style: const TextStyle(

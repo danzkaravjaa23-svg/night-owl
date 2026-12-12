@@ -35,3 +35,9 @@ String? owlStickerAsset(String s) {
   final name = _owlStickerArt[s.trim()];
   return name == null ? null : 'assets/stickers/owl_$name.webp';
 }
+
+/// The moving picture of a sticker (a looping animated WebP), or null.
+String? owlStickerAnimation(String s) {
+  final name = _owlStickerArt[s.trim()];
+  return name == null ? null : 'assets/stickers/animated/owl_$name.webp';
+}

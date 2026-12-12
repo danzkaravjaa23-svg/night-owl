@@ -3193,7 +3193,9 @@ class _Bubble extends StatelessWidget {
           ]);
     }
     // 🦉 Owl sticker → its picture, without a bubble
-    if (isOwlSticker(text)) return OwlSticker(text, size: 148);
+    if (isOwlSticker(text)) {
+      return OwlSticker(text, size: 148, animated: true);
+    }
     // Sticker / emoji-only → дэвсгэргүй, том хэмжээгээр
     if (_isEmojiOnly(text)) {
       return Text(text, style: const TextStyle(fontSize: 46));
