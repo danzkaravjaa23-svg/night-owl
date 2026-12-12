@@ -12,6 +12,10 @@ Build 14 - your requests
 9. Voice and video calls: in a chat, tap the phone or camera button at the top. The other person's phone rings in the app (and gets a notification when the app is closed; opening it shows the call). Answer, mute, speaker, camera on/off, turn the camera, hang up. You can call anyone you can message.
 10. Live: + > Live. Accounts with 100 or more followers can go live with the camera; viewers see it at the start of the story row with a red LIVE ring and can comment. Under 100 followers the screen tells you how many you have.
 
+11. New look: buttons, sheets, icons and the Inter font were refreshed across the app.
+12. Share sheet: under a post, the send button now also shares to Facebook, Instagram, Telegram or WhatsApp, copies the link, or adds the post to your story.
+13. Saved collections: in Profile > Saved, group your saved posts into named collections (only you see them).
+
 Calls and live need two phones to try; please test them together.
 
 Please report anything that looks wrong.
