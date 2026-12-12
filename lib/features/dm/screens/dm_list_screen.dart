@@ -26,6 +26,7 @@ import '../widgets/create_group_sheet.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
 import '../services/chat_mutes.dart';
+import '../../../core/widgets/tab_stack.dart';
 import '../../../core/providers/user_settings_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart'
     show showUserOptionsSheet;
@@ -48,7 +49,7 @@ class _AccountDmList extends ConsumerStatefulWidget {
 }
 
 class _DmListScreenState extends ConsumerState<_AccountDmList>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, TabShown {
   bool get _active =>
       mounted && SupabaseService.currentUser?.id == widget.ownerId;
   bool _groupSheetOpen = false;
@@ -92,6 +93,15 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     _liveTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  /// The tab stays alive between visits; coming back reloads it quietly
+  /// (the rows on screen stay until the new ones arrive).
+  @override
+  void onTabShown() {
+    if (!_active) return;
+    _liveTimer?.cancel();
+    _reloadLive();
   }
 
   @override
@@ -1349,14 +1359,16 @@ class _ListSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 16),
-        child: Column(children: [
-          const OwlLoading(size: 36, message: 'Яриануудыг ачаалж байна'),
-          const SizedBox(height: 12),
-          SkeletonPulse(
+        // The pulsing rows alone say "loading" (a spinner and a caption on
+        // top of them read as two loaders); screen readers get the words.
+        child: Semantics(
+          label: 'Яриануудыг ачаалж байна',
+          liveRegion: true,
+          child: SkeletonPulse(
               child: Column(children: [
             for (var i = 0; i < 6; i++) const _SkeletonTile(),
           ])),
-        ]),
+        ),
       );
 }
 

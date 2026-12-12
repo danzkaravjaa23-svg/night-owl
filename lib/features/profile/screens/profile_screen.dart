@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 import '../../../core/widgets/authorized_media.dart';
+import '../../../core/widgets/tab_stack.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -57,7 +58,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
   int _tab = 0; // 0 = Posts, 1 = Saved, 2 = Reels
   // pull-to-refresh-д grid-ийг re-key хийлгүй (spinner-гүй) чимээгүй шинэчлэх
   final _gridKey = GlobalKey<_PostsGridState>();
@@ -89,6 +90,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ref.invalidate(currentProfileProvider);
       }
     });
+  }
+
+  /// The tab stays alive between visits; coming back refreshes the counts
+  /// quietly (the page keeps showing what it had meanwhile).
+  @override
+  void onTabShown() {
+    if (ref.read(currentProfileProvider).hasValue) {
+      ref.invalidate(currentProfileProvider);
+    }
   }
 
   @override
@@ -295,7 +305,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           if (_tab == 1)
                             const SliverToBoxAdapter(
                                 child: Padding(
-                                    padding: EdgeInsets.only(top: AppSpacing.x4),
+                                    padding:
+                                        EdgeInsets.only(top: AppSpacing.x4),
                                     child: SavedCollectionsStrip())),
                           SliverPadding(
                               padding: const EdgeInsets.only(top: 2),
@@ -1306,8 +1317,7 @@ class _ProfileLibraryLink extends StatelessWidget {
                           style: AppTextStyles.bodySm),
                     ])),
                 const SizedBox(width: 8),
-                Icon(AppIcons.forward,
-                    color: AppColors.textTertiary, size: 22),
+                Icon(AppIcons.forward, color: AppColors.textTertiary, size: 22),
               ]))));
 }
 

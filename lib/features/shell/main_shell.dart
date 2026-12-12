@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
@@ -393,7 +394,11 @@ class _NavItem extends StatelessWidget {
                 child: PressFeedback(
                     pressedScale: .95,
                     child: TextButton(
-                      onPressed: onTap,
+                      // A light tick, like the system tab bar.
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        onTap();
+                      },
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 4, vertical: 4),
@@ -627,11 +632,9 @@ class _DesktopNavigation extends StatelessWidget {
                                             title: Text(destination.$4,
                                                 style: const TextStyle(
                                                     fontSize: 13)),
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                                    horizontal: 12),
-                                            onTap: () =>
-                                                context.go(destination.$1))),
+                                            contentPadding: const EdgeInsets.symmetric(
+                                                horizontal: 12),
+                                            onTap: () => context.go(destination.$1))),
                                   const SizedBox(height: 16),
                                   GradientButton(
                                       label: 'Нийтлэх',

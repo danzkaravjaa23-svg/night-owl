@@ -65,6 +65,7 @@ import '../../features/profile/screens/invite_screen.dart';
 import '../../features/live/screens/go_live_entry.dart';
 import '../widgets/dark_system_ui.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/tab_stack.dart';
 import '../../features/live/screens/live_viewer_screen.dart';
 import '../../features/calls/screens/call_screen.dart';
 import '../../features/feed/screens/create_story_screen.dart';
@@ -172,7 +173,6 @@ abstract class AppRoutes {
 }
 
 final _rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
-final _shellKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
 
 // ─── Гөлгөр шилжилтүүд ───
 
@@ -366,31 +366,51 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               _slidePage(ctx, s, const ResetPasswordScreen())),
 
       // ── Main shell (bottom nav) ──
-      ShellRoute(
-        navigatorKey: _shellKey,
-        observers: [KeyboardDismissObserver()],
-        builder: (ctx, state, child) => MainShell(child: child),
-        routes: [
-          GoRoute(
-              path: AppRoutes.feed,
-              pageBuilder: (ctx, s) => _fadePage(ctx, s, const FeedScreen())),
-          GoRoute(
-              path: AppRoutes.explore,
-              pageBuilder: (ctx, s) =>
-                  _fadePage(ctx, s, const ExploreScreen())),
-          GoRoute(
-              path: AppRoutes.reels,
-              // Opened on top of a tab: on iPhone a swipe from the edge
-              // goes back, as on every other page that has a back arrow.
-              pageBuilder: (ctx, s) => _slidePage(ctx, s,
-                  ReelsScreen(initialReelId: s.uri.queryParameters['id']))),
-          GoRoute(
-              path: AppRoutes.profile,
-              pageBuilder: (ctx, s) =>
-                  _fadePage(ctx, s, const ProfileScreen())),
-          GoRoute(
-              path: AppRoutes.dmList,
-              pageBuilder: (ctx, s) => _fadePage(ctx, s, const DmListScreen())),
+      // Every tab keeps its own page alive (TabStack): switching tabs shows
+      // the other tab as it was left instead of building and loading it
+      // again. Tabs are built the first time they are opened.
+      StatefulShellRoute(
+        builder: (ctx, state, shell) => MainShell(child: shell),
+        navigatorContainerBuilder: (ctx, shell, children) =>
+            TabStack(index: shell.currentIndex, children: children),
+        branches: [
+          StatefulShellBranch(observers: [
+            KeyboardDismissObserver()
+          ], routes: [
+            GoRoute(
+                path: AppRoutes.feed,
+                pageBuilder: (ctx, s) => _fadePage(ctx, s, const FeedScreen())),
+            GoRoute(
+                path: AppRoutes.reels,
+                // Opened on top of the feed tab: on iPhone a swipe from the
+                // edge goes back, as on every other page with a back arrow.
+                pageBuilder: (ctx, s) => _slidePage(ctx, s,
+                    ReelsScreen(initialReelId: s.uri.queryParameters['id']))),
+          ]),
+          StatefulShellBranch(observers: [
+            KeyboardDismissObserver()
+          ], routes: [
+            GoRoute(
+                path: AppRoutes.explore,
+                pageBuilder: (ctx, s) =>
+                    _fadePage(ctx, s, const ExploreScreen())),
+          ]),
+          StatefulShellBranch(observers: [
+            KeyboardDismissObserver()
+          ], routes: [
+            GoRoute(
+                path: AppRoutes.dmList,
+                pageBuilder: (ctx, s) =>
+                    _fadePage(ctx, s, const DmListScreen())),
+          ]),
+          StatefulShellBranch(observers: [
+            KeyboardDismissObserver()
+          ], routes: [
+            GoRoute(
+                path: AppRoutes.profile,
+                pageBuilder: (ctx, s) =>
+                    _fadePage(ctx, s, const ProfileScreen())),
+          ]),
         ],
       ),
 
