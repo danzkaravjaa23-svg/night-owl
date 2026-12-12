@@ -1,8 +1,9 @@
-Build 18 - Night Owl stickers
+Build 18 - Night Owl stickers and a cleaner look
 
 1. Owl stickers: in a chat, tap the emoji button and open the "Owl" tab. There are 10 stickers drawn with the Night Owl owl. Tap one to send it.
 2. Stickers move: a sticker in a chat moves (flames, tears of laughter, two owls clinking glasses, a beating heart). In the picker they stay still.
 3. Stickers on a story: in the story editor, open the stickers and pick one. It sits on your photo. On a video story it shows over the video.
 4. If Reduce Motion is turned on in the phone settings, stickers stay still.
+5. Cleaner look: the frames around buttons, search fields, chips and cards are gone and corners are rounder. In Messages the "Yag Odoo" camera and the notes are one row now, a note is a soft bubble, and there are no lines between chats. Please look at both the light and the dark theme.
 
-Please tell us if a sticker looks blurry, has a white edge, or if a chat with many stickers scrolls slowly.
+Please tell us if a sticker looks blurry or has a white edge, if a chat with many stickers scrolls slowly, or if anything became hard to see or hard to tap after the frames were removed.
