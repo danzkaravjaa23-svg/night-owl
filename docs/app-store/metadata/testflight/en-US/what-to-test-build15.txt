@@ -1,0 +1,7 @@
+Build 15 - calls fixed
+
+1. Incoming calls now reach the other phone. Before, a phone that had just come back from the background often missed the call, and nothing showed while the app was open. Now the call screen opens when the app is open, after you come back to it, and when you open it from the call notification.
+2. Please try with two phones: in a chat, tap the phone or camera button at the top. On the other phone try each case: app open, app in the background (tap the notification), and the screen locked. Answer, talk, then hang up.
+3. Live: + > Live (100 or more followers). Viewers see the red LIVE ring at the start of the story row.
+
+Please report anything that looks wrong, and say which phone and which case.
