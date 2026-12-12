@@ -29,7 +29,10 @@ import '../widgets/chat_video.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthChangeEvent, FileOptions;
+import '../../calls/screens/call_screen.dart' show CallScreen;
+import '../../calls/widgets/call_log_tile.dart';
 import '../../calls/widgets/incoming_call_watcher.dart' show startCallFlow;
+import '../../live/services/media_service.dart';
 
 class DmThreadScreen extends ConsumerStatefulWidget {
   final String threadId; // partner's user_id
@@ -95,6 +98,44 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   final _canSend = ValueNotifier<bool>(false);
 
   List<Map<String, dynamic>> _msgs = [];
+
+  /// Calls with this person, shown among the messages (newest 50).
+  List<CallInfo> _calls = [];
+
+  /// Messages and calls in time order; a call is a row with a '_call' key.
+  List<Map<String, dynamic>> get _timeline {
+    if (_calls.isEmpty) return _msgs;
+    DateTime at(Map<String, dynamic> row) =>
+        DateTime.tryParse(row['created_at'] as String? ?? '') ??
+        DateTime.fromMillisecondsSinceEpoch(0);
+    final rows = [
+      ..._msgs,
+      for (final call in _calls)
+        {
+          'id': 'call:${call.id}',
+          'sender_id': '__call__',
+          'created_at': call.createdAt.toUtc().toIso8601String(),
+          '_call': call,
+        },
+    ];
+    rows.sort((a, b) => at(a).compareTo(at(b)));
+    return rows;
+  }
+
+  /// A call screen closed (it ticks while being disposed): reload after.
+  void _onCallHistory() => Future.microtask(_loadCalls);
+
+  Future<void> _loadCalls() async {
+    if (!_isCurrent) return;
+    try {
+      final calls = await ProviderScope.containerOf(context, listen: false)
+          .read(mediaServiceProvider)
+          .callsWith(_myId, widget.threadId);
+      if (_isCurrent) setState(() => _calls = calls);
+    } catch (_) {
+      // History is extra: the chat works without it.
+    }
+  }
 
   /// messageId -> userId -> emoji (Instagram-style reactions).
   Map<String, Map<String, String>> _reactions = {};
@@ -932,6 +973,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _loadChatState();
     _loadPinnedMessage();
     _checkClipboard();
+    CallScreen.history.addListener(_onCallHistory);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCalls());
     _relationshipTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       final lifecycle = WidgetsBinding.instance.lifecycleState;
       if (_isCurrent &&
@@ -1415,6 +1458,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    CallScreen.history.removeListener(_onCallHistory);
     _relationshipTimer?.cancel();
     _sub?.cancel();
     _authSub?.cancel();
@@ -1436,7 +1480,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         ? username.replaceAll('@', '')[0].toUpperCase()
         : '?';
     // Өөрийн илгээсэн хамгийн сүүлийн мессеж (түүн дор "Үзсэн" харуулна)
-    final lastMineIdx = _msgs.lastIndexWhere((m) => m['sender_id'] == _myId);
+    final items = _relationship.blocked ? _msgs : _timeline;
+    final lastMineIdx = items.lastIndexWhere((m) => m['sender_id'] == _myId);
+    void Function()? callBack(bool video) => _relationship.dmState != 'accepted'
+        ? null
+        : () => startCallFlow(context,
+            partnerId: widget.threadId,
+            partnerName: username,
+            partnerAvatar: avatarUrl,
+            video: video);
 
     return Scaffold(
       backgroundColor: AppColors.bgBase,
@@ -1487,7 +1539,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     ? const _ThreadSkeleton()
                     : _streamError
                         ? _ThreadErrorState(onRetry: _retrySubscribe)
-                        : _msgs.isEmpty
+                        : items.isEmpty
                             // Хоосон thread — profile hero 96 + presence шилэн pill
                             ? Center(
                                 child: Column(
@@ -1546,10 +1598,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                             12,
                                         20,
                                         12),
-                                    itemCount: _msgs.length,
+                                    itemCount: items.length,
                                     itemBuilder: (_, index) {
-                                      final i = _msgs.length - 1 - index;
-                                      final m = _msgs[i];
+                                      final i = items.length - 1 - index;
+                                      final m = items[i];
                                       final isMe = m['sender_id'] == _myId;
                                       final rawText =
                                           m['body'] as String? ?? '';
@@ -1564,22 +1616,47 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                       final showDate = i == 0 ||
                                           !_sameDay(
                                               time,
-                                              _msgs[i - 1]['created_at']
+                                              items[i - 1]['created_at']
                                                   as String?);
                                       // Bubble GROUP — дараалсан ижил илгээгчийн мессежүүдийг
                                       // нягт багцална (өдөр солигдоход групп таслагдана)
                                       final nextSameDay =
-                                          i < _msgs.length - 1 &&
+                                          i < items.length - 1 &&
                                               _sameDay(
-                                                  _msgs[i + 1]['created_at']
+                                                  items[i + 1]['created_at']
                                                       as String?,
                                                   time);
                                       final prevSame = !showDate &&
-                                          _msgs[i - 1]['sender_id'] ==
+                                          items[i - 1]['sender_id'] ==
                                               m['sender_id'];
                                       final nextSame = nextSameDay &&
-                                          _msgs[i + 1]['sender_id'] ==
+                                          items[i + 1]['sender_id'] ==
                                               m['sender_id'];
+                                      final call = m['_call'] as CallInfo?;
+                                      if (call != null) {
+                                        return Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              if (showDate)
+                                                Center(
+                                                    child: Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                vertical: 12),
+                                                        child: _DateChip(
+                                                            label:
+                                                                chatDayLabelOf(
+                                                                    time)))),
+                                              CallLogTile(
+                                                  call: call,
+                                                  me: _myId,
+                                                  time: _timeStr(time),
+                                                  onCallBack:
+                                                      callBack(call.video)),
+                                            ]);
+                                      }
                                       final messageId = m['id'] as String;
                                       final mediaUrl = _photoUrl(m);
                                       final mediaPath =
