@@ -48,6 +48,10 @@ class PushOpenedEvent extends PushEvent {}
 /// APNs refused to hand out a device token (no network, bad entitlement).
 class PushTokenErrorEvent extends PushEvent {}
 
+/// A call push arrived while the app was open (no banner is shown then):
+/// look for the ringing call, in case the live channel missed it.
+class PushCallEvent extends PushEvent {}
+
 /// Routes a push may open (mirrors the server and native allow-lists).
 final pushRoutePattern = RegExp(
     r'^(/(dm|post|creator)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|/notifications)$');
@@ -83,6 +87,8 @@ class PushChannel {
             _events.add(PushTokenErrorEvent());
           case 'onOpen':
             _events.add(PushOpenedEvent());
+          case 'onCall':
+            _events.add(PushCallEvent());
         }
         return null;
       });

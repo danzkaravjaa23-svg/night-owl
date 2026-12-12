@@ -113,6 +113,8 @@ class _PushNotificationsListenerState
         if (me != null && _registeredUser != me) _registrationFailed(me);
       case PushOpenedEvent():
         _openPendingRoute();
+      case PushCallEvent():
+        break; // IncomingCallWatcher shows the call.
     }
   }
 

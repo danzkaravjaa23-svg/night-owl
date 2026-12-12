@@ -189,8 +189,10 @@ class MediaService {
     }
   }
 
-  /// New calls ringing me while the app is open.
-  RealtimeChannel listenIncoming(String me, void Function(CallInfo) onCall) =>
+  /// New calls ringing me while the app is open. [onStatus] reports whether
+  /// the channel is joined, so a dropped one can be joined again.
+  RealtimeChannel listenIncoming(String me, void Function(CallInfo) onCall,
+          {void Function(RealtimeSubscribeStatus status)? onStatus}) =>
       _db
           .channel('calls-for-$me')
           .onPostgresChanges(
@@ -206,7 +208,7 @@ class MediaService {
                   onCall(CallInfo.fromJson(payload.newRecord));
                 } catch (_) {}
               })
-          .subscribe();
+          .subscribe((status, _) => onStatus?.call(status));
 
   Future<void> stopListening(RealtimeChannel channel) =>
       _db.removeChannel(channel);

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:night_owl_ub/core/services/push_service.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/calls/screens/call_screen.dart';
 import 'package:night_owl_ub/features/calls/widgets/incoming_call_watcher.dart';
@@ -60,7 +61,46 @@ class _Media extends MediaService {
       calls.add('end $callId missed=$missed');
   @override
   Stream<CallInfo> watchCall(String callId) => status.stream;
+
+  // Incoming calls: each join is recorded, and its status is driven by hand.
+  int joins = 0, leaves = 0, lookups = 0;
+  CallInfo? ringing;
+  void Function(RealtimeSubscribeStatus)? channelStatus;
+  void Function(CallInfo)? onIncoming;
+
+  @override
+  RealtimeChannel listenIncoming(String me, void Function(CallInfo) onCall,
+      {void Function(RealtimeSubscribeStatus status)? onStatus}) {
+    joins++;
+    channelStatus = onStatus;
+    onIncoming = onCall;
+    return Supabase.instance.client.channel('calls-test-$joins');
+  }
+
+  @override
+  Future<void> stopListening(RealtimeChannel channel) async => leaves++;
+
+  @override
+  Future<CallInfo?> ringingForMe(String me) async {
+    lookups++;
+    return ringing;
+  }
 }
+
+class _Push extends PushChannel {
+  _Push() : super.forTesting();
+  final events$ = StreamController<PushEvent>.broadcast();
+  @override
+  Stream<PushEvent> get events => events$.stream;
+}
+
+CallInfo _ringingMe() => CallInfo(
+    id: _call,
+    callerId: _peer,
+    calleeId: _me,
+    kind: 'audio',
+    status: 'ringing',
+    createdAt: DateTime.now());
 
 CallInfo _info(String state) => CallInfo(
     id: _call,
@@ -296,6 +336,95 @@ void main() {
       await tester.pump();
       expect(find.textContaining('залгах боломжгүй'), findsOneWidget);
       expect(find.textContaining('call screen'), findsNothing);
+    });
+  });
+
+  group('incoming calls', () {
+    late _Push push;
+    late StreamController<AuthChangeEvent> auth;
+
+    setUp(() {
+      push = _Push();
+      auth = StreamController<AuthChangeEvent>.broadcast();
+    });
+    tearDown(() async {
+      await push.events$.close();
+      await auth.close();
+    });
+
+    Future<void> watch(WidgetTester tester) =>
+        pump(tester, const IncomingCallWatcher(child: Text('home')),
+            overrides: [
+              incomingCallUserProvider.overrideWithValue(() => _me),
+              incomingCallAuthEventsProvider.overrideWithValue(auth.stream),
+              pushChannelProvider.overrideWithValue(push),
+            ]);
+
+    testWidgets('a call ringing over the live channel opens the call screen',
+        (tester) async {
+      await watch(tester);
+      expect(media.joins, 1);
+      media.channelStatus!(RealtimeSubscribeStatus.subscribed);
+      media.onIncoming!(_ringingMe());
+      await tester.pumpAndSettle();
+      expect(find.text('call screen $_call false'), findsOneWidget);
+    });
+
+    testWidgets('a call push while the app is open shows the ringing call',
+        (tester) async {
+      await watch(tester);
+      media.channelStatus!(RealtimeSubscribeStatus.subscribed);
+      await tester.pump();
+      // The live channel missed the call; its push still arrives.
+      media.ringing = _ringingMe();
+      push.events$.add(PushCallEvent());
+      await tester.pumpAndSettle();
+      expect(find.text('call screen $_call false'), findsOneWidget);
+    });
+
+    testWidgets('a dropped channel joins again and looks meanwhile',
+        (tester) async {
+      await watch(tester);
+      media.channelStatus!(RealtimeSubscribeStatus.channelError);
+      final before = media.lookups;
+      await tester.pump(const Duration(seconds: 2));
+      expect(media.joins, 2, reason: 'joined again after the error');
+      expect(media.leaves, 1);
+      media.ringing = _ringingMe();
+      await tester.pump(IncomingCallWatcher.pollEvery);
+      expect(media.lookups, greaterThan(before));
+      await tester.pumpAndSettle();
+      expect(find.text('call screen $_call false'), findsOneWidget);
+    });
+
+    testWidgets('a joined channel does not keep looking', (tester) async {
+      await watch(tester);
+      media.channelStatus!(RealtimeSubscribeStatus.subscribed);
+      await tester.pump();
+      final lookups = media.lookups;
+      await tester.pump(const Duration(seconds: 30));
+      expect(media.lookups, lookups);
+      expect(media.joins, 1);
+    });
+
+    testWidgets('a refreshed token and a return to the app join again',
+        (tester) async {
+      await watch(tester);
+      media.channelStatus!(RealtimeSubscribeStatus.subscribed);
+      auth.add(AuthChangeEvent.tokenRefreshed);
+      await tester.pump();
+      expect(media.joins, 2);
+      media.channelStatus!(RealtimeSubscribeStatus.subscribed);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 30));
+      expect(media.joins, 2, reason: 'nothing joins in the background');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(media.joins, 3);
     });
   });
 }

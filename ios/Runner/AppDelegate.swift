@@ -55,9 +55,13 @@ import UserNotifications
     withCompletionHandler completionHandler:
       @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    if notification.request.content.threadIdentifier == "test" {
+    let thread = notification.request.content.threadIdentifier
+    if thread == "test" {
       completionHandler([.banner, .sound, .list])
     } else {
+      // A call push: the app shows the ringing call itself, even when its
+      // live channel missed the call.
+      if thread == "call" { NightOwlPushHub.shared.callPushed() }
       completionHandler([])
     }
   }
@@ -170,6 +174,10 @@ final class NightOwlPushHub: NSObject {
 
   func registrationFailed() {
     channel?.invokeMethod("onTokenError", arguments: nil)
+  }
+
+  func callPushed() {
+    channel?.invokeMethod("onCall", arguments: nil)
   }
 
   func opened(userInfo: [AnyHashable: Any]) {
