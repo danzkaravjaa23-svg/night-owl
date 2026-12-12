@@ -1,7 +1,8 @@
-Build 17 - links, mute a chat, swipe back
+Build 17 - links, mute a chat, swipe back, smoother app
 
 1. Links in chat: a link in a message is underlined. Tap the message to open it (Instagram, YouTube and other sites open in their app or in Safari). A Night Owl profile or place link opens inside Night Owl. A message with several links lets you pick one.
 2. Mute a chat: in a chat, tap "..." and "Medegdliig haah" (or hold the chat in the Messages list). That person's messages still arrive, but the phone does not notify you. A small bell with a line shows next to the name. Calls still ring. Tap again to turn notifications back on.
 3. Swipe back from posts: in the full-screen post viewer (tap a post in the feed), swipe right anywhere to go back. On a post with several photos, swipe right on the first photo.
+4. Smoother app: switching the bottom tabs no longer reloads them (each tab stays where you left it, with its scroll position). A chat, a profile, a post or the notifications you opened before show at once instead of a loading page.
 
-Please check that a muted chat really stays quiet, and that other chats still notify.
+Please check that a muted chat really stays quiet, and that other chats still notify. Tell us if any screen shows old content that does not refresh.
