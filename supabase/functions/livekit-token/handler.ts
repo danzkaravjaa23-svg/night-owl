@@ -8,6 +8,12 @@
 //   call       - the caller from the start, the callee once they answered.
 // Secrets (LIVEKIT_API_KEY, LIVEKIT_API_SECRET) never leave this function.
 // Responses never echo tokens of anyone else or any secret.
+//
+// {kind: "health"} with the project's secret key (dashboard "Test" > "Add
+// secret key") asks LiveKit to list rooms with the stored key and secret and
+// reports whether LiveKit accepted them, plus the cleaned LIVEKIT_URL (not a
+// secret: every client gets it). Pasted values are trimmed of spaces, line
+// breaks, quotes and a trailing slash, which a dashboard copy often adds.
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -48,18 +54,99 @@ export interface Grant {
   name: string;
 }
 
+export interface LiveKitConfig {
+  apiKey: string;
+  apiSecret: string;
+  url: string;
+  /** Which values needed cleaning (spaces, line breaks, quotes, slash). */
+  cleaned: { apiKey: boolean; apiSecret: boolean; url: boolean };
+}
+
+function clean(raw: string | undefined): string {
+  let value = (raw ?? "").trim();
+  if (value.length >= 2 && /^(["']).*\1$/s.test(value)) value = value.slice(1, -1).trim();
+  return value;
+}
+
+/** Reads the three LIVEKIT_* values the way people paste them. */
+export function readConfig(env: (name: string) => string | undefined): LiveKitConfig | null {
+  const rawKey = env("LIVEKIT_API_KEY") ?? "";
+  const rawSecret = env("LIVEKIT_API_SECRET") ?? "";
+  const rawUrl = env("LIVEKIT_URL") ?? "";
+  const apiKey = clean(rawKey);
+  const apiSecret = clean(rawSecret);
+  // A dashboard copy can bring a line break and the next line along; the URL
+  // is the first part.
+  let url = clean(rawUrl).split(/\s+/)[0].replace(/\/+$/, "");
+  if (/^https:\/\//i.test(url)) url = "wss://" + url.slice(8);
+  if (!apiKey || !apiSecret || /\s/.test(apiKey) || /\s/.test(apiSecret)) return null;
+  if (!/^wss:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/i.test(url)) return null;
+  return {
+    apiKey, apiSecret, url,
+    cleaned: { apiKey: apiKey !== rawKey, apiSecret: apiSecret !== rawSecret, url: url !== rawUrl },
+  };
+}
+
+/** What is wrong with the stored values, without revealing any secret. */
+export function describeConfig(env: (name: string) => string | undefined) {
+  const key = clean(env("LIVEKIT_API_KEY"));
+  const secret = clean(env("LIVEKIT_API_SECRET"));
+  const url = clean(env("LIVEKIT_URL")).replace(/\/+$/, "");
+  const scheme = (/^([a-z]+):\/\//i.exec(url)?.[1] ?? "none").toLowerCase();
+  const rest = url.replace(/^[a-z]+:\/\//i, "");
+  const host = rest.split(/[/?#]/)[0];
+  const hostOk = /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/i.test(host);
+  return {
+    url: {
+      present: url !== "", scheme, whitespaceInside: /\s/.test(url),
+      hasPath: rest.length > host.length, hostLooksValid: hostOk,
+      // A host is not a secret (every client receives it); only shown when it is LiveKit's.
+      host: hostOk && /\.livekit\.cloud(:\d+)?$/i.test(host) ? host : undefined,
+      firstPartUsable: readConfig((name) => name === "LIVEKIT_URL" ? url : "x") !== null,
+    },
+    apiKey: { present: key !== "", length: key.length, startsWithAPI: key.startsWith("API"), whitespaceInside: /\s/.test(key) },
+    apiSecret: { present: secret !== "", length: secret.length, whitespaceInside: /\s/.test(secret) },
+  };
+}
+
 export interface Dependencies {
-  config(): { apiKey: string; apiSecret: string; url: string } | null;
+  config(): LiveKitConfig | null;
+  /** describeConfig() of the stored values, for the health check. */
+  shape(): ReturnType<typeof describeConfig>;
   /** livekit_grant(kind, id) with the caller's Authorization header. */
   grant(authorization: string, kind: string, id: string): Promise<Grant | null>;
   now(): number; // seconds
+  /** True when the request carries this project's secret (service) key. */
+  isProjectAdmin(req: Request): boolean;
+  /** Asks LiveKit's RoomService to list rooms with a server token. */
+  probe(config: LiveKitConfig, token: string): Promise<{ status: number; message: string }>;
+}
+
+async function health(req: Request, deps: Dependencies): Promise<Response> {
+  if (!deps.isProjectAdmin(req)) return json({ error: "not_allowed" }, 403);
+  const config = deps.config();
+  if (!config) return json({ configured: false, shape: deps.shape() });
+  const now = deps.now();
+  const token = await signToken({
+    iss: config.apiKey, sub: "night-owl-health", nbf: now - 10, exp: now + 60,
+    video: { roomList: true },
+  }, config.apiSecret);
+  let livekit: { status: number; message: string };
+  try {
+    livekit = await deps.probe(config, token);
+  } catch (error) {
+    livekit = { status: 0, message: String(error).slice(0, 160) };
+  }
+  return json({ configured: true, url: config.url, cleaned: config.cleaned, livekit });
 }
 
 export async function handle(req: Request, deps: Dependencies): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const authorization = req.headers.get("Authorization") ?? "";
-  if (!/^Bearer \S+$/.test(authorization)) return json({ error: "sign_in_required" }, 401);
+  if (!/^Bearer \S+$/.test(authorization) && !req.headers.get("apikey")) {
+    return json({ error: "sign_in_required" }, 401);
+  }
   let kind: unknown, id: unknown;
   try {
     const text = await req.text();
@@ -68,6 +155,8 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
   } catch {
     return json({ error: "bad_request" }, 400);
   }
+  if (kind === "health") return await health(req, deps);
+  if (!/^Bearer \S+$/.test(authorization)) return json({ error: "sign_in_required" }, 401);
   if (typeof kind !== "string" || !KINDS.has(kind) || typeof id !== "string" || !UUID.test(id)) {
     return json({ error: "bad_request" }, 400);
   }
@@ -101,11 +190,10 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
 
 export const liveDependencies: Dependencies = {
   config() {
-    const apiKey = Deno.env.get("LIVEKIT_API_KEY") ?? "";
-    const apiSecret = Deno.env.get("LIVEKIT_API_SECRET") ?? "";
-    const url = Deno.env.get("LIVEKIT_URL") ?? "";
-    if (!apiKey || !apiSecret || !/^wss:\/\/[^\s/]+/.test(url)) return null;
-    return { apiKey, apiSecret, url };
+    return readConfig((name) => Deno.env.get(name));
+  },
+  shape() {
+    return describeConfig((name) => Deno.env.get(name));
   },
   async grant(authorization, kind, id) {
     const base = Deno.env.get("SUPABASE_URL") ?? "";
@@ -121,4 +209,27 @@ export const liveDependencies: Dependencies = {
     return await response.json() as Grant;
   },
   now: () => Math.floor(Date.now() / 1000),
+  isProjectAdmin(req) {
+    const keys = new Set<string>();
+    const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (legacy) keys.add(legacy);
+    try {
+      const named = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+      for (const value of Object.values(named)) if (typeof value === "string" && value) keys.add(value);
+    } catch { /* no new-style keys */ }
+    const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/, "");
+    const apikey = req.headers.get("apikey") ?? "";
+    return [bearer, apikey].some((value) => value !== "" && keys.has(value));
+  },
+  async probe(config, token) {
+    const base = "https://" + config.url.slice("wss://".length);
+    const response = await fetch(`${base}/twirp/livekit.RoomService/ListRooms`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(10000),
+    });
+    const text = await response.text();
+    return { status: response.status, message: response.ok ? "ok" : text.slice(0, 160) };
+  },
 };
