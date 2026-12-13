@@ -1,0 +1,12 @@
+Build 20 - a Night Owl ringtone, call sounds, and a screen that stays on
+
+Before you test calls: open the app once after installing this build. A phone rings like a phone call only after the app has been opened once.
+
+1. Ringtone: ask someone to call you (voice or video) while the app is closed or the phone is locked. The call now rings with Night Owl's own ringtone, not the iPhone's. The ringer switch must be on.
+2. Ringing inside the app: if a call shows inside the app and not on the system call screen, it now rings and vibrates as well. It used to be silent.
+3. Calling someone: after you tap the call button, you hear a soft ringing tone while the other phone rings. It stops when they answer, decline, or when you hang up. On a voice call it comes from the earpiece, on a video call from the speaker.
+4. Video call: the screen stays on for the whole call. Before, it dimmed and locked after the phone's Auto-Lock time and the picture stopped. Please talk for at least two minutes without touching the screen.
+5. Live: the screen also stays on while you watch a live or host one.
+6. Message sound: while the app is open, a new chat message plays one short soft note. Likes, comments and follows keep the two-note chime. The Sound switch in Settings still turns both off.
+
+Please tell us: is the ringtone loud enough, too loud, or annoying after a few calls? Does the ringing tone for the caller come from the right place and stop at the right moment? Did any sound keep playing after a call was answered, declined or ended?
