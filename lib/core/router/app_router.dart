@@ -67,7 +67,6 @@ import '../widgets/dark_system_ui.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/tab_stack.dart';
 import '../../features/live/screens/live_viewer_screen.dart';
-import '../../features/calls/screens/call_screen.dart';
 import '../../features/feed/screens/create_story_screen.dart';
 import '../../features/feed/screens/reels_screen.dart';
 import '../../features/feed/screens/create_reel_screen.dart';
@@ -111,7 +110,6 @@ abstract class AppRoutes {
   static const affiliate = '/affiliate';
   static const invite = '/invite';
   static const goLive = '/live/go';
-  static const call = '/call';
   static const liveView = '/live/view/:id';
   static const createStory = '/story/create';
   static const reels = '/reels';
@@ -487,18 +485,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoutes.invite,
           pageBuilder: (ctx, s) => _slidePage(ctx, s, const InviteScreen())),
-      GoRoute(
-          path: AppRoutes.call,
-          pageBuilder: (ctx, s) {
-            final args = s.extra;
-            return MaterialPage(
-                key: s.pageKey,
-                fullscreenDialog: true,
-                child: args is CallArgs
-                    ? CallScreen(args: args)
-                    : const Scaffold(
-                        body: Center(child: Text('Дуудлага дууссан'))));
-          }),
       GoRoute(
           path: AppRoutes.goLive,
           pageBuilder: (ctx, s) => _sheetPage(ctx, s, const GoLiveScreen())),

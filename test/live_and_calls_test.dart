@@ -15,6 +15,8 @@ import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/calls/screens/call_screen.dart';
 import 'package:night_owl_ub/features/calls/services/call_kit.dart';
 import 'package:night_owl_ub/features/calls/services/call_sounds.dart';
+import 'package:night_owl_ub/features/calls/services/call_video_filters.dart';
+import 'package:night_owl_ub/features/calls/widgets/call_layer.dart';
 import 'package:night_owl_ub/features/calls/widgets/incoming_call_watcher.dart';
 import 'package:night_owl_ub/features/feed/widgets/live_story_bar.dart';
 import 'package:night_owl_ub/features/live/providers/live_provider.dart';
@@ -130,6 +132,17 @@ class _Sounds extends CallSounds {
   Future<void> stop() async => log.add('stop');
 }
 
+class _Filters extends CallVideoFilters {
+  final applied = <String>[];
+  @override
+  bool get supported => true;
+  @override
+  Future<bool> apply(String trackId, String filterId) async {
+    applied.add('$trackId $filterId');
+    return true;
+  }
+}
+
 class _Awake extends ScreenAwake {
   final log = <String>[];
   @override
@@ -198,25 +211,32 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => home),
       GoRoute(
-          path: '/call',
-          builder: (_, state) {
-            lastCallArgs = state.extra as CallArgs?;
-            return Scaffold(
-                body: Text('call screen ${lastCallArgs?.callId} '
-                    '${lastCallArgs?.video}'));
-          }),
-      GoRoute(
           path: '/live/view/:id',
           builder: (_, state) =>
               Scaffold(body: Text('watching ${state.pathParameters['id']}'))),
     ]);
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(overrides: [
-      sessionUserIdProvider.overrideWithValue(_me),
-      currentProfileProvider.overrideWith((_) async => null),
-      mediaServiceProvider.overrideWithValue(media),
-      ...overrides,
-    ], child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          sessionUserIdProvider.overrideWithValue(_me),
+          currentProfileProvider.overrideWith((_) async => null),
+          mediaServiceProvider.overrideWithValue(media),
+          ...overrides,
+        ],
+        child: MaterialApp.router(
+            routerConfig: router,
+            // Stands in for CallLayer: names the call that would be shown.
+            builder: (context, child) => Consumer(builder: (context, ref, _) {
+                  final call = ref.watch(callLayerProvider);
+                  if (call != null) lastCallArgs = call.args;
+                  return Stack(children: [
+                    child!,
+                    if (call != null)
+                      Scaffold(
+                          body: Text('call screen ${call.args.callId} '
+                              '${call.args.video}')),
+                  ]);
+                }))));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     return router;
@@ -471,6 +491,44 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
+    testWidgets('a video call offers camera filters, a voice call does not',
+        (tester) async {
+      final filters = _Filters();
+      media.grantHold = Completer<MediaGrant>();
+      await pump(tester, CallScreen(args: args(outgoing: true, video: true)),
+          overrides: [callVideoFiltersProvider.overrideWithValue(filters)]);
+      expect(find.byKey(const ValueKey('call-filters')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('call-filter')));
+      await tester.pump();
+      expect(find.text('Энгийн'), findsOneWidget);
+      expect(find.text('Soft glam'), findsOneWidget);
+      Color chip(String id) => tester
+          .widget<Material>(find
+              .ancestor(
+                  of: find.byKey(ValueKey('call-filter-$id')),
+                  matching: find.byType(Material))
+              .first)
+          .color!;
+      expect(chip(''), Colors.white); // plain is the one in use
+      await tester.tap(find.byKey(const ValueKey('call-filter-glam')));
+      await tester.pump();
+      expect(chip('glam'), Colors.white);
+      expect(chip(''), isNot(Colors.white));
+      // The camera is not on yet: nothing to put the filter on so far.
+      expect(filters.applied, isEmpty);
+      // The button closes the list again; the choice is kept.
+      await tester.tap(find.byKey(const ValueKey('call-filter')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('call-filters')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+
+      media.grantHold = Completer<MediaGrant>();
+      await pump(tester, CallScreen(args: args(outgoing: true)),
+          overrides: [callVideoFiltersProvider.overrideWithValue(filters)]);
+      expect(find.byKey(const ValueKey('call-filter')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('a video call keeps the screen on, a voice call does not',
         (tester) async {
       final awake = _Awake();
@@ -569,6 +627,160 @@ void main() {
       await tester.pump();
       expect(find.textContaining('залгах боломжгүй'), findsOneWidget);
       expect(find.textContaining('call screen'), findsNothing);
+    });
+  });
+
+  group('the call above the app', () {
+    // The app under the call: a button that counts taps, and whether what
+    // plays there (videos, music) may run.
+    var taps = 0;
+    bool? playing;
+    late ProviderContainer scope;
+
+    Future<void> pumpApp(WidgetTester tester,
+        {List<Override> overrides = const []}) async {
+      taps = 0;
+      playing = null;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      scope = ProviderContainer(overrides: [
+        sessionUserIdProvider.overrideWithValue(_me),
+        mediaServiceProvider.overrideWithValue(media),
+        ...overrides,
+      ]);
+      addTearDown(scope.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: scope,
+          child: MaterialApp(
+              builder: (context, child) => CallLayer(child: child!),
+              home: Scaffold(body: Builder(builder: (context) {
+                playing = TickerMode.of(context);
+                return Align(
+                    alignment: Alignment.topLeft,
+                    child: TextButton(
+                        onPressed: () => taps++,
+                        child: const Text('Under the call')));
+              })))));
+    }
+
+    const outgoing = CallArgs(
+        callId: _call,
+        partnerId: _peer,
+        partnerName: 'night_owl',
+        video: true,
+        outgoing: true);
+
+    testWidgets('a call covers the app, and what plays under it stops',
+        (tester) async {
+      media.grantHold = Completer<MediaGrant>();
+      await pumpApp(tester);
+      expect(playing, isTrue);
+      scope.read(callLayerProvider.notifier).open(outgoing);
+      await tester.pump();
+      expect(find.text('Дуудаж байна…'), findsOneWidget);
+      expect(playing, isFalse);
+      expect(find.text('Under the call').hitTestable(), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets(
+        'made small it sits in a corner, the app works under it, '
+        'and a tap brings it back', (tester) async {
+      media.grantHold = Completer<MediaGrant>();
+      await pumpApp(tester);
+      scope.read(callLayerProvider.notifier).open(outgoing);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('call-minimize')));
+      await tester.pump();
+      // The call goes on: nothing was ended, the controls are just away.
+      expect(media.calls, ['grant call $_call']);
+      expect(find.byKey(const ValueKey('call-end')), findsNothing);
+      expect(find.text('Дуудаж байна…'), findsOneWidget); // in the window
+      expect(playing, isTrue);
+      await tester.tap(find.text('Under the call'));
+      expect(taps, 1);
+      // Bottom right corner, inside the screen.
+      final window = tester.getRect(find.byKey(const ValueKey('call-small')));
+      expect(window.right, lessThanOrEqualTo(390 - 10));
+      expect(window.left, greaterThan(195));
+      expect(window.bottom, lessThan(844));
+      await tester.tap(find.byKey(const ValueKey('call-small')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('call-end')), findsOneWidget);
+      expect(playing, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the small window can be dragged and settles on a side',
+        (tester) async {
+      media.grantHold = Completer<MediaGrant>();
+      await pumpApp(tester);
+      scope.read(callLayerProvider.notifier).open(outgoing);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('call-minimize')));
+      await tester.pump();
+      final small = find.byKey(const ValueKey('call-small'));
+      await tester.drag(small, const Offset(-220, -300));
+      await tester.pump();
+      final window = tester.getRect(small);
+      expect(window.left, 10); // the left side now
+      expect(window.top, greaterThanOrEqualTo(10));
+      expect(media.calls, ['grant call $_call']); // a drag is not a tap
+      expect(find.byKey(const ValueKey('call-end')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('when the call ends its window goes away', (tester) async {
+      media.grantHold = Completer<MediaGrant>();
+      await pumpApp(tester);
+      scope.read(callLayerProvider.notifier).open(outgoing);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('call-minimize')));
+      await tester.pump();
+      media.status.add(_info('declined'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Дуудлагаас татгалзлаа'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(scope.read(callLayerProvider), isNull);
+      expect(find.byKey(const ValueKey('call-small')), findsNothing);
+      expect(playing, isTrue);
+    });
+
+    testWidgets('an incoming call cannot be made small before it is answered',
+        (tester) async {
+      await pumpApp(tester);
+      scope.read(callLayerProvider.notifier).open(const CallArgs(
+          callId: _call,
+          partnerId: _peer,
+          partnerName: 'night_owl',
+          video: false,
+          outgoing: false));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('call-accept')), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-minimize')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('calling while a call is on brings that call back',
+        (tester) async {
+      media.grantHold = Completer<MediaGrant>();
+      await pumpApp(tester);
+      final context = tester.element(find.text('Under the call'));
+      scope.read(callLayerProvider.notifier).open(outgoing);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('call-minimize')));
+      await tester.pump();
+      await startCallFlow(context,
+          partnerId: 'someone-else', partnerName: 'other', video: false);
+      await tester.pump();
+      // Nobody else was rung; the call on now is full screen again.
+      expect(media.calls, ['grant call $_call']);
+      expect(scope.read(callLayerProvider)?.small, isFalse);
+      expect(find.byKey(const ValueKey('call-end')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

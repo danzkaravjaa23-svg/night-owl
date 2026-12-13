@@ -21,6 +21,7 @@ import 'core/utils/media_picker_setup.dart';
 import 'core/widgets/mobile_frame.dart';
 import 'core/widgets/theme_reveal.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/calls/widgets/call_layer.dart';
 import 'features/feed/providers/feed_provider.dart';
 import 'features/feed/providers/saved_provider.dart';
 
@@ -166,7 +167,9 @@ class _NightOwlAppState extends ConsumerState<NightOwlApp> with WidgetsBindingOb
                   // Web дээр хостингийн badge аппын баганыг дарвал доор нь
                   // зай үлдээнэ; badge байхгүй бол зай 0 (модны бүтэц тогтмол).
                   child: HostBadgeInset(
-                      child: DevicePreview.appBuilder(context, child)))),
+                      // The call sits above every page (CallLayer).
+                      child: DevicePreview.appBuilder(context,
+                          CallLayer(child: child ?? const SizedBox.shrink()))))),
         );
         // Веб дээр statusBarColor нь <meta theme-color>-г солидог тул оролцуулахгүй
         if (kIsWeb) return tree;

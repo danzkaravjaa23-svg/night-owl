@@ -8,10 +8,14 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import '../../../core/services/screen_awake.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../live/services/media_service.dart';
 import '../services/call_kit.dart';
 import '../services/call_sounds.dart';
+import '../services/call_video_filters.dart';
 
 /// Who is on the other end of a call, and which way it rings.
 class CallArgs {
@@ -30,6 +34,42 @@ class CallArgs {
       required this.outgoing,
       this.answered = false});
 }
+
+/// The call on screen now, and whether it is the small window in a corner.
+class ActiveCall {
+  final CallArgs args;
+  final bool small;
+  const ActiveCall(this.args, {this.small = false});
+}
+
+/// A call is shown above the whole app, not as a page (CallLayer): it can be
+/// made a small window while the app is used under it, and changing tabs or
+/// pages never ends it.
+class CallLayerController extends StateNotifier<ActiveCall?> {
+  CallLayerController() : super(null);
+
+  /// Shows [args] full screen. A call already on screen stays.
+  void open(CallArgs args) {
+    if (state == null) state = ActiveCall(args);
+  }
+
+  /// Makes the call the small window, or full screen again.
+  void setSmall(String callId, bool small) {
+    final call = state;
+    if (call != null && call.args.callId == callId && call.small != small) {
+      state = ActiveCall(call.args, small: small);
+    }
+  }
+
+  /// The call is over: its screen goes away.
+  void close(String callId) {
+    if (state?.args.callId == callId) state = null;
+  }
+}
+
+final callLayerProvider =
+    StateNotifierProvider<CallLayerController, ActiveCall?>(
+        (_) => CallLayerController());
 
 /// Connects to a LiveKit room. Replaced in tests, which have no WebRTC.
 typedef RoomConnector = Future<lk.Room> Function(MediaGrant grant,
@@ -104,6 +144,17 @@ class _CallScreenState extends ConsumerState<CallScreen>
   late final CallKitChannel _callKit = ref.read(callKitProvider);
   late final CallSounds _sounds = ref.read(callSoundsProvider);
   late final ScreenAwake _awake = ref.read(screenAwakeProvider);
+  late final CallLayerController _layer = ref.read(callLayerProvider.notifier);
+
+  late final CallVideoFilters _filters = ref.read(callVideoFiltersProvider);
+
+  /// Where the small window was dragged to (its top left corner).
+  Offset? _smallAt;
+
+  /// The camera filter chosen ('' is none) and the camera track it is on.
+  String _filter = '';
+  String? _filterTrack;
+  bool _showFilters = false;
 
   /// The call sound playing now.
   _Sound? _sound;
@@ -121,6 +172,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _media; // all read now, while ref is usable (dispose needs them)
     _callKit;
     _sounds;
+    _layer;
+    // A call covers the app: a keyboard left open would sit on top of it.
+    closeKeyboard();
     // Nobody touches the screen during a video call: it must not lock.
     if (widget.args.video) _awake.hold();
     _speaker = widget.args.video;
@@ -273,7 +327,33 @@ class _CallScreenState extends ConsumerState<CallScreen>
   }
 
   void _onRoom() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _syncFilter();
+    setState(() {});
+  }
+
+  String? get _cameraTrackId =>
+      _video(_room?.localParticipant)?.mediaStreamTrack.id;
+
+  /// Keeps the chosen filter on the camera: turning the camera off and on,
+  /// or flipping it, makes a new track, and a new track starts plain.
+  void _syncFilter() {
+    final track = _cameraTrackId;
+    if (track == null) {
+      _filterTrack = null;
+      return;
+    }
+    if (_filter.isEmpty || track == _filterTrack) return;
+    _filterTrack = track;
+    unawaited(_filters.apply(track, _filter));
+  }
+
+  void _pickFilter(String id) {
+    setState(() => _filter = id);
+    final track = _cameraTrackId;
+    if (track == null) return; // Camera off: it is put on when it comes on.
+    _filterTrack = id.isEmpty ? null : track;
+    unawaited(_filters.apply(track, id));
   }
 
   Future<void> _accept({bool viaCallKit = false}) async {
@@ -333,11 +413,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     });
     _syncSound();
     _leaveRoom();
-    Future.delayed(const Duration(milliseconds: 1400), () {
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-    });
+    // The last word stays for a moment, then the call leaves the screen.
+    Future.delayed(const Duration(milliseconds: 1400),
+        () => _layer.close(widget.args.callId));
   }
 
   void _leaveRoom() {
@@ -423,6 +501,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     } catch (_) {
       if (mounted) setState(() => _cameraOn = false);
     }
+    if (mounted) _syncFilter();
   }
 
   Future<void> _flip() async {
@@ -431,7 +510,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _front = !_front;
     await track.setCameraPosition(
         _front ? lk.CameraPosition.front : lk.CameraPosition.back);
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _syncFilter();
+    setState(() {});
   }
 
   Future<void> _toggleSpeaker() async {
@@ -440,11 +521,104 @@ class _CallScreenState extends ConsumerState<CallScreen>
     await lk.Hardware.instance.setSpeakerphoneOn(on);
   }
 
+  /// The call as a small window in a corner: the other person's picture (or
+  /// their avatar), still live, over whatever the app shows. A tap brings
+  /// the call back; it can be dragged and settles on the nearer side.
+  Widget _buildSmall(BuildContext context, lk.VideoTrack? remote) {
+    const size = Size(112, 158);
+    const margin = 10.0;
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom > media.padding.bottom
+        ? media.viewInsets.bottom
+        : media.padding.bottom;
+    final minX = margin, minY = media.padding.top + margin;
+    final maxX = (media.size.width - size.width - margin).clamp(minX, 1e9);
+    final maxY = (media.size.height - size.height - bottomInset - margin)
+        .clamp(minY, 1e9);
+    // Starts at the bottom right, clear of the tab bar.
+    final at = _smallAt ?? Offset(maxX, maxY - 72);
+    final left = at.dx.clamp(minX, maxX).toDouble();
+    final top = at.dy.clamp(minY, maxY).toDouble();
+    return Stack(children: [
+      Positioned(
+          left: left,
+          top: top,
+          width: size.width,
+          height: size.height,
+          child: Semantics(
+            button: true,
+            label: 'Дуудлага руу буцах',
+            child: GestureDetector(
+              key: const ValueKey('call-small'),
+              onTap: () => _layer.setSmall(widget.args.callId, false),
+              // Several moves can arrive within one frame, so the place is
+              // kept in the state, not taken from this build.
+              onPanStart: (_) => _smallAt = Offset(left, top),
+              onPanUpdate: (drag) => setState(() {
+                final next = (_smallAt ?? Offset(left, top)) + drag.delta;
+                _smallAt = Offset(next.dx.clamp(minX, maxX).toDouble(),
+                    next.dy.clamp(minY, maxY).toDouble());
+              }),
+              onPanEnd: (_) => setState(() {
+                final now = _smallAt ?? Offset(left, top);
+                final onLeft = now.dx + size.width / 2 < media.size.width / 2;
+                _smallAt = Offset(onLeft ? minX : maxX.toDouble(), now.dy);
+              }),
+              child: Material(
+                elevation: 12,
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(fit: StackFit.expand, children: [
+                  if (remote != null)
+                    lk.VideoTrackRenderer(remote, fit: lk.VideoViewFit.cover)
+                  else
+                    Center(
+                        child: AppAvatar(
+                            imageUrl: widget.args.partnerAvatar,
+                            initial: widget.args.partnerName.isEmpty
+                                ? '?'
+                                : widget.args.partnerName[0].toUpperCase(),
+                            size: 56)),
+                  Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+                          decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                Colors.transparent,
+                                Colors.black87
+                              ])),
+                          child: Text(_status,
+                              key: const ValueKey('call-small-status'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.caption.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600)))),
+                ]),
+              ),
+            ),
+          )),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Only a call shown by CallLayer can be made small.
+    final shown = ref.watch(callLayerProvider);
+    final inLayer = shown != null && shown.args.callId == widget.args.callId;
     final remote = _video(_partner);
     final local = _cameraOn ? _video(_room?.localParticipant) : null;
     final showVideo = widget.args.video && remote != null;
+    if (inLayer && shown.small) {
+      return _buildSmall(context, widget.args.video ? remote : null);
+    }
     return PopScope(
       canPop: _stage == _Stage.ended,
       child: Scaffold(
@@ -486,6 +660,44 @@ class _CallScreenState extends ConsumerState<CallScreen>
                       fontSize: 16,
                       shadows: [Shadow(blurRadius: 8, color: Colors.black54)])),
               const Spacer(),
+              if (_showFilters &&
+                  widget.args.video &&
+                  _stage != _Stage.ringingIn &&
+                  _stage != _Stage.ended) ...[
+                SizedBox(
+                    height: 40,
+                    child: ListView.separated(
+                        key: const ValueKey('call-filters'),
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: kCallVideoFilters.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(width: AppSpacing.x2),
+                        itemBuilder: (_, index) {
+                          final filter = kCallVideoFilters[index];
+                          final chosen = filter.id == _filter;
+                          return Material(
+                            color: chosen
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.16),
+                            shape: const StadiumBorder(),
+                            child: InkWell(
+                              key: ValueKey('call-filter-${filter.id}'),
+                              customBorder: const StadiumBorder(),
+                              onTap: () => _pickFilter(filter.id),
+                              child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  child: Text(filter.label,
+                                      style: AppTextStyles.labelMd.copyWith(
+                                          color: chosen
+                                              ? Colors.black
+                                              : Colors.white))),
+                            ),
+                          );
+                        })),
+                const SizedBox(height: AppSpacing.x4),
+              ],
               if (_stage == _Stage.ringingIn)
                 Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -538,6 +750,13 @@ class _CallScreenState extends ConsumerState<CallScreen>
                             icon: Icons.cameraswitch_rounded,
                             label: 'Эргүүлэх',
                             onTap: _flip),
+                        if (_filters.supported)
+                          _RoundButton(
+                              key: const ValueKey('call-filter'),
+                              icon: Icons.auto_awesome_rounded,
+                              label: 'Filter',
+                              onTap: () =>
+                                  setState(() => _showFilters = !_showFilters)),
                       ],
                       _RoundButton(
                           key: const ValueKey('call-end'),
@@ -549,6 +768,28 @@ class _CallScreenState extends ConsumerState<CallScreen>
               const SizedBox(height: 36),
             ]),
           ),
+          if (inLayer && _stage != _Stage.ringingIn && _stage != _Stage.ended)
+            Positioned(
+                top: MediaQuery.paddingOf(context).top + 12,
+                left: 14,
+                child: Semantics(
+                  button: true,
+                  label: 'Жижигрүүлэх',
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      key: const ValueKey('call-minimize'),
+                      customBorder: const CircleBorder(),
+                      onTap: () => _layer.setSmall(widget.args.callId, true),
+                      child: const SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(Icons.keyboard_arrow_down_rounded,
+                              color: Colors.white, size: 30)),
+                    ),
+                  ),
+                )),
           if (local != null && _stage != _Stage.ended)
             Positioned(
                 top: MediaQuery.paddingOf(context).top + 12,

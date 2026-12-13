@@ -32,6 +32,10 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlScreen") {
       NightOwlScreen.register(with: registrar)
     }
+    // Camera filters for video calls (NightOwlVideoFilter.m).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlVideoFilter") {
+      NightOwlVideoFilter.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlClipboard") {
       NightOwlClipboard.register(with: registrar)
     }

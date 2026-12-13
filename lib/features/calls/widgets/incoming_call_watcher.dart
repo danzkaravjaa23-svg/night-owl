@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/router/app_router.dart';
 import '../../../core/services/push_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -219,15 +217,14 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
     }
     final caller = await _media.callerProfile(call.callerId);
     if (!mounted) return;
-    unawaited(GoRouter.of(context).push(AppRoutes.call,
-        extra: CallArgs(
-            callId: call.id,
-            partnerId: call.callerId,
-            partnerName: caller.name,
-            partnerAvatar: caller.avatar,
-            video: call.video,
-            outgoing: false,
-            answered: true)));
+    ref.read(callLayerProvider.notifier).open(CallArgs(
+        callId: call.id,
+        partnerId: call.callerId,
+        partnerName: caller.name,
+        partnerAvatar: caller.avatar,
+        video: call.video,
+        outgoing: false,
+        answered: true));
   }
 
   /// Leaves the old channel and joins a new one for [me].
@@ -351,14 +348,13 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
       avatar = profile?['avatar_url'] as String?;
     } catch (_) {}
     if (!mounted) return;
-    unawaited(GoRouter.of(context).push(AppRoutes.call,
-        extra: CallArgs(
-            callId: call.id,
-            partnerId: call.callerId,
-            partnerName: name,
-            partnerAvatar: avatar,
-            video: call.video,
-            outgoing: false)));
+    ref.read(callLayerProvider.notifier).open(CallArgs(
+        callId: call.id,
+        partnerId: call.callerId,
+        partnerName: name,
+        partnerAvatar: avatar,
+        video: call.video,
+        outgoing: false));
   }
 
   @override
@@ -392,25 +388,31 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
 }
 
 /// Rings [partnerId] and opens the call screen. Errors become a snackbar.
+/// While a call is on (it may be the small window), that call comes back to
+/// the screen and nobody else is rung.
 Future<void> startCallFlow(BuildContext context,
     {required String partnerId,
     required String partnerName,
     String? partnerAvatar,
     required bool video}) async {
   final messenger = ScaffoldMessenger.of(context);
-  final router = GoRouter.of(context);
-  final media = ProviderScope.containerOf(context, listen: false)
-      .read(mediaServiceProvider);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final media = container.read(mediaServiceProvider);
+  final layer = container.read(callLayerProvider.notifier);
+  final current = container.read(callLayerProvider);
+  if (current != null) {
+    layer.setSmall(current.args.callId, false);
+    return;
+  }
   try {
     final id = await media.startCall(partnerId, video: video);
-    unawaited(router.push(AppRoutes.call,
-        extra: CallArgs(
-            callId: id,
-            partnerId: partnerId,
-            partnerName: partnerName,
-            partnerAvatar: partnerAvatar,
-            video: video,
-            outgoing: true)));
+    layer.open(CallArgs(
+        callId: id,
+        partnerId: partnerId,
+        partnerName: partnerName,
+        partnerAvatar: partnerAvatar,
+        video: video,
+        outgoing: true));
   } catch (error) {
     messenger.showSnackBar(SnackBar(
         content: Text(error is MediaFailure
