@@ -12,6 +12,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
+import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/constants/stickers.dart';
@@ -408,7 +409,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     // Replying ends an edit in progress and gives the draft back, so the
     // edited message's text is never sent as the reply.
     _cancelEdit();
-    setState(() => _replyTo = m);
+    setState(() {
+      _replyTo = m;
+      _showEmoji = false;
+    });
+    // The sheet this was chosen from closed the keyboard; a reply is typed.
+    _composerFocus.requestFocus();
   }
 
   void _mediaFailed(String message) {
@@ -1595,6 +1601,19 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     if (_isCurrent) setState(() => _sending = false);
   }
 
+  /// The emoji panel stands where the keyboard stands, never above it:
+  /// opening it puts the keyboard away, and its keyboard button brings the
+  /// keyboard back.
+  void _toggleEmoji() {
+    final open = !_showEmoji;
+    setState(() => _showEmoji = open);
+    if (open) {
+      closeKeyboard();
+    } else {
+      _composerFocus.requestFocus();
+    }
+  }
+
   void _onEmojiTap(String e) {
     if (_sending || !_isCurrent) return;
     if (_emojiTab == 'sticker' || _emojiTab == 'owl') {
@@ -1687,13 +1706,24 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           Expanded(
               child: Stack(children: [
             Positioned.fill(
+                child: KeyboardDismissArea(
+                onDismiss: () {
+                  if (_showEmoji) setState(() => _showEmoji = false);
+                },
                 child: _loading
                     ? const _ThreadSkeleton()
                     : _streamError
                         ? _ThreadErrorState(onRetry: _retrySubscribe)
                         : items.isEmpty
-                            // Хоосон thread — profile hero 96 + presence шилэн pill
-                            ? Center(
+                            // Хоосон thread — profile hero 96 + presence шилэн pill.
+                            // Below the app bar, and scrollable: with the
+                            // keyboard up the space is short.
+                            ? Padding(
+                                padding: EdgeInsets.only(
+                                    top: MediaQuery.of(context).padding.top +
+                                        chatToolbarHeight(context)),
+                                child: Center(
+                                child: SingleChildScrollView(
                                 child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -1725,7 +1755,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                     Text('Яриа эхлүүлээрэй!',
                                         style: AppTextStyles.bodyMd.copyWith(
                                             color: AppColors.textSecondary)),
-                                  ]))
+                                  ]))))
                             : Align(
                                 alignment: Alignment.topCenter,
                                 child: ListView.builder(
@@ -1976,7 +2006,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                             .w600)),
                                                           ])),
                                               ]));
-                                    }))),
+                                    })))),
             if (!_loading && !_streamError && _msgs.isNotEmpty)
               Positioned(
                   top: _threadTop + 8,
@@ -2233,8 +2263,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 IconButton(
                                     onPressed: _sending
                                         ? null
-                                        : () => setState(
-                                            () => _showEmoji = !_showEmoji),
+                                        : _toggleEmoji,
                                     tooltip: 'Emoji / Sticker',
                                     icon: SculptedIcon(
                                         _showEmoji

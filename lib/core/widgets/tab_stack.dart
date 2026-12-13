@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_motion.dart';
+import 'keyboard_dismiss_area.dart';
 
 /// The bottom tabs, all kept alive: switching tabs shows the other tab as it
 /// was left (same scroll position, nothing loads again) with a short soft
@@ -27,6 +28,9 @@ class _TabStackState extends State<TabStack>
   void didUpdateWidget(TabStack old) {
     super.didUpdateWidget(old);
     if (old.index == widget.index) return;
+    // A hidden tab keeps its widgets, and a text field among them would
+    // keep the keyboard up over the tab now shown.
+    closeKeyboard();
     if (AppMotion.reduced(context)) {
       _shown.value = 1;
     } else {

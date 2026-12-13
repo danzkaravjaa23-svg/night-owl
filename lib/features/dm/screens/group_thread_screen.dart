@@ -15,6 +15,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../../core/services/supabase_service.dart';
 import '../providers/group_provider.dart';
 import '../widgets/chat_tokens.dart';
@@ -431,111 +432,122 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
         const Positioned.fill(child: _AuroraBackdrop()),
         Column(children: [
           Expanded(
-              child: _loading
-                  ? const _GroupSkeleton()
-                  : _streamError
-                      ? _GroupErrorState(onRetry: _retrySubscribe)
-                      : _msgs.isEmpty
-                          // Хоосон төлөв — апп даяарх нэгдсэн EmptyState (icon хувилбар)
-                          ? const EmptyState(
-                              icon: Icons.groups_rounded,
-                              title: 'Мессеж алга байна',
-                              subtitle: 'Группийн яриа эхлүүлээрэй!')
-                          : ListView.builder(
-                              controller: _scroll,
-                              // Glass app bar-ын доороос эхэлж, гүйлгэхэд арын шилээр орно
-                              padding: EdgeInsets.fromLTRB(
-                                  20,
-                                  MediaQuery.of(context).padding.top +
-                                      chatToolbarHeight(context) +
-                                      12,
-                                  20,
-                                  12),
-                              itemCount: _msgs.length,
-                              itemBuilder: (_, i) {
-                                final m = _msgs[i];
-                                final isMe = m['sender_id'] == _myId;
-                                final sender = _profiles[m['sender_id']];
-                                final uname =
-                                    ((sender?['username'] as String?) ?? '...')
-                                        .replaceAll('@', '');
-                                final time = m['created_at'] as String?;
-                                // Огнооны pill — өдөр солигдох мөрөнд
-                                final showDate = i == 0 ||
-                                    !_sameDay(time,
-                                        _msgs[i - 1]['created_at'] as String?);
-                                // Bubble GROUP — дараалсан ижил илгээгчийг нягт багцална
-                                final nextSameDay = i < _msgs.length - 1 &&
-                                    _sameDay(
-                                        _msgs[i + 1]['created_at'] as String?,
-                                        time);
-                                final prevSame = !showDate &&
-                                    _msgs[i - 1]['sender_id'] == m['sender_id'];
-                                final nextSame = nextSameDay &&
-                                    _msgs[i + 1]['sender_id'] == m['sender_id'];
-                                return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (showDate)
-                                        Center(
-                                            child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
+              child: KeyboardDismissArea(
+                  child: _loading
+                      ? const _GroupSkeleton()
+                      : _streamError
+                          ? _GroupErrorState(onRetry: _retrySubscribe)
+                          : _msgs.isEmpty
+                              // Хоосон төлөв — апп даяарх нэгдсэн EmptyState (icon хувилбар)
+                              ? const EmptyState(
+                                  icon: Icons.groups_rounded,
+                                  title: 'Мессеж алга байна',
+                                  subtitle: 'Группийн яриа эхлүүлээрэй!')
+                              : ListView.builder(
+                                  controller: _scroll,
+                                  // Glass app bar-ын доороос эхэлж, гүйлгэхэд арын шилээр орно
+                                  padding: EdgeInsets.fromLTRB(
+                                      20,
+                                      MediaQuery.of(context).padding.top +
+                                          chatToolbarHeight(context) +
+                                          12,
+                                      20,
+                                      12),
+                                  itemCount: _msgs.length,
+                                  itemBuilder: (_, i) {
+                                    final m = _msgs[i];
+                                    final isMe = m['sender_id'] == _myId;
+                                    final sender = _profiles[m['sender_id']];
+                                    final uname =
+                                        ((sender?['username'] as String?) ??
+                                                '...')
+                                            .replaceAll('@', '');
+                                    final time = m['created_at'] as String?;
+                                    // Огнооны pill — өдөр солигдох мөрөнд
+                                    final showDate = i == 0 ||
+                                        !_sameDay(
+                                            time,
+                                            _msgs[i - 1]['created_at']
+                                                as String?);
+                                    // Bubble GROUP — дараалсан ижил илгээгчийг нягт багцална
+                                    final nextSameDay = i < _msgs.length - 1 &&
+                                        _sameDay(
+                                            _msgs[i + 1]['created_at']
+                                                as String?,
+                                            time);
+                                    final prevSame = !showDate &&
+                                        _msgs[i - 1]['sender_id'] ==
+                                            m['sender_id'];
+                                    final nextSame = nextSameDay &&
+                                        _msgs[i + 1]['sender_id'] ==
+                                            m['sender_id'];
+                                    return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (showDate)
+                                            Center(
+                                                child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
                                                         vertical: 12),
-                                                child: _DateChip(
-                                                    label:
-                                                        chatDayLabelOf(time)))),
-                                      Tooltip(
-                                          message: isMe
-                                              ? ''
-                                              : 'Удаан дараад мессежийг мэдээлэх',
-                                          child: Semantics(
-                                              customSemanticsActions: isMe
-                                                  ? null
-                                                  : {
-                                                      const CustomSemanticsAction(
+                                                    child: _DateChip(
+                                                        label: chatDayLabelOf(
+                                                            time)))),
+                                          Tooltip(
+                                              message: isMe
+                                                  ? ''
+                                                  : 'Удаан дараад мессежийг мэдээлэх',
+                                              child: Semantics(
+                                                  customSemanticsActions: isMe
+                                                      ? null
+                                                      : {
+                                                          const CustomSemanticsAction(
                                                               label:
-                                                                  'Мессежийг мэдээлэх'):
-                                                          () => showReportSheet(
+                                                                  'Мессежийг мэдээлэх'): () =>
+                                                              showReportSheet(
+                                                                  context,
+                                                                  targetType:
+                                                                      'group_message',
+                                                                  targetId: m[
+                                                                          'id']
+                                                                      as String),
+                                                        },
+                                                  child: GestureDetector(
+                                                      onLongPress: isMe
+                                                          ? null
+                                                          : () => showReportSheet(
                                                               context,
                                                               targetType:
                                                                   'group_message',
                                                               targetId: m['id']
                                                                   as String),
-                                                    },
-                                              child: GestureDetector(
-                                                  onLongPress: isMe
-                                                      ? null
-                                                      : () => showReportSheet(
-                                                          context,
-                                                          targetType:
-                                                              'group_message',
-                                                          targetId: m['id']
-                                                              as String),
-                                                  child: _GroupBubble(
-                                                    text:
-                                                        m['body'] as String? ??
+                                                      child: _GroupBubble(
+                                                        text: m['body']
+                                                                as String? ??
                                                             '',
-                                                    isMe: isMe,
-                                                    // Нэр — зөвхөн группийн ЭХНИЙ bubble дээр
-                                                    senderName:
-                                                        (!isMe && !prevSame)
-                                                            ? uname
-                                                            : null,
-                                                    senderInitial: uname
-                                                            .isNotEmpty
-                                                        ? uname[0].toUpperCase()
-                                                        : '?',
-                                                    avatarUrl:
-                                                        sender?['avatar_url']
+                                                        isMe: isMe,
+                                                        // Нэр — зөвхөн группийн ЭХНИЙ bubble дээр
+                                                        senderName:
+                                                            (!isMe && !prevSame)
+                                                                ? uname
+                                                                : null,
+                                                        senderInitial: uname
+                                                                .isNotEmpty
+                                                            ? uname[0]
+                                                                .toUpperCase()
+                                                            : '?',
+                                                        avatarUrl: sender?[
+                                                                'avatar_url']
                                                             as String?,
-                                                    isFirstInGroup: !prevSame,
-                                                    isLastInGroup: !nextSame,
-                                                    time: _timeStr(time),
-                                                  )))),
-                                    ]);
-                              })),
+                                                        isFirstInGroup:
+                                                            !prevSame,
+                                                        isLastInGroup:
+                                                            !nextSame,
+                                                        time: _timeStr(time),
+                                                      )))),
+                                        ]);
+                                  }))),
 
           // ── Composer dock — дээд булан 28 шилэн панел: pill 52 + gradient FAB 44 ──
           Container(
