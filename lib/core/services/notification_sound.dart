@@ -4,13 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Night Owl's short in-app chime (two soft crystal notes, see
 /// scripts/generate_notification_chime.py) for activity that arrives while
-/// the app is open.
+/// the app is open. A chat message gets a shorter, softer single note
+/// (scripts/generate_call_sounds.py).
 ///
 /// On iOS it plays through System Sound Services (ios/Runner/AppDelegate.swift),
 /// so the ringer switch and ringer volume decide whether it is heard and Reels
 /// or video audio is never interrupted. Elsewhere only the light haptic runs.
 class NotificationSound {
   static const asset = 'assets/sounds/night_owl_chime.wav';
+  static const messageAsset = 'assets/sounds/night_owl_pop.wav';
   static const channel = MethodChannel('night_owl/system_sound');
 
   /// Bursts (several likes at once, a quick reply chain) chime once.
@@ -25,15 +27,17 @@ class NotificationSound {
         _isIOS = isIOS ??
             (() => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
 
-  /// Returns whether a chime was started (false when throttled).
-  Future<bool> chime() async {
+  /// Returns whether a chime was started (false when throttled). [message]
+  /// plays the chat message note instead.
+  Future<bool> chime({bool message = false}) async {
     final now = _now();
     final last = _lastChime;
     if (last != null && now.difference(last) < minimumGap) return false;
     _lastChime = now;
     if (_isIOS()) {
       try {
-        await channel.invokeMethod<bool>('play', asset);
+        await channel.invokeMethod<bool>(
+            'play', message ? messageAsset : asset);
       } catch (_) {
         // A missing sound must never break the screen that triggered it.
       }

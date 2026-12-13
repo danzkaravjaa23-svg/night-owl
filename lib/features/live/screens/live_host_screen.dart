@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../../core/router/app_router.dart';
+import '../../../core/services/screen_awake.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -44,9 +45,14 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
 
   MediaService get _media => ref.read(mediaServiceProvider);
 
+  /// Read once: it is also needed while the screen is being disposed.
+  late final ScreenAwake _awake = ref.read(screenAwakeProvider);
+
   @override
   void initState() {
     super.initState();
+    // The host's screen must not lock: that would stop the camera.
+    _awake.hold();
     _check();
   }
 
@@ -203,6 +209,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
 
   @override
   void dispose() {
+    _awake.release();
     _beat?.cancel();
     final id = _liveId;
     if (id != null) unawaited(_media.endLive(id).catchError((Object _) {}));

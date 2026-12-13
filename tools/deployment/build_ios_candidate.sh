@@ -48,6 +48,9 @@ echo "CFBundleVersion $BN"
 ASSETS="$APP/Frameworks/App.framework/flutter_assets/assets"
 test -f "$ASSETS/sounds/night_owl_chime.wav" || { echo "MISSING chime"; exit 6; }
 echo "chime asset bundled"
+for s in night_owl_pop.wav night_owl_ringback.wav; do test -f "$ASSETS/sounds/$s" || { echo "MISSING sound $s"; exit 6; }; done
+test -f "$APP/night_owl_ring.caf" || { echo "MISSING ringtone"; exit 6; }
+echo "call sounds and ringtone bundled"
 for m in night_street neon_line moonlight disco_owl; do test -f "$ASSETS/music/$m.m4a" || { echo "MISSING music $m"; exit 6; }; done
 echo "story music bundled"
 ENTITLEMENTS=$(codesign -d --entitlements :- "$APP" 2>/dev/null || true)

@@ -32,6 +32,7 @@ import 'package:night_owl_ub/features/auth/services/auth_provider_settings.dart'
 import 'package:night_owl_ub/features/auth/widgets/auth_provider_options.dart';
 import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
 import 'package:night_owl_ub/features/live/screens/live_viewer_screen.dart';
+import 'package:night_owl_ub/features/live/services/media_service.dart';
 import 'package:night_owl_ub/features/map/screens/venue_reviews_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -59,6 +60,13 @@ const _bundledFonts = {
   'JetBrainsMono': ['JetBrainsMono-Regular.ttf'],
   'Manrope': ['Manrope-ExtraBold.ttf'],
 };
+
+/// The live cannot be joined in a test: it says so at once.
+class _NoMedia extends MediaService {
+  @override
+  Future<MediaGrant> grant(String kind, String id) async =>
+      throw const MediaFailure('No media in tests.');
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -298,7 +306,9 @@ void main() {
       if (path.contains('/rpc/')) return json(r, null);
       return null;
     };
-    await tester.pumpWidget(app(home: const LiveViewerScreen(liveId: _live)));
+    await tester.pumpWidget(ProviderScope(
+        overrides: [mediaServiceProvider.overrideWithValue(_NoMedia())],
+        child: app(home: const LiveViewerScreen(liveId: _live))));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('dj_owl'), findsWidgets);

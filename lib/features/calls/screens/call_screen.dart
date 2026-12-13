@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
+import '../../../core/services/screen_awake.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../live/services/media_service.dart';
 import '../services/call_kit.dart';
+import '../services/call_sounds.dart';
 
 /// Who is on the other end of a call, and which way it rings.
 class CallArgs {
@@ -59,6 +61,8 @@ final roomConnectorProvider =
 
 enum _Stage { ringingOut, ringingIn, connecting, connected, ended }
 
+enum _Sound { ring, ringback }
+
 /// Voice or video call, Instagram style: ringing, answer, talk, hang up.
 class CallScreen extends ConsumerStatefulWidget {
   final CallArgs args;
@@ -98,6 +102,11 @@ class _CallScreenState extends ConsumerState<CallScreen>
 
   /// Read once: it is also needed while the screen is being disposed.
   late final CallKitChannel _callKit = ref.read(callKitProvider);
+  late final CallSounds _sounds = ref.read(callSoundsProvider);
+  late final ScreenAwake _awake = ref.read(screenAwakeProvider);
+
+  /// The call sound playing now.
+  _Sound? _sound;
 
   bool get _appActive =>
       WidgetsBinding.instance.lifecycleState == null ||
@@ -109,8 +118,11 @@ class _CallScreenState extends ConsumerState<CallScreen>
     CallScreen.open++;
     CallScreen.openIds.add(widget.args.callId);
     WidgetsBinding.instance.addObserver(this);
-    _media; // both read now, while ref is usable (dispose needs them)
+    _media; // all read now, while ref is usable (dispose needs them)
     _callKit;
+    _sounds;
+    // Nobody touches the screen during a video call: it must not lock.
+    if (widget.args.video) _awake.hold();
     _speaker = widget.args.video;
     _cameraOn = widget.args.video;
     _watch = _media
@@ -135,6 +147,26 @@ class _CallScreenState extends ConsumerState<CallScreen>
         if (_stage == _Stage.ringingIn) _close('Дуудлага дууссан');
       });
     }
+    _syncSound();
+  }
+
+  /// Rings while this screen rings in, and plays the ringing tone to the
+  /// caller once the call's own audio is set up (the earpiece or speaker the
+  /// call will use, not whatever the app played through before).
+  void _syncSound() {
+    final want = switch (_stage) {
+      // Answered on the system call screen: that one rang, this one joins.
+      _Stage.ringingIn when !widget.args.answered => _Sound.ring,
+      _Stage.ringingOut when _room != null => _Sound.ringback,
+      _ => null,
+    };
+    if (want == _sound) return;
+    _sound = want;
+    unawaited(switch (want) {
+      _Sound.ring => _sounds.ring(),
+      _Sound.ringback => _sounds.ringback(),
+      null => _sounds.stop(),
+    });
   }
 
   /// The system call screen answered, declined, hung up or muted this call.
@@ -203,6 +235,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
+    _syncSound();
   }
 
   Future<void> _join() async {
@@ -231,6 +264,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
         });
       await lk.Hardware.instance.setSpeakerphoneOn(_speaker);
       if (!widget.args.outgoing) _markConnected();
+      _syncSound();
       if (mounted) setState(() {});
     } catch (error) {
       if (!mounted) return;
@@ -248,6 +282,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
       _busy = true;
       _stage = _Stage.connecting;
     });
+    _syncSound();
     _ringTimer?.cancel();
     // Answered here: the system call screen (if it also rang) goes away.
     if (!viaCallKit) {
@@ -266,6 +301,11 @@ class _CallScreenState extends ConsumerState<CallScreen>
   Future<void> _decline() async {
     if (_busy) return;
     _busy = true;
+    // Quiet at once, not when the server has heard.
+    if (_sound != null) {
+      _sound = null;
+      unawaited(_sounds.stop());
+    }
     try {
       await _media.answerCall(widget.args.callId, accept: false);
     } catch (_) {}
@@ -291,6 +331,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
       _stage = _Stage.ended;
       _endText = text;
     });
+    _syncSound();
     _leaveRoom();
     Future.delayed(const Duration(milliseconds: 1400), () {
       if (mounted && Navigator.of(context).canPop()) {
@@ -318,6 +359,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
     WidgetsBinding.instance.removeObserver(this);
     _callKitEvents?.cancel();
     unawaited(_callKit.end(widget.args.callId));
+    if (_sound != null) unawaited(_sounds.stop());
+    if (widget.args.video) _awake.release();
     _ringTimer?.cancel();
     _clock?.cancel();
     _watch?.cancel();

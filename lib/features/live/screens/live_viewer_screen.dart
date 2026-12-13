@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../../core/router/app_router.dart';
+import '../../../core/services/screen_awake.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -31,9 +32,14 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   lk.Room? _room;
   lk.EventsListener<lk.RoomEvent>? _events;
 
+  /// Read once: it is also needed while the screen is being disposed.
+  late final ScreenAwake _awake = ref.read(screenAwakeProvider);
+
   @override
   void initState() {
     super.initState();
+    // A live is watched without touching the screen: it must not lock.
+    _awake.hold();
     _loadHost();
     _join();
   }
@@ -116,6 +122,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
 
   @override
   void dispose() {
+    _awake.release();
     _leave();
     super.dispose();
   }

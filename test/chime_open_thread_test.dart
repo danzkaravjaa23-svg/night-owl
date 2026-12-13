@@ -16,7 +16,7 @@ const _other = '00000000-0000-4000-8000-000000000003';
 class _CountingSound extends NotificationSound {
   int chimes = 0;
   @override
-  Future<bool> chime() async {
+  Future<bool> chime({bool message = false}) async {
     chimes++;
     return true;
   }

@@ -1,16 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:night_owl_ub/core/services/push_service.dart';
+import 'package:night_owl_ub/core/services/screen_awake.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/calls/screens/call_screen.dart';
 import 'package:night_owl_ub/features/calls/services/call_kit.dart';
+import 'package:night_owl_ub/features/calls/services/call_sounds.dart';
 import 'package:night_owl_ub/features/calls/widgets/incoming_call_watcher.dart';
 import 'package:night_owl_ub/features/feed/widgets/live_story_bar.dart';
 import 'package:night_owl_ub/features/live/providers/live_provider.dart';
@@ -114,6 +118,24 @@ class _CallKit extends CallKitChannel {
   Future<void> end(String callId, {String reason = 'remote'}) async {
     if (reported.remove(callId)) ended.add('$callId $reason');
   }
+}
+
+class _Sounds extends CallSounds {
+  final log = <String>[];
+  @override
+  Future<void> ringback() async => log.add('ringback');
+  @override
+  Future<void> ring() async => log.add('ring');
+  @override
+  Future<void> stop() async => log.add('stop');
+}
+
+class _Awake extends ScreenAwake {
+  final log = <String>[];
+  @override
+  void hold() => log.add('hold');
+  @override
+  void release() => log.add('release');
 }
 
 class _Push extends PushChannel {
@@ -259,6 +281,15 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('a live keeps the screen on until it is left', (tester) async {
+    final awake = _Awake();
+    await pump(tester, const LiveViewerScreen(liveId: _live),
+        overrides: [screenAwakeProvider.overrideWithValue(awake)]);
+    expect(awake.log, ['hold']);
+    await tester.pumpWidget(const SizedBox());
+    expect(awake.log, ['hold', 'release']);
+  });
+
   testWidgets('people I follow who are live lead the story row',
       (tester) async {
     await pump(tester, const Scaffold(body: LiveStoryBar(rings: [])),
@@ -333,6 +364,127 @@ void main() {
       expect(media.calls, contains('end $_call missed=true'));
       expect(find.text('Хариу өгсөнгүй'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('an incoming call rings in the app until it is declined',
+        (tester) async {
+      final sounds = _Sounds();
+      await pump(tester, CallScreen(args: args(outgoing: false)),
+          overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      expect(sounds.log, ['ring']);
+      await tester.tap(find.byKey(const ValueKey('call-decline')));
+      await tester.pump();
+      expect(sounds.log, ['ring', 'stop']);
+      await tester.pump(const Duration(seconds: 2));
+      expect(sounds.log, ['ring', 'stop']);
+    });
+
+    testWidgets('answering stops the ringing', (tester) async {
+      final sounds = _Sounds();
+      media.grantHold = Completer<MediaGrant>();
+      await pump(tester, CallScreen(args: args(outgoing: false)),
+          overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      await tester.tap(find.byKey(const ValueKey('call-accept')));
+      await tester.pump();
+      expect(sounds.log, ['ring', 'stop']);
+    });
+
+    testWidgets('a call nobody picks up here stops ringing', (tester) async {
+      final sounds = _Sounds();
+      await pump(tester, CallScreen(args: args(outgoing: false)),
+          overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      media.status.add(_info('cancelled'));
+      await tester.pump();
+      await tester.pump();
+      expect(sounds.log, ['ring', 'stop']);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('a call answered on the system screen does not ring here',
+        (tester) async {
+      final sounds = _Sounds();
+      media.grantHold = Completer<MediaGrant>();
+      await pump(
+          tester,
+          const CallScreen(
+              args: CallArgs(
+                  callId: _call,
+                  partnerId: _peer,
+                  partnerName: 'night_owl',
+                  video: false,
+                  outgoing: false,
+                  answered: true)),
+          overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      await tester.pump();
+      expect(sounds.log, isNot(contains('ring')));
+    });
+
+    testWidgets('the caller hears no tone before the call audio is ready',
+        (tester) async {
+      final sounds = _Sounds();
+      media.grantHold = Completer<MediaGrant>();
+      await pump(tester, CallScreen(args: args(outgoing: true)),
+          overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      expect(find.text('Дуудаж байна…'), findsOneWidget);
+      expect(sounds.log, isEmpty);
+      media.status.add(_info('declined'));
+      await tester.pump();
+      await tester.pump();
+      expect(sounds.log, isEmpty);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('once the call audio is ready the caller hears it ring',
+        (tester) async {
+      // No WebRTC in tests: its channel answers nothing.
+      const webrtc = MethodChannel('FlutterWebRTC.Method');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+          webrtc,
+          (call) async => call.method == 'getSources'
+              ? {'sources': const <Object>[]}
+              : null);
+      addTearDown(() => messenger.setMockMethodCallHandler(webrtc, null));
+      final sounds = _Sounds();
+      media.grantHold = Completer<MediaGrant>();
+      // A room that never connects; made outside the test clock because it
+      // keeps a housekeeping timer of its own.
+      final room = (await tester.runAsync(() async => lk.Room()))!;
+      await pump(tester, CallScreen(args: args(outgoing: true)), overrides: [
+        callSoundsProvider.overrideWithValue(sounds),
+        roomConnectorProvider.overrideWithValue(
+            (grant, {required camera, microphone = true}) async => room),
+      ]);
+      expect(sounds.log, isEmpty);
+      media.grantHold!
+          .complete(const MediaGrant(url: 'wss://example.test', token: 't'));
+      await tester.pump();
+      await tester.pump();
+      expect(sounds.log, ['ringback']);
+      // The other person answers: the tone stops, the call is on.
+      media.status.add(_info('accepted'));
+      await tester.pump();
+      await tester.pump();
+      expect(sounds.log, ['ringback', 'stop']);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('a video call keeps the screen on, a voice call does not',
+        (tester) async {
+      final awake = _Awake();
+      await pump(tester, CallScreen(args: args(outgoing: false, video: true)),
+          overrides: [screenAwakeProvider.overrideWithValue(awake)]);
+      expect(awake.log, ['hold']);
+      await tester.pumpWidget(const SizedBox());
+      expect(awake.log, ['hold', 'release']);
+
+      final voice = _Awake();
+      await pump(tester, CallScreen(args: args(outgoing: false)),
+          overrides: [screenAwakeProvider.overrideWithValue(voice)]);
+      await tester.pumpWidget(const SizedBox());
+      expect(voice.log, isEmpty);
     });
 
     testWidgets('answering on the system call screen joins the call',

@@ -21,9 +21,13 @@ AppNotification _notif(String id, {bool read = false}) => AppNotification(
 
 class _CountingSound extends NotificationSound {
   int chimes = 0;
+
+  /// Of those, how many were the chat message note.
+  int messages = 0;
   @override
-  Future<bool> chime() async {
+  Future<bool> chime({bool message = false}) async {
     chimes++;
+    if (message) messages++;
     return true;
   }
 }
@@ -106,6 +110,12 @@ void main() {
           List.filled(2, 'play ${NotificationSound.asset}'));
     });
 
+    test('a chat message plays its own softer note', () async {
+      final sound = NotificationSound(isIOS: () => true);
+      expect(await sound.chime(message: true), isTrue);
+      expect(calls.single.arguments, NotificationSound.messageAsset);
+    });
+
     test('other platforms never call the iOS channel', () async {
       final sound = NotificationSound(isIOS: () => false);
       expect(await sound.chime(), isTrue);
@@ -129,6 +139,10 @@ void main() {
       final swift = File('ios/Runner/AppDelegate.swift').readAsStringSync();
       expect(swift, contains('"night_owl/system_sound"'));
       expect(swift, contains('"${NotificationSound.asset}"'));
+      final pop = await rootBundle.load(NotificationSound.messageAsset);
+      expect(String.fromCharCodes(pop.buffer.asUint8List(0, 4)), 'RIFF');
+      expect(pop.lengthInBytes, lessThan(60 * 1024));
+      expect(swift, contains('"${NotificationSound.messageAsset}"'));
     });
   });
 
@@ -173,9 +187,11 @@ void main() {
       notifications.add([_notif('new'), _notif('old')]);
       await tester.pumpAndSettle();
       expect(sound.chimes, 1);
+      expect(sound.messages, 0); // activity: the two-note chime
       messages.add({'id': 'm2', 'sender_id': 'friend'});
       await tester.pumpAndSettle();
       expect(sound.chimes, 2);
+      expect(sound.messages, 1); // a chat message: its own softer note
     });
 
     testWidgets('turning sound back on does not silence the next message',

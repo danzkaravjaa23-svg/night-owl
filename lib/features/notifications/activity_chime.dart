@@ -157,10 +157,10 @@ class _ActivityChimeListenerState extends ConsumerState<ActivityChimeListener> {
     }
   }
 
-  void _chimeIfAllowed() {
+  void _chimeIfAllowed({bool message = false}) {
     final settings = ref.read(userSettingsProvider);
     if (!settings.loaded || !settings.notifications || !settings.sound) return;
-    ref.read(notificationSoundProvider).chime();
+    ref.read(notificationSoundProvider).chime(message: message);
   }
 
   @override
@@ -196,7 +196,7 @@ class _ActivityChimeListenerState extends ConsumerState<ActivityChimeListener> {
         if (sender != null && ref.read(mutedChatsProvider).contains(sender)) {
           return;
         }
-        _chimeIfAllowed();
+        _chimeIfAllowed(message: true);
       }
     });
     return widget.child;

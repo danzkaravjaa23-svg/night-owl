@@ -35,6 +35,24 @@ stores the title and artist, and `posts_music_bundled`
 (`202612110003_post_music.sql`) accepts only these titles. Songs by other
 artists would need a licence for in-app playback and sharing first.
 
+## App sounds (2026-12-13)
+
+- `assets/sounds/night_owl_chime.wav` (notifications), `night_owl_pop.wav`
+  (a chat message while the app is open) and `night_owl_ringback.wav` (what
+  the caller hears while the other phone rings): synthesized from scratch,
+  no samples, by `scripts/generate_notification_chime.py` and
+  `scripts/generate_call_sounds.py`.
+- `ios/Runner/night_owl_ring.caf` (the call ringtone, also played by CallKit):
+  an original 24-second instrumental generated on 2026-12-13 with ElevenLabs
+  Music v2.5 through the owner's Higgsfield account (job
+  `9cf67da7-2a8d-4346-98ba-02dcee51d5d1`, 3.49 credits; prompt: an
+  instrumental ringtone with a crystal bell hook, soft synth pads and a deep
+  bass, 100 bpm, D minor, no vocals), then fitted to a phone by
+  `scripts/prepare_ringtone.py`. Two other variants were generated for the
+  owner to compare and are not in the app. The owner keeps the Higgsfield
+  receipt and should confirm that the plan's terms allow use inside a
+  published app before the App Store release.
+
 ## Remaining owner verification
 
 Confirm commercial/distribution rights for the owl logo, generated avatar/art assets and any included venue photographs. Keep generation or purchase receipts privately. Existing UGC must be covered by the published terms and report/moderation process; do not use users' private photos in Store screenshots without permission. Final marketing screenshots must come from the actual signed release candidate using approved, non-sensitive demonstration content.

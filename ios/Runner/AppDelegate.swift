@@ -26,6 +26,12 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlSystemSound") {
       NightOwlSystemSound.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlCallSound") {
+      NightOwlCallSound.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlScreen") {
+      NightOwlScreen.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlClipboard") {
       NightOwlClipboard.register(with: registrar)
     }
@@ -260,6 +266,8 @@ final class NightOwlCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate 
     config.supportedHandleTypes = [.generic]
     // Night Owl calls stay out of the Phone app's Recents.
     config.includesCallsInRecents = false
+    // Night Owl's own ringtone (in the app bundle); the system one if missing.
+    config.ringtoneSound = NightOwlCallSound.ringtone
     provider = CXProvider(configuration: config)
     super.init()
     provider.setDelegate(self, queue: nil)
@@ -461,7 +469,9 @@ final class NightOwlCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate 
 /// audio, and never change the app's AVAudioSession, so Reels and video
 /// playback are unaffected. Only bundled assets on the allow-list can play.
 final class NightOwlSystemSound: NSObject, FlutterPlugin {
-  private static let allowedAssets: Set<String> = ["assets/sounds/night_owl_chime.wav"]
+  private static let allowedAssets: Set<String> = [
+    "assets/sounds/night_owl_chime.wav", "assets/sounds/night_owl_pop.wav",
+  ]
   private let registrar: FlutterPluginRegistrar
   private var soundIds: [String: SystemSoundID] = [:]
 
@@ -509,6 +519,124 @@ final class NightOwlSystemSound: NSObject, FlutterPlugin {
     for soundId in soundIds.values {
       AudioServicesDisposeSystemSoundID(soundId)
     }
+  }
+}
+
+/// What a call sounds like inside the app (channel "night_owl/call_sound").
+///
+/// "ringback" is the tone the caller hears while the other phone rings. It
+/// loops through the call's own audio (earpiece or speaker), so Dart starts
+/// it once the call's audio is set up.
+///
+/// "ring" is Night Owl's ringtone for the in-app ringing screen (the system
+/// call screen plays the same file itself). It is a system sound: the ringer
+/// switch and ringer volume decide whether it is heard, the phone vibrates
+/// with it, and the app's audio session is left alone.
+final class NightOwlCallSound: NSObject, FlutterPlugin {
+  /// In the app bundle (ios/Runner): CallKit only looks there.
+  static let ringtone = "night_owl_ring.caf"
+  private static let ringbackAsset = "assets/sounds/night_owl_ringback.wav"
+  private let registrar: FlutterPluginRegistrar
+  private var ringback: AVAudioPlayer?
+  private var ringId: SystemSoundID = 0
+  private var buzz: Timer?
+
+  init(registrar: FlutterPluginRegistrar) {
+    self.registrar = registrar
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "night_owl/call_sound", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(NightOwlCallSound(registrar: registrar), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "ringback":
+      stop()
+      startRingback()
+      result(nil)
+    case "ring":
+      stop()
+      startRing()
+      result(nil)
+    case "stop":
+      stop()
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func startRingback() {
+    let key = registrar.lookupKey(forAsset: Self.ringbackAsset)
+    guard let path = Bundle.main.path(forResource: key, ofType: nil),
+      let player = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+    else { return }
+    player.numberOfLoops = -1
+    player.volume = 0.7
+    player.play()
+    ringback = player
+  }
+
+  private func startRing() {
+    guard let url = Bundle.main.url(forResource: Self.ringtone, withExtension: nil) else { return }
+    var id: SystemSoundID = 0
+    guard AudioServicesCreateSystemSoundID(url as CFURL, &id) == kAudioServicesNoError else {
+      return
+    }
+    ringId = id
+    playRing(id)
+    buzz = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { _ in
+      AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+    }
+  }
+
+  /// Plays the ringtone again each time it ends, until it is stopped.
+  private func playRing(_ id: SystemSoundID) {
+    AudioServicesPlayAlertSoundWithCompletion(id) { [weak self] in
+      DispatchQueue.main.async {
+        guard let self = self, self.ringId == id else { return }
+        self.playRing(id)
+      }
+    }
+  }
+
+  private func stop() {
+    ringback?.stop()
+    ringback = nil
+    buzz?.invalidate()
+    buzz = nil
+    if ringId != 0 {
+      // Disposing a system sound also stops it.
+      AudioServicesDisposeSystemSoundID(ringId)
+      ringId = 0
+    }
+  }
+
+  deinit {
+    stop()
+  }
+}
+
+/// Keeps the screen on while Dart asks for it (channel "night_owl/screen").
+/// A video call or a live stream is watched without touching the phone, and
+/// a screen that locks takes the camera and the picture with it.
+final class NightOwlScreen: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "night_owl/screen", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(NightOwlScreen(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "keepAwake", let on = call.arguments as? Bool else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    UIApplication.shared.isIdleTimerDisabled = on
+    result(nil)
   }
 }
 
