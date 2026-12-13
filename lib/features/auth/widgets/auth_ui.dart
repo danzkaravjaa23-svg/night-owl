@@ -1,7 +1,11 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
@@ -12,6 +16,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../services/apple_auth_service.dart';
 import '../services/auth_provider_settings.dart';
+import '../services/google_native_sign_in.dart';
 
 /// Нэвтрэлтийн дэлгэцүүдийн хуваалцсан UI хэсгүүд.
 /// login/register/forgot дээр давхардаж байсан кодыг нэг дор нэгтгэв.
@@ -19,10 +24,40 @@ import '../services/auth_provider_settings.dart';
 // ── Нууц үгийн доод урт — бүх auth дэлгэцэд нэг стандарт ──
 const int kPasswordMinLength = 8;
 
-// ── Google OAuth — жинхэнэ нэвтрэлт (web: одоогийн origin, native: deep link руу буцна) ──
-Future<void> signInWithGoogle({AuthProviderSettings? settings}) async {
+// ── Google нэвтрэлт ──
+// Android: апп дотроо утасны Google данснуудын жагсаалт гарна (browser
+// нээгдэхгүй). Бусад үед, эсвэл Google хариулж чадахгүй бол OAuth (web:
+// одоогийн origin, native: deep link руу буцна).
+Future<void> signInWithGoogle(
+    {AuthProviderSettings? settings, GoogleNativeSignIn? native}) async {
   await (settings ?? AuthProviderSettings.shared).requireGoogle();
-  final opened = await Supabase.instance.client.auth.signInWithOAuth(
+  final auth = Supabase.instance.client.auth;
+  final google = native ?? GoogleNativeSignIn();
+  if (google.available) {
+    final rawNonce = auth.generateRawNonce();
+    final result = await google.signIn(
+      serverClientId: AppConstants.googleWebClientId,
+      nonce: sha256.convert(utf8.encode(rawNonce)).toString(),
+    );
+    switch (result.status) {
+      case GoogleNativeStatus.cancelled:
+        return;
+      case GoogleNativeStatus.signedIn:
+        final response = await auth.signInWithIdToken(
+          provider: OAuthProvider.google,
+          idToken: result.idToken!,
+          nonce: rawNonce,
+        );
+        if (response.session == null) {
+          throw StateError('Google sign-in was not confirmed');
+        }
+        return;
+      case GoogleNativeStatus.unavailable:
+        debugPrint('In-app Google sign-in unavailable (${result.reason}); '
+            'using the browser');
+    }
+  }
+  final opened = await auth.signInWithOAuth(
     OAuthProvider.google,
     // AndroidManifest-ийн intent-filter-тэй тохирно; Supabase Redirect URLs-д бүртгэнэ
     redirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),

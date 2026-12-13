@@ -20,7 +20,8 @@ import java.io.ByteArrayOutputStream
  *
  * Also the Android side of two iOS channels (ios/Runner/AppDelegate.swift):
  * "night_owl/call_sound" (CallSound.kt) and "night_owl/screen", which keeps
- * the screen on while a video call or a live is open.
+ * the screen on while a video call or a live is open. Sign in with Google
+ * inside the app is "night_owl/google_sign_in" (GoogleSignInChannel.kt).
  */
 class MainActivity : FlutterActivity() {
     private var callSound: CallSound? = null
@@ -29,6 +30,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         callSound = CallSound(applicationContext).also { it.register(messenger) }
+        GoogleSignInChannel(this).register(messenger)
         MethodChannel(messenger, "night_owl/screen").setMethodCallHandler { call, result ->
             val on = call.arguments as? Boolean
             if (call.method != "keepAwake" || on == null) {

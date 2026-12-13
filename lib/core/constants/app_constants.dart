@@ -25,6 +25,13 @@ abstract class AppConstants {
   static const String publicAppUrl = String.fromEnvironment('PUBLIC_APP_URL',
       defaultValue: 'https://nightowl-ub.netlify.app');
 
+  // The web OAuth client that Supabase's Google provider uses. The Android
+  // in-app Google sheet asks for an ID token issued to it (public value).
+  static const String googleWebClientId = String.fromEnvironment(
+      'GOOGLE_WEB_CLIENT_ID',
+      defaultValue:
+          '681775550405-s4mai0m39479t6ebdjt4569jva1mbpfb.apps.googleusercontent.com');
+
   // OpenStreetMap relation/15638347: Сүхбаатарын талбай (reviewed 2026-10-05).
   static const double ubLat = 47.9188126;
   static const double ubLng = 106.9168967;
