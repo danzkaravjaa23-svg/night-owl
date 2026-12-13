@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/core/services/screen_awake.dart';
@@ -22,26 +23,44 @@ void main() {
     tearDown(
         () => messenger.setMockMethodCallHandler(CallSounds.channel, null));
 
-    test('asks iOS for the ringtone, the ringing tone and silence', () async {
-      final sounds = CallSounds(isIOS: () => true);
+    test('asks the phone for the ringtone, the ringing tone and silence',
+        () async {
+      final sounds = CallSounds(hasNativeSide: () => true);
       await sounds.ring();
       await sounds.ringback();
       await sounds.stop();
       expect(calls, ['ring', 'ringback', 'stop']);
     });
 
-    test('other platforms never call the iOS channel', () async {
-      final sounds = CallSounds(isIOS: () => false);
+    test('platforms without a native side never call the channel', () async {
+      final sounds = CallSounds(hasNativeSide: () => false);
       await sounds.ring();
       await sounds.ringback();
       await sounds.stop();
       expect(calls, isEmpty);
     });
 
+    test('iPhone and Android answer by default, desktop does not', () async {
+      for (final (platform, answers) in [
+        (TargetPlatform.iOS, true),
+        (TargetPlatform.android, true),
+        (TargetPlatform.macOS, false),
+      ]) {
+        calls.clear();
+        debugDefaultTargetPlatformOverride = platform;
+        try {
+          await CallSounds().ring();
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+        expect(calls, answers ? ['ring'] : isEmpty, reason: platform.name);
+      }
+    });
+
     test('a failing channel does not throw', () async {
       messenger.setMockMethodCallHandler(CallSounds.channel,
           (_) async => throw PlatformException(code: 'boom'));
-      await CallSounds(isIOS: () => true).ring();
+      await CallSounds(hasNativeSide: () => true).ring();
     });
 
     test('the ringtone is in the iOS app bundle and CallKit is told to use it',
@@ -67,6 +86,34 @@ void main() {
       expect(String.fromCharCodes(data.buffer.asUint8List(0, 4)), 'RIFF');
       final swift = File('ios/Runner/AppDelegate.swift').readAsStringSync();
       expect(swift, contains('"assets/sounds/night_owl_ringback.wav"'));
+      final kotlin = File(_callSoundKt).readAsStringSync();
+      expect(kotlin,
+          contains('RINGBACK_ASSET = "assets/sounds/night_owl_ringback.wav"'));
+    });
+
+    test('Android rings with the same tune and answers the same channel', () {
+      final ring = File('android/app/src/main/res/raw/night_owl_ring.ogg');
+      final bytes = ring.readAsBytesSync();
+      expect(String.fromCharCodes(bytes.sublist(0, 4)), 'OggS');
+      expect(bytes.length, lessThan(1024 * 1024));
+      final kotlin = File(_callSoundKt).readAsStringSync();
+      expect(kotlin, contains('CHANNEL = "night_owl/call_sound"'));
+      expect(kotlin, contains('R.raw.night_owl_ring'));
+      expect(
+          File(_mainActivityKt).readAsStringSync(),
+          contains(
+              'CallSound(applicationContext).also { it.register(messenger) }'));
+      expect(
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+          contains('android.permission.VIBRATE'));
+    });
+
+    test('Android may ask for the microphone that calls and lives need', () {
+      // flutter_webrtc 1.x no longer adds it; without it the runtime request
+      // is refused at once and the other side hears nothing.
+      expect(
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+          contains('android.permission.RECORD_AUDIO'));
     });
   });
 
@@ -83,7 +130,7 @@ void main() {
         () => messenger.setMockMethodCallHandler(ScreenAwake.channel, null));
 
     test('the screen may sleep again once the last screen lets go', () async {
-      final awake = ScreenAwake(isIOS: () => true);
+      final awake = ScreenAwake(hasNativeSide: () => true);
       awake.hold();
       awake.hold();
       awake.release();
@@ -95,8 +142,8 @@ void main() {
       expect(calls, [true, false]);
     });
 
-    test('other platforms never call the iOS channel', () async {
-      ScreenAwake(isIOS: () => false)
+    test('platforms without a native side never call the channel', () async {
+      ScreenAwake(hasNativeSide: () => false)
         ..hold()
         ..release();
       await null;
@@ -106,7 +153,7 @@ void main() {
     test('a failing channel does not throw', () async {
       messenger.setMockMethodCallHandler(ScreenAwake.channel,
           (_) async => throw PlatformException(code: 'boom'));
-      ScreenAwake(isIOS: () => true).hold();
+      ScreenAwake(hasNativeSide: () => true).hold();
       await pumpEventQueue();
     });
 
@@ -115,5 +162,31 @@ void main() {
       expect(swift, contains('"night_owl/screen"'));
       expect(swift, contains('UIApplication.shared.isIdleTimerDisabled = on'));
     });
+
+    test('Android keeps the screen on with the window flag', () async {
+      final kotlin = File(_mainActivityKt).readAsStringSync();
+      expect(kotlin, contains('"night_owl/screen"'));
+      expect(kotlin,
+          contains('addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)'));
+      expect(
+          kotlin,
+          contains(
+              'clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)'));
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      try {
+        ScreenAwake()
+          ..hold()
+          ..release();
+        await null;
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+      expect(calls, [true, false]);
+    });
   });
 }
+
+const _androidSources =
+    'android/app/src/main/kotlin/com/nightowl/ub/night_owl_ub';
+const _callSoundKt = '$_androidSources/CallSound.kt';
+const _mainActivityKt = '$_androidSources/MainActivity.kt';

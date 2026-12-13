@@ -52,6 +52,10 @@ artists would need a licence for in-app playback and sharing first.
   owner to compare and are not in the app. The owner keeps the Higgsfield
   receipt and should confirm that the plan's terms allow use inside a
   published app before the App Store release.
+- `android/app/src/main/res/raw/night_owl_ring.ogg`: the same ringtone for
+  Android's in-app ringing screen, converted from the CAF above (IMA4
+  decoded with ffmpeg, Ogg Vorbis quality 4). Same source and rights; the
+  same confirmation covers a Google Play release.
 
 ## Remaining owner verification
 

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,11 +17,32 @@ import java.io.ByteArrayOutputStream
  * which of the allowed apps are installed (with their launcher icons) and
  * sends the text to the chosen package. The packages must also be listed in
  * <queries> in AndroidManifest.xml (package visibility, Android 11+).
+ *
+ * Also the Android side of two iOS channels (ios/Runner/AppDelegate.swift):
+ * "night_owl/call_sound" (CallSound.kt) and "night_owl/screen", which keeps
+ * the screen on while a video call or a live is open.
  */
 class MainActivity : FlutterActivity() {
+    private var callSound: CallSound? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "night_owl/share")
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        callSound = CallSound(applicationContext).also { it.register(messenger) }
+        MethodChannel(messenger, "night_owl/screen").setMethodCallHandler { call, result ->
+            val on = call.arguments as? Boolean
+            if (call.method != "keepAwake" || on == null) {
+                result.notImplemented()
+            } else {
+                if (on) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                result.success(null)
+            }
+        }
+        MethodChannel(messenger, "night_owl/share")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "installed" -> {
@@ -48,6 +70,12 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onDestroy() {
+        callSound?.stop()
+        callSound = null
+        super.onDestroy()
     }
 
     /** Installed and enabled packages from [packages], each with its icon as PNG bytes. */

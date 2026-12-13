@@ -20,7 +20,9 @@ String _assetOf(Image image) {
 
 void main() {
   test('every sticker has its own artwork in the bundle', () {
-    final pubspec = File('pubspec.yaml').readAsStringSync();
+    // A Windows checkout has CRLF line ends.
+    final pubspec =
+        File('pubspec.yaml').readAsStringSync().replaceAll('\r\n', '\n');
     expect(pubspec, contains('- assets/stickers/\n'));
     final assets = <String>{};
     for (final sticker in kOwlStickers) {
@@ -37,7 +39,9 @@ void main() {
   });
 
   test('every sticker has a moving picture that really is animated', () {
-    final pubspec = File('pubspec.yaml').readAsStringSync();
+    // A Windows checkout has CRLF line ends.
+    final pubspec =
+        File('pubspec.yaml').readAsStringSync().replaceAll('\r\n', '\n');
     expect(pubspec, contains('- assets/stickers/animated/\n'));
     final assets = <String>{};
     for (final sticker in kOwlStickers) {
