@@ -1,0 +1,15 @@
+Build 22 - search on the main page, and Google sign-in
+
+New
+1. Search: the field at the top of the feed finds people, places and #hashtags. Try a name in Cyrillic and in Latin letters.
+2. Messages: the search there now also finds people you never wrote to. Tap one to start a chat.
+3. Sign in with Google: the button is on the start, sign-in and sign-up pages. It opens the browser and comes back to the app.
+4. E-mail: sign-up and password reset messages now come from Night Owl, in Mongolian. Press the button in the message on the phone that has Night Owl. Please look in Spam too, and mark it as not spam.
+5. A story whose 24 hours are over no longer opens as an empty picture.
+
+Still please try from build 21
+6. Voice messages, files, places on the map, and polls in group chats, between two phones.
+7. Filters for a video in a story, post or reel.
+8. During a call tap the down arrow at the top: the call becomes a small window.
+
+Please tell us: could you find the person you looked for? Did Google sign-in bring you back into the app? How long did the e-mail take?

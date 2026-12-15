@@ -405,6 +405,22 @@ void main() {
     });
   }
 
+  for (final route in ['/auth', '/auth/login', '/auth/register']) {
+    testWidgets('$route on iPhone offers Google and Apple together',
+        (tester) async {
+      await onIOS(() async {
+        await render(tester, route, googleEnabled: true, appleEnabled: true);
+        await tester.pumpAndSettle();
+        expect(google(), findsOneWidget);
+        expect(apple(), findsOneWidget);
+        expect(tester.getRect(google()).bottom,
+            lessThanOrEqualTo(tester.getRect(apple()).top));
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      });
+    });
+  }
+
   test('Apple sign-in is offered only on native iOS', () {
     try {
       for (final platform in TargetPlatform.values) {
