@@ -100,7 +100,7 @@ class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
         }
         // Fallback: plain query with cursor
         var q = SupabaseService.client.from('posts').select(
-            '*, profiles!user_id (id, username, avatar_url, is_verified)');
+            '*, profiles!user_id (id, username, full_name, avatar_url, is_verified)');
         if (_cursor != null) {
           q = q.lt('created_at', _cursor!.toIso8601String());
         }

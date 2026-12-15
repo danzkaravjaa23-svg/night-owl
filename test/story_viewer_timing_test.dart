@@ -9,8 +9,10 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/core/constants/app_constants.dart';
+import 'package:night_owl_ub/core/constants/stickers.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/story_viewer_screen.dart';
+import 'package:night_owl_ub/features/feed/widgets/story_sticker.dart';
 import 'package:night_owl_ub/models/story.dart';
 import 'package:night_owl_ub/models/user_profile.dart';
 
@@ -74,7 +76,8 @@ void main() {
                 },
               }),
               200,
-              headers: {'content-type': 'application/json'}, request: request);
+              headers: {'content-type': 'application/json'},
+              request: request);
         }
         if (path == '/rest/v1/story_likes') {
           if (request.method == 'POST' || request.method == 'DELETE') {
@@ -82,8 +85,7 @@ void main() {
             return http.Response('', 201, request: request);
           }
           return http.Response('[]', 200,
-              headers: {'content-type': 'application/json'},
-              request: request);
+              headers: {'content-type': 'application/json'}, request: request);
         }
         return http.Response(
             '{"statusCode":"400","error":"fixture","message":"offline fixture"}',
@@ -98,7 +100,8 @@ void main() {
     );
     // The viewer toggles immersive mode on open/close.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+        .setMockMethodCallHandler(
+            SystemChannels.platform, (call) async => null);
   });
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -184,8 +187,8 @@ void main() {
     // not listen for double taps: that makes Flutter hold every single tap
     // for ~300 ms.
     final storyDetector = tester
-        .widgetList<GestureDetector>(find.descendant(
-            of: viewer, matching: find.byType(GestureDetector)))
+        .widgetList<GestureDetector>(
+            find.descendant(of: viewer, matching: find.byType(GestureDetector)))
         .where((d) => d.onTapUp != null && d.onVerticalDragEnd != null)
         .single;
     expect(storyDetector.onDoubleTap, isNull);
@@ -273,5 +276,70 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  testWidgets('a pull to the side goes straight to the next or previous person',
+      (tester) async {
+    StoryRing person(String id, String name) => StoryRing(
+        userId: id,
+        author: UserProfile(id: id, username: name),
+        stories: [_story('$id-1', 'first of $name'), _story('$id-2', 'b')]);
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWith((ref) => null)],
+        child: MaterialApp(
+            navigatorKey: nav,
+            home: const Scaffold(body: Text('fixture-home')))));
+    nav.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => StoryViewerScreen(
+            rings: [person('p1', 'anna'), person('p2', 'bold')],
+            initialRingIndex: 0)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('first of anna'), findsOneWidget);
+    final middle = tester.getCenter(viewer);
+    Future<void> pull(double dx) async {
+      await tester.timedDragFrom(
+          middle, Offset(dx, 0), const Duration(milliseconds: 400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    // A short pull changes nothing; the story goes on.
+    await pull(-40);
+    expect(find.text('first of anna'), findsOneWidget);
+    await pull(-250);
+    expect(find.text('first of bold'), findsOneWidget);
+    await pull(250);
+    expect(find.text('first of anna'), findsOneWidget);
+    // Past the last person the viewer closes.
+    await pull(-250);
+    await pull(-250);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(viewer, findsNothing);
+    expect(find.text('fixture-home'), findsOneWidget);
+  });
+
+  test('words and a sticker share the caption of a video story', () {
+    final sticker = kOwlStickers.first;
+    final both = joinStoryCaption('Сайн уу\nнайзууд ', sticker);
+    expect(
+        splitStoryCaption(both), (words: 'Сайн уу\nнайзууд', sticker: sticker));
+    expect(splitStoryCaption(sticker), (words: '', sticker: sticker));
+    expect(
+        splitStoryCaption('just words'), (words: 'just words', sticker: null));
+    expect(splitStoryCaption(null), (words: '', sticker: null));
+    expect(joinStoryCaption('  ', null), '');
+  });
+
+  test('a username nobody chose gives way to the person\'s own name', () {
+    expect(UserProfile.nameToShow('sr6rbkd4yk', 'Natse'), 'Natse');
+    expect(UserProfile.nameToShow('sr6rbkd4yk', null), 'sr6rbkd4yk');
+    expect(UserProfile.nameToShow('@uyangaa', 'Uyngaa G'), 'uyangaa');
+    for (final chosen in ['batbold123', 'uyangaa', 'yumi_24', 'sugarlounge']) {
+      expect(UserProfile.isPlaceholderUsername(chosen), isFalse,
+          reason: chosen);
+    }
+    expect(UserProfile.labelOf(null), 'Хэрэглэгч');
   });
 }

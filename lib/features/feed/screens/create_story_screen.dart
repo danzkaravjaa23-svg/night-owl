@@ -23,10 +23,12 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/camera_choice.dart';
 import '../../../core/widgets/gallery_picker.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/utils/image_uploader.dart';
+import '../../../core/constants/photo_filters.dart';
 import '../../../core/constants/stickers.dart';
 import '../../../core/widgets/owl_sticker.dart';
 import '../../../core/constants/story_music.dart';
@@ -34,6 +36,7 @@ import '../../../core/utils/web_audio.dart';
 import '../../../core/utils/web_media_picker.dart';
 import '../providers/stories_provider.dart';
 import '../../post/services/content_publication.dart';
+import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
 import 'story_camera.dart';
 
@@ -71,201 +74,6 @@ const _kTextColors = [
   Color(0xFFFFD60A),
   Color(0xFF32D6FF),
   Color(0xFF7CFF6B),
-];
-
-// ── Үнэгүй өнгөний filter-ууд (ColorFilter.matrix) ──
-class _StoryFilter {
-  final String name;
-  final List<double>? matrix; // null = Original (filter-гүй)
-  const _StoryFilter(this.name, this.matrix);
-}
-
-const _kFilters = <_StoryFilter>[
-  _StoryFilter('Original', null),
-  // Хар цагаан
-  _StoryFilter('Mono', [
-    0.2126,
-    0.7152,
-    0.0722,
-    0,
-    0,
-    0.2126,
-    0.7152,
-    0.0722,
-    0,
-    0,
-    0.2126,
-    0.7152,
-    0.0722,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  // Sepia / vintage
-  _StoryFilter('Vintage', [
-    0.393,
-    0.769,
-    0.189,
-    0,
-    0,
-    0.349,
-    0.686,
-    0.168,
-    0,
-    0,
-    0.272,
-    0.534,
-    0.131,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  // Өнгө тодруулсан (saturation +50%)
-  _StoryFilter('Vivid', [
-    1.3937,
-    -0.3576,
-    -0.0361,
-    0,
-    0,
-    -0.1063,
-    1.1424,
-    -0.0361,
-    0,
-    0,
-    -0.1063,
-    -0.3576,
-    1.4639,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  // Хүйтэн / цэнхэр
-  _StoryFilter('Cool', [
-    0.9,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1.0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1.2,
-    0,
-    10,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  // Дулаан / улбар шар
-  _StoryFilter('Warm', [
-    1.15,
-    0,
-    0,
-    0,
-    12,
-    0,
-    1.0,
-    0,
-    0,
-    4,
-    0,
-    0,
-    0.85,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  // Контраст ихтэй хар цагаан
-  _StoryFilter('Noir', [
-    0.2976,
-    1.0013,
-    0.1011,
-    0,
-    -51,
-    0.2976,
-    1.0013,
-    0.1011,
-    0,
-    -51,
-    0.2976,
-    1.0013,
-    0.1011,
-    0,
-    -51,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  // Бүдэг / matte
-  _StoryFilter('Fade', [
-    0.8,
-    0,
-    0,
-    0,
-    28,
-    0,
-    0.8,
-    0,
-    0,
-    28,
-    0,
-    0,
-    0.8,
-    0,
-    40,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  // Шөнийн нил ягаан өнгө (NightOwl)
-  _StoryFilter('Night', [
-    1.1,
-    0,
-    0.1,
-    0,
-    0,
-    0,
-    0.92,
-    0.06,
-    0,
-    0,
-    0.12,
-    0,
-    1.18,
-    0,
-    14,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
 ];
 
 // Зурсан зураасны нэг шугам (өнгө + цэгүүд)
@@ -361,6 +169,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   // Текст overlay
   String _text = '';
   Offset? _textPos;
+
+  /// Owl stickers and emoji on a photo, beside the words and as many as
+  /// wanted. A video carries one owl sticker in its caption instead.
+  final _stickers = <StorySticker>[];
+  StorySticker? _stickerPicked;
+  String? _videoSticker;
   int _font = 0;
   int _color = 0;
 
@@ -566,7 +380,21 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       () async => _acceptVideo(
           kIsWeb ? await pickVideoBytes() : await ImageUploader.pickVideo()));
 
-  Future<void> _openCamera() => _whilePicking(
+  /// The camera takes a photo, or records a video of up to a minute.
+  Future<void> _openCamera() async {
+    if (!kIsWeb && _canEdit) {
+      final video = await chooseCameraMode(context);
+      if (video == null || !mounted) return;
+      if (video) {
+        return _whilePicking(
+            'Бичлэг хийж чадсангүй. Камерын зөвшөөрлөө шалгана уу.',
+            () async => _acceptVideo(await ImageUploader.recordVideo()));
+      }
+    }
+    return _takePhoto();
+  }
+
+  Future<void> _takePhoto() => _whilePicking(
           'Камер нээж, зураг уншиж чадсангүй. Зөвшөөрлөө шалгана уу.',
           () async {
         final result = await openStoryCamera(context);
@@ -613,7 +441,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   // Сонгосон filter-ийг widget дээр хэрэглэнэ (idx 0 = Original)
   Widget _filtered(int idx, Widget child) {
-    final m = _kFilters[idx].matrix;
+    final m = kPhotoFilters[idx].matrix;
     if (m == null) return child;
     return ColorFiltered(colorFilter: ColorFilter.matrix(m), child: child);
   }
@@ -727,9 +555,18 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                         ])),
               ]))),
     );
-    if (e != null && mounted && _canEdit) {
-      setState(() => _text = isOwlSticker(e) ? e : '$_text$e');
-    }
+    if (e == null || !mounted || !_canEdit) return;
+    setState(() {
+      if (_isVideo) {
+        isOwlSticker(e) ? _videoSticker = e : _text = '$_text$e';
+        return;
+      }
+      // Each new one starts a little lower, not on top of the last.
+      final sticker = StorySticker(e,
+          center: Offset(0.5, 0.28 + 0.12 * (_stickers.length % 4)));
+      _stickers.add(sticker);
+      _stickerPicked = sticker;
+    });
   }
 
   Future<void> _pickVenue() async {
@@ -909,7 +746,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     }
     final bytes = _bytes!;
     final video = _isVideo;
-    final caption = _text.trim();
+    final caption =
+        joinStoryCaption(_text, video ? _videoSticker : null);
     final metadata = <String, dynamic>{
       'user_id': _session.ownerId,
       ...storyMediaFields(
@@ -927,6 +765,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     };
     setState(() {
       _drawMode = false;
+      _stickerPicked = null; // its frame is not part of the photo
       _busy = true;
       _error = null;
       _progressLabel = 'Медиа бэлдэж байна…';
@@ -938,6 +777,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         var mime = _videoContentType(ext);
         if (!video) {
           final hasOverlay = caption.isNotEmpty ||
+              _stickers.isNotEmpty ||
               _strokes.isNotEmpty ||
               _filter != 0 ||
               !_photoFrame.value.isIdentity();
@@ -1106,6 +946,20 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                     child: IgnorePointer(
                                         child: CustomPaint(
                                             painter: _DrawPainter(_strokes)))),
+                              for (final sticker in _stickers)
+                                StoryStickerView(
+                                    key: ObjectKey(sticker),
+                                    sticker: sticker,
+                                    canvas: Size(w, h),
+                                    enabled: _canEdit && !_drawMode,
+                                    selected: sticker == _stickerPicked,
+                                    onSelect: () => setState(
+                                        () => _stickerPicked = sticker),
+                                    onChanged: () => setState(() {}),
+                                    onRemove: () => setState(() {
+                                          _stickers.remove(sticker);
+                                          _stickerPicked = null;
+                                        })),
                               if (hasText)
                                 Positioned(
                                     left: pos.dx,
@@ -1124,13 +978,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                           : _editText,
                                       child: SizedBox(
                                           width: w * 0.8,
-                                          // A sticker is baked into the
-                                          // photo as its picture.
-                                          child: isOwlSticker(_text)
-                                              ? Center(
-                                                  child: OwlSticker(_text,
-                                                      size: w * 0.5))
-                                              : Text(_text,
+                                          child: Text(_text,
                                                   textAlign: TextAlign.center,
                                                   style: _textStyle(30)
                                                       .copyWith(shadows: const [
@@ -1212,17 +1060,25 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       })))),
 
         // Caption (видеоны үед — bake хийхгүй тул overlay)
-        if (_isVideo && hasText)
+        if (_isVideo && (hasText || _videoSticker != null))
           Center(
               child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: isOwlSticker(_text)
-                      ? OwlSticker(_text, size: 180)
-                      : Text(_text,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (hasText)
+                      Text(_text,
                           textAlign: TextAlign.center,
                           style: _textStyle(28).copyWith(shadows: const [
                             Shadow(blurRadius: 12, color: Colors.black)
-                          ])))),
+                          ])),
+                    if (_videoSticker != null)
+                      GestureDetector(
+                          key: const ValueKey('story-video-sticker'),
+                          onTap: _canEdit
+                              ? () => setState(() => _videoSticker = null)
+                              : null,
+                          child: OwlSticker(_videoSticker!, size: 180)),
+                  ]))),
 
         const IgnorePointer(
             child: DecoratedBox(
@@ -1273,7 +1129,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     child: SingleChildScrollView(
                         child: Column(children: [
                       _toolBtn(Icons.text_fields_rounded, _editText),
-                      if (hasText && !_isVideo && !isOwlSticker(_text)) ...[
+                      if (hasText && !_isVideo) ...[
                         _toolBtnChild(
                             Text('Aa',
                                 style: _textStyle(15)
@@ -1429,7 +1285,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                       height: 86,
                                       child: ListView.separated(
                                         scrollDirection: Axis.horizontal,
-                                        itemCount: _kFilters.length,
+                                        itemCount: kPhotoFilters.length,
                                         separatorBuilder: (_, __) =>
                                             const SizedBox(width: 10),
                                         itemBuilder: (_, i) {
@@ -1467,7 +1323,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                                             cacheWidth: 104)),
                                                   ),
                                                   const SizedBox(height: 4),
-                                                  Text(_kFilters[i].name,
+                                                  Text(kPhotoFilters[i].name,
                                                       style: TextStyle(
                                                           color: sel
                                                               ? Colors.white

@@ -56,6 +56,15 @@ Map<String, dynamic> _person(String name) => {
       'is_verified': false,
     };
 
+/// A row of the people I follow.
+Map<String, dynamic> _followed(String name) =>
+    {'following_id': _partner, 'profiles': _person(name)};
+
+bool _asksWhoIFollow(http.Request r) =>
+    r.url.path == '/rest/v1/follows' &&
+    r.url.queryParameters['follower_id'] == 'eq.$_a' &&
+    (r.url.queryParameters['select'] ?? '').contains('profiles');
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late String loginOwner;
@@ -513,8 +522,12 @@ void main() {
     final queries = requests.where((r) =>
         r.url.path == '/rest/v1/profiles' &&
         r.url.queryParameters.containsKey('or'));
-    expect(queries, hasLength(1));
-    expect(queries.single.url.queryParameters['or'], contains('Караоке'));
+    // Names written in Latin are found too; with so few people a second
+    // search looks for names that only sound alike.
+    expect(queries, hasLength(2));
+    expect(queries.first.url.queryParameters['or'],
+        allOf(contains('караоке'), contains('karaoke')));
+    expect(queries.last.url.queryParameters['or'], contains('%k%r%k%'));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -604,7 +617,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Дахин оролдох'), findsNothing);
     expect(find.text('Пост алга байна'), findsOneWidget);
-    expect(requests.where((r) => r.url.path == '/rest/v1/posts'), hasLength(2));
+    // The hashtags in use are read from the captions in their own request.
+    expect(
+        requests.where((r) =>
+            r.url.path == '/rest/v1/posts' &&
+            r.url.queryParameters['select'] != 'caption'),
+        hasLength(2));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -613,15 +631,17 @@ void main() {
       'Search preserves literal underscores and clearing rejects a late result',
       (tester) async {
     final pending = Completer<void>();
+    final asked = <String>[];
     intercept = (r) async {
       if (!r.url.queryParameters.containsKey('or')) return null;
-      expect(r.url.queryParameters['or'], contains(r'my\_name'));
+      asked.add(r.url.queryParameters['or']!);
       await pending.future;
       return _reply(r, [_person('my_name')]);
     };
     await mount(tester, const SearchScreen());
     await tester.enterText(find.byType(TextField), 'my_name');
     await tester.pump(const Duration(milliseconds: 350));
+    expect(asked.single, contains(r'my\_name'));
     await tester.tap(find.byTooltip('Цэвэрлэх'));
     await tester.pumpAndSettle();
     pending.complete();
@@ -684,7 +704,7 @@ void main() {
     expect(
         requests.where((r) =>
             r.url.path == '/rest/v1/profiles' &&
-            r.url.queryParameters.containsKey('or')),
+            (r.url.queryParameters['or'] ?? '').contains('%alpha%')),
         hasLength(2),
         reason: 'The recovery action must issue exactly one new search.');
     expect(find.text('@recovered'), findsOneWidget);
@@ -706,10 +726,8 @@ void main() {
 
   testWidgets('Group sheet opened by A cannot submit after switching to B',
       (tester) async {
-    intercept = (r) async => r.url.path == '/rest/v1/profiles' &&
-            r.url.queryParameters['id'] == 'neq.$_a'
-        ? _reply(r, [_person('candidate')])
-        : null;
+    intercept = (r) async =>
+        _asksWhoIFollow(r) ? _reply(r, [_followed('candidate')]) : null;
     await mount(tester, const DmListScreen());
     await prepareGroup(tester);
     await signIn(_b);
@@ -734,9 +752,8 @@ void main() {
         (tester) async {
       final pending = Completer<void>();
       intercept = (r) async {
-        if (r.url.path == '/rest/v1/profiles' &&
-            r.url.queryParameters['id'] == 'neq.$_a') {
-          return _reply(r, [_person('candidate')]);
+        if (_asksWhoIFollow(r)) {
+          return _reply(r, [_followed('candidate')]);
         }
         if (r.url.path == '/rest/v1/rpc/create_group') {
           await pending.future;
@@ -772,10 +789,7 @@ void main() {
       (tester) async {
     var succeed = false;
     intercept = (r) async {
-      if (r.url.path == '/rest/v1/profiles' &&
-          r.url.queryParameters['id'] == 'neq.$_a') {
-        return _reply(r, [_person('candidate')]);
-      }
+      if (_asksWhoIFollow(r)) return _reply(r, [_followed('candidate')]);
       if (r.url.path == '/rest/v1/rpc/create_group') {
         return _reply(r, succeed ? _group : []);
       }
@@ -816,10 +830,7 @@ void main() {
       (tester) async {
     final pending = Completer<void>();
     intercept = (r) async {
-      if (r.url.path == '/rest/v1/profiles' &&
-          r.url.queryParameters['id'] == 'neq.$_a') {
-        return _reply(r, [_person('candidate')]);
-      }
+      if (_asksWhoIFollow(r)) return _reply(r, [_followed('candidate')]);
       if (r.url.path == '/rest/v1/rpc/create_group') {
         await pending.future;
         return _reply(r, _group);
@@ -846,10 +857,7 @@ void main() {
       (tester) async {
     final pending = Completer<void>();
     intercept = (r) async {
-      if (r.url.path == '/rest/v1/profiles' &&
-          r.url.queryParameters['id'] == 'neq.$_a') {
-        return _reply(r, [_person('candidate')]);
-      }
+      if (_asksWhoIFollow(r)) return _reply(r, [_followed('candidate')]);
       if (r.url.path == '/rest/v1/rpc/create_group') {
         await pending.future;
         return _reply(r, _group);

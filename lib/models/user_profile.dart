@@ -36,6 +36,30 @@ class UserProfile {
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime(2024);
 
+  /// Sign in with Apple hides the e-mail address, so a new account starts
+  /// with the address's random letters as its username ("sr6rbkd4yk").
+  static bool isPlaceholderUsername(String? username) =>
+      RegExp(r'^(?=.*\d[a-z])[a-z0-9]{10}$')
+          .hasMatch((username ?? '').replaceAll('@', ''));
+
+  /// The name to show for [username]: the person's own name in place of a
+  /// username nobody chose.
+  static String nameToShow(String? username, String? name) {
+    final handle = (username ?? '').replaceAll('@', '').trim();
+    final own = (name ?? '').trim();
+    return own.isNotEmpty && (handle.isEmpty || isPlaceholderUsername(handle))
+        ? own
+        : handle;
+  }
+
+  String get shownName => nameToShow(username, name);
+
+  /// [shownName] of [person], or [unknown] when there is nothing to show.
+  static String labelOf(UserProfile? person, [String unknown = 'Хэрэглэгч']) {
+    final shown = person?.shownName ?? '';
+    return shown.isEmpty ? unknown : shown;
+  }
+
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
         id: json['id'] as String,
         moderationStatus: json['moderation_status'] as String? ?? 'approved',

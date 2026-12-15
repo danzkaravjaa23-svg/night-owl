@@ -18,7 +18,7 @@ class ReelsRepository {
       'id, user_id, caption, media_url, media_urls, media_type, '
       'likes_count, comments_count, created_at, venue_ref, moderation_status, '
       'venue_catalog!venue_ref (name), '
-      'profiles!user_id (username, avatar_url)';
+      'profiles!user_id (username, full_name, avatar_url)';
   static const _videoFilter = 'media_type.eq.video,'
       'media_url.ilike.%.mp4*,media_url.ilike.%.webm*,'
       'media_url.ilike.%.mov*,media_url.ilike.%.m4v*,'

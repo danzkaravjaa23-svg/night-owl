@@ -27,6 +27,7 @@ import '../../profile/widgets/block_report_sheet.dart';
 import '../providers/feed_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
+import '../../../core/widgets/tab_swipe.dart';
 
 class CreatorScreen extends ConsumerStatefulWidget {
   final String creatorId;
@@ -519,7 +520,12 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       body: RefreshIndicator(
         onRefresh: () => _load(),
         color: AppColors.accentText,
-        child: CustomScrollView(
+        // Pulling sideways goes between the posts and the videos.
+        child: TabSwipe(
+          index: _tab,
+          count: 2,
+          onChanged: (tab) => setState(() => _tab = tab),
+          child: CustomScrollView(
             // Агуулга богино үед ч pull-to-refresh ажиллана
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
@@ -783,7 +789,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                           Text('Хувийн профайл · Дагах хүсэлт илгээгээрэй')
                         ]))),
               if (_canView || isMe) ..._gridSlivers(isMe),
-            ]),
+            ])),
       ),
     );
   }

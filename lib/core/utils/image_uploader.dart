@@ -48,6 +48,13 @@ class ImageUploader {
     return picked == null ? null : readVideo(picked);
   }
 
+  /// Records up to a minute with the phone's camera.
+  static Future<({Uint8List bytes, String ext})?> recordVideo() async {
+    final recorded = await _picker.pickVideo(
+        source: ImageSource.camera, maxDuration: const Duration(seconds: 60));
+    return recorded == null ? null : readVideo(recorded);
+  }
+
   /// One photo or video from the phone's own picker.
   static Future<({XFile file, bool isVideo})?> pickPhotoOrVideo(
       {double maxWidth = 1080}) async {

@@ -28,6 +28,7 @@ import '../providers/reels_provider.dart';
 import '../providers/feed_provider.dart';
 import '../widgets/likers_sheet.dart';
 import '../widgets/story_video.dart';
+import '../widgets/tagged_text.dart';
 import '../../profile/utils/app_links.dart'
     show postChatMessage, postLink, postShareTitle;
 import '../../../core/share/share_sheet.dart';
@@ -36,6 +37,7 @@ import '../widgets/saved_collections_widgets.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../../models/post.dart';
 import '../services/post_story_card.dart' show sharePostToStory;
+import '../../../models/user_profile.dart';
 
 class ReelsScreen extends ConsumerStatefulWidget {
   final String? initialReelId;
@@ -1183,8 +1185,8 @@ class _ReelPageState extends State<_ReelPage>
     final reel = widget.reel;
     final liked = widget.liked;
     final prof = reel['profiles'] as Map?;
-    final username =
-        (prof?['username'] as String? ?? 'User').replaceAll('@', '');
+    final username = UserProfile.nameToShow(
+        prof?['username'] as String? ?? 'User', prof?['full_name'] as String?);
     final avatarUrl = prof?['avatar_url'] as String?;
     final caption = reel['caption'] as String? ?? '';
     final likes = reel['likes_count'] as int? ?? 0;
@@ -1509,7 +1511,9 @@ class _ReelPageState extends State<_ReelPage>
                   onDark: true),
             if (caption.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text(caption,
+              TaggedText(caption,
+                  tagColor: Colors.white,
+                  onOpen: widget.onNavigate,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

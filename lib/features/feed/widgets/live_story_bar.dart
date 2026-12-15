@@ -12,6 +12,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../providers/stories_provider.dart';
 import '../../live/providers/live_provider.dart';
 import '../screens/story_viewer_screen.dart';
+import '../../../models/user_profile.dart';
 
 /// The first tile always belongs to the signed-in user. The remaining tiles
 /// are actual story authors; unavailable live broadcasts are not advertised.
@@ -87,7 +88,7 @@ class LiveStoryBar extends ConsumerWidget {
           final ring = others[index - 1 - lives.length];
           return _RingItem(
             avatarUrl: ring.author.avatarUrl,
-            label: ring.author.username?.replaceAll('@', '') ?? 'Хэрэглэгч',
+            label: UserProfile.labelOf(ring.author),
             unseen: ring.hasUnseenStories,
             onTap: () => openStory(rings.indexOf(ring)),
           );

@@ -29,6 +29,7 @@ import '../../feed/providers/stories_provider.dart';
 import '../../post/services/content_publication.dart'
     show savedModerationStatus;
 import '../widgets/auth_ui.dart';
+import '../../../models/user_profile.dart';
 
 /// A saved profile name wins over the one-time name supplied by Apple.
 @visibleForTesting
@@ -241,7 +242,12 @@ class _SetupScreenState extends State<SetupScreen> {
               Supabase.instance.client.auth.currentUser
                       ?.userMetadata?['setup_complete'] ==
                   true;
-          _usernameCtrl.text = username;
+          // A new account through Apple starts with the random letters of a
+          // hidden e-mail address: the person chooses their own name.
+          _usernameCtrl.text =
+              !_isEditMode && UserProfile.isPlaceholderUsername(username)
+                  ? ''
+                  : username;
           if (!_nameEdited && _hasSavedName) _nameCtrl.text = savedName;
           _bioCtrl.text = editable!['bio'] as String? ?? '';
           final savedAvatar = editable['avatar_url'] as String?;

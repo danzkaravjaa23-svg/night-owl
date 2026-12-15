@@ -110,6 +110,39 @@ Future<List<PickedMediaFile>> pickPostVideo({bool multiple = false}) async {
   return file == null ? const [] : [PickedMediaFile(file, file.path, true)];
 }
 
+/// The bytes of a chosen photo, to edit it.
+Future<Uint8List> readPostPhoto(PickedMediaFile media) =>
+    File(media.previewUrl).readAsBytes();
+
+/// [jpeg] as a photo of the post, in place of the one it was made from.
+Future<PickedMediaFile> editedPostPhoto(Uint8List jpeg) async {
+  final path = '${Directory.systemTemp.path}/night_owl_edit_'
+      '${DateTime.now().microsecondsSinceEpoch}.jpg';
+  await File(path).writeAsBytes(jpeg, flush: true);
+  return PickedMediaFile(XFile(path), path, false);
+}
+
+/// Whether this phone can take a photo or a video for a post.
+bool get canOpenPostCamera => Platform.isIOS || Platform.isAndroid;
+
+/// The longest video the camera records for a post or a reel.
+const postCameraLength = Duration(seconds: 60);
+
+/// Opens the phone's camera for one photo or one video; empty when the
+/// person backs out.
+Future<List<PickedMediaFile>> openPostCamera({required bool video}) async {
+  final picker = ImagePicker();
+  final file = video
+      ? await picker.pickVideo(
+          source: ImageSource.camera, maxDuration: postCameraLength)
+      : await picker.pickImage(
+          source: ImageSource.camera,
+          maxWidth: 1440,
+          maxHeight: 1440,
+          imageQuality: 82);
+  return file == null ? const [] : [PickedMediaFile(file, file.path, video)];
+}
+
 void revokePreviewUrl(String url) {
   // image_picker scaled_* файлыг ижил замд дахин бичдэг тул cache-ээс хасна
   try {

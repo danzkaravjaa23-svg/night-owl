@@ -8,16 +8,22 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/services/device_gallery.dart';
 import '../../../core/services/media_access.dart' show postThumbnailSuffix;
+import '../../../core/services/video_compress.dart' show canCompressVideo;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/camera_choice.dart';
 import '../../../core/widgets/gallery_picker.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/photo_edit_screen.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/widgets/venue_picker.dart';
 import '../../feed/providers/feed_provider.dart';
+import '../../feed/services/hashtags.dart' show hashtagsIn;
+import '../../feed/widgets/tag_suggestions.dart';
 import '../../map/providers/venue_story_activity_provider.dart';
 import '../utils/post_media.dart';
 import '../services/content_publication.dart';
@@ -31,15 +37,21 @@ const int _maxImages = 10;
 /// ten would take minutes. Photos fill the rest of the ten.
 const int _maxVideos = 5;
 // Файлын дээд хэмжээ — placeholder дээр амласантай нийцнэ
-const int _maxVideoMb = 50;
-const int _maxVideoBytes = _maxVideoMb * 1024 * 1024; // Storage bucket limit
+const int _maxVideoMb = 50; // Storage bucket limit
 const int _maxImageBytes = 25 * 1024 * 1024; // 25MB
+
+/// Where the phone makes a video smaller before it is sent, a larger one may
+/// be chosen: a minute straight from the camera is often over 50MB.
+int get _pickableVideoMb => canCompressVideo ? 400 : _maxVideoMb;
 
 class CreatePostScreen extends ConsumerStatefulWidget {
   final bool videoOnly;
   final ContentPublicationService? publicationService;
   final Future<List<PickedMediaFile>> Function(
       {bool multiple, int? limit, bool imagesOnly})? mediaPicker;
+
+  /// Opens the camera for a photo or a video; replaced in tests.
+  final Future<List<PickedMediaFile>> Function({required bool video})? camera;
   final DeviceGallery gallery;
   final VenueCatalogLoader? venueLoader;
   const CreatePostScreen(
@@ -47,6 +59,7 @@ class CreatePostScreen extends ConsumerStatefulWidget {
       this.videoOnly = false,
       this.publicationService,
       this.mediaPicker,
+      this.camera,
       this.gallery = const DeviceGallery(),
       this.venueLoader});
 
@@ -216,6 +229,45 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     });
   }
 
+  bool get _cameraHere => widget.camera != null || canOpenPostCamera;
+
+  /// A photo or a video straight from the camera.
+  Future<void> _useCamera({required bool video, bool append = false}) async {
+    if (!_canEdit) {
+      if (!_session.isCurrent) _explainSessionChanged();
+      return;
+    }
+    if (_freeSlots(append: append) <= 0) return;
+    if (video && _freeVideoSlots(append: append) <= 0) {
+      _toast('Нэг постод $_maxVideos хүртэл видео оруулна.');
+      return;
+    }
+    _videoCtrl?.pause();
+    setState(() {
+      _videoPlaying = false;
+      _picking = true;
+      _error = null;
+    });
+    try {
+      final taken = await (widget.camera ?? openPostCamera)(video: video);
+      await _acceptMedia(taken, append: append);
+    } catch (_) {
+      if (mounted) {
+        _fail('Камер нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.');
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  /// One camera button for both: asks which, unless only a video fits.
+  Future<void> _chooseCamera({bool append = false}) async {
+    final video = widget.videoOnly ? true : await chooseCameraMode(context);
+    if (video != null && mounted) {
+      await _useCamera(video: video, append: append);
+    }
+  }
+
   /// "Бичвэр" in the gallery: a post of words only.
   void _writeWords() {
     setState(() => _choosing = false);
@@ -308,7 +360,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           (file.isVideo ? videoRoom <= 0 : widget.videoOnly) ||
           !supported ||
           file.size <= 0 ||
-          file.size > (file.isVideo ? _maxVideoBytes : _maxImageBytes)) {
+          file.size >
+              (file.isVideo
+                  ? _pickableVideoMb * 1024 * 1024
+                  : _maxImageBytes)) {
         revokePreviewUrl(file.previewUrl);
       } else {
         accepted.add(file);
@@ -372,6 +427,25 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       }
     }
     controller.dispose();
+  }
+
+  /// Crop, colour looks, drawing, words and stickers for the photo shown.
+  Future<void> _editPhoto(int i) async {
+    if (!_canEdit || i < 0 || i >= _media.length || _media[i].isVideo) return;
+    final before = _media[i];
+    try {
+      final photo = await readPostPhoto(before);
+      if (!mounted) return;
+      final edited = await editPhoto(context, photo);
+      if (!mounted || edited == null || identical(edited, photo)) return;
+      final file = await editedPostPhoto(edited);
+      final at = _media.indexOf(before);
+      if (!mounted || !_canEdit || at < 0) return revokePreviewUrl(file.previewUrl);
+      setState(() => _media[at] = file);
+      revokePreviewUrl(before.previewUrl);
+    } catch (_) {
+      if (mounted) _toast('Зургийг засаж чадсангүй. Дахин оролдоно уу.');
+    }
   }
 
   void _removeAt(int i) {
@@ -485,8 +559,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         _pendingRow = Map.unmodifiable({
           'id': id,
           'user_id': _session.ownerId,
-          // A words-only post shows its text once, on the card.
-          'caption': textOnly ? '' : caption,
+          // A words-only post shows its text once, on the card; only its
+          // hashtags are kept as words, so that the post can be found.
+          'caption': textOnly
+              ? hashtagsIn(caption).map((tag) => '#$tag').join(' ')
+              : caption,
           'media_url': urls.first,
           'media_urls': List<String>.unmodifiable(urls),
           'media_type': video ? 'video' : 'image',
@@ -650,6 +727,33 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                   _PickerPlaceholder(videoOnly: widget.videoOnly),
                             ),
                           ),
+                if (!_hasMedia && _cameraHere) ...[
+                  const SizedBox(height: AppSpacing.x3),
+                  Row(children: [
+                    if (!widget.videoOnly) ...[
+                      Expanded(
+                          child: OutlineButton(
+                              key: const ValueKey('post-take-photo'),
+                              label: 'Зураг авах',
+                              size: GradientButtonSize.md,
+                              icon: const Icon(Icons.photo_camera_outlined,
+                                  size: 18),
+                              onPressed: _canEdit
+                                  ? () => _useCamera(video: false)
+                                  : null)),
+                      const SizedBox(width: AppSpacing.x2),
+                    ],
+                    Expanded(
+                        child: OutlineButton(
+                            key: const ValueKey('post-record-video'),
+                            label: 'Бичлэг хийх',
+                            size: GradientButtonSize.md,
+                            icon: const Icon(Icons.videocam_outlined, size: 18),
+                            onPressed: _canEdit
+                                ? () => _useCamera(video: true)
+                                : null)),
+                  ]),
+                ],
                 if (!_hasMedia && !widget.videoOnly)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -701,6 +805,24 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                 color: AppColors.textSecondary, size: 24),
                           ),
                         ),
+                      if (_media.length < _maxImages && _cameraHere)
+                        _Press(
+                          key: const ValueKey('post-add-camera'),
+                          onTap: _canEdit
+                              ? () => _chooseCamera(append: true)
+                              : null,
+                          child: Container(
+                            width: 56,
+                            height: 56,
+                            margin: const EdgeInsets.only(right: 8),
+                            decoration: BoxDecoration(
+                              color: AppColors.bgSurface,
+                              borderRadius: BorderRadius.circular(AppRadii.sm),
+                            ),
+                            child: Icon(Icons.photo_camera_outlined,
+                                color: AppColors.textSecondary, size: 22),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -720,11 +842,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 maxLength: 300,
                 style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
                 decoration: InputDecoration(
-                    hintText: 'Өнөө шөнө юу болов?...',
+                    hintText: 'Өнөө шөнө юу болов? #hashtag, @нэр бичиж болно',
                     counterStyle: AppTextStyles.bodyXs
                         .copyWith(color: AppColors.textTertiary)),
               ),
               // After the field, so it never pushes the field while typing.
+              TagSuggestions(
+                  controller: _captionCtrl,
+                  maxLength: 300,
+                  padding: const EdgeInsets.only(top: AppSpacing.x2)),
               if (_textPost) _textStyleRow(),
               const SizedBox(height: 20),
 
@@ -910,7 +1036,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           maxItems: _freeSlots(append: _appending),
           maxVideos: videoSlots,
           tileRatio: widget.videoOnly ? 3 / 4 : 1,
-          problem: (item) => item.videoProblem(maxMb: _maxVideoMb),
+          problem: (item) => item.videoProblem(maxMb: _pickableVideoMb),
+          onCamera: _cameraHere
+              ? () => _chooseCamera(append: _appending)
+              : null,
           onPicked: _takeFromGallery,
           onSystemPicker: () => _pickMedia(append: _appending),
           onUnavailable: () => setState(() {
@@ -1076,6 +1205,31 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   child: Text('${_page + 1}/${_media.length}',
                       style:
                           AppTextStyles.bodyXs.copyWith(color: Colors.white)),
+                )),
+
+          // Edit the photo being shown.
+          if (_canEdit && _page < _media.length && !_media[_page].isVideo)
+            Positioned(
+                left: 12,
+                bottom: 12,
+                child: _Press(
+                  key: const ValueKey('post-edit-photo'),
+                  onTap: () => _editPhoto(_page),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(AppRadii.pill)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.auto_awesome_rounded,
+                          color: Colors.white, size: 16),
+                      const SizedBox(width: AppSpacing.x2),
+                      Text('Засах, filter',
+                          style: AppTextStyles.labelMd
+                              .copyWith(color: Colors.white)),
+                    ]),
+                  ),
                 )),
 
           // Remove current — the 28pt disc sits in a 44pt hit box, inset so

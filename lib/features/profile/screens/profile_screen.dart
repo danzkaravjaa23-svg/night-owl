@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/tab_stack.dart';
+import '../../../core/widgets/tab_swipe.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -38,6 +39,7 @@ import '../../../core/utils/image_compress.dart';
 import '../../../core/utils/web_media_picker.dart';
 import '../widgets/invite_sheet.dart';
 import '../widgets/profile_header.dart';
+import '../widgets/suggested_people.dart';
 import '../utils/app_links.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/services/media_access.dart' show postThumbnailUrl;
@@ -129,6 +131,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
   Future<void> _onRefresh() async {
     ref.invalidate(storiesProvider);
     ref.invalidate(savedCollectionsProvider);
+    ref.invalidate(suggestedPeopleProvider);
     try {
       await Future.wait<void>([
         ref.refresh(currentProfileProvider.future),
@@ -261,69 +264,87 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                         PointerDeviceKind.mouse,
                         PointerDeviceKind.trackpad,
                       }),
-                      child: CustomScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          SliverToBoxAdapter(
-                              child: ProfileHeader(
-                            profile: profile,
-                            avatar: _ProfileStoryAvatar(
-                                avatarUrl: profile.avatarUrl,
-                                initial: profile.initial,
-                                ring: myRing),
-                            coverBusy: _coverBusy,
-                            onEdit: _openEditProfile,
-                            onShare: () => _shareProfile(context, profile),
-                            onEditCover: () => _changeCover(profile.id),
-                            onSettings: () => context.push(AppRoutes.settings),
-                            onActions: () => _showActions(profile),
-                            onFollowers: () =>
-                                _openFollows(profile.id, 'followers'),
-                            onFollowing: () =>
-                                _openFollows(profile.id, 'following'),
+                      // Pulling sideways goes between the tabs below.
+                      child: TabSwipe(
+                          index: _tab,
+                          count: 4,
+                          onChanged: (tab) => setState(() => _tab = tab),
+                          child: CustomScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            slivers: [
+                              SliverToBoxAdapter(
+                                  child: ProfileHeader(
+                                profile: profile,
+                                avatar: _ProfileStoryAvatar(
+                                    avatarUrl: profile.avatarUrl,
+                                    initial: profile.initial,
+                                    ring: myRing),
+                                coverBusy: _coverBusy,
+                                onEdit: _openEditProfile,
+                                onShare: () => _shareProfile(context, profile),
+                                onEditCover: () => _changeCover(profile.id),
+                                onSettings: () =>
+                                    context.push(AppRoutes.settings),
+                                onActions: () => _showActions(profile),
+                                onFollowers: () =>
+                                    _openFollows(profile.id, 'followers'),
+                                onFollowing: () =>
+                                    _openFollows(profile.id, 'following'),
+                              )),
+                              SliverToBoxAdapter(
+                                  child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 20),
+                                      child: ContentReviewNotice(
+                                          status: profile.moderationStatus,
+                                          profile: true))),
+                              if (UserProfile.isPlaceholderUsername(
+                                  profile.username))
+                                SliverToBoxAdapter(
+                                    child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            20, 0, 20, 12),
+                                        child: _ChooseNameCard(
+                                            username: profile.username!,
+                                            onPressed: _openEditProfile))),
+                              SliverToBoxAdapter(
+                                  child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          20, 0, 20, 20),
+                                      child: _ProfileLibraryLink(
+                                          onPressed: () => context.push(
+                                              '/collections/${profile.id}')))),
+                              const SliverToBoxAdapter(
+                                  child: SuggestedPeople(foldable: true)),
+                              SliverToBoxAdapter(
+                                  child: Padding(
+                                      padding: EdgeInsets.zero,
+                                      child: ProfileContentTabs(
+                                          selected: _tab,
+                                          onChanged: (tab) =>
+                                              setState(() => _tab = tab)))),
+                              if (_tab == 1)
+                                const SliverToBoxAdapter(
+                                    child: Padding(
+                                        padding:
+                                            EdgeInsets.only(top: AppSpacing.x4),
+                                        child: SavedCollectionsStrip())),
+                              SliverPadding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  sliver: _tab == 3
+                                      ? _RepostsGrid(userId: profile.id)
+                                      : _PostsGrid(
+                                          key: _gridKey,
+                                          userId: profile.id,
+                                          savedOnly: _tab == 1,
+                                          reelsOnly: _tab == 2,
+                                          version:
+                                              ref.watch(postsVersionProvider),
+                                          onChanged: _onGridChanged)),
+                              const SliverToBoxAdapter(
+                                  child: SizedBox(height: AppSpacing.x4)),
+                            ],
                           )),
-                          SliverToBoxAdapter(
-                              child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 20),
-                                  child: ContentReviewNotice(
-                                      status: profile.moderationStatus,
-                                      profile: true))),
-                          SliverToBoxAdapter(
-                              child: Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                                  child: _ProfileLibraryLink(
-                                      onPressed: () => context.push(
-                                          '/collections/${profile.id}')))),
-                          SliverToBoxAdapter(
-                              child: Padding(
-                                  padding: EdgeInsets.zero,
-                                  child: ProfileContentTabs(
-                                      selected: _tab,
-                                      onChanged: (tab) =>
-                                          setState(() => _tab = tab)))),
-                          if (_tab == 1)
-                            const SliverToBoxAdapter(
-                                child: Padding(
-                                    padding:
-                                        EdgeInsets.only(top: AppSpacing.x4),
-                                    child: SavedCollectionsStrip())),
-                          SliverPadding(
-                              padding: const EdgeInsets.only(top: 2),
-                              sliver: _tab == 3
-                                  ? _RepostsGrid(userId: profile.id)
-                                  : _PostsGrid(
-                                      key: _gridKey,
-                                      userId: profile.id,
-                                      savedOnly: _tab == 1,
-                                      reelsOnly: _tab == 2,
-                                      version: ref.watch(postsVersionProvider),
-                                      onChanged: _onGridChanged)),
-                          const SliverToBoxAdapter(
-                              child: SizedBox(height: AppSpacing.x4)),
-                        ],
-                      ),
                     ),
                   )));
         },
@@ -405,6 +426,45 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
               ]))),
     );
   }
+}
+
+/// Shown on my own profile while the username is still the random letters
+/// that Sign in with Apple gave: nobody can find me by those.
+class _ChooseNameCard extends StatelessWidget {
+  final String username;
+  final VoidCallback onPressed;
+  const _ChooseNameCard({required this.username, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        key: const ValueKey('choose-username'),
+        color: AppColors.accentStart.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.x4),
+            child: Row(children: [
+              Icon(Icons.alternate_email_rounded, color: AppColors.accentText),
+              const SizedBox(width: AppSpacing.x3),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Хэрэглэгчийн нэрээ сонгоорой',
+                          style: AppTextStyles.labelLg),
+                      Text(
+                          'Одоогийн @$username нэрээр найзууд тань таныг олохгүй.',
+                          style: AppTextStyles.bodySm
+                              .copyWith(color: AppColors.textSecondary)),
+                    ]),
+              ),
+              Icon(AppIcons.forward, color: AppColors.textTertiary, size: 18),
+            ]),
+          ),
+        ),
+      );
 }
 
 // ─── Posts grid (cursor pagination / infinite scroll) ───

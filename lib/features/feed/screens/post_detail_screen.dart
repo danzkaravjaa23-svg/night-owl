@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
@@ -34,7 +35,10 @@ import '../../profile/utils/app_links.dart'
 import '../../../core/share/share_sheet.dart';
 import '../services/saved_collections_service.dart';
 import '../widgets/likers_sheet.dart';
+import '../widgets/tag_suggestions.dart';
+import '../widgets/tagged_text.dart';
 import '../widgets/saved_collections_widgets.dart';
+import '../../../models/user_profile.dart';
 
 /// Сэтгэгдлийн input-д харуулах өөрийн mini профайл (avatar + username)
 final _myMiniProfileProvider =
@@ -162,7 +166,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       // Постыг id-аар шууд татна (хуучин get_feed_posts(limit 1)-ийн оронд)
       final raw = await SupabaseService.client
           .from('posts')
-          .select('*, profiles!user_id (id, username, avatar_url, is_verified)')
+          .select(
+              '*, profiles!user_id (id, username, full_name, avatar_url, is_verified)')
           .eq('id', postId)
           .maybeSingle();
       if (!_isCurrent(request)) return;
@@ -950,7 +955,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
                 children: [
                   Row(children: [
                     Flexible(
-                        child: Text(author?.username ?? '—',
+                        child: Text(UserProfile.labelOf(author, '—'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.labelLg)),
@@ -1090,14 +1095,12 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
       if (post.caption?.isNotEmpty == true)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-          child: RichText(
-            text: TextSpan(style: AppTextStyles.bodyMd, children: [
-              TextSpan(
-                  text: '${author?.username ?? ''} ',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              TextSpan(text: post.caption),
-            ]),
-          ),
+          child:
+              TaggedText(post.caption!, style: AppTextStyles.bodyMd, prefix: [
+            TextSpan(
+                text: '${UserProfile.labelOf(author, '')} ',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
         )
       else
         const SizedBox(height: 14),
@@ -1191,7 +1194,7 @@ class _CommentTileState extends State<_CommentTile> {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Flexible(
-                  child: Text(author?.username ?? '—',
+                  child: Text(UserProfile.labelOf(author, '—'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.labelSm)),
@@ -1203,7 +1206,7 @@ class _CommentTileState extends State<_CommentTile> {
             const SizedBox(height: 3),
             if (widget.isOwn)
               ContentReviewNotice(status: comment.moderationStatus),
-            Text(comment.body,
+            TaggedText(comment.body,
                 style: AppTextStyles.bodyMd.copyWith(height: 1.4)),
             // Үйлдлийн мөр — текст 11px хэвээр, харин хүрэлтийн талбай 44px
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -1379,6 +1382,10 @@ class _CommentInput extends StatelessWidget {
                       size: 16, color: AppColors.textTertiary)),
             ]),
           ),
+        TagSuggestions(
+            controller: controller,
+            maxLength: 500,
+            padding: const EdgeInsets.only(bottom: AppSpacing.x2)),
         Row(children: [
           AppAvatar(
             imageUrl: avatarUrl,

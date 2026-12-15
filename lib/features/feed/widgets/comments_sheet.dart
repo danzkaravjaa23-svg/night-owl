@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/content_review_notice.dart';
@@ -13,6 +14,8 @@ import '../../../models/comment.dart';
 import '../providers/comment_provider.dart';
 import '../../../core/widgets/app_sheet.dart';
 import 'likers_sheet.dart';
+import 'tag_suggestions.dart';
+import 'tagged_text.dart';
 
 /// Instagram-style comments sheet: the list and the input in one place.
 /// It opens for reading: the keyboard comes up only when the person taps the
@@ -224,6 +227,11 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               ]),
             ),
           Divider(height: 1, color: AppColors.hairline),
+          TagSuggestions(
+              controller: _ctrl,
+              maxLength: 500,
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.x3, AppSpacing.x2, AppSpacing.x3, 0)),
           SafeArea(
             top: false,
             child: Padding(
@@ -318,7 +326,7 @@ class _CommentTile extends StatelessWidget {
               ]),
             ),
             const SizedBox(height: 2),
-            Text(comment.body, style: AppTextStyles.bodyMd),
+            TaggedText(comment.body, style: AppTextStyles.bodyMd),
             const SizedBox(height: 4),
             GestureDetector(
               onTap: onReply,

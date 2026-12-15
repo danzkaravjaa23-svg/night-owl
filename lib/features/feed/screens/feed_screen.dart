@@ -31,6 +31,7 @@ import '../providers/stories_provider.dart';
 import '../providers/saved_provider.dart';
 import '../providers/repost_provider.dart';
 import '../../../core/services/supabase_service.dart';
+import '../widgets/tagged_text.dart';
 import '../widgets/live_story_bar.dart';
 import 'feed_viewer_screen.dart';
 import '../widgets/comments_sheet.dart';
@@ -49,6 +50,7 @@ import '../../post/widgets/post_music.dart';
 import '../services/post_story_card.dart' show sharePostToStory;
 import '../../live/providers/live_provider.dart' show activeLivesProvider;
 import '../../../core/constants/story_music.dart' show StorySong;
+import '../../../models/user_profile.dart';
 
 /// Query string-ийг хасаад нийтлэг isVideoUrl-ээр шалгана —
 /// бүх дэлгэц дээр видео ангилал нэг мөр байх ёстой
@@ -472,6 +474,9 @@ class _PostCardState extends ConsumerState<_PostCard>
   bool _hidden = false;
   bool _captionOpen = false; // урт тайлбарыг тэр дор нь дэлгэсэн эсэх
 
+  /// The #hashtags and @names of the caption open on a tap.
+  late final _tagLinks = TagLinks((tag) => openTag(context, tag));
+
   void _onFeedSoundChanged() {
     if (mounted) setState(() {});
   }
@@ -658,6 +663,7 @@ class _PostCardState extends ConsumerState<_PostCard>
   @override
   void dispose() {
     _feedMuted.removeListener(_onFeedSoundChanged);
+    _tagLinks.dispose();
     _heartCtrl.dispose();
     super.dispose();
   }
@@ -740,7 +746,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                       child: Row(children: [
                         // Урт нэр эхэлж таслагдана — хугацаа үргэлж харагдана
                         Flexible(
-                          child: Text(author?.username ?? 'Хэрэглэгч',
+                          child: Text(UserProfile.labelOf(author),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.labelLg.copyWith(
@@ -1068,11 +1074,11 @@ class _PostCardState extends ConsumerState<_PostCard>
               final body = AppTextStyles.bodyMd.copyWith(height: 1.4);
               final span = TextSpan(style: body, children: [
                 TextSpan(
-                    text: author?.username ?? 'Хэрэглэгч',
+                    text: UserProfile.labelOf(author),
                     style: AppTextStyles.labelLg.copyWith(
                         fontWeight: FontWeight.w700, letterSpacing: -0.1)),
                 const TextSpan(text: ' '),
-                ..._captionSpans(caption, body),
+                ..._tagLinks.spans(caption, body),
               ]);
               final tp = TextPainter(
                 text: span,
@@ -1135,24 +1141,6 @@ class _PostCardState extends ConsumerState<_PostCard>
       ]),
     );
   }
-}
-
-/// Тайлбар доторх #hashtag / @нэр-ийг неон цэнхэрээр (кирилл дэмжинэ).
-final _captionTagRe = RegExp(r'[#@][\p{L}\p{N}_]+', unicode: true);
-
-List<InlineSpan> _captionSpans(String s, TextStyle base) {
-  final out = <InlineSpan>[];
-  var i = 0;
-  for (final m in _captionTagRe.allMatches(s)) {
-    if (m.start > i) out.add(TextSpan(text: s.substring(i, m.start)));
-    out.add(TextSpan(
-        text: m.group(0),
-        style: base.copyWith(
-            color: AppColors.silver, fontWeight: FontWeight.w600)));
-    i = m.end;
-  }
-  if (i < s.length) out.add(TextSpan(text: s.substring(i)));
-  return out;
 }
 
 /// One sound choice for the whole feed, like Instagram: videos start muted,

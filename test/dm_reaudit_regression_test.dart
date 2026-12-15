@@ -132,10 +132,13 @@ void main() {
     await render(tester, StateProvider<String>((ref) => _peer));
     final field = find.byType(TextField).first;
     await tester.enterText(field, 'first message');
-    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Мессеж илгээх'));
     await tester.pump();
     expect(sending, isNotNull);
-    expect(tester.widget<TextField>(field).readOnly, isTrue);
+    // Still open for typing: the keyboard stays up while it is sent.
+    expect(tester.widget<TextField>(field).readOnly, isFalse);
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
     tester.widget<TextField>(field).controller!.text =
         'new unsent second draft';
     expect(tester.widget<TextField>(field).controller!.text,

@@ -4,12 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
 import 'search_field.dart';
 
@@ -40,6 +42,11 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
   final Map<String, Map<String, dynamic>> _selected = {};
   bool _busy = false;
   bool _searching = false;
+
+  /// With nothing typed only the people I follow are offered; a name finds
+  /// everyone.
+  bool _byName = false;
+  bool _failed = false;
 
   /// Үүсгэж чадаагүй үеийн алдаа — sheet дотор, товчны дээр харуулна
   /// (root sheet нээлттэй үед SnackBar sheet-ийн ДООР зурагддаг).
@@ -110,23 +117,26 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
     if (!_active) return;
     final seq = ++_reqSeq;
     setState(() => _searching = true);
+    final byName = q.trim().isNotEmpty;
     try {
-      var query = SupabaseService.client
-          .from('profiles')
-          .select('id, username, avatar_url')
-          .neq('id', _myId);
-      if (q.trim().isNotEmpty) query = query.ilike('username', '%$q%');
-      final rows = await query.limit(30);
+      const people = PeopleService();
+      final rows = byName
+          ? await people.search(q, _myId)
+          : await people.following(_myId);
       // Хуучирсан хариуг (шинэ хайлт эхэлсэн бол) алгасна
       if (!_active || seq != _reqSeq) return;
       setState(() {
-        _results = (rows as List).cast<Map<String, dynamic>>();
+        _results = rows;
+        _byName = byName;
+        _failed = false;
         _searching = false;
       });
     } catch (_) {
       if (!_active || seq != _reqSeq) return;
       setState(() {
         _results = [];
+        _byName = byName;
+        _failed = true;
         _searching = false;
       });
     }
@@ -245,13 +255,35 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                           color: AppColors.accentText, strokeWidth: 2))
                   : _results.isEmpty
                       ? Center(
-                          child: Text('Хэрэглэгч олдсонгүй',
-                              style: AppTextStyles.bodyMd
-                                  .copyWith(color: AppColors.textSecondary)))
+                          child: Padding(
+                              padding: AppSpacing.pageH,
+                              child: Text(
+                                  _failed
+                                      ? 'Ачаалж чадсангүй. Холболтоо шалгана уу.'
+                                      : _byName
+                                          ? 'Хэрэглэгч олдсонгүй'
+                                          : 'Та хэнийг ч дагаагүй байна. Нэрээр нь хайж нэмээрэй.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.bodyMd.copyWith(
+                                      color: AppColors.textSecondary))))
                       : ListView.builder(
-                          itemCount: _results.length,
-                          itemBuilder: (_, i) {
-                            final u = _results[i];
+                          itemCount: _results.length + 1,
+                          itemBuilder: (_, index) {
+                            if (index == 0) {
+                              return Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      AppSpacing.page,
+                                      AppSpacing.x2,
+                                      AppSpacing.page,
+                                      0),
+                                  child: Text(
+                                      _byName
+                                          ? 'Хайлтын үр дүн'
+                                          : 'Таны дагадаг хүмүүс',
+                                      style: AppTextStyles.labelSm.copyWith(
+                                          color: AppColors.textSecondary)));
+                            }
+                            final u = _results[index - 1];
                             final id = u['id'] as String;
                             final uname = (u['username'] as String? ?? 'user')
                                 .replaceAll('@', '');
@@ -269,6 +301,7 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                               title: Text('@$uname',
                                   style: AppTextStyles.labelMd
                                       .copyWith(color: AppColors.textPrimary)),
+                              subtitle: _fullName(u),
                               trailing: Container(
                                   width: 24,
                                   height: 24,
@@ -318,6 +351,17 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
       ),
     );
   }
+}
+
+/// The person's own name under the username, when they gave one.
+Widget? _fullName(Map<String, dynamic> person) {
+  final name = (person['full_name'] as String? ?? '').trim();
+  return name.isEmpty
+      ? null
+      : Text(name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.bodyXs.copyWith(color: AppColors.textSecondary));
 }
 
 /// Сонгосон гишүүний avatar pill chip — жижиг avatar + нэр + хасах

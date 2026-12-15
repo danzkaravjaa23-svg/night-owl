@@ -149,9 +149,12 @@ void main() {
                 messages(
                     'History ${owner(r)} ${r.url.queryParameters['group_id']}'));
           }
-          if (r.url.path.endsWith('/profiles')) {
+          if (r.url.path.endsWith('/follows')) {
             return json(r, [
-              {'id': _b, 'username': 'candidate'}
+              {
+                'following_id': _b,
+                'profiles': {'id': _b, 'username': 'candidate'}
+              }
             ]);
           }
           return json(r, null);
@@ -218,7 +221,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('pending send freezes draft and failure preserves exact text',
+  testWidgets('a pending send leaves the field open; failure keeps the text',
       (tester) async {
     final held = Completer<http.Response>();
     http.Request? send;
@@ -235,11 +238,20 @@ void main() {
     await tester.tap(find.byTooltip('Мессеж илгээх'));
     await tester.pump();
     expect(send, isNotNull);
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    // The field stays open, so the keyboard does not go down on each send.
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled,
+        isNot(isFalse));
+    expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue);
     expect(find.text('keep this message'), findsOneWidget);
     held.complete(json(send!, {'message': 'fixture denied'}, 403));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled,
+        isNot(isFalse));
     expect(find.text('keep this message'), findsOneWidget);
     expect(
         requests.where((r) =>
@@ -353,7 +365,8 @@ void main() {
     expect(send, isNotNull);
     await tester.pump(const Duration(seconds: 21));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled,
+        isNot(isFalse));
     expect(find.text('uncertain message'), findsOneWidget);
     expect(find.textContaining('Илгээсэн эсэхийг баталж чадсангүй.'),
         findsOneWidget);

@@ -21,10 +21,14 @@ ui.Size turnedSize(ui.Image image, int quarterTurns) => quarterTurns.isOdd
 
 /// JPEG bytes of [image] turned clockwise by [quarterTurns] and cut to
 /// [crop] (a rectangle in the turned picture's pixels; the whole picture
-/// when null). The long side of the result is at most [maxSide].
+/// when null). The long side of the result is at most [maxSide]. [filter] is
+/// a colour matrix for the picture; [draw] paints on top of it, in the
+/// picture's own (not turned) pixels.
 Future<Uint8List> cropPictureToJpeg(ui.Image image,
     {int quarterTurns = 0,
     ui.Rect? crop,
+    List<double>? filter,
+    void Function(ui.Canvas canvas)? draw,
     int maxSide = 1600,
     int quality = 86}) async {
   final turns = quarterTurns % 4;
@@ -55,8 +59,10 @@ Future<Uint8List> cropPictureToJpeg(ui.Image image,
       canvas.translate(0, w);
       canvas.rotate(-math.pi / 2);
   }
-  canvas.drawImage(
-      image, ui.Offset.zero, ui.Paint()..filterQuality = ui.FilterQuality.high);
+  final paint = ui.Paint()..filterQuality = ui.FilterQuality.high;
+  if (filter != null) paint.colorFilter = ui.ColorFilter.matrix(filter);
+  canvas.drawImage(image, ui.Offset.zero, paint);
+  draw?.call(canvas);
   final picture = recorder.endRecording();
   final cut = await picture.toImage(width, height);
   picture.dispose();

@@ -24,6 +24,17 @@ Future<List<PickedMediaFile>> pickPostMedia(
 Future<List<PickedMediaFile>> pickPostVideo({bool multiple = false}) async =>
     const [];
 
+Future<Uint8List> readPostPhoto(PickedMediaFile media) async => Uint8List(0);
+
+Future<PickedMediaFile> editedPostPhoto(Uint8List jpeg) async =>
+    const PickedMediaFile(null, '', false);
+
+/// Only phones have a camera the app can open.
+bool get canOpenPostCamera => false;
+
+Future<List<PickedMediaFile>> openPostCamera({required bool video}) async =>
+    const [];
+
 /// Only phones have the gallery inside the app.
 PickedMediaFile galleryMedia(String path, {required bool isVideo}) =>
     PickedMediaFile(null, path, isVideo);

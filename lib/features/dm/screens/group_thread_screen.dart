@@ -17,8 +17,10 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
 import '../widgets/chat_tokens.dart';
+import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/search_field.dart';
 
@@ -228,7 +230,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
         .timeout(const Duration(seconds: 20), onTimeout: () => null);
     if (!mounted || !_isCurrent) return;
     if (ok == true) {
-      _ctrl.clear();
+      clearSentText(_ctrl, text);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
@@ -540,6 +542,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                                         avatarUrl: sender?[
                                                                 'avatar_url']
                                                             as String?,
+                                                        onAvatarTap: () =>
+                                                            context.push(
+                                                                '/creator/${m['sender_id']}'),
                                                         isFirstInGroup:
                                                             !prevSame,
                                                         isLastInGroup:
@@ -571,21 +576,23 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                         const BoxConstraints(minHeight: 52),
                                     decoration: BoxDecoration(
                                         color: AppColors.bgSurface,
-                                        borderRadius: AppRadii.pillR),
+                                        borderRadius: AppRadii.lgR),
                                     child: Row(children: [
                                       const SizedBox(width: 18),
                                       Expanded(
                                           child: TextField(
                                               controller: _ctrl,
-                                              enabled: !_sending,
+                                              minLines: 1,
+                                              maxLines: chatComposerMaxLines,
                                               maxLength: 4000,
                                               style: AppTextStyles.bodyMd
                                                   .copyWith(
                                                       color: AppColors
                                                           .textPrimary),
-                                              textInputAction: TextInputAction
-                                                  .send,
+                                              textInputAction: chatReturnKey,
                                               cursorColor: AppColors.neonCyan,
+                                              // Sending keeps the keyboard.
+                                              onEditingComplete: () {},
                                               onSubmitted: (_) => _send(),
                                               decoration: InputDecoration(
                                                   counterText: '',
@@ -693,6 +700,7 @@ class _GroupBubble extends StatelessWidget {
   final String? senderName; // зөвхөн бүлгийн эхний мессежид
   final String senderInitial;
   final String? avatarUrl;
+  final VoidCallback? onAvatarTap; // opens the sender's profile
   // Bubble GROUP байрлал — radius, зай, avatar, цаг эндээс шалтгаална
   final bool isFirstInGroup;
   final bool isLastInGroup;
@@ -704,6 +712,7 @@ class _GroupBubble extends StatelessWidget {
     this.senderName,
     this.senderInitial = '?',
     this.avatarUrl,
+    this.onAvatarTap,
     this.isFirstInGroup = true,
     this.isLastInGroup = true,
   });
@@ -749,7 +758,12 @@ class _GroupBubble extends StatelessWidget {
         ? Align(alignment: Alignment.centerRight, child: bubble)
         : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (isLastInGroup)
-              AppAvatar(imageUrl: avatarUrl, initial: senderInitial, size: 28)
+              GestureDetector(
+                  key: const ValueKey('message-avatar'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onAvatarTap,
+                  child: AppAvatar(
+                      imageUrl: avatarUrl, initial: senderInitial, size: 28))
             else
               const SizedBox(width: 28),
             const SizedBox(width: 8),
@@ -1095,30 +1109,15 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
       _failed = false;
     });
     try {
-      var query = SupabaseService.client
-          .from('profiles')
-          .select('id, username, avatar_url')
-          .neq('id', _myId);
-      final term = q
-          .trim()
-          .replaceAll(RegExp(r'[%*]'), '')
-          .replaceAll(r'\', r'\\')
-          .replaceAll('_', r'\_');
-      if (q.trim().isNotEmpty && term.isEmpty) {
-        setState(() {
-          _results = [];
-          _loading = false;
-        });
-        return;
-      }
-      if (term.isNotEmpty) query = query.ilike('username', '%$term%');
-      final rows = await query.limit(30).timeout(const Duration(seconds: 15));
+      // The people I follow first; a name finds everyone.
+      const people = PeopleService();
+      final rows = q.trim().isEmpty
+          ? await people.following(_myId)
+          : await people.search(q, _myId);
       if (!_active || seq != _reqSeq) return;
       setState(() {
-        _results = (rows as List)
-            .cast<Map<String, dynamic>>()
-            .where((u) => !widget.existingIds.contains(u['id']))
-            .toList();
+        _results =
+            rows.where((u) => !widget.existingIds.contains(u['id'])).toList();
         _loading = false;
       });
     } catch (_) {

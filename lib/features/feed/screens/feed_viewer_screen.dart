@@ -10,7 +10,9 @@ import '../../../core/widgets/swipe_back.dart';
 import '../../../models/post.dart';
 import '../widgets/comments_sheet.dart';
 import '../widgets/likers_sheet.dart';
+import '../widgets/tagged_text.dart';
 import '../../post/widgets/post_music.dart';
+import '../../../models/user_profile.dart';
 
 /// Full-screen viewer for the feed: opens at the tapped post and swipes up
 /// through the following posts (photos and videos), like Instagram.
@@ -306,7 +308,7 @@ class _ViewerPageState extends State<_ViewerPage> {
                     size: 32),
                 const SizedBox(width: 10),
                 Flexible(
-                  child: Text(author?.username ?? 'Хэрэглэгч',
+                  child: Text(UserProfile.labelOf(author),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.labelLg.copyWith(
@@ -326,7 +328,8 @@ class _ViewerPageState extends State<_ViewerPage> {
               const SizedBox(height: 8),
               GestureDetector(
                 onTap: () => setState(() => _captionOpen = !_captionOpen),
-                child: Text(caption,
+                child: TaggedText(caption,
+                    tagColor: Colors.white,
                     maxLines: _captionOpen ? 12 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodyMd

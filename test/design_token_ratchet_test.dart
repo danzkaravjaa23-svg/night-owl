@@ -29,7 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _ceilings = (
   colorLiterals: 190,
   radiusLiterals: 40,
-  gapLiterals: 721,
+  gapLiterals: 720,
   fontSizeLiterals: 112,
   distinctRadii: 12,
   distinctGaps: 28,

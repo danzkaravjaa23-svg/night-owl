@@ -30,6 +30,7 @@ import '../services/chat_media.dart';
 import '../services/chat_mutes.dart';
 import '../../../core/utils/chat_links.dart';
 import '../../../core/services/screen_cache.dart';
+import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_video.dart';
@@ -862,7 +863,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         ];
         _editing = null;
       });
-      _composerText(_beforeEdit);
+      if (_ctrl.text.trim() == text) _composerText(_beforeEdit);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1583,7 +1584,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       if (mounted && reply != null) setState(() => _replyTo = null);
       // Keep the draft until the server accepts it. Stickers must not erase
       // independently typed text, and a newer programmatic draft is retained.
-      if (fromComposer && _ctrl.text.trim() == text) _ctrl.clear();
+      if (fromComposer) clearSentText(_ctrl, text);
       if (_pendingNote == noteRef) setState(() => _pendingNote = null);
       await _loadPartner(force: true);
     } catch (error) {
@@ -1687,10 +1688,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 partnerName: username,
                 partnerAvatar: avatarUrl,
                 video: true),
-        onTapAvatar: () {
+        // Holding the picture shows it large; a tap opens the profile.
+        onHoldAvatar: () {
           final url = avatarUrl;
           if (url == null || url.isEmpty || url.startsWith('nightowl://')) {
-            context.push('/creator/${widget.threadId}');
             return;
           }
           showPhotoViewer(context, url,
@@ -1933,6 +1934,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                 isFirstInGroup: !prevSame,
                                                                 isLastInGroup: !nextSame,
                                                                 avatarUrl: avatarUrl,
+                                                                onAvatarTap: () => context.push('/creator/${widget.threadId}'),
                                                                 senderInitial: initial)))),
                                                 if ((_reactions[m['id']] ??
                                                         const {})
@@ -2256,8 +2258,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                               constraints: const BoxConstraints(minHeight: 52),
                               decoration: BoxDecoration(
                                   color: AppColors.bgSurface,
-                                  borderRadius: AppRadii.pillR),
-                              child: Row(children: [
+                                  borderRadius: AppRadii.lgR),
+                              // The buttons stay beside the last line while
+                              // a long message makes the field taller.
+                              child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
                                 const SizedBox(width: 4),
                                 // Emoji/sticker панел toggle (нээлттэй үед keyboard icon)
                                 IconButton(
@@ -2277,10 +2283,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                     child: TextField(
                                         controller: _ctrl,
                                         focusNode: _composerFocus,
-                                        readOnly: _sending,
+                                        minLines: 1,
+                                        maxLines: chatComposerMaxLines,
                                         style: AppTextStyles.bodyMd.copyWith(
                                             color: AppColors.textPrimary),
-                                        textInputAction: TextInputAction.send,
+                                        textInputAction: chatReturnKey,
                                         cursorColor: AppColors.neonCyan,
                                         onTap: () {
                                           _checkClipboard();
@@ -2288,6 +2295,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                             setState(() => _showEmoji = false);
                                           }
                                         },
+                                        // Sending keeps the keyboard: the
+                                        // default would close it each time.
+                                        onEditingComplete: () {},
                                         onSubmitted: (_) => _send(),
                                         decoration: InputDecoration(
                                             hintText: 'Мессеж бичих…',
@@ -2555,7 +2565,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String presenceLabel;
   final VoidCallback onBack;
   final VoidCallback onTapPeer;
-  final VoidCallback? onTapAvatar;
+  final VoidCallback? onHoldAvatar;
   final VoidCallback onMore;
   // Calls, when this person may be called (Instagram's phone and camera).
   final VoidCallback? onCall, onVideoCall;
@@ -2568,7 +2578,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.presenceLabel,
     required this.onBack,
     required this.onTapPeer,
-    this.onTapAvatar,
+    this.onHoldAvatar,
     required this.onMore,
     this.onCall,
     this.onVideoCall,
@@ -2600,13 +2610,19 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           const SizedBox(width: 6),
           // avatar in neon ring + жинхэнэ presence-ээр цэг
           GestureDetector(
-            onTap: onTapAvatar ?? onTapPeer,
-            child: AppAvatar(
-                imageUrl: avatarUrl,
-                initial: initial,
-                size: 42,
-                showRing: true,
-                showOnlineDot: online),
+            key: const ValueKey('chat-peer-avatar'),
+            onTap: onTapPeer,
+            onLongPress: onHoldAvatar,
+            child: Semantics(
+              button: true,
+              label: 'Профайл харах',
+              child: AppAvatar(
+                  imageUrl: avatarUrl,
+                  initial: initial,
+                  size: 42,
+                  showRing: true,
+                  showOnlineDot: online),
+            ),
           ),
           const SizedBox(width: 10),
           // name + presence sub (жинхэнэ last_seen_at-аас)
@@ -2961,6 +2977,7 @@ class _Bubble extends StatelessWidget {
   final bool isFirstInGroup;
   final bool isLastInGroup;
   final String? avatarUrl; // партнёрын avatar (группийн сүүлийн bubble дээр)
+  final VoidCallback? onAvatarTap; // opens their profile
   final String senderInitial;
   const _Bubble(
       {this.photoUrl,
@@ -2976,6 +2993,7 @@ class _Bubble extends StatelessWidget {
       this.isFirstInGroup = true,
       this.isLastInGroup = true,
       this.avatarUrl,
+      this.onAvatarTap,
       this.senderInitial = '?'});
 
   // Группийн байрлалаас хамаарсан radius — зөвхөн сүүлийнх нь "сүүл"-тэй
@@ -3019,7 +3037,12 @@ class _Bubble extends StatelessWidget {
         ? Align(alignment: Alignment.centerRight, child: body)
         : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (isLastInGroup)
-              AppAvatar(imageUrl: avatarUrl, initial: senderInitial, size: 28)
+              GestureDetector(
+                  key: const ValueKey('message-avatar'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onAvatarTap,
+                  child: AppAvatar(
+                      imageUrl: avatarUrl, initial: senderInitial, size: 28))
             else
               const SizedBox(width: 28),
             const SizedBox(width: 8),

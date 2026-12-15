@@ -36,6 +36,7 @@ import '../../features/feed/screens/feed_screen.dart';
 import '../../features/feed/screens/post_detail_screen.dart';
 import '../../features/feed/services/post_story_card.dart' show StoryShareDraft;
 import '../../features/feed/screens/creator_screen.dart';
+import '../../features/feed/screens/hashtag_screen.dart';
 import '../../features/map/screens/explore_screen.dart';
 import '../../features/post/screens/create_post_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
@@ -92,6 +93,7 @@ abstract class AppRoutes {
   static const feed = '/feed';
   static const postDetail = '/post/:id';
   static const creator = '/creator/:id';
+  static const hashtag = '/tag/:tag';
   static const qpay = '/qpay/:id';
   static const map = '/map';
   static const explore = '/explore';
@@ -454,6 +456,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GroupThreadScreen(
                   groupId: s.pathParameters['id'] ?? '',
                   groupName: s.uri.queryParameters['name']))),
+      GoRoute(
+          path: AppRoutes.hashtag,
+          pageBuilder: (ctx, s) => _slidePage(
+              ctx, s, HashtagScreen(tag: s.pathParameters['tag'] ?? ''))),
       GoRoute(
           path: AppRoutes.follows,
           pageBuilder: (ctx, s) => _slidePage(

@@ -31,7 +31,7 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
   var query = SupabaseService.client
       .from('stories')
       .select(
-          '*, profiles!user_id (id, username, avatar_url, is_verified), venues!venue_id (name), venue_catalog!venue_ref(name)')
+          '*, profiles!user_id (id, username, full_name, avatar_url, is_verified), venues!venue_id (name), venue_catalog!venue_ref(name)')
       // Хугацаа дууссан story-г сервер талд шүүнэ (200 мөрийн limit үрэхгүй)
       .gt('expires_at', DateTime.now().toUtc().toIso8601String());
   if (targetIds.isNotEmpty) query = query.inFilter('user_id', targetIds);

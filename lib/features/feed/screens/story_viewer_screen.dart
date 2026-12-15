@@ -17,10 +17,11 @@ import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import '../../../core/services/supabase_service.dart';
 import '../../../models/story.dart';
 import '../providers/stories_provider.dart';
+import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
-import '../../../core/constants/stickers.dart';
 import '../../../core/constants/story_music.dart';
 import '../../../core/widgets/owl_sticker.dart';
+import '../../../models/user_profile.dart';
 
 class StoryViewerScreen extends StatefulWidget {
   final List<StoryRing> rings;
@@ -57,7 +58,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   bool _soundUnlocked = !kIsWeb;
 
   // Доош чирж хаах
-  double _dragY = 0;
+  double _dragY = 0, _dragX = 0;
   bool _dragging = false;
 
   // Viewer-ийг root navigator дээр pageless route-оор push хийдэг тул
@@ -353,6 +354,55 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     }
   }
 
+  /// To the person before this one, from their first story.
+  void _prevRing() {
+    if (_ringIndex > 0) {
+      setState(() {
+        _ringIndex--;
+        _storyIndex = 0;
+      });
+    }
+    _startProgress();
+  }
+
+  void _holdForDrag() {
+    _dragging = true;
+    _progressCtrl.stop();
+    _musicPlayer.pause();
+    _videoPaused.value = true;
+  }
+
+  /// A pull to the left skips to the next person at once, to the right back
+  /// to the one before; a short one lets the story go on.
+  void _endSideDrag(double speed) {
+    final pulled = _dragX;
+    final skip = pulled.abs() > 70 ||
+        (speed.abs() > 450 && pulled.abs() > 12 && speed.sign == pulled.sign);
+    final forward = pulled < 0;
+    if (!skip || (!forward && _ringIndex == 0)) {
+      setState(() {
+        _dragX = 0;
+        _dragging = false;
+      });
+      _resume();
+      return;
+    }
+    HapticFeedback.selectionClick();
+    final last = forward && _ringIndex == widget.rings.length - 1;
+    if (last) return _close();
+    // The next person comes in from the side the finger pulled from.
+    setState(() => _dragX =
+        MediaQuery.sizeOf(context).width * (forward ? 0.4 : -0.4));
+    forward ? _nextRing() : _prevRing();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _dragX = 0;
+        _dragging = false;
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) =>
       DarkSystemUi(child: _buildPage(context));
@@ -361,13 +411,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final story = _currentStory;
     final author = _currentRing.author;
     final isVideo = _isVideoStory;
+    final caption = splitStoryCaption(story.caption);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: AnimatedContainer(
         duration: _dragging ? Duration.zero : const Duration(milliseconds: 160),
         curve: Curves.easeOut,
-        transform: Matrix4.translationValues(0, _dragY, 0),
+        transform: Matrix4.translationValues(_dragX, _dragY, 0),
         color: Colors.black,
         child: GestureDetector(
           onTapUp: (d) {
@@ -397,12 +448,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           },
           onLongPressEnd: (_) => _resume(),
           // Доош чирж хаах
-          onVerticalDragStart: (_) {
-            _dragging = true;
-            _progressCtrl.stop();
-            _musicPlayer.pause();
-            _videoPaused.value = true;
-          },
+          onVerticalDragStart: (_) => _holdForDrag(),
           onVerticalDragUpdate: (d) =>
               setState(() => _dragY = (_dragY + d.delta.dy).clamp(0.0, 600.0)),
           onVerticalDragEnd: (_) {
@@ -415,6 +461,18 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               });
               _resume();
             }
+          },
+          // Sideways: the next or the previous person, without waiting
+          // for this one's stories to end.
+          onHorizontalDragStart: (_) {
+            _unlockSound();
+            _holdForDrag();
+          },
+          onHorizontalDragUpdate: (d) =>
+              setState(() => _dragX += d.primaryDelta ?? 0),
+          onHorizontalDragEnd: (d) => _endSideDrag(d.primaryVelocity ?? 0),
+          onHorizontalDragCancel: () {
+            if (_dragging) _endSideDrag(0);
           },
           child: Stack(fit: StackFit.expand, children: [
             // ── Media (зураг эсвэл видео) ──
@@ -543,7 +601,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(author.username ?? '—',
+                    Text(UserProfile.labelOf(author, '—'),
                         style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
@@ -707,21 +765,26 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                             if (story.caption?.isNotEmpty == true)
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
-                                  child: isOwlSticker(story.caption!)
-                                      ? OwlSticker(story.caption!,
-                                          size: 150, animated: true)
-                                      : Text(story.caption!,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w500,
-                                              height: 1.4,
-                                              shadows: [
-                                                Shadow(
-                                                    blurRadius: 8,
-                                                    color: Colors.black54)
-                                              ]))),
+                                  child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (caption.words.isNotEmpty)
+                                          Text(caption.words,
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w500,
+                                                  height: 1.4,
+                                                  shadows: [
+                                                    Shadow(
+                                                        blurRadius: 8,
+                                                        color: Colors.black54)
+                                                  ])),
+                                        if (caption.sticker != null)
+                                          OwlSticker(caption.sticker!,
+                                              size: 150, animated: true),
+                                      ])),
                             // Own story: who saw it (Instagram "Activity").
                             if (story.userId == _myId)
                               Align(

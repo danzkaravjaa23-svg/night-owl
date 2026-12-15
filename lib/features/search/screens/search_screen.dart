@@ -19,6 +19,9 @@ import '../../../core/widgets/network_video.dart';
 import '../../../core/services/supabase_service.dart';
 // Хайлтын талбар нь DM-тэй нэг л хувилбар байхаар хуваалцсан widget
 import '../../dm/widgets/search_field.dart';
+import '../../feed/services/hashtags.dart';
+import '../../profile/services/people_service.dart';
+import '../../profile/widgets/suggested_people.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 
 class SearchScreen extends ConsumerWidget {
@@ -30,14 +33,14 @@ class SearchScreen extends ConsumerWidget {
   }
 }
 
-class _AccountSearch extends StatefulWidget {
+class _AccountSearch extends ConsumerStatefulWidget {
   final String? ownerId;
   const _AccountSearch({super.key, required this.ownerId});
   @override
-  State<_AccountSearch> createState() => _SearchScreenState();
+  ConsumerState<_AccountSearch> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<_AccountSearch> {
+class _SearchScreenState extends ConsumerState<_AccountSearch> {
   bool get _active =>
       mounted && SupabaseService.currentUser?.id == widget.ownerId;
   int _searchVersion = 0;
@@ -48,6 +51,10 @@ class _SearchScreenState extends State<_AccountSearch> {
   String _q = '';
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _venues = [];
+  List<TagCount> _tags = [];
+
+  /// Hashtags in use now, offered before anything is typed.
+  List<TagCount> _popularTags = [];
   List<Map<String, dynamic>> _explore = [];
   bool _loading = false;
   bool _searchError = false;
@@ -72,6 +79,17 @@ class _SearchScreenState extends State<_AccountSearch> {
   void initState() {
     super.initState();
     _loadExplore();
+    _loadPopularTags();
+  }
+
+  Future<void> _loadPopularTags() async {
+    if (!_active) return;
+    try {
+      final tags = await ref.read(hashtagServiceProvider).popular(limit: 10);
+      if (_active) setState(() => _popularTags = tags);
+    } catch (_) {
+      // The page has enough without them.
+    }
   }
 
   Future<void> _loadExplore() async {
@@ -113,12 +131,14 @@ class _SearchScreenState extends State<_AccountSearch> {
       _q = q;
       _users = [];
       _venues = [];
+      _tags = [];
     });
     _debounce?.cancel();
     if (q.trim().isEmpty) {
       setState(() {
         _users = [];
         _venues = [];
+        _tags = [];
         _loading = false;
         _searchError = false;
       });
@@ -152,21 +172,34 @@ class _SearchScreenState extends State<_AccountSearch> {
       return;
     }
     try {
-      final u = await SupabaseService.client
-          .from('profiles')
-          .select('id, username, full_name, avatar_url, is_verified')
-          .or('username.ilike.%$safe%,full_name.ilike.%$safe%')
-          .eq('is_banned', false)
-          .limit(20);
+      // "#…" looks for hashtags only.
+      final onlyTags = q.trim().startsWith('#');
+      final prefix = hashtagsIn('#${q.trim().replaceFirst('#', '')}');
+      final tags = prefix.isEmpty
+          ? const <TagCount>[]
+          : await ref
+              .read(hashtagServiceProvider)
+              .popular(prefix: prefix.first, limit: onlyTags ? 30 : 5)
+              .catchError((Object error) =>
+                  onlyTags ? throw error : const <TagCount>[]);
+      if (!_active || version != _searchVersion) return;
+      if (onlyTags) {
+        setState(() {
+          _tags = tags;
+          _loading = false;
+          _searchError = false;
+        });
+        return;
+      }
+      final u =
+          await ref.read(peopleServiceProvider).search(q, _myId, limit: 20);
       if (!_active || version != _searchVersion) return;
       final v = await DiscoveryService().catalog(query: safe);
       // Race guard — хариу ирэхэд query өөрчлөгдсөн бол хуучин үр дүнг хаяна
       if (!_active || version != _searchVersion) return;
       setState(() {
-        _users = (u as List)
-            .cast<Map<String, dynamic>>()
-            .where((p) => p['id'] != _myId)
-            .toList();
+        _tags = tags;
+        _users = u.where((p) => p['id'] != _myId).toList();
         _venues = v.map((row) => {...row, 'id': row['ref']}).toList();
         _loading = false;
         _searchError = false;
@@ -222,7 +255,7 @@ class _SearchScreenState extends State<_AccountSearch> {
           child: SearchField(
               controller: _ctrl,
               onChanged: _search,
-              hint: 'Хүн, газар хайх...'),
+              hint: 'Хүн, газар, #hashtag хайх...'),
         ),
 
         // The header took the status bar; the lists below must not add it
@@ -280,11 +313,50 @@ class _SearchScreenState extends State<_AccountSearch> {
                                         color: AppColors.textSecondary))),
                           ]))),
               ])),
+          if (_popularTags.isNotEmpty) ...[
+            _sectionLabel('Hashtag'),
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final tag in _popularTags)
+                    _Pressable(
+                        key: ValueKey('popular-tag-${tag.tag}'),
+                        onTap: () => _openHashtag(tag.tag),
+                        borderRadius: 999,
+                        child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 12),
+                            decoration: BoxDecoration(
+                                color: AppColors.bgSurface,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadii.pill)),
+                            child: Text('#${tag.tag}',
+                                style: AppTextStyles.labelMd.copyWith(
+                                    color: AppColors.textSecondary)))),
+                ])),
+          ],
           const SizedBox(height: 10),
+          const SuggestedPeople(),
           _sectionLabel('Шинэ нийтлэлүүд'),
           _exploreGrid(),
         ]))
       ]);
+
+  void _openHashtag(String tag) =>
+      context.push('/tag/${Uri.encodeComponent(tag)}');
+
+  Widget _tagTile(TagCount tag) => ListTile(
+      key: ValueKey('tag-result-${tag.tag}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      leading: CircleAvatar(
+          radius: 25,
+          backgroundColor: AppColors.bgSurface,
+          child: Icon(Icons.tag_rounded, color: AppColors.neonCyan)),
+      title: Text('#${tag.tag}', style: AppTextStyles.labelLg),
+      subtitle: Text('${tag.posts} пост',
+          style:
+              AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
+      onTap: () => _openHashtag(tag.tag));
 
   Widget _results() {
     // A new query owns its rows; old results cannot be tapped while loading.
@@ -304,7 +376,7 @@ class _SearchScreenState extends State<_AccountSearch> {
                   fullWidth: false,
                   onPressed: () => _search(_ctrl.text))));
     }
-    if (_users.isEmpty && _venues.isEmpty) {
+    if (_users.isEmpty && _venues.isEmpty && _tags.isEmpty) {
       // Хоосон төлөв — апп даяарх нэгдсэн EmptyState (icon хувилбар)
       return SingleChildScrollView(
           child: EmptyState(
@@ -326,8 +398,13 @@ class _SearchScreenState extends State<_AccountSearch> {
       child: ListView(controller: _resultsScroll, children: [
         Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 2),
-            child: Text('${_users.length + _venues.length} илэрц',
+            child: Text(
+                '${_users.length + _venues.length + _tags.length} илэрц',
                 style: AppTextStyles.bodySm)),
+        if (_tags.isNotEmpty) ...[
+          _sectionLabel('Hashtag'),
+          for (final tag in _tags) _tagTile(tag),
+        ],
         if (_users.isNotEmpty) ...[
           _sectionLabel('Хүмүүс'),
           for (final u in _users) _userTile(u),
@@ -556,6 +633,7 @@ class _Pressable extends StatefulWidget {
   final VoidCallback onTap;
   final double borderRadius;
   const _Pressable({
+    super.key,
     required this.child,
     required this.onTap,
     this.borderRadius = 14,

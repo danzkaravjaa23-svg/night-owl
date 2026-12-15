@@ -70,6 +70,27 @@ Future<List<PickedMediaFile>> _pickMedia({
   return result;
 }
 
+/// The bytes of a chosen photo, to edit it.
+Future<Uint8List> readPostPhoto(PickedMediaFile media) async {
+  final reader = html.FileReader()..readAsArrayBuffer(media.file);
+  await reader.onLoadEnd.first;
+  final bytes = reader.result;
+  if (bytes is! Uint8List) throw StateError('The photo could not be read');
+  return bytes;
+}
+
+/// [jpeg] as a photo of the post, in place of the one it was made from.
+Future<PickedMediaFile> editedPostPhoto(Uint8List jpeg) async {
+  final file = html.File([jpeg], 'night_owl_edit.jpg', {'type': 'image/jpeg'});
+  return PickedMediaFile(file, html.Url.createObjectUrl(file), false);
+}
+
+/// Only phones have a camera the app can open.
+bool get canOpenPostCamera => false;
+
+Future<List<PickedMediaFile>> openPostCamera({required bool video}) async =>
+    const [];
+
 /// Only phones have the gallery inside the app.
 PickedMediaFile galleryMedia(String path, {required bool isVideo}) =>
     throw UnsupportedError('gallery');

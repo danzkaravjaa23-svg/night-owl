@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../theme/app_spacing.dart';
+import '../theme/app_text_styles.dart';
+import 'photo_editor.dart';
+
+/// Opens [photo] to be cropped, given a colour look, drawn and written on.
+/// Returns the new JPEG, [photo] itself when nothing was changed, or null
+/// when the person backs out.
+Future<Uint8List?> editPhoto(BuildContext context, Uint8List photo) =>
+    Navigator.of(context, rootNavigator: true).push<Uint8List>(
+        MaterialPageRoute(
+            fullscreenDialog: true,
+            builder: (_) => PhotoEditScreen(photo: photo)));
+
+class PhotoEditScreen extends StatefulWidget {
+  final Uint8List photo;
+  const PhotoEditScreen({super.key, required this.photo});
+
+  @override
+  State<PhotoEditScreen> createState() => _PhotoEditScreenState();
+}
+
+class _PhotoEditScreenState extends State<PhotoEditScreen> {
+  late final _edit = PhotoEditorController(widget.photo);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _edit.dispose();
+    super.dispose();
+  }
+
+  Future<void> _done() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final photo = await _edit.render(maxSide: 1920, quality: 90);
+      if (mounted) Navigator.of(context).pop(photo);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Зургийг засаж чадсангүй. Дахин оролдоно уу.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          resizeToAvoidBottomInset: false,
+          body: SafeArea(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.x1),
+                child: Row(children: [
+                  IconButton(
+                      tooltip: 'Болих',
+                      onPressed:
+                          _busy ? null : () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded,
+                          color: Colors.white, size: 28)),
+                  const Spacer(),
+                  PhotoEditorActions(controller: _edit, enabled: !_busy),
+                  TextButton(
+                      key: const ValueKey('photo-edit-done'),
+                      onPressed: _busy ? null : _done,
+                      child: _busy
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
+                          : Text('Болсон',
+                              style: AppTextStyles.labelLg
+                                  .copyWith(color: Colors.white))),
+                ]),
+              ),
+              Expanded(
+                child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.x3),
+                    child: PhotoEditorCanvas(controller: _edit)),
+              ),
+              PhotoEditorTools(controller: _edit, enabled: !_busy),
+              const SizedBox(height: AppSpacing.x3),
+            ]),
+          ),
+        ),
+      );
+}
