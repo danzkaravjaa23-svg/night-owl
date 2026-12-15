@@ -187,7 +187,8 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                               aspectRatio: 16 / 10,
                               child: AuthorizedImage(
                                   imageUrl: venue['cover_url'] as String,
-                                  fit: BoxFit.cover)),
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 1440)),
                         Padding(
                             padding: const EdgeInsets.all(AppSpacing.page),
                             child: Column(
@@ -336,7 +337,9 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                           fallback: NetworkVideo(
                                               url: url, posterOnly: true))
                                       : AuthorizedImage(
-                                          imageUrl: url, fit: BoxFit.cover)),
+                                          imageUrl: url,
+                                          fit: BoxFit.cover,
+                                          memCacheWidth: 300)),
                               title: Text(post['caption'] as String? ?? '',
                                   maxLines: 2, overflow: TextOverflow.ellipsis),
                               subtitle: Text(

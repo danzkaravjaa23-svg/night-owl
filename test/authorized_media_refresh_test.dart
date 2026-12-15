@@ -164,6 +164,63 @@ void main() {
     expect(find.text('new-access-B'), findsOneWidget);
   });
 
+  testWidgets('a picture seen a moment ago comes back without a wait',
+      (tester) async {
+    var calls = 0;
+    var now = DateTime.utc(2026, 12, 15);
+    final held = Completer<String>();
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    final container = ProviderContainer(overrides: [
+      sessionUserIdProvider.overrideWith((ref) => ref.watch(_account)),
+      authorizedMediaSignerProvider.overrideWithValue(
+          (_) => ++calls == 1 ? Future.value('first-source') : held.future),
+      authorizedMediaClockProvider.overrideWithValue(() => now),
+    ]);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+    });
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+            home: ValueListenableBuilder(
+                valueListenable: shown,
+                builder: (_, visible, __) => !visible
+                    ? const SizedBox()
+                    : AuthorizedMedia(
+                        url: _url,
+                        builder: (source) => Text(source),
+                        placeholder: () => const Text('waiting'))))));
+    await tester.pump();
+    expect(find.text('first-source'), findsOneWidget);
+
+    Future<void> scrollAwayAndBack() async {
+      shown.value = false;
+      await tester.pump();
+      shown.value = true;
+      await tester.pump();
+    }
+
+    await scrollAwayAndBack();
+    expect(find.text('first-source'), findsOneWidget);
+    expect(calls, 1);
+
+    // Too close to its end to be lent out again.
+    now = now.add(const Duration(seconds: 280));
+    await scrollAwayAndBack();
+    expect(calls, 2);
+    expect(find.text('waiting'), findsOneWidget);
+    held.complete('second-source');
+    await tester.pumpAndSettle();
+    expect(find.text('second-source'), findsOneWidget);
+
+    // Another account never gets an address the first one was given.
+    container.read(_account.notifier).state = 'owner-B';
+    await tester.pump();
+    expect(calls, 3);
+  });
+
   testWidgets('dispose cancels clocks and ignores a pending signing result',
       (tester) async {
     var calls = 0;

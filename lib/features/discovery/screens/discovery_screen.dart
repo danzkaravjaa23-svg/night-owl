@@ -257,7 +257,10 @@ class DiscoveryThumbnail extends StatelessWidget {
                     color: AppColors.bgSurface,
                     child: Icon(placeholder, color: AppColors.textSecondary))
                 : builder?.call(url) ??
-                    AuthorizedImage(imageUrl: url, fit: BoxFit.cover)));
+                    AuthorizedImage(
+                        imageUrl: url,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 300)));
   }
 }
 

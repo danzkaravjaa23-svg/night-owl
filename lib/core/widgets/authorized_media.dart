@@ -6,6 +6,39 @@ import '../../features/auth/providers/auth_provider.dart';
 import '../../features/discovery/services/discovery_service.dart';
 import '../services/media_access.dart';
 
+/// Signed addresses that are still good, shared by every picture on screen.
+/// Without this a picture scrolled back into view, or a tab opened again,
+/// asked the server anew and stayed blank meanwhile although the picture
+/// itself was already on the phone.
+///
+/// An address is never used longer than the widget that asked for it would
+/// have used it, and all are forgotten when the account or whom it blocks
+/// changes.
+class _SignedAddresses {
+  static const _most = 500;
+  final _known = <String, ({String source, DateTime expiresAt})>{};
+
+  ({String source, DateTime expiresAt})? find(String url, DateTime goodUntil) {
+    final known = _known[url];
+    if (known == null || known.expiresAt.isAfter(goodUntil)) return known;
+    _known.remove(url);
+    return null;
+  }
+
+  void keep(String url, String source, DateTime expiresAt) {
+    _known.remove(url);
+    _known[url] = (source: source, expiresAt: expiresAt);
+    if (_known.length > _most) _known.remove(_known.keys.first);
+  }
+}
+
+final _signedAddressesProvider = Provider<_SignedAddresses>((ref) {
+  ref.watch(sessionUserIdProvider);
+  ref.watch(socialVersionProvider);
+  ref.watch(authorizedMediaSignerProvider);
+  return _SignedAddresses();
+});
+
 class AuthorizedMedia extends ConsumerStatefulWidget {
   final String url;
   final Widget Function(String) builder;
@@ -152,6 +185,7 @@ class _AuthorizedMediaState extends ConsumerState<AuthorizedMedia>
       _nextAttempt = null;
       _retryAvailable = true;
       _expiresAt = issuedAt.add(_lifetime);
+      ref.read(_signedAddressesProvider).keep(widget.url, source, _expiresAt!);
       _scheduleRefresh();
       setState(() {});
     }, onError: (Object error, StackTrace _) => failed(error));
@@ -181,7 +215,16 @@ class _AuthorizedMediaState extends ConsumerState<AuthorizedMedia>
       _error = null;
       _expiresAt = _nextAttempt = null;
       _retryAvailable = true;
-      _sign(notify: false);
+      final known = ref
+          .read(_signedAddressesProvider)
+          .find(widget.url, _now.add(_refreshEarly));
+      if (known == null) {
+        _sign(notify: false);
+      } else {
+        _source = known.source;
+        _expiresAt = known.expiresAt;
+        _scheduleRefresh();
+      }
     }
     if (_source != null) return widget.builder(_source!);
     if (_error != null) {

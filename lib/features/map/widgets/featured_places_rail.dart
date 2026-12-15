@@ -378,7 +378,8 @@ class _FeaturedArt extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.md),
       child: cover != null && cover.isNotEmpty
-          ? AuthorizedImage(imageUrl: cover, fit: BoxFit.cover)
+          ? AuthorizedImage(
+              imageUrl: cover, fit: BoxFit.cover, memCacheWidth: 600)
           : const ColoredBox(
               color: Color(0xFF1A1420),
               child: Center(

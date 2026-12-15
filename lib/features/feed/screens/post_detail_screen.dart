@@ -877,6 +877,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
       imageUrl: post.mediaUrl!,
       width: double.infinity,
       fit: BoxFit.cover,
+      memCacheWidth: 1440,
       placeholder: (_, __) =>
           Container(height: 360, color: AppColors.bgSurface),
       errorWidget: (_, __, ___) => Container(
@@ -1521,6 +1522,7 @@ class _DetailCarouselState extends State<_DetailCarousel> {
               imageUrl: url,
               width: double.infinity,
               fit: BoxFit.cover,
+              memCacheWidth: 1440,
               placeholder: (_, __) => Container(color: AppColors.bgSurface),
               errorWidget: (_, __, ___) => Container(
                 color: AppColors.bgSurface,

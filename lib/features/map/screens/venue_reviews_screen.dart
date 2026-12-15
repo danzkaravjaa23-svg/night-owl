@@ -280,6 +280,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                               ? AuthorizedImage(
                                   imageUrl: cover,
                                   fit: BoxFit.cover,
+                                  memCacheWidth: 1440,
                                   errorWidget: (_, __, ___) =>
                                       _coverFallback(type))
                               : _coverFallback(type),
@@ -675,6 +676,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                       ? AuthorizedImage(
                           imageUrl: e['cover_url'] as String,
                           fit: BoxFit.cover,
+                          memCacheWidth: 360,
                           errorWidget: (_, __, ___) => _evPlaceholder())
                       : _evPlaceholder())),
           const SizedBox(width: 12),
