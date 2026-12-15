@@ -687,6 +687,48 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a long press on the like count lists who liked the reel',
+      (tester) async {
+    final asked = <Uri>[];
+    reply = (request) async {
+      final likers = request.url.path == '/rest/v1/likes' &&
+          request.url.queryParameters.containsKey('post_id') &&
+          (request.url.queryParameters['select'] ?? '').contains('profiles');
+      if (likers) asked.add(request.url);
+      return http.Response(
+          jsonEncode(likers
+              ? [
+                  {
+                    'user_id': 'u1',
+                    'profiles': {'id': 'u1', 'username': 'bolor'}
+                  }
+                ]
+              : []),
+          200,
+          headers: {'content-type': 'application/json'},
+          request: request);
+    };
+    await render(tester);
+    expect(players(tester).where((video) => video.active), hasLength(1));
+    await tester.longPress(find.bySemanticsLabel('Таалагдах, 3').hitTestable());
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Лайк дарсан хүмүүс'), findsOneWidget);
+    expect(find.text('bolor'), findsOneWidget);
+    expect(asked.single.queryParameters['post_id'], 'eq.clip-2');
+    expect(players(tester).where((video) => video.active), isEmpty,
+        reason: 'the video waits behind the list');
+
+    await tester.tap(find.byTooltip('Хаах').last);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('bolor'), findsNothing);
+    expect(players(tester).where((video) => video.active), hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('"Story-доо нэмэх" in the menu makes a story of the reel',
       (tester) async {
     final share = _StoryShare();

@@ -26,6 +26,7 @@ import '../../../core/services/supabase_service.dart';
 import '../providers/saved_provider.dart';
 import '../providers/reels_provider.dart';
 import '../providers/feed_provider.dart';
+import '../widgets/likers_sheet.dart';
 import '../widgets/story_video.dart';
 import '../../profile/utils/app_links.dart'
     show postChatMessage, postLink, postShareTitle;
@@ -347,6 +348,20 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     } finally {
       if (current()) _liking.remove(id);
     }
+  }
+
+  /// Who liked this reel (a long press on the heart or its count). The video
+  /// waits behind the sheet.
+  Future<void> _openLikers(String id) async {
+    if (_covered) return;
+    setState(() => _covered = true);
+    String? person;
+    try {
+      person = await showLikersSheet(context, LikeTarget.post, id, dark: true);
+    } finally {
+      if (mounted) setState(() => _covered = false);
+    }
+    if (person != null && mounted) await _pushCovered('/creator/$person');
   }
 
   Future<void> _openCollections(String id) async {
@@ -748,6 +763,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                       following: uid == _myId || _followingIds.contains(uid),
                       isOwn: uid == _myId,
                       onLike: () => _toggleLike(reel),
+                      onLikers: () => _openLikers(id),
                       onSave: () => _toggleSave(id),
                       onSaveLongPress: () => _openCollections(id),
                       onShare: () => _shareReel(reel),
@@ -1021,6 +1037,7 @@ class _ReelPage extends StatefulWidget {
   final bool following;
   final bool isOwn;
   final VoidCallback onLike;
+  final VoidCallback onLikers;
   final VoidCallback onSave;
   final VoidCallback? onSaveLongPress;
   final VoidCallback onShare;
@@ -1038,6 +1055,7 @@ class _ReelPage extends StatefulWidget {
     required this.saved,
     required this.following,
     required this.onLike,
+    required this.onLikers,
     required this.onSave,
     this.onSaveLongPress,
     required this.onShare,
@@ -1347,6 +1365,7 @@ class _ReelPageState extends State<_ReelPage>
                       semanticLabel: 'Таалагдах, $likes',
                       toggled: liked,
                       onTap: widget.onLike,
+                      onLongPress: widget.onLikers,
                     ),
                     const SizedBox(height: 18),
 

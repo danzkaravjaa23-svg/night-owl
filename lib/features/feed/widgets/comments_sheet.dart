@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -11,6 +12,7 @@ import '../../../core/widgets/content_review_notice.dart';
 import '../../../models/comment.dart';
 import '../providers/comment_provider.dart';
 import '../../../core/widgets/app_sheet.dart';
+import 'likers_sheet.dart';
 
 /// Instagram-style comments sheet: the list and the input in one place.
 /// It opens for reading: the keyboard comes up only when the person taps the
@@ -105,6 +107,15 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     if (err != null && mounted) setState(() => _likedOverride[c.id] = was);
   }
 
+  /// Who liked [c]. A chosen person's profile opens in place of this sheet.
+  Future<void> _openLikers(Comment c) async {
+    final router = GoRouter.maybeOf(context);
+    final person = await showLikersSheet(context, LikeTarget.comment, c.id);
+    if (person == null || !mounted || router == null) return;
+    Navigator.of(context).pop();
+    router.push('/creator/$person');
+  }
+
   void _reply(Comment c) {
     setState(() => _replyTo = c);
     final name = c.author?.username;
@@ -181,6 +192,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       liked: liked,
                       likes: likes < 0 ? 0 : likes,
                       onLike: () => _toggleLike(c),
+                      onLikers: () => _openLikers(c),
                       onReply: () => _reply(c),
                     );
                   },
@@ -267,13 +279,14 @@ class _CommentTile extends StatelessWidget {
   final Comment comment;
   final bool isReply, liked;
   final int likes;
-  final VoidCallback onLike, onReply;
+  final VoidCallback onLike, onLikers, onReply;
   const _CommentTile({
     required this.comment,
     required this.isReply,
     required this.liked,
     required this.likes,
     required this.onLike,
+    required this.onLikers,
     required this.onReply,
   });
 
@@ -321,6 +334,7 @@ class _CommentTile extends StatelessWidget {
           label: liked ? 'Лайкаа болиулах' : 'Лайк',
           child: InkWell(
             onTap: onLike,
+            onLongPress: onLikers,
             borderRadius: BorderRadius.circular(AppRadii.lg),
             child: SizedBox(
               width: 44,

@@ -34,6 +34,7 @@ import '../../../core/services/supabase_service.dart';
 import '../widgets/live_story_bar.dart';
 import 'feed_viewer_screen.dart';
 import '../widgets/comments_sheet.dart';
+import '../widgets/likers_sheet.dart';
 import '../services/saved_collections_service.dart';
 import '../widgets/saved_collections_widgets.dart';
 import '../../notifications/providers/notification_provider.dart';
@@ -571,6 +572,10 @@ class _PostCardState extends ConsumerState<_PostCard>
         false;
   }
 
+  /// Who liked this post (a long press on the heart or its count).
+  void _openLikers() =>
+      openLikers(context, LikeTarget.post, widget.post.id);
+
   void _openCollections() {
     if (SupabaseService.currentUser == null) {
       ScaffoldMessenger.of(context)
@@ -961,6 +966,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                         HapticFeedback.lightImpact();
                         widget.onLike();
                       },
+                      onLongPress: _openLikers,
                       icon: liked ? AppIcons.likeActive : AppIcons.like,
                       color: liked ? AppColors.like : AppColors.textPrimary,
                       glow: liked,
@@ -1036,7 +1042,11 @@ class _PostCardState extends ConsumerState<_PostCard>
                       padding: const EdgeInsets.fromLTRB(9, 2, 9, 4),
                       child: Wrap(spacing: 14, runSpacing: 4, children: [
                         if (likes.isNotEmpty)
-                          Text('$likes лайк', style: AppTextStyles.bodySm),
+                          GestureDetector(
+                            onLongPress: _openLikers,
+                            child: Text('$likes лайк',
+                                style: AppTextStyles.bodySm),
+                          ),
                         if (comments.isNotEmpty)
                           GestureDetector(
                             onTap: openPost,
@@ -1383,6 +1393,7 @@ class _PostCarouselState extends State<_PostCarousel> {
 
 class _ActionBtn extends StatelessWidget {
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final IconData icon;
   final Color color;
   final String label;
@@ -1392,6 +1403,7 @@ class _ActionBtn extends StatelessWidget {
 
   const _ActionBtn({
     required this.onTap,
+    this.onLongPress,
     required this.icon,
     required this.color,
     required this.label,
@@ -1402,6 +1414,7 @@ class _ActionBtn extends StatelessWidget {
   Widget build(BuildContext context) => _Press(
         scale: 0.88,
         onTap: onTap,
+        onLongPress: onLongPress,
         // 44×44 хүрэх талбай; дүрс солигдоход (лайк) нэг удаа "pop"
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),

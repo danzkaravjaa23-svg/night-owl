@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
@@ -8,6 +9,7 @@ import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/swipe_back.dart';
 import '../../../models/post.dart';
 import '../widgets/comments_sheet.dart';
+import '../widgets/likers_sheet.dart';
 import '../../post/widgets/post_music.dart';
 
 /// Full-screen viewer for the feed: opens at the tapped post and swipes up
@@ -55,6 +57,17 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
     action(post);
   }
 
+  /// Who liked [post]; a chosen person's profile replaces this viewer, like
+  /// the author's does.
+  Future<void> _openLikers(Post post) async {
+    final router = GoRouter.maybeOf(context);
+    final person =
+        await showLikersSheet(context, LikeTarget.post, post.id, dark: true);
+    if (person == null || !mounted || router == null) return;
+    Navigator.of(context).pop();
+    router.push('/creator/$person');
+  }
+
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
@@ -84,6 +97,7 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
               onLike: widget.onLike == null
                   ? null
                   : (wasLiked) => widget.onLike!(widget.posts[i], wasLiked),
+              onLikers: () => _openLikers(widget.posts[i]),
               onSwipeBack: () => Navigator.of(context).maybePop(),
             ),
           ),
@@ -118,6 +132,7 @@ class _ViewerPage extends StatefulWidget {
   final VoidCallback onOpenPost;
   final VoidCallback onOpenAuthor;
   final Future<bool> Function(bool wasLiked)? onLike;
+  final VoidCallback onLikers;
 
   /// A carousel keeps its sideways swipes; pulling right past its first
   /// photo goes back like the rest of the viewer.
@@ -130,6 +145,7 @@ class _ViewerPage extends StatefulWidget {
     required this.onOpenPost,
     required this.onOpenAuthor,
     this.onLike,
+    required this.onLikers,
     this.onSwipeBack,
   });
 
@@ -330,6 +346,7 @@ class _ViewerPageState extends State<_ViewerPage> {
             color: _liked ? const Color(0xFFFF3B5C) : Colors.white,
             label: _likes > 0 ? '$_likes' : 'Лайк',
             onTap: _like,
+            onLongPress: widget.onLikers,
           ),
           const SizedBox(height: 18),
           _SideAction(
@@ -358,11 +375,13 @@ class _SideAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final Color color;
   const _SideAction(
       {required this.icon,
       required this.label,
       required this.onTap,
+      this.onLongPress,
       this.color = Colors.white});
 
   @override
@@ -371,6 +390,7 @@ class _SideAction extends StatelessWidget {
         label: label,
         child: GestureDetector(
           onTap: onTap,
+          onLongPress: onLongPress,
           behavior: HitTestBehavior.opaque,
           child: SizedBox(
             width: 56,

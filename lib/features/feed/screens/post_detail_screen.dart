@@ -33,6 +33,7 @@ import '../../profile/utils/app_links.dart'
     show postChatMessage, postLink, postShareTitle;
 import '../../../core/share/share_sheet.dart';
 import '../services/saved_collections_service.dart';
+import '../widgets/likers_sheet.dart';
 import '../widgets/saved_collections_widgets.dart';
 
 /// Сэтгэгдлийн input-д харуулах өөрийн mini профайл (avatar + username)
@@ -1024,6 +1025,8 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           _Press(
             scale: 0.85,
             onTap: widget.onLike,
+            // Удаан дарвал лайк дарсан хүмүүс.
+            onLongPress: () => openLikers(context, LikeTarget.post, post.id),
             child: _ActionHitBox(
                 child: Row(children: [
               Icon(
@@ -1242,6 +1245,8 @@ class _CommentTileState extends State<_CommentTile> {
         _Press(
           scale: 0.8,
           onTap: _toggleLike,
+          onLongPress: () =>
+              openLikers(context, LikeTarget.comment, comment.id),
           child: SizedBox(
             width: 44,
             height: 44,
