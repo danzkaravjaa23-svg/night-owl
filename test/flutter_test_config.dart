@@ -9,7 +9,7 @@ import 'package:night_owl_ub/core/widgets/eclipse_theme_toggle.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  await _loadBundledInter();
+  await _loadBundledFont();
   EclipseThemeToggle.ambientFlow = false;
   // What screens remember is static: every test starts with none of it.
   setUp(ScreenCache.clearAll);
@@ -18,19 +18,19 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
 
 /// flutter_test нь pubspec.yaml-ийн `fonts:`-ийг өөрөө ачаалдаггүй тул
 /// бүртгэлгүй family FlutterTest фонт руу унадаг. Апп эхлэхэд engine-ийн
-/// уншдаг FontManifest.json-оос Inter family-ийн 5 файлыг нэг удаа бүртгэснээр
-/// widget тест ба visual capture жинхэнэ жинтэй Inter-ээр хэмжиж, зурна.
-Future<void> _loadBundledInter() async {
+/// уншдаг FontManifest.json-оос Onest family-ийн 5 файлыг нэг удаа бүртгэснээр
+/// widget тест ба visual capture жинхэнэ жинтэй Onest-ээр хэмжиж, зурна.
+Future<void> _loadBundledFont() async {
   final manifest =
       jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
-  final inter = manifest.cast<Map<String, dynamic>>().firstWhere(
+  final app = manifest.cast<Map<String, dynamic>>().firstWhere(
         (family) => family['family'] == AppTextStyles.fontFamily,
         orElse: () => throw StateError(
             'pubspec.yaml must declare the ${AppTextStyles.fontFamily} font '
             'family under flutter > fonts.'),
       );
   final loader = FontLoader(AppTextStyles.fontFamily);
-  for (final font in (inter['fonts'] as List).cast<Map<String, dynamic>>()) {
+  for (final font in (app['fonts'] as List).cast<Map<String, dynamic>>()) {
     loader.addFont(rootBundle.load(font['asset'] as String));
   }
   await loader.load();

@@ -25,7 +25,7 @@ const textCardSize = Size(1080, 1350);
 /// Longest text a card takes (the composer's caption limit).
 const textCardMaxLength = 300;
 
-// Inter is a bundled pubspec family, registered at launch: nothing to load.
+// Onest is a bundled pubspec family, registered at launch: nothing to load.
 TextStyle _cardFont() => const TextStyle(
     fontFamily: AppTextStyles.fontFamily, fontWeight: FontWeight.w700);
 

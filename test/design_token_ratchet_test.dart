@@ -61,7 +61,7 @@ const _hardZeros = [
   _HardZero(
     'GoogleFonts',
     r'\bGoogleFonts\.',
-    'use AppTextStyles (the pubspec Inter family); only the theme and the '
+    'use AppTextStyles (the pubspec Onest family); only the theme and the '
         'story font picker load google_fonts',
     allowed: [
       'lib/core/theme/',
@@ -71,7 +71,7 @@ const _hardZeros = [
   _HardZero(
     'FontWeight.w900',
     r'\bFontWeight\.w900\b',
-    'Inter ships up to w800; use FontWeight.w800 or an AppTextStyles token',
+    'Onest ships up to w800; use FontWeight.w800 or an AppTextStyles token',
   ),
   _HardZero(
     'back glyph',

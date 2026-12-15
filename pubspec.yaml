@@ -90,17 +90,17 @@ flutter:
     - assets/stickers/animated/
     - assets/music/
 
-  # Inter нь 5 жинтэй НЭГ family: w500-w800 бүр өөрийн файлаар (жинхэнэ тод)
+  # Onest нь 5 жинтэй НЭГ family: w500-w800 бүр өөрийн файлаар (жинхэнэ тод)
   # зурагдана. Файлууд assets/fonts/manifest.json-той яг ижил байна.
   fonts:
-    - family: Inter
+    - family: Onest
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
-        - asset: assets/fonts/Inter-Medium.ttf
+        - asset: assets/fonts/Onest-Regular.ttf
+        - asset: assets/fonts/Onest-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Inter-SemiBold.ttf
+        - asset: assets/fonts/Onest-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
+        - asset: assets/fonts/Onest-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Inter-ExtraBold.ttf
+        - asset: assets/fonts/Onest-ExtraBold.ttf
           weight: 800

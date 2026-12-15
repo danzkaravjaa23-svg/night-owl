@@ -462,7 +462,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         return GoogleFonts.bebasNeue(
                 fontSize: size * 1.15, color: c, letterSpacing: 1.5)
             .copyWith(fontFamilyFallback: [
-          GoogleFonts.inter(fontWeight: FontWeight.w700).fontFamily!
+          GoogleFonts.onest(fontWeight: FontWeight.w700).fontFamily!
         ]);
       default:
         return GoogleFonts.manrope(

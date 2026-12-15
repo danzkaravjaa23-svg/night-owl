@@ -5,14 +5,14 @@ import 'app_colors.dart';
 /// Өнгөнүүд нь AppColors.dyn* getter-ээр theme-aware —
 /// Light горимд бараан, Dark горимд цайвар текст автоматаар буцаана.
 ///
-/// Inter нь pubspec.yaml-д 400/500/600/700/800 жинтэй НЭГ family тул
+/// Onest нь pubspec.yaml-д 400/500/600/700/800 жинтэй НЭГ family тул
 /// `copyWith(fontWeight: ...)` хийсэн ч жин бүр өөрийн файлаар (жинхэнэ
 /// тод) зурагдана — Regular файлаас хуурамч тод үүсгэхгүй (DS-04).
 abstract class AppTextStyles {
-  /// pubspec.yaml-ийн `fonts:` хэсэгт бүртгэсэн Inter family.
-  static const String fontFamily = 'Inter';
+  /// pubspec.yaml-ийн `fonts:` хэсэгт бүртгэсэн Onest family.
+  static const String fontFamily = 'Onest';
 
-  // ─── Display (Inter — монгол кириллд тод, геометрик heading) ───
+  // ─── Display (Onest — монгол кириллд тод, геометрик heading) ───
   static TextStyle get displayLg => TextStyle(
     fontFamily: fontFamily,
     fontSize: 36, fontWeight: FontWeight.w800,
@@ -46,7 +46,7 @@ abstract class AppTextStyles {
     color: AppColors.dynTextPrimary,
   );
 
-  // ─── Heading (Inter) ───
+  // ─── Heading (Onest) ───
   static TextStyle get h1 => TextStyle(
     fontFamily: fontFamily,
     fontSize: 24, fontWeight: FontWeight.w700,

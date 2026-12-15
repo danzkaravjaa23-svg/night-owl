@@ -2,49 +2,49 @@
   "google_fonts_version": "6.3.3",
   "fonts": [
     {
-      "family": "Inter",
+      "family": "Onest",
       "weight": 400,
       "style": "normal",
-      "file": "Inter-Regular.ttf",
-      "sha256": "ecdb53099b1a68cd24c6900ea5beeafec81bd3c8cb9d0f3c51b9986583ba3982",
-      "bytes": 303384,
-      "source": "https://fonts.gstatic.com/s/a/ecdb53099b1a68cd24c6900ea5beeafec81bd3c8cb9d0f3c51b9986583ba3982.ttf"
+      "file": "Onest-Regular.ttf",
+      "sha256": "5d27bd7fe4b79e94bbe64e7eed75a2ab9921dd603b2cf02ceb9a19150de48f2c",
+      "bytes": 90296,
+      "source": "https://fonts.gstatic.com/s/onest/v11/gNMZW3F-SZuj7zOT0IfSjTS16cPh9R-Zsg.ttf"
     },
     {
-      "family": "Inter",
+      "family": "Onest",
       "weight": 500,
       "style": "normal",
-      "file": "Inter-Medium.ttf",
-      "sha256": "492dec3bc33255f9d81bd5fb18704ad72f96f9b9318e4171bc9f9be9dd4bf44b",
-      "bytes": 308288,
-      "source": "https://fonts.gstatic.com/s/a/492dec3bc33255f9d81bd5fb18704ad72f96f9b9318e4171bc9f9be9dd4bf44b.ttf"
+      "file": "Onest-Medium.ttf",
+      "sha256": "24744bba5ddd417b44ab201a5eae234ba3f1bacfc56d552e51799e5e3eec26c4",
+      "bytes": 90544,
+      "source": "https://fonts.gstatic.com/s/onest/v11/gNMZW3F-SZuj7zOT0IfSjTS16cPhxx-Zsg.ttf"
     },
     {
-      "family": "Inter",
+      "family": "Onest",
       "weight": 600,
       "style": "normal",
-      "file": "Inter-SemiBold.ttf",
-      "sha256": "d7ba633bab7f40576e539a7e934a1301d7618dceea59c743de477c2c493462fc",
-      "bytes": 309376,
-      "source": "https://fonts.gstatic.com/s/a/d7ba633bab7f40576e539a7e934a1301d7618dceea59c743de477c2c493462fc.ttf"
+      "file": "Onest-SemiBold.ttf",
+      "sha256": "030d1bae9b38f45a1d821bf9d76006450982b41c3ab96cd0c72960e01e674436",
+      "bytes": 90568,
+      "source": "https://fonts.gstatic.com/s/onest/v11/gNMZW3F-SZuj7zOT0IfSjTS16cPhKxiZsg.ttf"
     },
     {
-      "family": "Inter",
+      "family": "Onest",
       "weight": 700,
       "style": "normal",
-      "file": "Inter-Bold.ttf",
-      "sha256": "b7e339223d56e8c4210c86f1ba87b3d43d6c47e03956ea56f0a7a938ae61b2a3",
-      "bytes": 309732,
-      "source": "https://fonts.gstatic.com/s/a/b7e339223d56e8c4210c86f1ba87b3d43d6c47e03956ea56f0a7a938ae61b2a3.ttf"
+      "file": "Onest-Bold.ttf",
+      "sha256": "bee38f5b47923dbb2f9d6856de95ed107d277e4568e42836dbe3e665c73bc468",
+      "bytes": 90516,
+      "source": "https://fonts.gstatic.com/s/onest/v11/gNMZW3F-SZuj7zOT0IfSjTS16cPhEhiZsg.ttf"
     },
     {
-      "family": "Inter",
+      "family": "Onest",
       "weight": 800,
       "style": "normal",
-      "file": "Inter-ExtraBold.ttf",
-      "sha256": "06fb8b97ad04af6b7fa9f2fb17d3763d28f6694f777f33dcf147e84c55a4e81a",
-      "bytes": 310348,
-      "source": "https://fonts.gstatic.com/s/a/06fb8b97ad04af6b7fa9f2fb17d3763d28f6694f777f33dcf147e84c55a4e81a.ttf"
+      "file": "Onest-ExtraBold.ttf",
+      "sha256": "4cf0e47ff070235a29cb76c3f218f04c8d95302017c6480b4980d7f51b76e2a6",
+      "bytes": 90404,
+      "source": "https://fonts.gstatic.com/s/onest/v11/gNMZW3F-SZuj7zOT0IfSjTS16cPhdRiZsg.ttf"
     },
     {
       "family": "JetBrainsMono",
@@ -95,11 +95,11 @@
   "license_repository_commit": "2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc",
   "licenses": [
     {
-      "family": "Inter",
-      "file": "Inter-OFL.txt",
-      "source": "https://raw.githubusercontent.com/google/fonts/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/ofl/inter/OFL.txt",
-      "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
-      "bytes": 4377
+      "family": "Onest",
+      "file": "Onest-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/ofl/onest/OFL.txt",
+      "sha256": "071195d8806e226faeee60259c28ca67b458227af5195a73f5cfcab06e3003bc",
+      "bytes": 4384
     },
     {
       "family": "JetBrainsMono",

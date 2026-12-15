@@ -157,7 +157,7 @@ class ProfileHeader extends StatelessWidget {
                           Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Instagram-style name: 15 px Inter Bold
+                                // Instagram-style name: 15 px Onest Bold
                                 // (h3 token at w700, DS-04).
                                 Flexible(
                                     child: Text(title,
