@@ -632,6 +632,14 @@
         "supabase/migrations/202612110007_live_and_calls.sql",
         "supabase/functions/livekit-token/handler.ts"
       ]
+    },
+    "pending_review_2026_12_15": {
+      "reason": "Build 21: voice messages, files and places in chats.",
+      "changes": [
+        "Audio Data: voice messages are stored like chat videos - already selected, App Functionality, linked",
+        "Precise Location: a place a person chooses to send in a chat is stored in that message - already selected, App Functionality, linked",
+        "Other User Content: documents sent in chats and group poll votes are stored with the account - covered by the existing user content answers; confirm when the answers are published"
+      ]
     }
   },
   "export_compliance": {
