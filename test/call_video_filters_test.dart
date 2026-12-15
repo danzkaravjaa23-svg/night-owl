@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/features/calls/services/call_video_filters.dart';
@@ -22,9 +23,9 @@ void main() {
   tearDown(
       () => messenger.setMockMethodCallHandler(CallVideoFilters.channel, null));
 
-  test('asks iOS to put a filter on the camera track, or take it off',
+  test('asks the phone to put a filter on the camera track, or take it off',
       () async {
-    final filters = CallVideoFilters(isIOS: () => true);
+    final filters = CallVideoFilters(onPhone: () => true);
     expect(await filters.apply('track-1', 'glam'), isTrue);
     expect(await filters.apply('track-1', ''), isTrue);
     expect(calls.map((c) => '${c.method} ${c.arguments}'), [
@@ -33,14 +34,27 @@ void main() {
     ]);
   });
 
-  test('a camera track iOS does not know is reported, not assumed', () async {
+  test('a camera track that is gone is reported, not assumed', () async {
     answer = false;
-    expect(await CallVideoFilters(isIOS: () => true).apply('gone', 'warm'),
+    expect(await CallVideoFilters(onPhone: () => true).apply('gone', 'warm'),
         isFalse);
   });
 
-  test('other platforms offer no filters and never call the channel', () async {
-    final filters = CallVideoFilters(isIOS: () => false);
+  test('both phones offer the filters', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    for (final (platform, offered) in [
+      (TargetPlatform.iOS, true),
+      (TargetPlatform.android, true),
+      (TargetPlatform.windows, false),
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      expect(CallVideoFilters().supported, offered, reason: '$platform');
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('a browser offers no filters and never calls the channel', () async {
+    final filters = CallVideoFilters(onPhone: () => false);
     expect(filters.supported, isFalse);
     expect(await filters.apply('track-1', 'glam'), isFalse);
     expect(calls, isEmpty);
@@ -49,8 +63,20 @@ void main() {
   test('a failing channel means the plain picture, not an error', () async {
     messenger.setMockMethodCallHandler(CallVideoFilters.channel,
         (_) async => throw PlatformException(code: 'boom'));
-    expect(await CallVideoFilters(isIOS: () => true).apply('track-1', 'glam'),
+    expect(await CallVideoFilters(onPhone: () => true).apply('track-1', 'glam'),
         isFalse);
+  });
+
+  test('the looks offered are exactly the ones Android can draw', () {
+    final native =
+        File('android/app/src/main/kotlin/com/nightowl/ub/night_owl_ub/'
+                'CallVideoFilter.kt')
+            .readAsStringSync();
+    expect(native, contains('"night_owl/video_filter"'));
+    final names = RegExp(r'"(\w+)" to Look\(')
+        .allMatches(native)
+        .map((m) => m.group(1));
+    expect(names, kCallVideoFilters.skip(1).map((f) => f.id));
   });
 
   test('the looks offered are exactly the ones iOS can draw', () {

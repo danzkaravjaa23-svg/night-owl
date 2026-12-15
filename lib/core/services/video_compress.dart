@@ -1,14 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/phone_app.dart';
+
+/// NightOwlVideo in ios/Runner/AppDelegate.swift, VideoChannel.kt on Android.
 const _channel = MethodChannel('night_owl/video');
 
 /// Whether [compressVideoForUpload] can make a video smaller here, so one
 /// over the upload limit may still fit.
-bool get canCompressVideo =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+bool get canCompressVideo => isPhoneApp;
 
-/// Re-encodes a picked video to 720p MP4 on iOS before it is uploaded.
+/// Re-encodes a picked video to 720p MP4 on the phone before it is uploaded.
 ///
 /// Returns the path of the smaller file, or null to upload the original
 /// (other platforms, an export failure, or no size gain). Every viewer
@@ -39,10 +41,10 @@ Future<String> filterVideoForUpload(String path, List<double> matrix) async {
   return filtered;
 }
 
-/// A small JPEG of an early frame of the video at [path] (iOS), used as the
-/// grid thumbnail. Null when the platform or the file cannot provide one.
+/// A small JPEG of an early frame of the video at [path], used as the grid
+/// thumbnail. Null when the platform or the file cannot provide one.
 Future<Uint8List?> videoPosterJpeg(String path) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
+  if (!isPhoneApp) return null;
   try {
     return await _channel.invokeMethod<Uint8List>(
         'poster', {'path': path}).timeout(const Duration(seconds: 20));

@@ -18,16 +18,21 @@ import java.io.ByteArrayOutputStream
  * sends the text to the chosen package. The packages must also be listed in
  * <queries> in AndroidManifest.xml (package visibility, Android 11+).
  *
- * Also the Android side of two iOS channels (ios/Runner/AppDelegate.swift):
- * "night_owl/call_sound" (CallSound.kt) and "night_owl/screen", which keeps
- * the screen on while a video call or a live is open. Sign in with Google
- * inside the app is "night_owl/google_sign_in" (GoogleSignInChannel.kt); the
- * phone's photos in the create screens are "night_owl/gallery"
- * (GalleryChannel.kt).
+ * Also the Android side of the other channels, most of them made for iOS first
+ * (ios/Runner): "night_owl/screen" here, which keeps the screen on while a
+ * video call or a live is open, and in their own files the sounds of a call
+ * (CallSound.kt), sign in with Google (GoogleSignInChannel.kt), the phone's
+ * photos (GalleryChannel.kt), smaller and filtered videos (VideoChannel.kt),
+ * voice messages (VoiceChannel.kt), files in chats (FilesChannel.kt) and
+ * filters in a video call (CallVideoFilter.kt).
  */
 class MainActivity : FlutterActivity() {
     private var callSound: CallSound? = null
     private var gallery: GalleryChannel? = null
+    private var video: VideoChannel? = null
+    private var voice: VoiceChannel? = null
+    private var files: FilesChannel? = null
+    private var callFilter: CallVideoFilter? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -35,6 +40,10 @@ class MainActivity : FlutterActivity() {
         callSound = CallSound(applicationContext).also { it.register(messenger) }
         GoogleSignInChannel(this).register(messenger)
         gallery = GalleryChannel(this).also { it.register(messenger) }
+        video = VideoChannel(applicationContext).also { it.register(messenger) }
+        voice = VoiceChannel(this).also { it.register(messenger) }
+        files = FilesChannel(this).also { it.register(messenger) }
+        callFilter = CallVideoFilter().also { it.register(messenger) }
         MethodChannel(messenger, "night_owl/screen").setMethodCallHandler { call, result ->
             val on = call.arguments as? Boolean
             if (call.method != "keepAwake" || on == null) {
@@ -83,6 +92,14 @@ class MainActivity : FlutterActivity() {
         callSound = null
         gallery?.close()
         gallery = null
+        video?.close()
+        video = null
+        voice?.close()
+        voice = null
+        files?.close()
+        files = null
+        callFilter?.close()
+        callFilter = null
         super.onDestroy()
     }
 
@@ -90,7 +107,14 @@ class MainActivity : FlutterActivity() {
         requestCode: Int, permissions: Array<String>, grantResults: IntArray,
     ) {
         if (gallery?.onPermissionsResult(requestCode, grantResults) == true) return
+        if (voice?.onPermissionsResult(requestCode) == true) return
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (files?.onActivityResult(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     /** Installed and enabled packages from [packages], each with its icon as PNG bytes. */

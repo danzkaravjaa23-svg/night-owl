@@ -1,10 +1,12 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/phone_app.dart';
+
 /// One look for the own camera in a video call.
 class CallVideoFilter {
-  /// What iOS knows it by (ios/Runner/NightOwlVideoFilter.m); '' is none.
+  /// What the phone knows it by (NightOwlVideoFilter.m on iOS,
+  /// CallVideoFilter.kt on Android); '' is none.
   final String id;
   final String label;
   const CallVideoFilter(this.id, this.label);
@@ -23,18 +25,16 @@ const kCallVideoFilters = [
 
 /// Puts a filter on the camera of a call. The frames are changed on the
 /// phone before they are shown or sent, so the other person sees the same
-/// picture as the own preview. iOS only for now; elsewhere nothing is
-/// offered.
+/// picture as the own preview. In a browser nothing is offered.
 class CallVideoFilters {
   static const channel = MethodChannel('night_owl/video_filter');
 
-  final bool Function() _isIOS;
+  final bool Function() _onPhone;
 
-  CallVideoFilters({bool Function()? isIOS})
-      : _isIOS = isIOS ??
-            (() => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
+  CallVideoFilters({bool Function()? onPhone})
+      : _onPhone = onPhone ?? (() => isPhoneApp);
 
-  bool get supported => _isIOS();
+  bool get supported => _onPhone();
 
   /// Sets [filterId] ('' takes the filter off) on the camera track
   /// [trackId]. False when the track is not there or it could not be set.

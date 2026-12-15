@@ -490,6 +490,7 @@ void main() {
   });
 
   group('composer draft and async lifecycle', () {
+    const phoneVideo = MethodChannel('night_owl/video');
     late Directory temp;
     late PickedMediaFile media;
     late PickedMediaFile video;
@@ -503,8 +504,13 @@ void main() {
       await File(videoPath).writeAsBytes(png);
       video = PickedMediaFile(XFile(videoPath), videoPath, true);
       publisher = ComposerService(png);
+      // The phone keeps the clip as it is, unless a test says otherwise.
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(phoneVideo, (_) async => null);
     });
     tearDown(() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(phoneVideo, null);
       await temp.delete(recursive: true);
     });
     Future<void> pump(WidgetTester tester, Widget screen) async {
@@ -1321,18 +1327,15 @@ void main() {
         (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       fakeVideoPlayer(tester);
-      const channel = MethodChannel('night_owl/video');
       final asked = <Object?>[];
       var works = false;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(phoneVideo,
           (call) async {
         if (call.method != 'compress') return null;
         asked.add((call.arguments as Map)['matrix']);
         if (!works) throw PlatformException(code: 'export');
         return '${video.previewUrl}.filtered.mp4';
       });
-      addTearDown(() => tester.binding.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null));
       publisher.failure = const PublicationFailure('fixture publish error');
       await pump(
           tester,

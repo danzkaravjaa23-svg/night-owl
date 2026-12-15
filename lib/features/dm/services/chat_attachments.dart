@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/utils/phone_app.dart';
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import 'chat_files_stub.dart' if (dart.library.io) 'chat_files_io.dart'
     as platform;
@@ -69,8 +69,8 @@ class VoiceNotAllowed implements Exception {
   const VoiceNotAllowed();
 }
 
-/// Records voice messages on iOS (NightOwlChatMedia.swift). Where there is
-/// no native side yet, [available] is false and the button is not shown.
+/// Records voice messages (NightOwlChatMedia.swift on iOS, VoiceChannel.kt on
+/// Android). Elsewhere [available] is false and the button is not shown.
 /// Tests replace [instance].
 class VoiceRecorder {
   static VoiceRecorder instance = const VoiceRecorder();
@@ -78,7 +78,7 @@ class VoiceRecorder {
   static const _channel = MethodChannel('night_owl/voice');
   static const maxLength = Duration(minutes: 5);
 
-  bool get available => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get available => isPhoneApp;
 
   Future<void> start() async {
     try {
@@ -135,27 +135,31 @@ String fileNameIn(String body, String path) {
   return fileExtension(name) == extension ? name : '$name.$extension';
 }
 
-/// Chooses and opens documents. Tests replace [instance].
+/// Chooses and opens documents (NightOwlChatMedia.swift on iOS,
+/// FilesChannel.kt on Android). Tests replace [instance].
 class ChatFiles {
   static ChatFiles instance = const ChatFiles();
   const ChatFiles();
   static const _channel = MethodChannel('night_owl/files');
+  static const maxBytes = 50 * 1024 * 1024; // the chat bucket's limit
 
   /// Whether a file can be chosen here.
-  bool get available => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get available => isPhoneApp;
 
-  /// A document from the Files app, or null when the person backs out.
+  /// A document from the phone, or null when the person backs out. Android
+  /// does not copy one over [maxBytes]; it only says how large it is.
   Future<ChatFile?> pick() async {
-    final file = await _channel.invokeMapMethod<String, Object?>(
-        'pick', {'extensions': chatFileTypes.keys.toList()});
+    final file = await _channel.invokeMapMethod<String, Object?>('pick',
+        {'extensions': chatFileTypes.keys.toList(), 'maxBytes': maxBytes});
     final path = file?['path'], name = file?['name'], size = file?['size'];
     return path is String && name is String
         ? ChatFile(path: path, name: name, size: size is int ? size : 0)
         : null;
   }
 
-  /// Downloads the file at the signed [url] and shows it inside the app.
-  /// False where the app cannot: the caller then opens the link instead.
+  /// Downloads the file at the signed [url] and shows it: inside the app on
+  /// iOS, in the phone's app for such files on Android. False where neither
+  /// can: the caller then opens the link instead.
   Future<bool> open(String url, String name) async {
     if (!available) return false;
     final path = await platform.downloadToTemporaryFile(url, name);

@@ -55,6 +55,16 @@
             <!-- Deep link-ийг go_router руу бүү дамжуул (custom scheme дээр Uri.origin шидэлт хийдэг) -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
+        <!-- Lends a file from a chat to the app that shows it (FilesChannel.kt). -->
+        <provider
+            android:name=".ChatFileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/chat_files"/>
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

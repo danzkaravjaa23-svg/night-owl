@@ -69,6 +69,15 @@ flutter {
 }
 
 dependencies {
+    // Smaller videos and video filters (VideoChannel.kt). Every media3 library
+    // must be the version that video_player_android uses (its build.gradle.kts).
+    val media3 = "1.9.2"
+    implementation("androidx.media3:media3-transformer:$media3")
+    implementation("androidx.media3:media3-effect:$media3")
+    // Filters in a video call (CallVideoFilter.kt) change the frames of
+    // flutter_webrtc, which brings this library into the app itself. Keep the
+    // version of its build.gradle.
+    compileOnly("io.github.webrtc-sdk:android:150.7871.09")
     // Sign in with Google inside the app (GoogleSignInChannel.kt).
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")

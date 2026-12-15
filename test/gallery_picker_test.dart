@@ -615,7 +615,9 @@ void main() {
 
     testWidgets('a reel shows only videos, and a tap takes one',
         (tester) async {
-      final phone = _Phone([_photo(0), _video(1), _video(2, mb: 80)])
+      // The phone makes a video smaller before it is uploaded, so one over
+      // the server's 50MB may be chosen too.
+      final phone = _Phone([_photo(0), _video(1, mb: 80), _video(2, mb: 480)])
         ..folder = temp.path;
       await open(
           tester,
@@ -627,7 +629,7 @@ void main() {
       await tester.tap(tile('v2'));
       await tester.pumpAndSettle();
       expect(phone.copied, isEmpty);
-      expect(find.textContaining('80MB'), findsOneWidget);
+      expect(find.textContaining('480MB'), findsOneWidget);
       await tester.tap(tile('v1'));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(seconds: 16));

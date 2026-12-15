@@ -46,7 +46,7 @@ class ChatMediaPicker {
 
   /// Longest clip the camera records for a chat.
   static const maxVideoLength = Duration(seconds: 60);
-  static const maxVideoBytes = 50 * 1024 * 1024; // the chat bucket's limit
+  static const maxVideoBytes = ChatFiles.maxBytes;
 
   /// A photo or a video from the library.
   Future<ChatMediaPick?> gallery() async =>
@@ -83,9 +83,9 @@ class ChatMediaPicker {
     final extension = fileExtension(file.name);
     final type = chatFileTypes[extension];
     if (type == null) throw UnsupportedError('File type $extension');
-    final source = XFile(file.path);
-    if (await source.length() > maxVideoBytes) throw const ChatVideoTooLarge();
-    return _upload(await source.readAsBytes(), ownerId, extension, type);
+    if (file.size > maxVideoBytes) throw const ChatVideoTooLarge();
+    return _upload(
+        await XFile(file.path).readAsBytes(), ownerId, extension, type);
   }
 
   static Future<String> _upload(
