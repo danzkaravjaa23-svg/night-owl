@@ -28,7 +28,8 @@ void main() {
             name: 'Test venue $id',
             type: 'pub',
             lat: 47.923,
-            lng: 106.928,
+            // A few houses apart: each has its own pin close up.
+            lng: 106.928 + (id.codeUnitAt(0) - 98) * .00025,
             createdAt: DateTime(2026)),
     ];
     await tester.pumpWidget(ProviderScope(overrides: [

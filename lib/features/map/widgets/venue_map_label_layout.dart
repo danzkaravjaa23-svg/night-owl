@@ -11,6 +11,9 @@ class VenueLabelAnchor {
   final double above;
   final double below;
   final double width;
+
+  /// The caption's own width; null takes the layout's widest.
+  final double? labelWidth;
   final bool hasLabel;
 
   const VenueLabelAnchor({
@@ -19,6 +22,7 @@ class VenueLabelAnchor {
     required this.above,
     required this.below,
     required this.width,
+    this.labelWidth,
     this.hasLabel = true,
   });
 }
@@ -68,8 +72,9 @@ abstract class VenueMapLabelLayout {
     for (final anchor in sorted) {
       if (!anchor.hasLabel) continue;
       final point = projected[anchor.id]!;
-      final label = Rect.fromLTWH(
-          point.dx - labelWidth / 2, point.dy + gap, labelWidth, labelHeight);
+      final width = anchor.labelWidth ?? labelWidth;
+      final label = Rect.fromLTWH(point.dx - width / 2,
+          point.dy + anchor.below + gap, width, labelHeight);
       // Selection deliberately wins. Reserve it first so every other name
       // respects the selected venue, even when its own body is crowded.
       if (anchor.id != selectedId &&

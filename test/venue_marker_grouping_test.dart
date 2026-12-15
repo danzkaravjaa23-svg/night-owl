@@ -59,53 +59,31 @@ void main() {
     expect(VenueMarkerGrouping.zoomBucket(14.5), 14.5);
   });
 
-  test('close zoom exposes every coincident venue as an individual pin', () {
-    final same = [
-      for (var i = 0; i < 30; i++)
-        marker('id-${i.toString().padLeft(2, '0')}', 0)
-    ];
-    expect(VenueMarkerGrouping.group(same, zoom: 17.99), hasLength(1));
-    for (final zoom in [18.0, 18.49, 18.5, 19.0]) {
-      final groups = VenueMarkerGrouping.group(same, zoom: zoom);
-      expect(groups, hasLength(30));
-      expect(groups.every((group) => !group.isCluster), isTrue);
-      expect(groups.map((group) => group.members.single.id),
-          same.map((venue) => venue.id));
-    }
-  });
-
-  test(
-      'dense close pins have separate hit areas without changing true locations',
+  test('close up, only venues whose pins would cover each other share a bubble',
       () {
+    final pixel = 1 / math.pow(2, 19 - 14); // marker() counts in zoom 14
     final venues = [
-      for (var i = 0; i < 30; i++)
-        marker('id-${i.toString().padLeft(2, '0')}', i % 3 * .4)
+      marker('a', 0),
+      marker('b', 0),
+      marker('c', 20 * pixel),
+      marker('d', 60 * pixel),
+      marker('e', 400 * pixel),
     ];
-    final original = {for (final venue in venues) venue.id: venue.point};
-    for (final zoom in [18.0, 18.49, 18.5, 19.0]) {
-      final positions = VenuePinLayout.positions(venues, zoom: zoom);
-      expect(positions.keys.toSet(), original.keys.toSet());
-      expect(positions,
-          VenuePinLayout.positions(venues.reversed.toList(), zoom: zoom),
-          reason: 'Backend ordering cannot reshuffle close venues.');
-      final scale = 256 * math.pow(2, zoom);
-      Offset project(LatLng point) {
-        final sin = math.sin(point.latitude * math.pi / 180);
-        return Offset((point.longitude + 180) / 360 * scale,
-            (.5 - math.log((1 + sin) / (1 - sin)) / (4 * math.pi)) * scale);
+    for (final zoom in [18.5, 19.0]) {
+      final groups = VenueMarkerGrouping.group(venues, zoom: zoom);
+      expect(groups.expand((g) => g.members).map((v) => v.id).toSet(),
+          {'a', 'b', 'c', 'd', 'e'});
+      expect(membership(groups).last, ['e']);
+      // A bubble stands on a venue's real place, never in between.
+      for (final group in groups) {
+        expect(venues.map((v) => v.point), contains(group.point));
       }
-
-      final projected = positions.values.map(project).toList();
-      for (var i = 0; i < projected.length; i++) {
-        for (var j = 0; j < i; j++) {
-          final delta = projected[i] - projected[j];
-          expect(delta.dx.abs() >= 59.99 || delta.dy.abs() >= 75.99, isTrue,
-              reason: 'The entire 52×64 touch rectangles must stay separate.');
-        }
-      }
-      expect({for (final venue in venues) venue.id: venue.point}, original,
-          reason: 'Directions and venue data must use the real coordinates.');
     }
+    expect(membership(VenueMarkerGrouping.group(venues, zoom: 19)), [
+      ['a', 'b', 'c'],
+      ['d'],
+      ['e']
+    ]);
   });
 
   test('real catalog overview groups density without hiding any of the 924 venues',
@@ -264,80 +242,81 @@ void main() {
   }
 
   for (final zoom in [18.0, 19.0]) {
-    testWidgets(
-        'zoom $zoom permits direct taps on coincident and nearby pins and zoom out restores counts',
+    testWidgets('at zoom $zoom pins and names stand on their real place',
         (tester) async {
-      final venues = [marker('a', 0), marker('b', 0), marker('c', .4)];
-      final original = {for (final venue in venues) venue.id: venue.point};
+      // Two in one building, one 12 m away, one further down the street.
+      final pixel = 1 / math.pow(2, zoom - 14);
+      final venues = [
+        marker('a', 0),
+        marker('b', 0),
+        marker('c', 60 * pixel),
+        marker('d', 170 * pixel),
+      ];
       final taps = <String>[];
       final controller = await render(tester, venues, onTap: taps.add);
-      final mapState = tester.state(find.byType(GoogleMapView));
-      final tileState = tester.state(find.byType(TileLayer));
       controller.move(const LatLng(47.9188126, 106.9168967), zoom);
       await tester.pumpAndSettle();
-      expect(find.byTooltip('3 газар · Газруудыг харах'), findsNothing);
-      final rectangles = [
-        for (final venue in venues) tester.getRect(find.byTooltip(venue.name))
-      ];
-      for (var i = 0; i < rectangles.length; i++) {
-        for (var j = 0; j < i; j++) {
-          expect(rectangles[i].overlaps(rectangles[j]), isFalse);
-        }
+      Map<Key?, LatLng> positions() => {
+            for (final pin
+                in tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers)
+              pin.key: pin.point
+          };
+      expect(positions(), {
+        const ValueKey('venue-group-a'): venues[0].point,
+        const ValueKey('c'): venues[2].point,
+        const ValueKey('d'): venues[3].point,
+      });
+      expect(find.byType(PolylineLayer), findsNothing,
+          reason: 'nothing is moved away, so nothing needs a line back');
+      // The tip of a pin is on the venue, its name right below it.
+      final origin = tester.getCenter(find.byType(FlutterMap));
+      for (final (id, shift) in [('c', 60.0), ('d', 170.0)]) {
+        final pin = tester.getRect(find.byTooltip('Газар $id'));
+        expect(pin.bottomCenter.dx, closeTo(origin.dx + shift, 2));
+        expect(pin.bottomCenter.dy, closeTo(origin.dy, 2));
       }
-      for (final venue in venues) {
-        await tester.tap(find.byTooltip(venue.name));
-        await tester.pumpAndSettle();
-      }
-      expect(taps, ['a', 'b', 'c']);
-      expect(controller.camera.zoom, zoom);
-      expect(find.byType(BottomSheet), findsNothing);
-      final markers =
-          tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers;
-      final displayPositions = {for (final pin in markers) pin.key: pin.point};
-      final leaders = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
-      expect(leaders.polylines, hasLength(2));
-      for (final venue in venues.skip(1)) {
-        expect(
-            leaders.polylines.any((line) =>
-                line.points.first == venue.point &&
-                line.points.last == displayPositions[ValueKey(venue.id)]),
-            isTrue,
-            reason:
-                'Offset pins remain visibly connected to their real place.');
-      }
-      expect({for (final venue in venues) venue.id: venue.point}, original);
+      final name = tester.getRect(find.byKey(const ValueKey('venue-name-d')));
+      expect(name.center.dx, closeTo(origin.dx + 170, 2));
+      expect(name.top, closeTo(origin.dy + 4, 2));
+      expect(find.text('Газар a +1'), findsOneWidget);
 
-      controller.move(const LatLng(47.9189, 106.9169), zoom);
+      await tester.tap(find.byTooltip('Газар c'));
       await tester.pumpAndSettle();
-      expect({
-        for (final pin
-            in tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers)
-          pin.key: pin.point
-      }, displayPositions, reason: 'Panning must not rearrange close pins.');
-      controller.move(const LatLng(47.9188126, 106.9168967), 17.99);
+      expect(taps, ['c']);
+      // Both in the building are reached through their bubble.
+      await tester.tap(find.byTooltip('2 газар · Газруудыг харах'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('3 газар · Газруудыг харах'), findsOneWidget);
-      expect(find.byType(PolylineLayer), findsNothing);
-      expect(tester.state(find.byType(GoogleMapView)), same(mapState));
-      expect(tester.state(find.byType(TileLayer)), same(tileState));
+      await tester.tap(find.byKey(const ValueKey('venue-group-member-b')));
+      await tester.pumpAndSettle();
+      expect(taps, ['c', 'b']);
+
+      final before = positions();
+      controller.move(const LatLng(47.91882, 106.9169), zoom);
+      await tester.pumpAndSettle();
+      expect(positions(), before);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
   }
 
-  testWidgets(
-      'selecting a close pin only raises it without rearranging its peers',
+  testWidgets('selecting a close pin raises it without moving its peers',
       (tester) async {
-    final venues = [marker('a', 0), marker('b', 0), marker('c', .4)];
-    final controller = await render(tester, venues);
-    controller.move(const LatLng(47.9188126, 106.9168967), 18);
-    await tester.pumpAndSettle();
+    final pixel = 1 / math.pow(2, 4);
+    final venues = [
+      marker('a', 0),
+      marker('b', 60 * pixel),
+      marker('c', 130 * pixel)
+    ];
     Map<Key?, LatLng> positions() => {
           for (final pin
               in tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers)
             pin.key: pin.point
         };
+    final controller = await render(tester, venues);
+    controller.move(const LatLng(47.9188126, 106.9168967), 18);
+    await tester.pumpAndSettle();
     final before = positions();
+    expect(before, hasLength(3));
     final taps = <String>[];
     final updated = await render(tester, venues.reversed.toList(),
         selected: 'b', onTap: taps.add);

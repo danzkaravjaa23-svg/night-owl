@@ -47,8 +47,12 @@ void main() {
                         {
                           ...rows[i],
                           'lat': center.latitude,
+                          // Neighbours at zoom 14, or 160 points from each
+                          // other at zoom 18.
                           'lng': center.longitude +
-                              (neighbors ? i * 80 / (256 * 16384) * 360 : 0),
+                              (neighbors
+                                  ? i * 80 / (256 * 16384) * 360
+                                  : (i - 1) * 160 / (256 * 262144) * 360),
                         }
                     ]),
                     selectedId: selected,

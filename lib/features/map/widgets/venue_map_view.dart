@@ -99,7 +99,15 @@ class VenueMarkerGroup {
 /// Fixed anchors cannot form a long chain; no all-pairs distance scan is used.
 abstract class VenueMarkerGrouping {
   static const double radius = 72;
+
+  /// From this zoom on every venue that stands apart has its own pin, and
+  /// the names of a bubble are written under it.
   static const double individualZoom = 18;
+
+  /// How near two venues must be at that zoom to share a bubble: closer than
+  /// this their pins would cover each other (about 9 m at zoom 19). They are
+  /// never moved apart: a pin and its name stand on the venue's real place.
+  static const double closeRadius = 44;
 
   static double zoomBucket(double zoom) =>
       ((zoom.isFinite ? zoom.clamp(3, 19) : 13) * 2).floor() / 2;
@@ -108,14 +116,9 @@ abstract class VenueMarkerGrouping {
       {required double zoom, String? selectedId}) {
     final scale = 256 * math.pow(2, zoomBucket(zoom));
     final sorted = [...venues]..sort((a, b) => a.id.compareTo(b.id));
-    if (zoomBucket(zoom) >= individualZoom) {
-      return [
-        for (final venue in sorted)
-          if (venue.id != selectedId) VenueMarkerGroup([venue]),
-        for (final venue in sorted)
-          if (venue.id == selectedId) VenueMarkerGroup([venue]),
-      ];
-    }
+    final radius = zoomBucket(zoom) >= individualZoom
+        ? closeRadius
+        : VenueMarkerGrouping.radius;
     final cells = <(int, int), List<int>>{};
     final anchors = <Offset>[];
     final members = <List<VenueMapMarker>>[];
@@ -157,82 +160,6 @@ abstract class VenueMarkerGrouping {
       for (final group in members) VenueMarkerGroup(group),
       if (selected != null) VenueMarkerGroup([selected]),
     ];
-  }
-}
-
-/// Render-only positions for close zoom. The venue coordinates stay untouched.
-/// Reserve spaced pin rectangles in world pixels, independent of the viewport
-/// and selection. Panning or selecting cannot reshuffle overlapping venues.
-abstract class VenuePinLayout {
-  static const double horizontalSpacing = 64;
-  static const double verticalSpacing = 104;
-
-  static Map<String, LatLng> positions(List<VenueMapMarker> venues,
-      {required double zoom,
-      double horizontalGap = horizontalSpacing,
-      double verticalGap = verticalSpacing}) {
-    final scale = 256 * math.pow(2, VenueMarkerGrouping.zoomBucket(zoom));
-    final cells = <(int, int), List<Offset>>{};
-    final result = <String, LatLng>{};
-    final sorted = [...venues]..sort((a, b) => a.id.compareTo(b.id));
-    (int, int) cell(Offset p) =>
-        ((p.dx / horizontalGap).floor(), (p.dy / verticalGap).floor());
-    bool available(Offset p) {
-      final key = cell(p);
-      for (var x = -1; x <= 1; x++) {
-        for (var y = -1; y <= 1; y++) {
-          for (final other in cells[(key.$1 + x, key.$2 + y)] ?? <Offset>[]) {
-            if ((other.dx - p.dx).abs() < horizontalGap - .001 &&
-                (other.dy - p.dy).abs() < verticalGap - .001) {
-              return false;
-            }
-          }
-        }
-      }
-      return true;
-    }
-
-    for (final venue in sorted) {
-      final sin = math.sin(
-          venue.point.latitude.clamp(-85.05112878, 85.05112878) *
-              math.pi /
-              180);
-      final anchor = Offset((venue.point.longitude + 180) / 360 * scale,
-          (.5 - math.log((1 + sin) / (1 - sin)) / (4 * math.pi)) * scale);
-      var position = anchor;
-      // Expanding rectangular rings always find space, even in a building
-      // with many venues. Spatial cells keep collision checks local.
-      for (var ring = 1; !available(position); ring++) {
-        final candidates = <Offset>[
-          for (var x = -ring; x <= ring; x++)
-            for (var y = -ring; y <= ring; y++)
-              if (x.abs() == ring || y.abs() == ring)
-                Offset(x * horizontalGap, y * verticalGap)
-        ]..sort((a, b) {
-            final distance = a.distanceSquared.compareTo(b.distanceSquared);
-            if (distance != 0) return distance;
-            final vertical = a.dy.compareTo(b.dy);
-            return vertical != 0 ? vertical : a.dx.compareTo(b.dx);
-          });
-        for (final offset in candidates) {
-          final candidate = anchor + offset;
-          if (available(candidate)) {
-            position = candidate;
-            break;
-          }
-        }
-      }
-      (cells[cell(position)] ??= []).add(position);
-      if (position == anchor) {
-        result[venue.id] = venue.point;
-      } else {
-        final mercatorY = math.pi * (1 - 2 * position.dy / scale);
-        result[venue.id] = LatLng(
-            (2 * math.atan(math.exp(mercatorY)) - math.pi / 2) * 180 / math.pi,
-            position.dx / scale * 360 - 180);
-      }
-    }
-    return result;
   }
 }
 
@@ -778,7 +705,6 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
   bool? _cachedHasActivity;
   double? _cachedLabelHeight;
   List<VenueMarkerGroup> _groups = [];
-  Map<String, LatLng> _pinPositions = {};
   Set<String> _visibleLabelIds = {};
   static const _labelWidth = 148.0;
   static const _labelGap = 4.0;
@@ -850,31 +776,23 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
         _cachedLabelHeight != _labelHeight) {
       _groups = VenueMarkerGrouping.group(widget.venues,
           zoom: zoom, selectedId: widget.selectedId);
-      _pinPositions = zoom >= VenueMarkerGrouping.individualZoom
-          ? VenuePinLayout.positions(widget.venues,
-              zoom: zoom,
-              horizontalGap: _labelWidth + 12,
-              // Keep placement stable when activity finishes loading.
-              verticalGap: 96 + _labelGap + _labelHeight + 12)
-          : {};
-      _visibleLabelIds = zoom >= VenueMarkerGrouping.individualZoom
-          ? widget.venues.map((venue) => venue.id).toSet()
-          : VenueMapLabelLayout.visibleIds([
-              for (final group in _groups)
-                VenueLabelAnchor(
-                    id: group.members.first.id,
-                    point: group.point,
-                    width: group.isCluster ? 64 : 60,
-                    above:
-                        group.isCluster ? (hasActivity ? 40 : 24) : pinHeight,
-                    below: group.isCluster ? (hasActivity ? 40 : 24) : 0,
-                    hasLabel: !group.isCluster),
-            ],
-              zoom: zoom,
-              labelWidth: _labelWidth,
-              labelHeight: _labelHeight,
-              gap: _labelGap,
-              selectedId: widget.selectedId);
+      final close = zoom >= VenueMarkerGrouping.individualZoom;
+      _visibleLabelIds = VenueMapLabelLayout.visibleIds([
+        for (final group in _groups)
+          VenueLabelAnchor(
+              id: group.members.first.id,
+              point: group.point,
+              width: group.isCluster ? 64 : 60,
+              above: group.isCluster ? (hasActivity ? 40 : 24) : pinHeight,
+              below: group.isCluster ? (hasActivity ? 40 : 24) : 0,
+              labelWidth: _widthOf(_labelOf(group)),
+              hasLabel: close || !group.isCluster),
+      ],
+          zoom: zoom,
+          labelWidth: _labelWidth,
+          labelHeight: _labelHeight,
+          gap: _labelGap,
+          selectedId: widget.selectedId);
       _cachedZoom = zoom;
       _cachedSelected = widget.selectedId;
       _cachedVenues = widget.venues;
@@ -882,40 +800,10 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
       _cachedLabelHeight = _labelHeight;
     }
     return Stack(children: [
-      if (_pinPositions.isNotEmpty)
-        IgnorePointer(
-            child: PolylineLayer(polylines: [
-          for (final venue in widget.venues)
-            if (_pinPositions[venue.id] != venue.point)
-              Polyline(
-                  points: [venue.point, _pinPositions[venue.id]!],
-                  strokeWidth: 1.5,
-                  color: widget.dark
-                      ? const Color(0xCCB6A4FF)
-                      : const Color(0xCC7654D6)),
-        ])),
       MarkerLayer(markers: [
         for (final group in _groups)
           if (group.isCluster)
-            Marker(
-                key: ValueKey('venue-group-${group.members.first.id}'),
-                point: group.point,
-                width: 64,
-                height: widget.activityCounts == null ? 48 : 80,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (widget.activityCounts != null)
-                    IgnorePointer(
-                        child: VenueStoryBadge(
-                            level: _groupActivity(group).level,
-                            phase: _phase,
-                            size: 32)),
-                  _VenueGroupBubble(
-                      count: group.members.length,
-                      activity: widget.activityCounts == null
-                          ? null
-                          : _groupActivity(group),
-                      onTap: () => widget.onGroupTap(group)),
-                ]))
+            _groupMarker(group)
           else
             _venuePin(group.members.single),
         if (widget.userLocation != null)
@@ -937,6 +825,83 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
     ]);
   }
 
+  /// "Shashlik House" for one venue, "Shashlik House +2" for a bubble.
+  static String _labelOf(VenueMarkerGroup group) {
+    final name = group.members.first.name.trim();
+    final shown = name.isEmpty ? 'Нэргүй газар' : name;
+    return group.isCluster ? '$shown +${group.members.length - 1}' : shown;
+  }
+
+  /// How wide the caption of [label] really is, so that short names leave
+  /// room for their neighbours'.
+  double _widthOf(String label) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final key = (label, scaler.scale(_labelFontSize));
+    return _measured[key] ??= () {
+      final text = TextPainter(
+          text: TextSpan(
+              text: label,
+              style: DefaultTextStyle.of(context).style.merge(const TextStyle(
+                  fontSize: _labelFontSize,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -.1))),
+          textScaler: scaler,
+          maxLines: 1,
+          textDirection: TextDirection.ltr)
+        ..layout();
+      final width = math.min(_labelWidth, text.width.ceilToDouble() + 26);
+      text.dispose();
+      return width;
+    }();
+  }
+
+  static final _measured = <(String, double), double>{};
+
+  Marker _groupMarker(VenueMarkerGroup group) {
+    final hasActivity = widget.activityCounts != null;
+    final showLabel = _visibleLabelIds.contains(group.members.first.id);
+    final bubble = hasActivity ? 80.0 : 48.0;
+    final height = bubble + (showLabel ? _labelGap + _labelHeight : 0);
+    final width = showLabel ? _labelWidth : 64.0;
+    final activity = hasActivity ? _groupActivity(group) : null;
+    return Marker(
+        key: ValueKey('venue-group-${group.members.first.id}'),
+        point: group.point,
+        width: width,
+        height: height,
+        // The bubble stays centred on the place; names hang below it.
+        alignment: Marker.computePixelAlignment(
+            width: width, height: height, left: width / 2, top: bubble / 2),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(
+            height: bubble,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (activity != null)
+                IgnorePointer(
+                    child: VenueStoryBadge(
+                        level: activity.level, phase: _phase, size: 32)),
+              _VenueGroupBubble(
+                  count: group.members.length,
+                  activity: activity,
+                  onTap: () => widget.onGroupTap(group)),
+            ]),
+          ),
+          if (showLabel) ...[
+            const SizedBox(height: _labelGap),
+            GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => widget.onGroupTap(group),
+                child: _VenueNameLabel(
+                    key: ValueKey('venue-name-${group.members.first.id}'),
+                    name: _labelOf(group),
+                    dark: widget.dark,
+                    selected: false,
+                    height: _labelHeight)),
+          ],
+        ]));
+  }
+
   VenueStoryActivity _groupActivity(VenueMarkerGroup group) => _mapActivity(
       group.members.map((v) => v.id),
       widget.activityCounts,
@@ -956,7 +921,7 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
         : '$name · ${activity.breakdownLabel} · ${activity.level.label}';
     return Marker(
         key: ValueKey(venue.id),
-        point: _pinPositions[venue.id] ?? venue.point,
+        point: venue.point,
         width: width,
         height: height,
         // The pin tip stays on its coordinate; the name lives below that tip.
