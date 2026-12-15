@@ -12,6 +12,9 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
+import '../../../core/services/device_gallery.dart';
+import '../../../core/services/video_compress.dart' show canCompressVideo;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -20,6 +23,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/gallery_picker.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/utils/image_uploader.dart';
@@ -329,6 +333,7 @@ Map<String, dynamic> storyMediaFields(
 class CreateStoryScreen extends ConsumerStatefulWidget {
   final ContentPublicationService? publicationService;
   final Future<Uint8List?> Function()? imagePicker;
+  final DeviceGallery gallery;
   final VenueCatalogLoader? venueLoader;
 
   /// A post shared to the story: its drawn picture and its id.
@@ -338,6 +343,7 @@ class CreateStoryScreen extends ConsumerStatefulWidget {
       {super.key,
       this.publicationService,
       this.imagePicker,
+      this.gallery = const DeviceGallery(),
       this.venueLoader,
       this.initialImage,
       this.sharedPostId});
@@ -375,6 +381,11 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   late final ContentPublicationService _publisher;
   late final PublicationSession _session;
   bool _picking = false;
+
+  /// Whether the phone's photos can be shown inside the app; if not, there
+  /// are buttons for the phone's own picker (or the one passed in).
+  late bool _galleryHere =
+      widget.imagePicker == null && widget.gallery.possible;
   bool _allowExit = false;
   Map<String, dynamic>? _pendingRow;
   // Message of a publish attempt for _pendingRow that got no answer: that
@@ -496,109 +507,108 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       duration: const Duration(seconds: 2)));
 
   // ── Медиа сонгох ──
-  Future<void> _pickGallery() async {
-    if (!_canEdit) {
-      _explainIfSessionChanged();
-      return;
-    }
-    setState(() => _picking = true);
-    try {
-      final bytes = widget.imagePicker != null
-          ? await widget.imagePicker!()
-          : kIsWeb
-              ? await pickImageBytes()
-              : await ImageUploader.pickBytesFromGallery();
-      await _acceptImage(bytes);
-    } catch (error) {
-      if (mounted) {
-        _toast(error is PublicationFailure
-            ? error.message
-            : 'Зураг уншиж чадсангүй. Өөр зураг сонгоно уу.');
-      }
-    } finally {
-      if (mounted) setState(() => _picking = false);
-    }
-  }
+  static const _photoFailed = 'Зураг уншиж чадсангүй. Өөр зураг сонгоно уу.';
+  static const _videoFailed = 'Видео сонгоход алдаа гарлаа.';
 
-  Future<void> _openCamera() async {
+  /// Runs one choice of media; [failed] is said when it did not work.
+  Future<void> _whilePicking(
+      String failed, Future<void> Function() pick) async {
     if (!_canEdit) {
       _explainIfSessionChanged();
       return;
     }
     setState(() => _picking = true);
     try {
-      final result = await openStoryCamera(context);
-      if (!mounted || !_session.isCurrent) return;
-      if (result.bytes != null) {
-        await _acceptImage(result.bytes);
-        return;
-      }
-      if (!result.unsupported) return;
-      final bytes = kIsWeb
-          ? await pickCameraPhoto()
-          : await ImageUploader.pickBytesFromCamera();
-      await _acceptImage(bytes);
-    } catch (_) {
-      if (mounted) {
-        _toast('Камер нээж, зураг уншиж чадсангүй. Зөвшөөрлөө шалгана уу.');
-      }
-    } finally {
-      if (mounted) setState(() => _picking = false);
-    }
-  }
-
-  Future<void> _pickVideo() async {
-    if (!_canEdit) {
-      _explainIfSessionChanged();
-      return;
-    }
-    setState(() => _picking = true);
-    try {
-      final video =
-          kIsWeb ? await pickVideoBytes() : await ImageUploader.pickVideo();
-      if (video == null || !mounted || !_session.isCurrent) return;
-      if (video.bytes.isEmpty ||
-          video.bytes.length > 50 * 1024 * 1024 ||
-          !const {'mp4', 'mov', 'm4v', 'webm'}
-              .contains(video.ext.toLowerCase())) {
-        throw const PublicationFailure(
-            '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.');
-      }
-      final mime = _videoContentType(video.ext.toLowerCase());
-      final seconds = await videoDurationOf(video.bytes, mime);
-      if (!mounted || !_session.isCurrent) return;
-      if (seconds == null ||
-          !seconds.isFinite ||
-          seconds <= 0 ||
-          seconds > 60) {
-        throw const PublicationFailure(
-            'Видео тоглуулах боломжгүй эсвэл 60 секундээс урт байна. Богино видео сонгоно уу.');
-      }
-      setState(() {
-        _clearVideoPreview();
-        _error = null;
-        _bytes = video.bytes;
-        _sharedPostId = null;
-        _isVideo = true;
-        _videoExt = video.ext.toLowerCase();
-        _videoDurationSecs = seconds.ceil();
-        _videoPreviewUrl = createBlobUrl(video.bytes, mime);
-        // Music is photo-only: a track picked earlier never rides on a video.
-        _clearSong();
-      });
+      await pick();
     } on VideoTooLargeException catch (error) {
       if (mounted) {
         _toast('Видео хэт том байна (дээд тал нь ${error.limitMb} MB)');
       }
     } catch (error) {
       if (mounted) {
-        _toast(error is PublicationFailure
-            ? error.message
-            : 'Видео сонгоход алдаа гарлаа.');
+        _toast(error is PublicationFailure ? error.message : failed);
       }
     } finally {
       if (mounted) setState(() => _picking = false);
     }
+  }
+
+  /// The photo or video tapped in the gallery inside the app. 1920 is the
+  /// long side of a 9:16 story, 1080 wide.
+  Future<void> _takeFromGallery(GalleryItem item) =>
+      _whilePicking(item.isVideo ? _videoFailed : _photoFailed, () async {
+        final file = XFile(await widget.gallery.file(item, maxSide: 1920));
+        await _acceptFile(file, isVideo: item.isVideo);
+      });
+
+  /// The phone's own picker, with photos and videos together.
+  Future<void> _pickFromPhone() => _whilePicking(_photoFailed, () async {
+        final picked = await ImageUploader.pickPhotoOrVideo();
+        if (picked != null) {
+          await _acceptFile(picked.file, isVideo: picked.isVideo);
+        }
+      });
+
+  Future<void> _acceptFile(XFile file, {required bool isVideo}) async => isVideo
+      ? _acceptVideo(await ImageUploader.readVideo(file))
+      : _acceptImage(await file.readAsBytes());
+
+  Future<void> _pickGallery() => _whilePicking(
+      _photoFailed,
+      () async => _acceptImage(widget.imagePicker != null
+          ? await widget.imagePicker!()
+          : kIsWeb
+              ? await pickImageBytes()
+              : await ImageUploader.pickBytesFromGallery()));
+
+  Future<void> _pickVideo() => _whilePicking(
+      _videoFailed,
+      () async => _acceptVideo(
+          kIsWeb ? await pickVideoBytes() : await ImageUploader.pickVideo()));
+
+  Future<void> _openCamera() => _whilePicking(
+          'Камер нээж, зураг уншиж чадсангүй. Зөвшөөрлөө шалгана уу.',
+          () async {
+        final result = await openStoryCamera(context);
+        if (!mounted || !_session.isCurrent) return;
+        if (result.bytes != null) return _acceptImage(result.bytes);
+        if (!result.unsupported) return;
+        await _acceptImage(kIsWeb
+            ? await pickCameraPhoto()
+            : await ImageUploader.pickBytesFromCamera());
+      });
+
+  Future<void> _acceptVideo(({Uint8List bytes, String ext})? video) async {
+    if (video == null || !mounted || !_session.isCurrent) return;
+    if (video.bytes.isEmpty ||
+        video.bytes.length > VideoTooLargeException.maxBytes ||
+        !const {'mp4', 'mov', 'm4v', 'webm'}
+            .contains(video.ext.toLowerCase())) {
+      throw const PublicationFailure(
+          '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.');
+    }
+    final mime = _videoContentType(video.ext.toLowerCase());
+    final seconds = await videoDurationOf(video.bytes, mime);
+    if (!mounted || !_session.isCurrent) return;
+    if (seconds == null ||
+        !seconds.isFinite ||
+        seconds <= 0 ||
+        seconds > 60) {
+      throw const PublicationFailure(
+          'Видео тоглуулах боломжгүй эсвэл 60 секундээс урт байна. Богино видео сонгоно уу.');
+    }
+    setState(() {
+      _clearVideoPreview();
+      _error = null;
+      _bytes = video.bytes;
+      _sharedPostId = null;
+      _isVideo = true;
+      _videoExt = video.ext.toLowerCase();
+      _videoDurationSecs = seconds.ceil();
+      _videoPreviewUrl = createBlobUrl(video.bytes, mime);
+      // Music is photo-only: a track picked earlier never rides on a video.
+      _clearSong();
+    });
   }
 
   // Сонгосон filter-ийг widget дээр хэрэглэнэ (idx 0 = Original)
@@ -1628,37 +1638,61 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           title: Text('Шинэ story',
               style: AppTextStyles.title.copyWith(color: Colors.white)),
         ),
-        body: Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.auto_awesome, color: Colors.white38, size: 64),
-          const SizedBox(height: 20),
-          Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                _bigPick(
-                    Icons.photo_library_outlined, 'Зургийн сан', _pickGallery),
-                _bigPick(Icons.camera_alt_outlined, 'Камер', _openCamera),
-                _bigPick(Icons.videocam_outlined, 'Видео', _pickVideo),
-              ]),
-          const SizedBox(height: 14),
-          if (_picking) const CircularProgressIndicator(color: Colors.white),
-          const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Text('Зураг 25MB · Видео 50MB / 60 секунд хүртэл',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white60))),
-          if (_error != null)
-            Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: Text(_error!,
-                    textAlign: TextAlign.center,
-                    // Үргэлж харанхуй дэлгэц — danger-ийн Night утга
-                    style: AppTextStyles.bodyXs
-                        .copyWith(color: AppColors.dangerDark))),
-        ])),
+        body: _galleryHere
+            ? Column(children: [
+                Expanded(
+                  child: GalleryPicker(
+                    gallery: widget.gallery,
+                    dark: true,
+                    tileRatio: 3 / 4,
+                    problem: (item) => item.videoProblem(
+                        maxLength: const Duration(seconds: 60),
+                        maxMb: canCompressVideo
+                            ? null
+                            : VideoTooLargeException.maxMb),
+                    onPicked: (items) => _takeFromGallery(items.single),
+                    onCamera: _openCamera,
+                    onSystemPicker: _pickFromPhone,
+                    onUnavailable: () => setState(() => _galleryHere = false),
+                    withoutPermission: _pickButtons(),
+                  ),
+                ),
+                if (_error != null) SafeArea(top: false, child: _pickError()),
+              ])
+            : Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.auto_awesome, color: Colors.white38, size: 64),
+                const SizedBox(height: AppSpacing.x5),
+                _pickButtons(),
+                const SizedBox(height: 14),
+                if (_picking)
+                  const CircularProgressIndicator(color: Colors.white),
+                const Padding(
+                    padding: AppSpacing.pageH,
+                    child: Text('Зураг 25MB · Видео 50MB / 60 секунд хүртэл',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white60))),
+                if (_error != null) _pickError(),
+              ])),
       );
+
+  Widget _pickError() => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      child: Text(_error!,
+          textAlign: TextAlign.center,
+          // Үргэлж харанхуй дэлгэц — danger-ийн Night утга
+          style: AppTextStyles.bodyXs.copyWith(color: AppColors.dangerDark)));
+
+  /// The phone's own pickers: photos and videos are separate there.
+  Widget _pickButtons() => Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            _bigPick(Icons.photo_library_outlined, 'Зургийн сан', _pickGallery),
+            _bigPick(Icons.camera_alt_outlined, 'Камер', _openCamera),
+            _bigPick(Icons.videocam_outlined, 'Видео', _pickVideo),
+          ]);
 
   Widget _bigPick(IconData icon, String label, VoidCallback onTap) =>
       _Pressable(

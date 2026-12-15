@@ -70,6 +70,10 @@ Future<List<PickedMediaFile>> _pickMedia({
   return result;
 }
 
+/// Only phones have the gallery inside the app.
+PickedMediaFile galleryMedia(String path, {required bool isVideo}) =>
+    throw UnsupportedError('gallery');
+
 /// Preview object URL чөлөөлөх
 void revokePreviewUrl(String url) => html.Url.revokeObjectUrl(url);
 

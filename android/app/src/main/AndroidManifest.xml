@@ -6,7 +6,18 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <!-- image_picker uses the system media picker; no full-library access. -->
+    <!-- The new post, story and reel screens show the phone's photos and videos
+         in the app (GalleryChannel.kt). Android 14+ can allow only some of them
+         (READ_MEDIA_VISUAL_USER_SELECTED). Without permission, and for every
+         other picture, the system photo picker is used. Google Play: an app with
+         READ_MEDIA_IMAGES or READ_MEDIA_VIDEO needs a permissions declaration
+         before it is published; if it is refused, remove these four lines and
+         GalleryChannel from MainActivity.kt, and the create screens go back to
+         the system picker. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
 
     <application

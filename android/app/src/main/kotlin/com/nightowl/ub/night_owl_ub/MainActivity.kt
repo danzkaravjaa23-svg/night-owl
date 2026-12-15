@@ -21,16 +21,20 @@ import java.io.ByteArrayOutputStream
  * Also the Android side of two iOS channels (ios/Runner/AppDelegate.swift):
  * "night_owl/call_sound" (CallSound.kt) and "night_owl/screen", which keeps
  * the screen on while a video call or a live is open. Sign in with Google
- * inside the app is "night_owl/google_sign_in" (GoogleSignInChannel.kt).
+ * inside the app is "night_owl/google_sign_in" (GoogleSignInChannel.kt); the
+ * phone's photos in the create screens are "night_owl/gallery"
+ * (GalleryChannel.kt).
  */
 class MainActivity : FlutterActivity() {
     private var callSound: CallSound? = null
+    private var gallery: GalleryChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         callSound = CallSound(applicationContext).also { it.register(messenger) }
         GoogleSignInChannel(this).register(messenger)
+        gallery = GalleryChannel(this).also { it.register(messenger) }
         MethodChannel(messenger, "night_owl/screen").setMethodCallHandler { call, result ->
             val on = call.arguments as? Boolean
             if (call.method != "keepAwake" || on == null) {
@@ -77,7 +81,16 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         callSound?.stop()
         callSound = null
+        gallery?.close()
+        gallery = null
         super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<String>, grantResults: IntArray,
+    ) {
+        if (gallery?.onPermissionsResult(requestCode, grantResults) == true) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     /** Installed and enabled packages from [packages], each with its icon as PNG bytes. */

@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/services/device_gallery.dart';
 import '../../../core/services/media_access.dart' show postThumbnailSuffix;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/gallery_picker.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../auth/providers/auth_provider.dart';
@@ -29,7 +31,8 @@ const int _maxImages = 10;
 /// ten would take minutes. Photos fill the rest of the ten.
 const int _maxVideos = 5;
 // Файлын дээд хэмжээ — placeholder дээр амласантай нийцнэ
-const int _maxVideoBytes = 50 * 1024 * 1024; // Storage bucket limit
+const int _maxVideoMb = 50;
+const int _maxVideoBytes = _maxVideoMb * 1024 * 1024; // Storage bucket limit
 const int _maxImageBytes = 25 * 1024 * 1024; // 25MB
 
 class CreatePostScreen extends ConsumerStatefulWidget {
@@ -37,12 +40,14 @@ class CreatePostScreen extends ConsumerStatefulWidget {
   final ContentPublicationService? publicationService;
   final Future<List<PickedMediaFile>> Function(
       {bool multiple, int? limit, bool imagesOnly})? mediaPicker;
+  final DeviceGallery gallery;
   final VenueCatalogLoader? venueLoader;
   const CreatePostScreen(
       {super.key,
       this.videoOnly = false,
       this.publicationService,
       this.mediaPicker,
+      this.gallery = const DeviceGallery(),
       this.venueLoader});
 
   @override
@@ -60,7 +65,18 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   PickedMediaFile? _videoFile;
   bool _videoPlaying = false;
 
+  /// Whether the phone's photos can be shown inside the app; if not, a
+  /// picker opens instead: the phone's own, or the one that was passed in.
+  late bool _galleryHere =
+      widget.mediaPicker == null && widget.gallery.possible;
+
+  /// The gallery is the first step and covers the form until something is
+  /// chosen. "+" opens it again, to add to what is there ([_appending]).
+  late bool _choosing = _galleryHere;
+  bool _appending = false;
+
   final _captionCtrl = TextEditingController();
+  final _captionFocus = FocusNode();
   String? _venueName;
   String? _venueRef;
   String? _venueId;
@@ -104,8 +120,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   bool get _canEdit =>
       !_loading && !_picking && _pendingRow == null && _session.isCurrent;
   // Never leave a silent tap: say why the draft cannot continue.
-  void _explainSessionChanged() => setState(() => _error =
-      'Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.');
+  void _explainSessionChanged() =>
+      _fail('Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.');
+
+  /// Under the form, or over the gallery that covers it.
+  void _fail(String message) =>
+      _choosing ? _toast(message) : setState(() => _error = message);
 
   bool get _hasDraft =>
       _hasMedia || _captionCtrl.text.trim().isNotEmpty || _venueRef != null;
@@ -125,6 +145,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   Future<void> _requestClose() async {
     if (_loading || _picking) {
       _toast('Илгээх эсвэл файл сонгох үйлдэл дуусахыг хүлээнэ үү.');
+      return;
+    }
+    if (_choosing && _hasDraft) {
+      setState(() => _choosing = false);
       return;
     }
     if (_hasDraft) {
@@ -167,14 +191,81 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   }
 
   // ─── Media сонгох (олон зураг эсвэл нэг видео) ───
-  Future<void> _pickMedia({bool append = false}) async {
-    if (!_canEdit) return;
-    if (append && _media.length >= _maxImages) return;
+  int _freeSlots({required bool append}) =>
+      widget.videoOnly ? 1 : _maxImages - (append ? _media.length : 0);
+  int _freeVideoSlots({required bool append}) => widget.videoOnly
+      ? 1
+      : _maxVideos -
+          (append ? _media.where((media) => media.isVideo).length : 0);
+
+  /// Shows the phone's photos and videos inside the app; elsewhere opens the
+  /// phone's own picker.
+  void _chooseMedia({bool append = false}) {
+    if (!_canEdit || _freeSlots(append: append) <= 0) return;
+    if (!_galleryHere) {
+      _pickMedia(append: append);
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    _videoCtrl?.pause();
+    setState(() {
+      _videoPlaying = false;
+      _error = null;
+      _appending = append;
+      _choosing = true;
+    });
+  }
+
+  /// "Бичвэр" in the gallery: a post of words only.
+  void _writeWords() {
+    setState(() => _choosing = false);
+    _captionFocus.requestFocus();
+  }
+
+  /// Runs one choice of media and says when it did not work.
+  Future<void> _whilePicking(Future<void> Function() pick) async {
     setState(() {
       _picking = true;
       _error = null;
     });
     try {
+      await pick();
+    } catch (_) {
+      if (mounted) _fail('Медиа сонгож чадсангүй. Дахин оролдоно уу.');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  /// The photos and videos tapped in the gallery inside the app.
+  Future<void> _takeFromGallery(List<GalleryItem> items) async {
+    if (!_canEdit) {
+      if (!_session.isCurrent) _explainSessionChanged();
+      return;
+    }
+    await _whilePicking(() async {
+      final picked = <PickedMediaFile>[];
+      for (final item in items) {
+        try {
+          picked.add(galleryMedia(await widget.gallery.file(item),
+              isVideo: item.isVideo));
+        } catch (_) {
+          // One unreadable file does not cost the others.
+        }
+        if (!mounted) return;
+      }
+      if (picked.isEmpty) throw StateError('Nothing could be read');
+      await _acceptMedia(picked, append: _appending);
+      if (picked.length < items.length) {
+        _toast('${items.length - picked.length} файлыг уншиж чадсангүй.');
+      }
+    });
+  }
+
+  /// The phone's own picker.
+  Future<void> _pickMedia({bool append = false}) async {
+    if (!_canEdit || _freeSlots(append: append) <= 0) return;
+    await _whilePicking(() async {
       // Reels use the gallery's single-video picker. A post's gallery stops
       // at the free slots ("up to N"); a post is a carousel of photos and
       // videos, so adding offers photos only once it holds its five videos.
@@ -183,79 +274,75 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           ? await (picker == null ? pickPostVideo() : picker(multiple: false))
           : await (picker ?? pickPostMedia)(
               multiple: true,
-              limit: _maxImages - (append ? _media.length : 0),
-              imagesOnly: append &&
-                  _media.where((media) => media.isVideo).length >= _maxVideos);
-      if (!mounted || !_session.isCurrent) {
-        for (final media in picked) {
-          revokePreviewUrl(media.previewUrl);
-        }
-        return;
+              limit: _freeSlots(append: append),
+              imagesOnly: _freeVideoSlots(append: append) <= 0);
+      await _acceptMedia(picked, append: append);
+    });
+  }
+
+  /// Puts what was chosen in the draft, as far as the limits allow.
+  Future<void> _acceptMedia(List<PickedMediaFile> picked,
+      {required bool append}) async {
+    if (!mounted || !_session.isCurrent) {
+      for (final media in picked) {
+        revokePreviewUrl(media.previewUrl);
       }
-      if (picked.isEmpty) return;
-      // A post is a carousel of photos and videos together (Instagram); the
-      // Reels composer takes one video.
-      final kept = append ? _media : const <PickedMediaFile>[];
-      final room = widget.videoOnly ? 1 : _maxImages - kept.length;
-      var videoRoom = widget.videoOnly
-          ? 1
-          : _maxVideos - kept.where((media) => media.isVideo).length;
-      final accepted = <PickedMediaFile>[];
-      for (final file in picked) {
-        final supported = file.isVideo
-            ? const {
-                'video/mp4',
-                'video/webm',
-                'video/quicktime',
-                'video/x-m4v'
-              }.contains(file.mimeType)
-            : file.mimeType.startsWith('image/');
-        if (accepted.length >= room ||
-            (file.isVideo ? videoRoom <= 0 : widget.videoOnly) ||
-            !supported ||
-            file.size <= 0 ||
-            file.size > (file.isVideo ? _maxVideoBytes : _maxImageBytes)) {
-          revokePreviewUrl(file.previewUrl);
-        } else {
-          accepted.add(file);
-          if (file.isVideo) videoRoom--;
-        }
-      }
-      if (accepted.isEmpty) {
-        setState(() => _error = widget.videoOnly
-            ? '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'
-            : 'Тохирох файл алга. Нэг пост 10 хүртэл файл, үүнээс 5 хүртэл видео; зураг 25MB, видео 50MB хүртэл.');
-        return;
-      }
-      // Validate replacement before releasing the existing draft.
-      if (!append) {
-        _videoCtrl?.dispose();
-        _videoCtrl = null;
-        _videoFile = null;
-        for (final media in _media) {
-          revokePreviewUrl(media.previewUrl);
-        }
-        _media.clear();
-        _page = 0;
-      }
-      setState(() {
-        _media.addAll(accepted);
-        _uploadProgress = null;
-        _videoPlaying = false;
-      });
-      if (accepted.length < picked.length) {
-        _toast(
-            'Зөвшөөрөгдсөн ${accepted.length} файл нэмлээ. Бусдыг нь төрөл, хэмжээ эсвэл тооны хязгаараар (10 файл, 5 видео) алгаслаа.');
-      }
-      await _previewVideoAt(_page);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _error =
-            'Медиа сонгож чадсангүй. Дахин оролдоно уу.');
-      }
-    } finally {
-      if (mounted) setState(() => _picking = false);
+      return;
     }
+    if (picked.isEmpty) return;
+    // A post is a carousel of photos and videos together (Instagram); the
+    // Reels composer takes one video.
+    final room = _freeSlots(append: append);
+    var videoRoom = _freeVideoSlots(append: append);
+    final accepted = <PickedMediaFile>[];
+    for (final file in picked) {
+      final supported = file.isVideo
+          ? const {
+              'video/mp4',
+              'video/webm',
+              'video/quicktime',
+              'video/x-m4v'
+            }.contains(file.mimeType)
+          : file.mimeType.startsWith('image/');
+      if (accepted.length >= room ||
+          (file.isVideo ? videoRoom <= 0 : widget.videoOnly) ||
+          !supported ||
+          file.size <= 0 ||
+          file.size > (file.isVideo ? _maxVideoBytes : _maxImageBytes)) {
+        revokePreviewUrl(file.previewUrl);
+      } else {
+        accepted.add(file);
+        if (file.isVideo) videoRoom--;
+      }
+    }
+    if (accepted.isEmpty) {
+      _fail(widget.videoOnly
+          ? '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'
+          : 'Тохирох файл алга. Нэг пост 10 хүртэл файл, үүнээс 5 хүртэл видео; зураг 25MB, видео 50MB хүртэл.');
+      return;
+    }
+    // Validate replacement before releasing the existing draft.
+    if (!append) {
+      _videoCtrl?.dispose();
+      _videoCtrl = null;
+      _videoFile = null;
+      for (final media in _media) {
+        revokePreviewUrl(media.previewUrl);
+      }
+      _media.clear();
+      _page = 0;
+    }
+    setState(() {
+      _media.addAll(accepted);
+      _uploadProgress = null;
+      _videoPlaying = false;
+      _choosing = false;
+    });
+    if (accepted.length < picked.length) {
+      _toast(
+          'Зөвшөөрөгдсөн ${accepted.length} файл нэмлээ. Бусдыг нь төрөл, хэмжээ эсвэл тооны хязгаараар (10 файл, 5 видео) алгаслаа.');
+    }
+    await _previewVideoAt(_page);
   }
 
   /// Gets the preview player ready for the video on page [i], one video
@@ -457,6 +544,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     _session.close();
     _captionCtrl.removeListener(_draftChanged);
     _captionCtrl.dispose();
+    _captionFocus.dispose();
     _pageCtrl.dispose();
     _videoCtrl?.dispose();
     for (final m in _media) {
@@ -477,40 +565,47 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         appBar: AppBar(
           backgroundColor: AppColors.bgBase,
           leading: IconButton(
-              tooltip: 'Хаах',
+              tooltip: _choosing && _hasDraft ? 'Буцах' : 'Хаах',
               onPressed: (_loading || _picking) ? null : _requestClose,
-              icon: const Icon(AppIcons.close)),
-          title: Text(widget.videoOnly ? 'Богино видео' : 'Шинэ пост',
+              icon: Icon(
+                  _choosing && _hasDraft ? AppIcons.back : AppIcons.close)),
+          title: Text(
+              widget.videoOnly
+                  ? 'Богино видео'
+                  : _choosing && _appending
+                      ? 'Зураг, видео нэмэх'
+                      : 'Шинэ пост',
               style: AppTextStyles.title),
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: TextButton(
-                onPressed: (_loading || _picking || !_canShare) ? null : _post,
-                style: TextButton.styleFrom(
-                  backgroundColor:
-                      _canShare ? AppColors.accentStart : AppColors.bgSurface,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadii.sm)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            if (!_choosing)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: TextButton(
+                  onPressed: (_loading || _picking || !_canShare) ? null : _post,
+                  style: TextButton.styleFrom(
+                    backgroundColor:
+                        _canShare ? AppColors.accentStart : AppColors.bgSurface,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.sm)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  ),
+                  child: _loading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : Text(_pendingRow == null ? 'Хуваалцах' : 'Дахин шалгах',
+                          style: AppTextStyles.labelMd.copyWith(
+                              color: _canShare
+                                  ? Colors.white
+                                  : AppColors.textTertiary)),
                 ),
-                child: _loading
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
-                    : Text(_pendingRow == null ? 'Хуваалцах' : 'Дахин шалгах',
-                        style: AppTextStyles.labelMd.copyWith(
-                            color: _canShare
-                                ? Colors.white
-                                : AppColors.textTertiary)),
               ),
-            ),
           ],
         ),
-        body: Column(children: [
+        body: _underGallery(Column(children: [
           Expanded(
             // The whole (short) form stays built, so a field scrolled out of
             // view keeps its text, focus and keyboard.
@@ -540,7 +635,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         : _Press(
                             scale: 0.98,
                             onTap: _canEdit
-                                ? () => _pickMedia()
+                                ? _chooseMedia
                                 : (!_session.isCurrent
                                     ? _explainSessionChanged
                                     : null),
@@ -591,7 +686,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         ),
                       if (_media.length < _maxImages)
                         _Press(
-                          onTap: _canEdit ? () => _pickMedia(append: true) : null,
+                          key: const ValueKey('post-add-media'),
+                          onTap:
+                              _canEdit ? () => _chooseMedia(append: true) : null,
                           child: Container(
                             width: 56,
                             height: 56,
@@ -617,6 +714,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               const SizedBox(height: 8),
               TextField(
                 controller: _captionCtrl,
+                focusNode: _captionFocus,
                 enabled: _canEdit,
                 maxLines: 4,
                 maxLength: 300,
@@ -792,8 +890,43 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   ]),
             ),
           ),
-        ]),
+        ])),
       ));
+
+  /// The gallery covers the [form], which keeps its text, place and preview
+  /// while more photos are chosen.
+  Widget _underGallery(Widget form) {
+    final videoSlots = _freeVideoSlots(append: _appending);
+    return Stack(fit: StackFit.expand, children: [
+      Offstage(offstage: _choosing, child: form),
+      if (_choosing)
+        GalleryPicker(
+          gallery: widget.gallery,
+          kind: widget.videoOnly
+              ? GalleryKind.videos
+              : videoSlots > 0
+                  ? GalleryKind.all
+                  : GalleryKind.images,
+          maxItems: _freeSlots(append: _appending),
+          maxVideos: videoSlots,
+          tileRatio: widget.videoOnly ? 3 / 4 : 1,
+          problem: (item) => item.videoProblem(maxMb: _maxVideoMb),
+          onPicked: _takeFromGallery,
+          onSystemPicker: () => _pickMedia(append: _appending),
+          onUnavailable: () => setState(() {
+            _galleryHere = false;
+            _choosing = false;
+          }),
+          trailing: widget.videoOnly || _hasMedia
+              ? null
+              : TextButton.icon(
+                  key: const ValueKey('post-write-words'),
+                  onPressed: _picking ? null : _writeWords,
+                  icon: const Icon(Icons.text_fields_rounded, size: 18),
+                  label: const Text('Бичвэр')),
+        ),
+    ]);
+  }
 
   /// Preview of a words-only post, in the picker's own frame so nothing
   /// below it moves while typing.
@@ -864,7 +997,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         ),
         TextButton.icon(
             key: const ValueKey('text-post-pick-media'),
-            onPressed: _canEdit ? () => _pickMedia() : null,
+            onPressed: _canEdit ? _chooseMedia : null,
             icon: const Icon(Icons.perm_media_outlined, size: 18),
             label: const Text('Зураг сонгох')),
       ]);

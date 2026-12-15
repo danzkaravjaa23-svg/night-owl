@@ -45,7 +45,22 @@ class ImageUploader {
   /// Gallery-с видео сонгоод (bytes, ext) буцаана
   static Future<({Uint8List bytes, String ext})?> pickVideo() async {
     final picked = await _picker.pickVideo(source: ImageSource.gallery);
-    if (picked == null) return null;
+    return picked == null ? null : readVideo(picked);
+  }
+
+  /// One photo or video from the phone's own picker.
+  static Future<({XFile file, bool isVideo})?> pickPhotoOrVideo(
+      {double maxWidth = 1080}) async {
+    final file = await _picker.pickMedia(
+        imageQuality: AppConstants.imageQuality, maxWidth: maxWidth);
+    if (file == null) return null;
+    const videos = {'mp4', 'mov', 'm4v', 'webm', '3gp', 'mkv', 'avi'};
+    final ext = file.name.split('.').last.toLowerCase();
+    return (file: file, isVideo: videos.contains(ext));
+  }
+
+  /// [picked] as (bytes, ext), made smaller where the phone can.
+  static Future<({Uint8List bytes, String ext})> readVideo(XFile picked) async {
     // 720p MP4 on iOS: far smaller for the uploader and every viewer.
     final compressed = await compressVideoForUpload(picked.path);
     final xFile = compressed == null ? picked : XFile(compressed);

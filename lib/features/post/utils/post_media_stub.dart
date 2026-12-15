@@ -24,6 +24,10 @@ Future<List<PickedMediaFile>> pickPostMedia(
 Future<List<PickedMediaFile>> pickPostVideo({bool multiple = false}) async =>
     const [];
 
+/// Only phones have the gallery inside the app.
+PickedMediaFile galleryMedia(String path, {required bool isVideo}) =>
+    PickedMediaFile(null, path, isVideo);
+
 /// Preview object URL чөлөөлөх
 void revokePreviewUrl(String url) {}
 
