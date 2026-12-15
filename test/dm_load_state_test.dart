@@ -201,6 +201,9 @@ void main() {
     conversations = [_conversation('Previous conversation')];
     await _pumpDm(tester);
     await tester.enterText(find.byType(TextField).first, 'unmatched query');
+    // Everybody else is looked through before "nothing found" is said.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('Тохирох мессеж олдсонгүй'), findsOneWidget);
     expect(find.text('Мессеж алга байна'), findsNothing);

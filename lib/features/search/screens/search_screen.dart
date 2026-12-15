@@ -25,17 +25,22 @@ import '../../profile/widgets/suggested_people.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 
 class SearchScreen extends ConsumerWidget {
-  const SearchScreen({super.key});
+  /// Opens with the keyboard up: the person tapped a search field.
+  final bool typing;
+  const SearchScreen({super.key, this.typing = false});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ownerId = ref.watch(sessionUserIdProvider);
-    return _AccountSearch(key: ValueKey(ownerId), ownerId: ownerId);
+    return _AccountSearch(
+        key: ValueKey(ownerId), ownerId: ownerId, typing: typing);
   }
 }
 
 class _AccountSearch extends ConsumerStatefulWidget {
   final String? ownerId;
-  const _AccountSearch({super.key, required this.ownerId});
+  final bool typing;
+  const _AccountSearch(
+      {super.key, required this.ownerId, required this.typing});
   @override
   ConsumerState<_AccountSearch> createState() => _SearchScreenState();
 }
@@ -255,6 +260,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
           child: SearchField(
               controller: _ctrl,
               onChanged: _search,
+              autofocus: widget.typing,
               hint: 'Хүн, газар, #hashtag хайх...'),
         ),
 

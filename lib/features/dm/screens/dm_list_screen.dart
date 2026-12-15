@@ -24,6 +24,7 @@ import '../widgets/notes_row.dart';
 import '../../instants/instants_row.dart';
 import '../../instants/instants_service.dart';
 import '../widgets/create_group_sheet.dart';
+import '../widgets/people_to_write.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
 import '../services/chat_mutes.dart';
@@ -608,6 +609,17 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     }
   }
 
+  /// People who are not among the chats found, or [empty] when there are
+  /// none (and when nothing is being searched).
+  Widget _peopleOr(Widget? empty) => _search.isEmpty || widget.ownerId == null
+      ? empty ?? const SizedBox.shrink()
+      : PeopleToWrite(
+          query: _search,
+          ownerId: widget.ownerId!,
+          exclude: {for (final c in _filtered) c['partner_id'] as String},
+          empty: empty,
+          onReturn: _reloadLive);
+
   @override
   Widget build(BuildContext context) {
     final unreadCount = _convos.where((c) => c['is_read'] == false).length;
@@ -652,11 +664,14 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               _ActivityPill(
                   active: ref.watch(userSettingsProvider).activity,
                   onTap: _toggleActivity),
-            IconButton(
-                tooltip: 'Дахин ачаалах',
-                onPressed: _load,
-                icon: Icon(Icons.refresh_rounded,
-                    size: 22, color: AppColors.textSecondary)),
+            // Opened from the feed there is a back button too, and the title
+            // needs the room; pulling down refreshes as well.
+            if (!context.canPop())
+              IconButton(
+                  tooltip: 'Дахин ачаалах',
+                  onPressed: _load,
+                  icon: Icon(Icons.refresh_rounded,
+                      size: 22, color: AppColors.textSecondary)),
             const ThemeToggleButton(),
             const SizedBox(width: 4),
             GlassIconButton(
@@ -719,7 +734,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                 else if (_filtered.isEmpty &&
                     _filteredGroups.isEmpty &&
                     (_archived.isEmpty || _search.isNotEmpty))
-                  ConstrainedBox(
+                  _peopleOr(ConstrainedBox(
                       constraints: BoxConstraints(
                           minHeight: MediaQuery.of(context).size.height * 0.45),
                       child: _EmptyState(
@@ -727,7 +742,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                           onClearSearch: () {
                             _searchCtrl.clear();
                             setState(() => _search = '');
-                          }))
+                          })))
                 else ...[
                   if (_filteredGroups.isNotEmpty && !_showArchived) ...[
                     _sectionHeader('Групп чат',
@@ -757,6 +772,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                             onLocalState: _applyLocalChatState),
                     ]),
                   ],
+                  if (_search.isNotEmpty) _peopleOr(null),
                 ],
                 const SizedBox(height: 16),
               ]),

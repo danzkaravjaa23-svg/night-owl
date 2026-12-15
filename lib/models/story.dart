@@ -100,3 +100,19 @@ class StoryRing {
 
   Story get latest => stories.last;
 }
+
+/// [rings] without the stories whose 24 hours are over.
+List<StoryRing> unexpiredRings(List<StoryRing> rings) => [
+      for (final ring in rings)
+        if (ring.stories.every((story) => !story.isExpired))
+          ring
+        else if (ring.stories.any((story) => !story.isExpired))
+          StoryRing(
+              userId: ring.userId,
+              author: ring.author,
+              stories: [
+                for (final story in ring.stories)
+                  if (!story.isExpired) story
+              ],
+              hasUnseenStories: ring.hasUnseenStories)
+    ];

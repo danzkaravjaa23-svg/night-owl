@@ -22,6 +22,7 @@ class LiveStoryBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final rings = unexpiredRings(this.rings);
     final myProfile = ref.watch(currentProfileProvider).valueOrNull;
     final myId = ref.watch(sessionUserIdProvider);
     final ownIndex = rings.indexWhere((ring) => ring.userId == myId);
@@ -31,14 +32,20 @@ class LiveStoryBar extends ConsumerWidget {
         .where((live) => live.userId != myId)
         .toList();
 
-    Future<void> openStory(int index) async {
-      await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
-        opaque: false,
-        pageBuilder: (_, __, ___) =>
-            StoryViewerScreen(rings: rings, initialRingIndex: index),
-        transitionsBuilder: (_, animation, __, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ));
+    Future<void> openStory(String userId) async {
+      // The row may have been on screen for a while: what ended meanwhile
+      // can no longer be read and would open as an empty picture.
+      final fresh = unexpiredRings(rings);
+      final index = fresh.indexWhere((ring) => ring.userId == userId);
+      if (index >= 0) {
+        await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
+          opaque: false,
+          pageBuilder: (_, __, ___) =>
+              StoryViewerScreen(rings: fresh, initialRingIndex: index),
+          transitionsBuilder: (_, animation, __, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ));
+      }
       if (context.mounted) ref.invalidate(storiesProvider);
     }
 
@@ -66,7 +73,7 @@ class LiveStoryBar extends ConsumerWidget {
               hasStory: ownIndex >= 0,
               onTap: () {
                 if (ownIndex >= 0) {
-                  openStory(ownIndex);
+                  openStory(myId!);
                 } else {
                   context.push('/story/create');
                 }
@@ -90,7 +97,7 @@ class LiveStoryBar extends ConsumerWidget {
             avatarUrl: ring.author.avatarUrl,
             label: UserProfile.labelOf(ring.author),
             unseen: ring.hasUnseenStories,
-            onTap: () => openStory(rings.indexOf(ring)),
+            onTap: () => openStory(ring.userId),
           );
         },
       ),

@@ -415,6 +415,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Inbox search also finds people who were never written to',
+      (tester) async {
+    intercept = (r) async => r.url.path == '/rest/v1/profiles' &&
+            (r.url.queryParameters['or'] ?? '').contains('nats')
+        ? _reply(r, [
+            {
+              'id': '30000000-0000-4000-8000-000000000077',
+              'username': 'sr6rbkd4yk',
+              'full_name': 'Natse',
+            }
+          ])
+        : null;
+    await mount(tester, const DmListScreen());
+    await tester.enterText(find.byType(TextField).first, 'nats');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Бусад хүмүүс'), findsOneWidget);
+    expect(find.text('Natse'), findsOneWidget);
+    expect(find.text('Тохирох мессеж олдсонгүй'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Inbox filters group names as well as message conversations',
       (tester) async {
     groups = [
@@ -434,6 +458,8 @@ void main() {
     expect(find.text('Jazz group'), findsOneWidget);
     expect(find.text('A private message'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'unmatched');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('Jazz group'), findsNothing);
     expect(find.text('Тохирох мессеж олдсонгүй'), findsOneWidget);

@@ -156,11 +156,12 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 scrollCacheExtent: const ScrollCacheExtent.pixels(1000),
                 slivers: [
+                  const SliverToBoxAdapter(child: _FeedSearch()),
                   SliverToBoxAdapter(
                       child: AppEntrance(
                           child: Padding(
                               padding:
-                                  const EdgeInsets.only(top: 12, bottom: 8),
+                                  const EdgeInsets.only(top: 8, bottom: 8),
                               child: LiveStoryBar(rings: rings)))),
                   SliverToBoxAdapter(
                     child: _FeedToolbar(
@@ -282,6 +283,47 @@ final feedFollowingIdsProvider = FutureProvider<Set<String>>((ref) async {
   ref.watch(sessionUserIdProvider);
   return FollowService.myFollowingIds();
 });
+
+/// The search field at the top of the feed. It is a doorway: a tap opens the
+/// search page with the keyboard already up.
+class _FeedSearch extends StatelessWidget {
+  const _FeedSearch();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page, AppSpacing.x3, AppSpacing.page, 0),
+        child: Semantics(
+          key: const ValueKey('feed-search'),
+          button: true,
+          label: 'Хүн, газар хайх',
+          excludeSemantics: true,
+          onTap: () => context.push('/search?typing=1'),
+          child: _Press(
+            scale: 0.98,
+            onTap: () => context.push('/search?typing=1'),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.x4, vertical: AppSpacing.x2),
+              decoration: BoxDecoration(
+                  color: AppColors.quiet, borderRadius: AppRadii.pillR),
+              child: Row(children: [
+                Icon(AppIcons.search,
+                    size: 20, color: AppColors.textSecondary),
+                const SizedBox(width: AppSpacing.x2),
+                Expanded(
+                    child: Text('Хүн, газар, #hashtag хайх',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.textSecondary))),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
 
 class _FeedToolbar extends StatelessWidget {
   final bool followingOnly;
@@ -405,12 +447,6 @@ class _FeedToolbar extends StatelessWidget {
                       ]),
                     ),
                   ))),
-          IconButton(
-            tooltip: 'Хүн, газар хайх',
-            onPressed: () => context.push('/search'),
-            icon: SculptedIcon(AppIcons.search,
-                color: AppColors.textSecondary, size: 22),
-          ),
           IconButton(
             tooltip: 'Reels',
             onPressed: () => context.push(AppRoutes.reels),

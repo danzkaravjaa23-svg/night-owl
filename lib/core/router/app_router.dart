@@ -535,7 +535,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               VenueDetailScreen(venueId: s.pathParameters['id'] ?? ''))),
       GoRoute(
           path: AppRoutes.search,
-          pageBuilder: (ctx, s) => _slidePage(ctx, s, const SearchScreen())),
+          pageBuilder: (ctx, s) => _slidePage(
+              ctx,
+              s,
+              SearchScreen(
+                  typing: s.uri.queryParameters['typing'] == '1'))),
       GoRoute(
           path: AppRoutes.saved,
           pageBuilder: (ctx, s) =>

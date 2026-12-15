@@ -139,23 +139,26 @@ void main() {
         expect(find.text('Таны story'), findsOneWidget);
         expect(find.textContaining('fixture caption alpha', findRichText: true),
             findsWidgets);
-        // The title is the filter, in one row with search and Reels.
+        // The title is the filter, in one row with Reels.
         final title = find.byKey(const ValueKey('feed-title'));
         expect(tester.widget<Text>(title).data, 'Нийтлэл');
         expect(
             (tester.getCenter(title).dy -
-                    tester.getCenter(find.byTooltip('Хүн, газар хайх')).dy)
+                    tester.getCenter(find.byTooltip('Reels')).dy)
                 .abs(),
             lessThan(6));
         expect(tester.getRect(title).right,
-            lessThan(tester.getRect(find.byTooltip('Хүн, газар хайх')).left));
+            lessThan(tester.getRect(find.byTooltip('Reels')).left));
+        // Search is a field of its own, above everything else.
+        expect(tester.getRect(find.byKey(const ValueKey('feed-search'))).bottom,
+            lessThan(tester.getRect(find.text('Таны story')).top));
         await tester.tap(find.byTooltip('Нийтлэлийн шүүлтүүр'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Дагаж буй'));
         await tester.pumpAndSettle();
         expect(tester.widget<Text>(title).data, 'Дагаж буй');
         expect(tester.getRect(title).right,
-            lessThan(tester.getRect(find.byTooltip('Хүн, газар хайх')).left));
+            lessThan(tester.getRect(find.byTooltip('Reels')).left));
         expect(find.textContaining('fixture caption alpha', findRichText: true),
             findsNothing);
         expect(find.textContaining('fixture caption beta', findRichText: true),
