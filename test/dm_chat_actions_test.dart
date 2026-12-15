@@ -317,7 +317,7 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'fresh one');
     // While editing there is no camera: the row belongs to the text.
-    expect(find.byKey(const ValueKey('chat-camera')), findsNothing);
+    expect(find.byKey(const ValueKey('chat-attach')), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'fixed one');
     await tester.tap(find.byTooltip('Мессеж илгээх'));
@@ -382,7 +382,7 @@ void main() {
   testWidgets('a camera photo waits in the preview until Send is pressed',
       (tester) async {
     await render(tester);
-    await tester.tap(find.byKey(const ValueKey('chat-camera')));
+    await tester.tap(find.byKey(const ValueKey('chat-attach')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('camera-photo')));
     // The preview decodes the picture off the test clock: pump by hand.
@@ -435,7 +435,7 @@ void main() {
       VideoPlayerPlatform.instance = previous;
     });
     await render(tester);
-    await tester.tap(find.byKey(const ValueKey('chat-camera')));
+    await tester.tap(find.byKey(const ValueKey('chat-attach')));
     await tester.pumpAndSettle();
     expect(find.text('60 секунд хүртэл'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('camera-video')));

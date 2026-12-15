@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/video_compress.dart';
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
+import 'chat_attachments.dart';
 
 /// Suffix of the poster stored next to a chat video; the server lets the two
 /// people in the chat read it exactly when they may read the video.
@@ -17,6 +18,11 @@ const chatVideoLabel = '🎬 Бичлэг';
 /// True when a chat media path (or URL) is a video.
 bool isChatVideo(String? path) => isVideoUrl(path);
 
+/// The address of a chat object; `AuthorizedImage` and the signer turn it
+/// into one that can be read.
+String chatMediaUrl(String path) =>
+    SupabaseService.client.storage.from('chat').getPublicUrl(path);
+
 /// A photo (bytes) or a video (file) chosen for a chat message.
 class ChatMediaPick {
   final Uint8List? photo;
@@ -26,7 +32,8 @@ class ChatMediaPick {
   bool get isVideo => video != null;
 }
 
-/// A chat video that is too large to send even after compression.
+/// A chat video that is too large to send even after compression, or a file
+/// over the same limit.
 class ChatVideoTooLarge implements Exception {
   const ChatVideoTooLarge();
 }
@@ -62,6 +69,34 @@ class ChatMediaPicker {
     return video
         ? ChatMediaPick.video(file)
         : ChatMediaPick.photo(await file.readAsBytes());
+  }
+
+  /// Uploads a picture to the private chat bucket under [ownerId] and
+  /// returns its path.
+  Future<String> uploadPhoto(Uint8List bytes, String ownerId) =>
+      _upload(bytes, ownerId, 'jpg', 'image/jpeg');
+
+  Future<String> uploadVoice(VoiceClip clip, String ownerId) async => _upload(
+      await XFile(clip.path).readAsBytes(), ownerId, 'm4a', 'audio/mp4');
+
+  Future<String> uploadFile(ChatFile file, String ownerId) async {
+    final extension = fileExtension(file.name);
+    final type = chatFileTypes[extension];
+    if (type == null) throw UnsupportedError('File type $extension');
+    final source = XFile(file.path);
+    if (await source.length() > maxVideoBytes) throw const ChatVideoTooLarge();
+    return _upload(await source.readAsBytes(), ownerId, extension, type);
+  }
+
+  static Future<String> _upload(
+      Uint8List bytes, String ownerId, String extension, String type) async {
+    final path = '$ownerId/${DateTime.now().microsecondsSinceEpoch}.$extension';
+    await SupabaseService.client.storage
+        .from('chat')
+        .uploadBinary(path, bytes,
+            fileOptions: FileOptions(contentType: type, upsert: false))
+        .timeout(const Duration(minutes: 4));
+    return path;
   }
 
   /// Uploads [video] to the private chat bucket under [ownerId] and returns

@@ -24,6 +24,21 @@ Future<String?> compressVideoForUpload(String path) async {
   }
 }
 
+/// Whether a colour filter can be put on a video here.
+bool get canFilterVideo => canCompressVideo;
+
+/// Puts the 4x5 colour [matrix] of a photo filter on the video at [path] and
+/// makes it smaller on the way. Returns the new file. Throws when that fails:
+/// the original would not look like what the person chose.
+Future<String> filterVideoForUpload(String path, List<double> matrix) async {
+  final filtered = await _channel.invokeMethod<String>('compress', {
+    'path': path,
+    'matrix': matrix,
+  }).timeout(const Duration(minutes: 5));
+  if (filtered == null) throw StateError('The filter was not applied');
+  return filtered;
+}
+
 /// A small JPEG of an early frame of the video at [path] (iOS), used as the
 /// grid thumbnail. Null when the platform or the file cannot provide one.
 Future<Uint8List?> videoPosterJpeg(String path) async {

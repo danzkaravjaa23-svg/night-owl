@@ -70,7 +70,8 @@ VideoPlayerController previewVideoController(PickedMediaFile m) =>
 /// What to upload for a picked video: a 720p MP4 when it could be made
 /// smaller on this device, otherwise the original file.
 Future<({Object blob, String ext, String mime})> preparePostVideo(
-        PickedMediaFile media) async =>
+        PickedMediaFile media,
+        {List<double>? filter}) async =>
     (blob: Object(), ext: 'mp4', mime: media.mimeType);
 
 Future<Uint8List?> postThumbnailJpeg(

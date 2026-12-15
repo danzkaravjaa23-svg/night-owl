@@ -32,6 +32,13 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlScreen") {
       NightOwlScreen.register(with: registrar)
     }
+    // Voice messages and files in chats (NightOwlChatMedia.swift).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlVoice") {
+      NightOwlVoice.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlFiles") {
+      NightOwlFiles.register(with: registrar)
+    }
     // Camera filters for video calls (NightOwlVideoFilter.m).
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlVideoFilter") {
       NightOwlVideoFilter.register(with: registrar)
@@ -684,6 +691,10 @@ final class NightOwlClipboard: NSObject, FlutterPlugin {
 /// "night_owl/video"). Phone videos are often 30-50 MB; 720p keeps them
 /// sharp on a phone screen at a fraction of the size and of the data every
 /// viewer downloads. Returns nil when the original should be kept.
+///
+/// With a "matrix" (a photo filter's 4x5 colour matrix, see
+/// lib/core/constants/photo_filters.dart) the colours are changed on the way.
+/// The original is then no substitute, so a failure is an error instead.
 final class NightOwlVideo: NSObject, FlutterPlugin {
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
@@ -711,6 +722,33 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
     }
   }
 
+  /// Applies [matrix] to every frame, to the same numbers Flutter's
+  /// ColorFilter.matrix sees in the preview: encoded RGB, not linear light.
+  static func recoloured(_ asset: AVAsset, matrix m: [Double]) -> AVVideoComposition {
+    func row(_ i: Int) -> CIVector {
+      CIVector(x: m[i * 5], y: m[i * 5 + 1], z: m[i * 5 + 2], w: m[i * 5 + 3])
+    }
+    let parameters: [String: Any] = [
+      "inputRVector": row(0), "inputGVector": row(1),
+      "inputBVector": row(2), "inputAVector": row(3),
+      // Flutter's last column counts in 0-255.
+      "inputBiasVector": CIVector(
+        x: m[4] / 255, y: m[9] / 255, z: m[14] / 255, w: m[19] / 255),
+    ]
+    let context = CIContext(options: [.workingColorSpace: NSNull()])
+    let composition = AVMutableVideoComposition(asset: asset) { request in
+      let coloured = request.sourceImage
+        .applyingFilter("CIColorMatrix", parameters: parameters)
+        .applyingFilter("CIColorClamp")
+      request.finish(with: coloured.cropped(to: request.sourceImage.extent), context: context)
+    }
+    // An HDR recording is brought to ordinary colours first.
+    composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+    composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+    composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+    return composition
+  }
+
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     guard let arguments = call.arguments as? [String: Any],
       let path = arguments["path"] as? String
@@ -726,13 +764,23 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
       result(FlutterMethodNotImplemented)
       return
     }
+    let matrix = arguments["matrix"] as? [Double]
+    guard matrix == nil || matrix?.count == 20 else {
+      result(FlutterError(code: "matrix", message: "Not a 4x5 colour matrix", details: nil))
+      return
+    }
     let asset = AVURLAsset(url: URL(fileURLWithPath: path))
     guard
       let session = AVAssetExportSession(
         asset: asset, presetName: AVAssetExportPreset1280x720)
     else {
-      result(nil)
+      result(
+        matrix == nil
+          ? nil : FlutterError(code: "export", message: "Cannot export this video", details: nil))
       return
+    }
+    if let matrix = matrix {
+      session.videoComposition = NightOwlVideo.recoloured(asset, matrix: matrix)
     }
     let output = FileManager.default.temporaryDirectory
       .appendingPathComponent("nightowl-\(UUID().uuidString).mp4")
@@ -750,6 +798,13 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
       DispatchQueue.main.async {
         let before = NightOwlVideo.fileSize(path)
         let after = NightOwlVideo.fileSize(output.path)
+        if matrix != nil {
+          if session.status == .completed, after > 0 { return result(output.path) }
+          try? FileManager.default.removeItem(at: output)
+          return result(
+            FlutterError(
+              code: "export", message: session.error?.localizedDescription, details: nil))
+        }
         // Keep the original when export failed or did not make it smaller.
         guard session.status == .completed, after > 0, before == 0 || after < before
         else {

@@ -9,14 +9,27 @@ import '../../../core/theme/app_text_styles.dart';
 
 /// Full-screen "drop a pin" picker: move the map under the fixed pin and
 /// confirm. Returns null when closed without choosing.
-Future<LatLng?> pickLocation(BuildContext context, {LatLng? initial}) =>
+Future<LatLng?> pickLocation(BuildContext context,
+        {LatLng? initial,
+        String title = 'Байршил сонгох',
+        String hint =
+            'Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.',
+        String confirm = 'Энэ байршлыг сонгох'}) =>
     Navigator.of(context, rootNavigator: true).push<LatLng>(MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => LocationPickerScreen(initial: initial)));
+        builder: (_) => LocationPickerScreen(
+            initial: initial, title: title, hint: hint, confirm: confirm)));
 
 class LocationPickerScreen extends StatefulWidget {
   final LatLng? initial;
-  const LocationPickerScreen({super.key, this.initial});
+  final String title, hint, confirm;
+  const LocationPickerScreen(
+      {super.key,
+      this.initial,
+      this.title = 'Байршил сонгох',
+      this.hint =
+          'Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.',
+      this.confirm = 'Энэ байршлыг сонгох'});
 
   /// Sükhbaatar Square: the starting view when no location is set yet.
   static const ulaanbaatar = LatLng(47.9188, 106.9176);
@@ -41,7 +54,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
         backgroundColor: AppColors.bgBase,
-        title: Text('Байршил сонгох', style: AppTextStyles.h3),
+        title: Text(widget.title, style: AppTextStyles.h3),
       ),
       body: Stack(children: [
         FlutterMap(
@@ -85,9 +98,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               decoration: BoxDecoration(
                   color: AppColors.bgElevated.withValues(alpha: .92),
                   borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Text(
-                  'Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.',
-                  style: AppTextStyles.bodySm),
+              child: Text(widget.hint, style: AppTextStyles.bodySm),
             ),
           ),
         ),
@@ -115,7 +126,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   minimumSize: const Size.fromHeight(52)),
               onPressed: () => Navigator.of(context).pop(_center),
               icon: const Icon(Icons.check_rounded),
-              label: const Text('Энэ байршлыг сонгох'),
+              label: Text(widget.confirm),
             ),
           ),
         ),

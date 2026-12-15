@@ -11,12 +11,58 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
+import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
+import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 
 const _a = '10000000-0000-4000-8000-000000000001';
 const _b = '10000000-0000-4000-8000-000000000002';
 const _peer = '10000000-0000-4000-8000-000000000003';
 const _group = '20000000-0000-4000-8000-000000000001';
 const _other = '20000000-0000-4000-8000-000000000002';
+
+const _poll = '40000000-0000-4000-8000-000000000001';
+
+/// Records without a microphone.
+class _Recorder extends VoiceRecorder {
+  Object? refusal;
+  Duration length = const Duration(seconds: 3);
+  int cancelled = 0;
+  @override
+  bool get available => true;
+  @override
+  Future<void> start() async {
+    if (refusal != null) throw refusal!;
+  }
+
+  @override
+  Future<double> level() async => .5;
+  @override
+  Future<VoiceClip?> stop({bool leaveSession = false}) async =>
+      VoiceClip('/fixture/voice.m4a', length);
+  @override
+  Future<void> cancel() async => cancelled++;
+}
+
+class _Uploads extends ChatMediaPicker {
+  bool fail = false;
+  @override
+  Future<String> uploadVoice(VoiceClip clip, String ownerId) async {
+    if (fail) throw Exception('offline');
+    return '$ownerId/1.m4a';
+  }
+
+  @override
+  Future<String> uploadFile(ChatFile file, String ownerId) async =>
+      '$ownerId/2.pdf';
+}
+
+class _Files extends ChatFiles {
+  @override
+  bool get available => true;
+  @override
+  Future<ChatFile?> pick() async =>
+      const ChatFile(path: '/fixture/menu.pdf', name: 'menu.pdf', size: 9);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -389,5 +435,269 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Группээс гарах'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  Map<String, dynamic> message(String body, Map<String, Object?> more) => {
+        'id': '30000000-0000-4000-8000-000000000009',
+        'group_id': _group,
+        'sender_id': _peer,
+        'body': body,
+        'created_at': '2026-11-03T00:00:00Z',
+        ...more,
+      };
+
+  Iterable<Map<String, dynamic>> sentMessages() => requests
+      .where(
+          (r) => r.method == 'POST' && r.url.path.endsWith('/group_messages'))
+      .map((r) => jsonDecode(r.body) as Map<String, dynamic>);
+
+  testWidgets('a poll shows its votes; mine is counted and taken back',
+      (tester) async {
+    var mine = <int>[];
+    final votes = <Object?>[];
+    Map<String, dynamic> state() => {
+          'id': _poll,
+          'question': 'Where?',
+          'options': ['Sugar', 'Moon'],
+          'multiple': false,
+          'closed': false,
+          'mine_to_close': false,
+          'counts': [1 + (mine.contains(0) ? 1 : 0), mine.contains(1) ? 1 : 0],
+          'mine': mine,
+          'voters': 1 + (mine.isEmpty ? 0 : 1),
+        };
+    intercept = (r) async {
+      if (r.url.path.endsWith('/group_messages') && r.method == 'GET') {
+        return json(r, [
+          message('📊 Where?', {'poll_id': _poll, 'poll_version': 1})
+        ]);
+      }
+      if (r.url.path.endsWith('/rpc/group_polls_state')) {
+        return json(r, [state()]);
+      }
+      if (r.url.path.endsWith('/rpc/vote_group_poll')) {
+        final body = jsonDecode(r.body) as Map;
+        votes.add(body['p_options']);
+        mine = (body['p_options'] as List).cast<int>();
+        return json(r, state());
+      }
+      return null;
+    };
+    await mount(tester);
+    expect(find.text('Where?'), findsOneWidget);
+    expect(find.text('1 хүн санал өгсөн'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('poll-option-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 хүн санал өгсөн'), findsOneWidget);
+    // One answer only: the vote moves.
+    await tester.tap(find.byKey(const ValueKey('poll-option-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('poll-option-0')));
+    await tester.pumpAndSettle();
+    expect(votes, [
+      [1],
+      [0],
+      <int>[]
+    ]);
+    expect(find.text('1 хүн санал өгсөн'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a vote that fails is taken off again', (tester) async {
+    intercept = (r) async {
+      if (r.url.path.endsWith('/group_messages') && r.method == 'GET') {
+        return json(r, [
+          message('📊 Where?', {'poll_id': _poll, 'poll_version': 0})
+        ]);
+      }
+      if (r.url.path.endsWith('/rpc/group_polls_state')) {
+        return json(r, [
+          {
+            'id': _poll,
+            'question': 'Where?',
+            'options': ['Sugar', 'Moon'],
+            'counts': [0, 0],
+            'mine': <int>[],
+            'voters': 0,
+          }
+        ]);
+      }
+      if (r.url.path.endsWith('/rpc/vote_group_poll')) {
+        return json(r, {'message': 'Poll closed', 'code': '22023'}, 400);
+      }
+      return null;
+    };
+    await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('poll-option-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('0 хүн санал өгсөн'), findsOneWidget);
+    expect(find.textContaining('Санал өгч чадсангүй'), findsOneWidget);
+  });
+
+  testWidgets('a poll is written in the sheet and sent', (tester) async {
+    Map? sent;
+    intercept = (r) async {
+      if (r.url.path.endsWith('/rpc/create_group_poll')) {
+        sent = jsonDecode(r.body) as Map;
+        return json(r, _poll);
+      }
+      return null;
+    };
+    await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attach-poll')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('poll-question')), 'Where?');
+    await tester.enterText(
+        find.byKey(const ValueKey('poll-choice-0')), 'Sugar');
+    // Two answers are needed, and not the same one twice.
+    await tester.tap(find.byKey(const ValueKey('poll-send')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('poll-choice-1')), 'sugar');
+    await tester.pumpAndSettle();
+    expect(find.text('Ижил хариулт байна.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('poll-send')));
+    await tester.pumpAndSettle();
+    expect(sent, isNull);
+    await tester.enterText(find.byKey(const ValueKey('poll-choice-1')), 'Moon');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('poll-choice-2')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('poll-send')));
+    await tester.pumpAndSettle();
+    expect(sent, {
+      'p_group': _group,
+      'p_question': 'Where?',
+      'p_options': ['Sugar', 'Moon'],
+      'p_multiple': false,
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  group('voice messages and files', () {
+    late _Recorder recorder;
+    late _Uploads uploads;
+    setUp(() {
+      VoiceRecorder.instance = recorder = _Recorder();
+      ChatMediaPicker.instance = uploads = _Uploads();
+      ChatFiles.instance = _Files();
+    });
+    tearDown(() {
+      VoiceRecorder.instance = const VoiceRecorder();
+      ChatMediaPicker.instance = const ChatMediaPicker();
+      ChatFiles.instance = const ChatFiles();
+    });
+
+    Future<void> record(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('voice-start')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('the microphone gives way to Send once something is written',
+        (tester) async {
+      await mount(tester);
+      expect(find.byKey(const ValueKey('voice-start')), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('voice-start')), findsNothing);
+      expect(find.byTooltip('Мессеж илгээх'), findsOneWidget);
+    });
+
+    testWidgets('a voice message is recorded and sent', (tester) async {
+      await mount(tester);
+      await record(tester);
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('voice-send')));
+      await tester.pumpAndSettle();
+      expect(sentMessages().single, {
+        'group_id': _group,
+        'sender_id': _a,
+        'body': '🎤 Дуут мессеж · 0:03',
+        'media_path': '$_a/1.m4a',
+      });
+      expect(find.byType(TextField), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a failed voice message waits for another try', (tester) async {
+      uploads.fail = true;
+      await mount(tester);
+      await record(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-send')));
+      await tester.pumpAndSettle();
+      expect(sentMessages(), isEmpty);
+      expect(find.text('0:03'), findsOneWidget);
+      uploads.fail = false;
+      // The notice lies over the composer for a moment.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('voice-send')));
+      await tester.pumpAndSettle();
+      expect(sentMessages(), hasLength(1));
+    });
+
+    testWidgets('thrown away, too short or refused: nothing is sent',
+        (tester) async {
+      await mount(tester);
+      await record(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-cancel')));
+      await tester.pumpAndSettle();
+      expect(recorder.cancelled, 1);
+      recorder.length = const Duration(milliseconds: 200);
+      await record(tester);
+      await tester.tap(find.byKey(const ValueKey('voice-send')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Хэт богино'), findsOneWidget);
+      recorder.refusal = const VoiceNotAllowed();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('voice-start')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Микрофоны зөвшөөрөл алга'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(sentMessages(), isEmpty);
+    });
+
+    testWidgets('leaving the chat stops the recording', (tester) async {
+      await mount(tester);
+      await record(tester);
+      await tester.tap(find.byTooltip('Буцах'));
+      await tester.pumpAndSettle();
+      expect(recorder.cancelled, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a file is sent under its own name', (tester) async {
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey('chat-attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('attach-file')));
+      await tester.pumpAndSettle();
+      expect(sentMessages().single['body'], '📎 menu.pdf');
+      expect(sentMessages().single['media_path'], '$_a/2.pdf');
+    });
+
+    testWidgets('received voice messages and files are shown as such',
+        (tester) async {
+      intercept = (r) async => r.url.path.endsWith('/group_messages') &&
+              r.method == 'GET'
+          ? json(r, [
+              message('🎤 Дуут мессеж · 1:05', {'media_path': '$_peer/5.m4a'}),
+              message('📎 menu.jpg', {
+                'id': '30000000-0000-4000-8000-000000000010',
+                'media_path': '$_peer/6.pdf'
+              }),
+            ])
+          : null;
+      await mount(tester);
+      expect(find.byKey(const ValueKey('voice-message')), findsOneWidget);
+      expect(find.text('1:05'), findsOneWidget);
+      expect(find.text('menu.jpg.pdf'), findsOneWidget);
+      expect(find.textContaining('🎤'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

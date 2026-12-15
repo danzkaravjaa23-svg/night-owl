@@ -28,6 +28,7 @@ import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
 import '../services/chat_mutes.dart';
 import '../../../core/widgets/tab_stack.dart';
+import '../../../models/user_profile.dart';
 import '../../../core/providers/user_settings_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart'
     show showUserOptionsSheet;
@@ -429,6 +430,32 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     unawaited(_refreshRequestChips(conversations, ownerId));
   }
 
+  /// The list comes with usernames only. For people who never chose one
+  /// ("sr6rbkd4yk") their own name is looked up and shown instead.
+  Future<void> _nameUnnamed(List<Map<String, dynamic>> conversations) async {
+    final unnamed = {
+      for (final c in conversations)
+        if (UserProfile.isPlaceholderUsername(
+            (c['partner'] as Map)['username'] as String?))
+          c['partner_id'] as String: c['partner'] as Map<String, dynamic>
+    };
+    if (unnamed.isEmpty) return;
+    try {
+      final rows = await SupabaseService.client
+          .from('profiles')
+          .select('id, full_name')
+          .inFilter('id', unnamed.keys.toList())
+          .timeout(const Duration(seconds: 8));
+      for (final row in rows) {
+        final partner = unnamed[row['id']];
+        partner?['username'] = UserProfile.nameToShow(
+            partner['username'] as String?, row['full_name'] as String?);
+      }
+    } catch (_) {
+      // The username is shown until the next refresh.
+    }
+  }
+
   /// dm_conversations RPC-ээр нэг яриа тутам нэг мөр авна (unread count-той).
   /// Зөвшөөрөгдсөн хуучин missing-RPC тохиолдолд л null/fallback буцаана.
   Future<List<Map<String, dynamic>>?> _loadViaRpc(String me) async {
@@ -488,6 +515,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
           'is_read': unread == 0,
         });
       }
+      await _nameUnnamed(conversations);
       return conversations;
     } catch (error) {
       if (canUseLegacyRpcFallback(error, rpcName: 'dm_conversations')) {

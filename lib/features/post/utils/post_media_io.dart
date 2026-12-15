@@ -272,10 +272,16 @@ VideoPlayerController previewVideoController(PickedMediaFile m) =>
     VideoPlayerController.file(File(m.previewUrl));
 
 /// What to upload for a picked video: a 720p MP4 when it could be made
-/// smaller on this device, otherwise the original file.
+/// smaller on this device, otherwise the original file. With a colour
+/// [filter] it is always the new file, or an error.
 Future<({Object blob, String ext, String mime})> preparePostVideo(
-    PickedMediaFile media) async {
+    PickedMediaFile media,
+    {List<double>? filter}) async {
   final original = media.file ?? XFile(media.previewUrl);
+  if (filter != null) {
+    final path = await filterVideoForUpload(original.path, filter);
+    return (blob: File(path), ext: 'mp4', mime: 'video/mp4');
+  }
   final compressed = await compressVideoForUpload(original.path);
   if (compressed == null) {
     return (blob: original, ext: _ext(original.path), mime: media.mimeType);

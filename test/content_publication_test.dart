@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +27,8 @@ import 'package:night_owl_ub/features/post/utils/post_media.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:night_owl_ub/core/constants/photo_filters.dart';
+import 'package:night_owl_ub/core/widgets/video_filter_strip.dart';
 
 const owner = '10000000-0000-0000-0000-000000000001';
 const other = '10000000-0000-0000-0000-000000000002';
@@ -1312,6 +1315,50 @@ void main() {
       expect(publisher.rows, isEmpty);
       expect(find.textContaining('Нэвтрэх хаяг өөрчлөгдсөн'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a video filter is put on the uploaded video, or nothing is',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      fakeVideoPlayer(tester);
+      const channel = MethodChannel('night_owl/video');
+      final asked = <Object?>[];
+      var works = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+          (call) async {
+        if (call.method != 'compress') return null;
+        asked.add((call.arguments as Map)['matrix']);
+        if (!works) throw PlatformException(code: 'export');
+        return '${video.previewUrl}.filtered.mp4';
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null));
+      publisher.failure = const PublicationFailure('fixture publish error');
+      await pump(
+          tester,
+          CreateReelScreen(
+              publicationService: publisher,
+              mediaPicker: ({bool multiple = true}) async => [video]));
+      await pickReel(tester);
+      expect(find.byType(VideoFilterStrip), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('post-filter-video')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('video-filter-1')));
+      await tester.pumpAndSettle();
+      final share = find.widgetWithText(TextButton, 'Хуваалцах');
+      await tester.tap(share);
+      await tester.pumpAndSettle();
+      // The plain video never goes out in place of the chosen look.
+      expect(publisher.uploads, 0);
+      expect(publisher.rows, isEmpty);
+      works = true;
+      await tester.tap(share);
+      await tester.pumpAndSettle();
+      expect(asked, [kPhotoFilters[1].matrix, kPhotoFilters[1].matrix]);
+      expect(publisher.uploadContentTypes, ['video/mp4']);
+      expect(publisher.rows, hasLength(1));
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets(

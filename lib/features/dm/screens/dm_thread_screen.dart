@@ -26,17 +26,22 @@ import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/services/clipboard_image.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
+import '../../../models/user_profile.dart';
+import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
 import '../services/chat_mutes.dart';
 import '../../../core/utils/chat_links.dart';
 import '../../../core/services/screen_cache.dart';
+import '../widgets/chat_attach_sheet.dart';
+import '../widgets/chat_attachment_tiles.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_video.dart';
+import '../widgets/voice_message.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthChangeEvent, FileOptions;
+    show AuthChangeEvent;
 import '../../calls/screens/call_screen.dart' show CallScreen;
 import '../../calls/widgets/call_log_tile.dart';
 import '../../calls/widgets/incoming_call_watcher.dart' show startCallFlow;
@@ -397,13 +402,22 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   String? _photoUrl(Map<String, dynamic> m) {
     final path = m['media_path'] as String?;
     if (path == null || path.isEmpty) return null;
-    return SupabaseService.client.storage.from('chat').getPublicUrl(path);
+    return chatMediaUrl(path);
+  }
+
+  /// A voice message or a file; null for words, photos and videos.
+  ChatMediaKind? _fileKind(Map<String, dynamic> m) {
+    final path = m['media_path'] as String?;
+    if (path == null || path.isEmpty) return null;
+    final kind = chatMediaKind(path);
+    return kind == ChatMediaKind.voice || kind == ChatMediaKind.file
+        ? kind
+        : null;
   }
 
   /// The small poster stored next to a chat video.
-  String _posterUrl(String mediaPath) => SupabaseService.client.storage
-      .from('chat')
-      .getPublicUrl('$mediaPath$chatPosterSuffix');
+  String _posterUrl(String mediaPath) =>
+      chatMediaUrl('$mediaPath$chatPosterSuffix');
 
   void _startReply(Map<String, dynamic> m) {
     HapticFeedback.selectionClick();
@@ -448,11 +462,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
     setState(() => _sendingPhoto = true);
     try {
-      final path = '$me/${DateTime.now().microsecondsSinceEpoch}.jpg';
-      await SupabaseService.client.storage.from('chat').uploadBinary(
-          path, bytes,
-          fileOptions:
-              const FileOptions(contentType: 'image/jpeg', upsert: false));
+      final path = await ChatMediaPicker.instance.uploadPhoto(bytes, me);
       await _sendMedia(path, caption);
       return true;
     } catch (_) {
@@ -523,34 +533,102 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   Future<void> _pickPhoto() => _pick(ChatMediaPicker.instance.gallery,
       'Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.');
 
-  /// The camera: take a photo or record a short video, then preview it.
-  Future<void> _openCamera() async {
-    // showAppSheet (DS-02): root navigator; the theme draws the handle.
-    final choice = await showAppSheet<String>(
-      context: context,
-      builder: (sheet) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-              key: const ValueKey('camera-photo'),
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Зураг авах'),
-              onTap: () => Navigator.pop(sheet, 'photo')),
-          ListTile(
-              key: const ValueKey('camera-video'),
-              leading: const Icon(Icons.videocam_outlined),
-              title: const Text('Бичлэг хийх'),
-              subtitle: const Text('60 секунд хүртэл'),
-              onTap: () => Navigator.pop(sheet, 'video')),
-          const SizedBox(height: 8),
-        ]),
-      ),
-    );
-    if (choice == null || !mounted) return;
-    await _pick(
-        choice == 'video'
-            ? ChatMediaPicker.instance.cameraVideo
-            : ChatMediaPicker.instance.cameraPhoto,
-        'Камер нээж чадсангүй. Тохиргооноос камерын зөвшөөрлөө шалгана уу.');
+  /// Uploads a voice message or a file and sends it with [body], which
+  /// says what it is. True when it was sent.
+  Future<bool> _sendAttachment(Future<String> Function() upload, String body,
+      String failure) async {
+    if (!_isCurrent || _sendingPhoto || !_relationship.canSend) return false;
+    setState(() => _sendingPhoto = true);
+    try {
+      await _sendMedia(await upload(), body);
+      return true;
+    } on ChatVideoTooLarge {
+      _mediaFailed('Файл хэт том байна. 50MB хүртэл файл илгээнэ.');
+      return false;
+    } catch (_) {
+      _mediaFailed(failure);
+      return false;
+    } finally {
+      if (mounted) setState(() => _sendingPhoto = false);
+    }
+  }
+
+  // ── Voice message: the recorder takes the composer's place ──
+  bool _voice = false;
+
+  void _startVoice() => setState(() {
+        _voice = true;
+        _showEmoji = false;
+      });
+
+  Future<bool> _sendVoice(VoiceClip clip) => _sendAttachment(
+      () => ChatMediaPicker.instance.uploadVoice(clip, _myId),
+      voiceBody(clip.length),
+      'Дуут мессеж илгээж чадсангүй. Дахин оролдоно уу.');
+
+  void _closeVoice([String? message]) {
+    if (!mounted) return;
+    setState(() => _voice = false);
+    if (message != null) {
+      // Short: it lies over the microphone the person will press again.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(message), duration: const Duration(seconds: 2)));
+    }
+  }
+
+  Future<void> _pickFile() async {
+    ChatFile? file;
+    try {
+      file = await ChatFiles.instance.pick();
+    } catch (_) {
+      _mediaFailed('Файл сонгож чадсангүй.');
+      return;
+    }
+    final chosen = file;
+    if (chosen == null) return;
+    await _sendAttachment(
+        () => ChatMediaPicker.instance.uploadFile(chosen, _myId),
+        fileBody(chosen.name),
+        'Файл илгээж чадсангүй. Дахин оролдоно уу.');
+  }
+
+  Future<void> _sendLocation() async {
+    final at = await chooseChatLocation(context);
+    if (at == null || !_isCurrent || !_relationship.canSend) return;
+    try {
+      await SupabaseService.client.rpc('send_chat_message', params: {
+        'p_receiver': widget.threadId,
+        'p_body': locationBody(at),
+        'p_reply': _replyTo?['id'],
+      }).timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      setState(() => _replyTo = null);
+      await _loadPartner(force: true);
+    } catch (_) {
+      _mediaFailed('Байршил илгээж чадсангүй. Дахин оролдоно уу.');
+    }
+  }
+
+  /// The "+" button: the camera, a file or a place on the map.
+  Future<void> _attach() async {
+    final what = await showChatAttachSheet(context);
+    if (what == null || !mounted) return;
+    const camera =
+        'Камер нээж чадсангүй. Тохиргооноос камерын зөвшөөрлөө шалгана уу.';
+    switch (what) {
+      case ChatAttachment.cameraPhoto:
+        await _pick(ChatMediaPicker.instance.cameraPhoto, camera);
+      case ChatAttachment.cameraVideo:
+        await _pick(ChatMediaPicker.instance.cameraVideo, camera);
+      case ChatAttachment.gallery:
+        await _pickPhoto();
+      case ChatAttachment.file:
+        await _pickFile();
+      case ChatAttachment.location:
+        await _sendLocation();
+      case ChatAttachment.poll:
+        break; // only groups have polls
+    }
   }
 
   Future<void> _pastePhoto() async {
@@ -808,7 +886,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   bool _canEdit(Map<String, dynamic> m) {
     if (m['sender_id'] != _myId || _photoUrl(m) != null) return false;
     final body = m['body'] as String? ?? '';
-    if (_postLink.hasMatch(body) || isOwlSticker(body)) return false;
+    if (_postLink.hasMatch(body) ||
+        isOwlSticker(body) ||
+        locationIn(body) != null) {
+      return false;
+    }
     final at = DateTime.tryParse(m['created_at'] as String? ?? '');
     return at != null &&
         DateTime.now().toUtc().difference(at.toUtc()) < _editWindow;
@@ -892,7 +974,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final body = (m['body'] as String? ?? '').trim();
     final copyable = body.isNotEmpty &&
         !(_photoUrl(m) != null &&
-            (body == chatPhotoLabel || body == chatVideoLabel));
+            (body == chatPhotoLabel ||
+                body == chatVideoLabel ||
+                _fileKind(m) != null));
     final editable = _canEdit(m);
     // showAppSheet (DS-02): root navigator; the theme draws the handle.
     await showAppSheet<void>(
@@ -1155,7 +1239,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     try {
       final p = await SupabaseService.client
           .from('profiles')
-          .select('id, username, avatar_url, last_seen_at')
+          .select('id, username, full_name, avatar_url, last_seen_at')
           .eq('id', widget.threadId)
           .maybeSingle()
           .timeout(const Duration(seconds: 15));
@@ -1164,7 +1248,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       if (_isCurrent) {
         final wasBlocked = _relationship.blocked;
         setState(() {
-          _partner = p;
+          _partner = p == null ? null : UserProfile.withShownName(p);
           _relationship = relation;
           _relationshipError = false;
           if (relation.blocked) {
@@ -1917,7 +2001,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                     mediaUrl != null && (text == chatPhotoLabel || text == chatVideoLabel)
                                                                         ? ''
                                                                         : text,
-                                                                photoUrl: isVideo
+                                                                filePath: _fileKind(m) == null
+                                                                    ? null
+                                                                    : mediaPath,
+                                                                photoUrl: isVideo ||
+                                                                        _fileKind(m) != null
                                                                     ? null
                                                                     : mediaUrl,
                                                                 videoPosterUrl:
@@ -2235,12 +2323,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         ]),
                       ),
                     // ── Messenger input: шилэн pill 52 + тусдаа gradient send FAB 44 ──
-                    Padding(
+                    if (_voice)
+                      VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
+                    else
+                      Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                       child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            // Camera on the left (Instagram); it makes room
+                            // "+" (camera, file, place) on the left; it makes room
                             // for the text while something is being typed.
                             ValueListenableBuilder<TextEditingValue>(
                                 valueListenable: _ctrl,
@@ -2251,7 +2342,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         : Padding(
                                             padding: const EdgeInsets.only(
                                                 right: 8, bottom: 4),
-                                            child: _cameraButton())),
+                                            child: _attachButton())),
                             // Шилэн pill — зүүн талд emoji toggle, текст сунадаг
                             Expanded(
                                 child: Container(
@@ -2366,9 +2457,24 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                             const SizedBox(width: 10),
                             // SEND — gradient circle FAB 44 + glow, дарахад агшина.
                             // Composer хоосон үед: glow-гүй, бүдэг дүүргэлт, дарагдахгүй.
-                            ValueListenableBuilder<bool>(
+                            Padding(
+                                // In line with "+", in the middle of the pill.
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: ValueListenableBuilder<bool>(
                                 valueListenable: _canSend,
                                 builder: (_, canSend, __) {
+                                  // Nothing written: speak instead.
+                                  if (!canSend &&
+                                      !_sending &&
+                                      _editing == null &&
+                                      _ctrl.text.trim().isEmpty &&
+                                      _relationship.canSend &&
+                                      VoiceRecorder.instance.available) {
+                                    return VoiceStartButton(
+                                        onTap: _sendingPhoto
+                                            ? null
+                                            : _startVoice);
+                                  }
                                   final lit = canSend || _sending;
                                   return Semantics(
                                       button: true,
@@ -2409,7 +2515,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                                                     : SculptedIcon(_editing != null ? Icons.check_rounded : AppIcons.send, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
                                           )));
-                                }),
+                                })),
                           ]),
                     ),
                     if (_showEmoji) _buildEmojiPanel(),
@@ -2419,17 +2525,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     );
   }
 
-  Widget _cameraButton() {
+  Widget _attachButton() {
     final enabled = !_sendingPhoto && !_sending && _relationship.canSend;
     return Semantics(
         button: true,
         enabled: enabled,
-        label: 'Камер',
+        label: 'Нэмэх',
         child: Tooltip(
-            message: 'Камер',
+            message: 'Камер, файл, байршил',
             child: _ScaleTap(
-                key: const ValueKey('chat-camera'),
-                onTap: enabled ? _openCamera : null,
+                key: const ValueKey('chat-attach'),
+                onTap: enabled ? _attach : null,
                 child: Container(
                     width: 44,
                     height: 44,
@@ -2439,8 +2545,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         color: enabled
                             ? null
                             : AppColors.bgSurface.withValues(alpha: 0.7)),
-                    child: Icon(Icons.photo_camera_rounded,
-                        size: 21,
+                    child: Icon(Icons.add_rounded,
+                        size: 24,
                         color: enabled
                             ? Colors.white
                             : AppColors.textTertiary)))));
@@ -2962,6 +3068,9 @@ bool _isEmojiOnly(String s) {
 class _Bubble extends StatelessWidget {
   final String? photoUrl;
 
+  /// A voice message or a file; [text] then says which one it is.
+  final String? filePath;
+
   /// Poster of a video message (the video opens on tap).
   final String? videoPosterUrl;
 
@@ -2981,6 +3090,7 @@ class _Bubble extends StatelessWidget {
   final String senderInitial;
   const _Bubble(
       {this.photoUrl,
+      this.filePath,
       this.videoPosterUrl,
       this.edited = false,
       this.onPhotoTap,
@@ -3139,6 +3249,26 @@ class _Bubble extends StatelessWidget {
   }
 
   Widget _buildCore(BuildContext context, double maxW) {
+    final file = filePath;
+    if (file != null) {
+      final url = chatMediaUrl(file);
+      final decoration = isMe ? _meGrad : _themGlass;
+      return chatMediaKind(file) == ChatMediaKind.voice
+          ? VoiceMessageTile(
+              key: ValueKey(file),
+              url: url,
+              length: voiceLengthIn(text),
+              isMe: isMe,
+              decoration: decoration)
+          : FileMessageTile(
+              url: url,
+              name: fileNameIn(text, file),
+              isMe: isMe,
+              decoration: decoration,
+              maxWidth: maxW);
+    }
+    final place = locationIn(text);
+    if (place != null) return LocationMessageTile(at: place, maxWidth: maxW);
     // 📝 Note-д хариулсан → note ишлэл + хариу bubble
     if (noteText != null && noteText!.trim().isNotEmpty) {
       return Column(
@@ -3192,6 +3322,7 @@ class _Bubble extends StatelessWidget {
                     child: AuthorizedImage(
                         imageUrl: storyMediaUrl!,
                         fit: BoxFit.cover,
+                        memCacheWidth: 200,
                         errorWidget: (_, __, ___) => Container(
                             color: AppColors.bgSurface,
                             child: SculptedIcon(AppIcons.imageBroken,

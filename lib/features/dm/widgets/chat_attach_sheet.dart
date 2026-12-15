@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_sheet.dart';
+import '../../map/services/location_service.dart';
+import '../../map/widgets/location_picker.dart';
+import '../services/chat_attachments.dart';
+
+/// What can be added to a chat from its "+" button.
+enum ChatAttachment { cameraPhoto, cameraVideo, gallery, file, location, poll }
+
+/// [gallery] is for chats without a photo button of their own, [poll] for
+/// groups.
+Future<ChatAttachment?> showChatAttachSheet(BuildContext context,
+    {bool gallery = false, bool poll = false}) {
+  // showAppSheet (DS-02): root navigator; the theme draws the handle.
+  return showAppSheet<ChatAttachment>(
+    context: context,
+    builder: (sheet) {
+      Widget row(ChatAttachment what, String key, IconData icon, String title,
+              [String? subtitle]) =>
+          ListTile(
+              key: ValueKey(key),
+              leading: Icon(icon),
+              title: Text(title),
+              subtitle: subtitle == null ? null : Text(subtitle),
+              onTap: () => Navigator.pop(sheet, what));
+      return SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            row(ChatAttachment.cameraPhoto, 'camera-photo',
+                Icons.photo_camera_outlined, 'Зураг авах'),
+            row(ChatAttachment.cameraVideo, 'camera-video',
+                Icons.videocam_outlined, 'Бичлэг хийх', '60 секунд хүртэл'),
+            if (gallery)
+              row(ChatAttachment.gallery, 'attach-gallery',
+                  Icons.photo_library_outlined, 'Зургийн сангаас'),
+            if (ChatFiles.instance.available)
+              row(ChatAttachment.file, 'attach-file', Icons.attach_file_rounded,
+                  'Файл', 'PDF, Word, Excel, PowerPoint, текст, zip'),
+            row(ChatAttachment.location, 'attach-location',
+                Icons.location_on_outlined, 'Байршил'),
+            if (poll)
+              row(ChatAttachment.poll, 'attach-poll', Icons.poll_outlined,
+                  'Санал асуулга'),
+            const SizedBox(height: AppSpacing.x2),
+          ]),
+        ),
+      );
+    },
+  );
+}
+
+/// Asks where to send: the map opens where the person is (when they allow
+/// it) and nothing is sent until they press the button under it.
+Future<LatLng?> chooseChatLocation(BuildContext context) async {
+  LocationFix? here;
+  try {
+    here = await LocationService.current();
+  } on LocationFailure catch (failure) {
+    if (!context.mounted) return null;
+    // The place can still be pointed at on the map.
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(failure.message)));
+  }
+  if (!context.mounted) return null;
+  return pickLocation(context,
+      initial: here == null ? null : LatLng(here.latitude, here.longitude),
+      title: 'Байршил илгээх',
+      hint: here == null
+          ? 'Газрын зургийг хөдөлгөж илгээх газраа улаан цэгт тааруулна уу.'
+          : 'Улаан цэг таны байгаа газар дээр байна. Газрын зургийг хөдөлгөж өөр газар сонгож болно.',
+      confirm: 'Энэ байршлыг илгээх');
+}

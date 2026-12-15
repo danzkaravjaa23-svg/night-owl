@@ -14,7 +14,6 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import '../../../core/services/device_gallery.dart';
-import '../../../core/services/video_compress.dart' show canCompressVideo;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -29,6 +28,8 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/utils/image_uploader.dart';
 import '../../../core/constants/photo_filters.dart';
+import '../../../core/services/video_compress.dart';
+import '../../../core/widgets/video_filter_strip.dart';
 import '../../../core/constants/stickers.dart';
 import '../../../core/widgets/owl_sticker.dart';
 import '../../../core/constants/story_music.dart';
@@ -430,6 +431,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       _error = null;
       _bytes = video.bytes;
       _sharedPostId = null;
+      // A look chosen for a photo is not carried over to the video.
+      _filter = 0;
+      _filterBar = false;
       _isVideo = true;
       _videoExt = video.ext.toLowerCase();
       _videoDurationSecs = seconds.ceil();
@@ -775,6 +779,20 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         var output = bytes;
         var ext = _videoExt;
         var mime = _videoContentType(ext);
+        final colours = kPhotoFilters[_filter].matrix;
+        if (video && colours != null) {
+          setState(() => _progressLabel = 'Видеонд filter хийж байна…');
+          final String path;
+          try {
+            path = await filterVideoForUpload(_videoPreviewUrl!, colours);
+          } catch (_) {
+            throw const PublicationFailure(
+                'Видеонд filter хийж чадсангүй. Дахин оролдох эсвэл filter-гүй нийтэлнэ үү.');
+          }
+          output = await XFile(path).readAsBytes();
+          ext = 'mp4';
+          mime = _videoContentType(ext);
+        }
         if (!video) {
           final hasOverlay = caption.isNotEmpty ||
               _stickers.isNotEmpty ||
@@ -897,7 +915,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           _videoPreviewUrl != null
               // Сонгосон видеог шууд урьдчилан харуулна (muted, loop)
               ? Positioned.fill(
-                  child: StoryVideoView(url: _videoPreviewUrl!, loop: true))
+                  child: FilteredColours(
+                      index: _filter,
+                      child: StoryVideoView(
+                          url: _videoPreviewUrl!, loop: true)))
               : Container(
                   color: Colors.black,
                   child: const Center(
@@ -1154,7 +1175,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                 Icons.music_note_rounded, _musicSheet,
                                 active: _songTitle != null)),
                       _toolBtn(Icons.alternate_email_rounded, _pickMentions),
-                      if (!_isVideo)
+                      if (!_isVideo ||
+                          (canFilterVideo && _videoPreviewUrl != null))
                         _toolBtn(Icons.auto_awesome_rounded,
                             () => setState(() => _filterBar = !_filterBar),
                             active: _filterBar || _filter != 0),
@@ -1275,7 +1297,18 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                         AnimatedSize(
                             duration: const Duration(milliseconds: 200),
                             curve: Curves.easeOut,
-                            child: (!_isVideo &&
+                            child: _isVideo && _filterBar
+                                ? Padding(
+                                    padding: const EdgeInsets.only(
+                                        bottom: AppSpacing.x3),
+                                    child: VideoFilterStrip(
+                                        selected: _filter,
+                                        onDark: true,
+                                        onSelected: _busy
+                                            ? null
+                                            : (i) =>
+                                                setState(() => _filter = i)))
+                                : (!_isVideo &&
                                     _filterBar &&
                                     !_drawMode &&
                                     _bytes != null)

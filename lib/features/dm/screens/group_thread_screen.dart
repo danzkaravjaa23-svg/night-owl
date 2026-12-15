@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/theme_toggle_button.dart';
@@ -19,10 +20,19 @@ import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
+import '../services/chat_attachments.dart';
+import '../services/chat_media.dart';
+import '../services/group_polls.dart';
+import '../widgets/chat_attach_sheet.dart';
+import '../widgets/chat_attachment_tiles.dart';
 import '../widgets/chat_tokens.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
+import '../widgets/chat_media_preview.dart';
+import '../widgets/chat_video.dart';
+import '../widgets/group_poll.dart';
 import '../widgets/search_field.dart';
+import '../widgets/voice_message.dart';
 
 /// Групп чатын дэлгэц — realtime мессеж + гишүүд
 class GroupThreadScreen extends StatefulWidget {
@@ -130,6 +140,11 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
   StreamSubscription? _sub;
   int _subscriptionVersion = 0;
   bool _memberActionBusy = false;
+  bool _attaching = false; // a photo, video, voice message or file is going
+  bool _voice = false; // the recorder has the composer's place
+  final _polls = <String, GroupPoll>{};
+  final _pollVersions = <String, int>{}; // what [_polls] was read at
+  final _voting = <String>{};
 
   String get _myId => widget.accountId;
   bool get _isCurrent => mounted && widget.isCurrent();
@@ -184,6 +199,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
             _loading = false;
             _streamError = false;
           });
+          _loadPolls();
           // Дээшээ гүйлгэж уншиж байвал татахгүй — зөвхөн шинэ мессежид гүйлгэнэ
           if (grew && wasNearBottom) _scrollToBottom();
         }, onError: (e) {
@@ -241,6 +257,188 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
           backgroundColor: AppColors.dangerFill));
     }
     setState(() => _sending = false);
+  }
+
+  void _failed(String message) {
+    if (!mounted || !_isCurrent) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(message, style: const TextStyle(color: Colors.white)),
+        backgroundColor: AppColors.dangerFill));
+  }
+
+  /// Uploads something and sends its message. True when it was sent.
+  Future<bool> _sendUpload(
+      Future<String> Function() upload, String body) async {
+    if (!_isCurrent || _attaching) return false;
+    setState(() => _attaching = true);
+    try {
+      final path = await upload();
+      if (!_isCurrent) return false;
+      final sent =
+          await GroupService.sendMessage(widget.groupId, body, mediaPath: path)
+              .timeout(const Duration(seconds: 20));
+      if (!sent) _failed('Илгээж чадсангүй. Дахин оролдоно уу.');
+      return sent;
+    } on ChatVideoTooLarge {
+      _failed('Хэт том байна. 50MB хүртэл илгээнэ.');
+    } catch (_) {
+      _failed('Илгээж чадсангүй. Дахин оролдоно уу.');
+    } finally {
+      if (mounted) setState(() => _attaching = false);
+    }
+    return false;
+  }
+
+  Future<void> _attach() async {
+    FocusScope.of(context).unfocus();
+    final what = await showChatAttachSheet(context, gallery: true, poll: true);
+    if (what == null || !mounted || !_isCurrent) return;
+    final picker = ChatMediaPicker.instance;
+    switch (what) {
+      case ChatAttachment.cameraPhoto:
+        await _pickMedia(picker.cameraPhoto);
+      case ChatAttachment.cameraVideo:
+        await _pickMedia(picker.cameraVideo);
+      case ChatAttachment.gallery:
+        await _pickMedia(picker.gallery);
+      case ChatAttachment.file:
+        await _pickFile();
+      case ChatAttachment.location:
+        final at = await chooseChatLocation(context);
+        if (at == null || !_isCurrent) return;
+        if (!await GroupService.sendMessage(widget.groupId, locationBody(at))) {
+          _failed('Байршил илгээж чадсангүй. Дахин оролдоно уу.');
+        }
+      case ChatAttachment.poll:
+        final draft = await showCreatePoll(context);
+        if (draft == null || !_isCurrent) return;
+        try {
+          await GroupService.createPoll(widget.groupId, draft);
+        } catch (_) {
+          _failed('Санал асуулга илгээж чадсангүй. Дахин оролдоно уу.');
+        }
+    }
+  }
+
+  /// The photo or video opens in a preview first; nothing is sent straight
+  /// from the picker.
+  Future<void> _pickMedia(Future<ChatMediaPick?> Function() source) async {
+    ChatMediaPick? pick;
+    try {
+      pick = await source();
+    } catch (_) {
+      return _failed(
+          'Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.');
+    }
+    if (pick == null || !mounted || !_isCurrent) return;
+    final draft =
+        await showChatMediaPreview(context, pick, recipient: _name ?? 'Групп');
+    if (draft == null || !_isCurrent) return;
+    final video = draft.video, caption = draft.caption.trim();
+    final picker = ChatMediaPicker.instance;
+    if (video != null) {
+      await _sendUpload(() => picker.uploadVideo(video, _myId),
+          caption.isEmpty ? chatVideoLabel : caption);
+    } else {
+      await _sendUpload(() => picker.uploadPhoto(draft.photo!, _myId),
+          caption.isEmpty ? chatPhotoLabel : caption);
+    }
+  }
+
+  Future<void> _pickFile() async {
+    ChatFile? file;
+    try {
+      file = await ChatFiles.instance.pick();
+    } catch (_) {
+      return _failed('Файл сонгож чадсангүй.');
+    }
+    final chosen = file;
+    if (chosen == null) return;
+    await _sendUpload(() => ChatMediaPicker.instance.uploadFile(chosen, _myId),
+        fileBody(chosen.name));
+  }
+
+  Future<bool> _sendVoice(VoiceClip clip) => _sendUpload(
+      () => ChatMediaPicker.instance.uploadVoice(clip, _myId),
+      voiceBody(clip.length));
+
+  void _closeVoice([String? message]) {
+    if (!mounted) return;
+    setState(() => _voice = false);
+    if (message != null) {
+      // Short: it lies over the microphone the person will press again.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(message), duration: const Duration(seconds: 2)));
+    }
+  }
+
+  /// Reads the polls whose message changed since they were last read.
+  Future<void> _loadPolls() async {
+    final stale = <String, int>{};
+    for (final m in _msgs) {
+      final id = m['poll_id'];
+      if (id is! String || _voting.contains(id)) continue;
+      final version = (m['poll_version'] as num?)?.toInt() ?? 0;
+      if (_pollVersions[id] != version) stale[id] = version;
+    }
+    if (stale.isEmpty) return;
+    // The server answers for 50 at a time; the newest matter most.
+    final ids = stale.keys.toList().reversed.take(50).toList();
+    try {
+      final polls = await GroupService.polls(ids);
+      if (!_isCurrent) return;
+      setState(() {
+        for (final poll in polls) {
+          if (_voting.contains(poll.id)) continue;
+          _polls[poll.id] = poll;
+          _pollVersions[poll.id] = stale[poll.id]!;
+        }
+      });
+    } catch (_) {
+      // The message's own text shows the question until this works.
+    }
+  }
+
+  Future<void> _vote(GroupPoll poll, Set<int> choices) async {
+    if (!_isCurrent || !_voting.add(poll.id)) return;
+    setState(() => _polls[poll.id] = poll.withMine(choices));
+    GroupPoll? next;
+    try {
+      next = await GroupService.vote(poll.id, choices);
+    } catch (_) {
+      _failed('Санал өгч чадсангүй. Дахин оролдоно уу.');
+    }
+    _voting.remove(poll.id);
+    if (!mounted || !_isCurrent) return;
+    setState(() => _polls[poll.id] = next ?? poll);
+    _pollVersions.remove(poll.id); // others may have voted meanwhile
+    await _loadPolls();
+  }
+
+  Future<void> _closePoll(GroupPoll poll) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Санал асуулгыг хаах уу?'),
+        content: const Text('Хаасны дараа санал өгөх боломжгүй.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Болих')),
+          TextButton(
+              key: const ValueKey('poll-close-confirm'),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Хаах')),
+        ],
+      ),
+    );
+    if (sure != true || !_isCurrent) return;
+    try {
+      final next = await GroupService.closePoll(poll.id);
+      if (_isCurrent && next != null) setState(() => _polls[poll.id] = next);
+    } catch (_) {
+      _failed('Хааж чадсангүй. Дахин оролдоно уу.');
+    }
   }
 
   // Гишүүдийн жагсаалт — нэмэх / гарах үйлдэлтэй
@@ -529,6 +727,13 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                                                 as String? ??
                                                             '',
                                                         isMe: isMe,
+                                                        mediaPath:
+                                                            m['media_path']
+                                                                as String?,
+                                                        poll: _polls[
+                                                            m['poll_id']],
+                                                        onVote: _vote,
+                                                        onClosePoll: _closePoll,
                                                         // Нэр — зөвхөн группийн ЭХНИЙ bubble дээр
                                                         senderName:
                                                             (!isMe && !prevSame)
@@ -564,116 +769,155 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                   boxShadow: AppColors.shadowDock),
               child: SafeArea(
                   top: false,
-                  child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                      child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            // Шилэн pill — текст сунадаг, хүрээгүй TextField
-                            Expanded(
-                                child: Container(
-                                    constraints:
-                                        const BoxConstraints(minHeight: 52),
-                                    decoration: BoxDecoration(
-                                        color: AppColors.bgSurface,
-                                        borderRadius: AppRadii.lgR),
-                                    child: Row(children: [
-                                      const SizedBox(width: 18),
-                                      Expanded(
-                                          child: TextField(
-                                              controller: _ctrl,
-                                              minLines: 1,
-                                              maxLines: chatComposerMaxLines,
-                                              maxLength: 4000,
-                                              style: AppTextStyles.bodyMd
-                                                  .copyWith(
-                                                      color: AppColors
-                                                          .textPrimary),
-                                              textInputAction: chatReturnKey,
-                                              cursorColor: AppColors.neonCyan,
-                                              // Sending keeps the keyboard.
-                                              onEditingComplete: () {},
-                                              onSubmitted: (_) => _send(),
-                                              decoration: InputDecoration(
-                                                  counterText: '',
-                                                  hintText: 'Мессеж бичих...',
-                                                  hintStyle: AppTextStyles
-                                                      .bodyMd
+                  child: _voice
+                      ? VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                          child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Padding(
+                                    padding: const EdgeInsets.only(
+                                        bottom: AppSpacing.x1),
+                                    child: SizedBox.square(
+                                        dimension: 44,
+                                        child: _attaching
+                                            ? const Padding(
+                                                padding: EdgeInsets.all(
+                                                    AppSpacing.x3),
+                                                child:
+                                                    CircularProgressIndicator(
+                                                        strokeWidth: 2))
+                                            : IconButton(
+                                                key: const ValueKey(
+                                                    'chat-attach'),
+                                                tooltip: 'Нэмэх',
+                                                style: IconButton.styleFrom(
+                                                    backgroundColor:
+                                                        AppColors.bgSurface),
+                                                onPressed: _attach,
+                                                icon: Icon(Icons.add_rounded,
+                                                    color: AppColors
+                                                        .textPrimary)))),
+                                const SizedBox(width: AppSpacing.x2),
+                                // Шилэн pill — текст сунадаг, хүрээгүй TextField
+                                Expanded(
+                                    child: Container(
+                                        constraints:
+                                            const BoxConstraints(minHeight: 52),
+                                        decoration: BoxDecoration(
+                                            color: AppColors.bgSurface,
+                                            borderRadius: AppRadii.lgR),
+                                        child: Row(children: [
+                                          const SizedBox(width: 18),
+                                          Expanded(
+                                              child: TextField(
+                                                  controller: _ctrl,
+                                                  minLines: 1,
+                                                  maxLines:
+                                                      chatComposerMaxLines,
+                                                  maxLength: 4000,
+                                                  style: AppTextStyles.bodyMd
                                                       .copyWith(
                                                           color: AppColors
-                                                              .textTertiary),
-                                                  contentPadding:
-                                                      const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 4,
-                                                          vertical: 15),
-                                                  isDense: true,
-                                                  border: InputBorder.none,
-                                                  enabledBorder:
-                                                      InputBorder.none,
-                                                  focusedBorder:
-                                                      InputBorder.none))),
-                                      const SizedBox(width: 14),
-                                    ]))),
-                            const SizedBox(width: 10),
-                            // SEND — gradient circle FAB 44 + glow.
-                            // Composer хоосон үед: glow-гүй, бүдэг дүүргэлт, дарагдахгүй.
-                            ValueListenableBuilder<bool>(
-                                valueListenable: _canSend,
-                                builder: (_, canSend, __) {
-                                  final lit = canSend || _sending;
-                                  return Semantics(
-                                      button: true,
-                                      enabled: canSend && !_sending,
-                                      label: 'Мессеж илгээх',
-                                      child: Tooltip(
-                                          message: 'Мессеж илгээх',
-                                          child: _ScaleTap(
-                                            onTap: (canSend && !_sending)
-                                                ? _send
-                                                : null,
-                                            child: AnimatedContainer(
-                                                duration: const Duration(
-                                                    milliseconds: 180),
-                                                curve: Curves.easeOut,
-                                                width: 44,
-                                                height: 44,
-                                                decoration: BoxDecoration(
-                                                    shape: BoxShape.circle,
-                                                    gradient: lit
-                                                        ? AppColors
-                                                            .accentGradient
-                                                        : null,
-                                                    color: lit
-                                                        ? null
-                                                        : AppColors.bgSurface,
-                                                    boxShadow: lit
-                                                        ? AppColors.glowShadow(AppColors.accentStart,
-                                                            alpha: 0.45,
-                                                            blur: 18,
-                                                            offset:
-                                                                const Offset(
-                                                                    0, 8))
-                                                        : null),
-                                                child: _sending
-                                                    ? const Padding(
-                                                        padding:
-                                                            EdgeInsets.all(12),
-                                                        child: CircularProgressIndicator(
-                                                            color: Colors.white,
-                                                            strokeWidth: 2))
-                                                    : SculptedIcon(
-                                                        AppIcons.send,
-                                                        color: lit
-                                                            ? Colors.white
-                                                            : AppColors
-                                                                .textTertiary,
-                                                        size: 19,
-                                                        active: lit,
-                                                        onDark: lit)),
-                                          )));
-                                }),
-                          ])))),
+                                                              .textPrimary),
+                                                  textInputAction:
+                                                      chatReturnKey,
+                                                  cursorColor:
+                                                      AppColors.neonCyan,
+                                                  // Sending keeps the keyboard.
+                                                  onEditingComplete: () {},
+                                                  onSubmitted: (_) => _send(),
+                                                  decoration: InputDecoration(
+                                                      counterText: '',
+                                                      hintText:
+                                                          'Мессеж бичих...',
+                                                      hintStyle: AppTextStyles
+                                                          .bodyMd
+                                                          .copyWith(
+                                                              color: AppColors
+                                                                  .textTertiary),
+                                                      contentPadding:
+                                                          const EdgeInsets
+                                                              .symmetric(
+                                                              horizontal: 4,
+                                                              vertical: 15),
+                                                      isDense: true,
+                                                      border: InputBorder.none,
+                                                      enabledBorder:
+                                                          InputBorder.none,
+                                                      focusedBorder:
+                                                          InputBorder.none))),
+                                          const SizedBox(width: 14),
+                                        ]))),
+                                const SizedBox(width: 10),
+                                // SEND — gradient circle FAB 44 + glow.
+                                // Composer хоосон үед: glow-гүй, бүдэг дүүргэлт, дарагдахгүй.
+                                Padding(
+                                    padding: const EdgeInsets.only(
+                                        bottom: AppSpacing.x1),
+                                    child: ValueListenableBuilder<bool>(
+                                        valueListenable: _canSend,
+                                        builder: (_, canSend, __) {
+                                          if (!canSend &&
+                                              !_sending &&
+                                              VoiceRecorder
+                                                  .instance.available) {
+                                            return VoiceStartButton(
+                                                onTap: _attaching
+                                                    ? null
+                                                    : () => setState(
+                                                        () => _voice = true));
+                                          }
+                                          final lit = canSend || _sending;
+                                          return Semantics(
+                                              button: true,
+                                              enabled: canSend && !_sending,
+                                              label: 'Мессеж илгээх',
+                                              child: Tooltip(
+                                                  message: 'Мессеж илгээх',
+                                                  child: _ScaleTap(
+                                                    onTap:
+                                                        (canSend && !_sending)
+                                                            ? _send
+                                                            : null,
+                                                    child: AnimatedContainer(
+                                                        duration: const Duration(
+                                                            milliseconds: 180),
+                                                        curve: Curves.easeOut,
+                                                        width: 44,
+                                                        height: 44,
+                                                        decoration: BoxDecoration(
+                                                            shape:
+                                                                BoxShape.circle,
+                                                            gradient: lit
+                                                                ? AppColors
+                                                                    .accentGradient
+                                                                : null,
+                                                            color: lit
+                                                                ? null
+                                                                : AppColors
+                                                                    .bgSurface,
+                                                            boxShadow: lit
+                                                                ? AppColors.glowShadow(AppColors.accentStart,
+                                                                    alpha: 0.45,
+                                                                    blur: 18,
+                                                                    offset: const Offset(
+                                                                        0, 8))
+                                                                : null),
+                                                        child: _sending
+                                                            ? const Padding(
+                                                                padding:
+                                                                    EdgeInsets.all(
+                                                                        12),
+                                                                child: CircularProgressIndicator(
+                                                                    color: Colors
+                                                                        .white,
+                                                                    strokeWidth: 2))
+                                                            : SculptedIcon(AppIcons.send, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
+                                                  )));
+                                        })),
+                              ])))),
         ]),
       ]),
     );
@@ -705,8 +949,16 @@ class _GroupBubble extends StatelessWidget {
   final bool isFirstInGroup;
   final bool isLastInGroup;
   final String time;
+  final String? mediaPath; // a photo, video, voice message or file
+  final GroupPoll? poll;
+  final void Function(GroupPoll poll, Set<int> choices)? onVote;
+  final void Function(GroupPoll poll)? onClosePoll;
   const _GroupBubble({
     required this.text,
+    this.mediaPath,
+    this.poll,
+    this.onVote,
+    this.onClosePoll,
     required this.isMe,
     required this.time,
     this.senderName,
@@ -736,22 +988,81 @@ class _GroupBubble extends StatelessWidget {
         bottomLeft: isLastInGroup ? tail : mid);
   }
 
+  // Минийх — тунгалаг биш purpleGradient (цагаан текст 5.2:1+);
+  // тэднийх — намуун өнгө. Хүрээ, сүүдэргүй.
+  BoxDecoration get _decoration => BoxDecoration(
+      gradient: isMe ? AppColors.purpleGradient : null,
+      color: isMe ? null : AppColors.bgSurface,
+      borderRadius: _radius);
+
+  Widget _words(double maxWidth) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        decoration: _decoration,
+        child: Text(text,
+            style: AppTextStyles.bodyMd
+                .copyWith(color: isMe ? Colors.white : AppColors.textPrimary)),
+      );
+
+  /// What was sent: words, or a poll, place, photo, video, voice message or
+  /// file.
+  Widget _content(BuildContext context) {
+    final maxWidth = MediaQuery.sizeOf(context).width * kBubbleMaxWidthFactor;
+    final poll = this.poll;
+    if (poll != null) {
+      return GroupPollCard(
+          poll: poll,
+          width: maxWidth,
+          onVote: (choices) => onVote?.call(poll, choices),
+          onClose: () => onClosePoll?.call(poll));
+    }
+    final place = locationIn(text);
+    if (place != null) {
+      return LocationMessageTile(at: place, maxWidth: maxWidth);
+    }
+    final path = mediaPath;
+    if (path == null || path.isEmpty) return _words(maxWidth);
+    final url = chatMediaUrl(path);
+    final kind = chatMediaKind(path);
+    if (kind == ChatMediaKind.voice) {
+      return VoiceMessageTile(
+          key: ValueKey(path),
+          url: url,
+          length: voiceLengthIn(text),
+          isMe: isMe,
+          decoration: _decoration);
+    }
+    if (kind == ChatMediaKind.file) {
+      return FileMessageTile(
+          url: url,
+          name: fileNameIn(text, path),
+          isMe: isMe,
+          decoration: _decoration,
+          maxWidth: maxWidth);
+    }
+    final label = kind == ChatMediaKind.video ? chatVideoLabel : chatPhotoLabel;
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment:
+            isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          if (kind == ChatMediaKind.video)
+            ChatVideoTile(
+                posterUrl: '$url$chatPosterSuffix',
+                maxWidth: maxWidth * .85,
+                onTap: () => showChatVideo(context, url))
+          else
+            PhotoMessageTile(url: url, maxWidth: maxWidth * .85),
+          if (text.isNotEmpty && text != label) ...[
+            const SizedBox(height: AppSpacing.x1),
+            _words(maxWidth),
+          ],
+        ]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Минийх — тунгалаг биш purpleGradient (цагаан текст 5.2:1+);
-    // тэднийх — намуун өнгө. Хүрээ, сүүдэргүй.
-    final bubble = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * kBubbleMaxWidthFactor),
-      decoration: BoxDecoration(
-          gradient: isMe ? AppColors.purpleGradient : null,
-          color: isMe ? null : AppColors.bgSurface,
-          borderRadius: _radius),
-      child: Text(text,
-          style: AppTextStyles.bodyMd
-              .copyWith(color: isMe ? Colors.white : AppColors.textPrimary)),
-    );
+    final bubble = _content(context);
 
     // Партнёрын мөр: группийн СҮҮЛИЙН bubble дээр л avatar 28 харагдана
     final row = isMe

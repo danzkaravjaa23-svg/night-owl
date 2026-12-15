@@ -8,7 +8,10 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/services/device_gallery.dart';
 import '../../../core/services/media_access.dart' show postThumbnailSuffix;
-import '../../../core/services/video_compress.dart' show canCompressVideo;
+import '../../../core/constants/photo_filters.dart';
+import '../../../core/services/video_compress.dart'
+    show canCompressVideo, canFilterVideo;
+import '../../../core/widgets/video_filter_strip.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -77,6 +80,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   /// The video [_videoCtrl] previews: the one on the page being shown.
   PickedMediaFile? _videoFile;
   bool _videoPlaying = false;
+
+  /// The colour filter chosen for each video (an index of [kPhotoFilters]).
+  final _videoFilters = <PickedMediaFile, int>{};
+  bool _filterStrip = false;
 
   /// Whether the phone's photos can be shown inside the app; if not, a
   /// picker opens instead: the phone's own, or the one that was passed in.
@@ -451,6 +458,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   void _removeAt(int i) {
     if (!_canEdit || i < 0 || i >= _media.length) return;
     revokePreviewUrl(_media[i].previewUrl);
+    _videoFilters.remove(_media[i]);
     if (identical(_media[i], _videoFile)) {
       _videoCtrl?.dispose();
       _videoCtrl = null;
@@ -536,7 +544,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             _uploadProgress = 0;
           });
           final file = media[i];
-          final video = file.isVideo ? await preparePostVideo(file) : null;
+          final video = file.isVideo
+              ? await preparePostVideo(file,
+                  filter: kPhotoFilters[_videoFilters[file] ?? 0].matrix)
+              : null;
           final blob = video?.blob ?? await _publisher.preparePostImage(file);
           _session.check();
           if (!mounted) return;
@@ -706,7 +717,22 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               // place (and the keyboard) while the words-only card comes and goes.
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _hasMedia
-                    ? _buildPreview()
+                    ? Column(mainAxisSize: MainAxisSize.min, children: [
+                        _buildPreview(),
+                        if (_filterStrip &&
+                            canFilterVideo &&
+                            _page < _media.length &&
+                            _media[_page].isVideo)
+                          Padding(
+                              padding:
+                                  const EdgeInsets.only(top: AppSpacing.x3),
+                              child: VideoFilterStrip(
+                                  selected: _videoFilters[_media[_page]] ?? 0,
+                                  onSelected: _canEdit
+                                      ? (i) => setState(() =>
+                                          _videoFilters[_media[_page]] = i)
+                                      : null)),
+                      ])
                     : _textPost
                         ? _buildTextCard()
                         : _Press(
@@ -1167,7 +1193,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         child: SizedBox(
                           width: _videoCtrl!.value.size.width,
                           height: _videoCtrl!.value.size.height,
-                          child: VideoPlayer(_videoCtrl!),
+                          child: FilteredColours(
+                              index: _videoFilters[m] ?? 0,
+                              child: VideoPlayer(_videoCtrl!)),
                         ),
                       )),
                       if (!_videoPlaying)
@@ -1226,6 +1254,38 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                           color: Colors.white, size: 16),
                       const SizedBox(width: AppSpacing.x2),
                       Text('Засах, filter',
+                          style: AppTextStyles.labelMd
+                              .copyWith(color: Colors.white)),
+                    ]),
+                  ),
+                )),
+
+          // Colour filters for the video being shown.
+          if (_canEdit &&
+              canFilterVideo &&
+              _page < _media.length &&
+              _media[_page].isVideo)
+            Positioned(
+                left: 12,
+                bottom: 12,
+                child: _Press(
+                  key: const ValueKey('post-filter-video'),
+                  onTap: () => setState(() => _filterStrip = !_filterStrip),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(AppRadii.pill)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(
+                          _filterStrip
+                              ? Icons.expand_less_rounded
+                              : Icons.auto_awesome_rounded,
+                          color: Colors.white,
+                          size: 16),
+                      const SizedBox(width: AppSpacing.x2),
+                      Text('Filter',
                           style: AppTextStyles.labelMd
                               .copyWith(color: Colors.white)),
                     ]),

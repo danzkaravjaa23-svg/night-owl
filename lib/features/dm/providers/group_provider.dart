@@ -1,5 +1,7 @@
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/legacy_rpc_fallback.dart';
+import '../../../models/user_profile.dart';
+import '../services/group_polls.dart';
 
 /// Групп чатын үйлчилгээ — group_chats / group_members / group_messages
 class GroupService {
@@ -151,18 +153,23 @@ class GroupService {
     try {
       final rows = await SupabaseService.client
           .from('group_members')
-          .select('user_id, profiles!inner(id, username, avatar_url)')
+          .select(
+              'user_id, profiles!inner(id, username, full_name, avatar_url)')
           .eq('group_id', groupId);
       return [
         for (final r in (rows as List).cast<Map<String, dynamic>>())
-          if (r['profiles'] != null) r['profiles'] as Map<String, dynamic>
+          if (r['profiles'] != null)
+            UserProfile.withShownName(r['profiles'] as Map<String, dynamic>)
       ];
     } catch (_) {
       return [];
     }
   }
 
-  static Future<bool> sendMessage(String groupId, String body) async {
+  /// [mediaPath] is a photo, video, voice message or file that was already
+  /// uploaded to my folder of the private `chat` bucket.
+  static Future<bool> sendMessage(String groupId, String body,
+      {String? mediaPath}) async {
     final me = SupabaseService.currentUser?.id;
     if (me == null) return false;
     try {
@@ -170,10 +177,43 @@ class GroupService {
         'group_id': groupId,
         'sender_id': me,
         'body': body,
+        if (mediaPath != null) 'media_path': mediaPath,
       });
       return true;
     } catch (_) {
       return false;
     }
   }
+
+  static const _timeout = Duration(seconds: 20);
+
+  /// Sends a poll to the group; its message is written by the server.
+  static Future<void> createPoll(String groupId, PollDraft draft) =>
+      SupabaseService.client.rpc('create_group_poll', params: {
+        'p_group': groupId,
+        'p_question': draft.question,
+        'p_options': draft.options,
+        'p_multiple': draft.multiple,
+      }).timeout(_timeout);
+
+  static Future<List<GroupPoll>> polls(List<String> ids) async {
+    final rows = await SupabaseService.client
+        .rpc('group_polls_state', params: {'p_polls': ids}).timeout(_timeout);
+    return (rows as List)
+        .map(GroupPoll.fromJson)
+        .whereType<GroupPoll>()
+        .toList();
+  }
+
+  /// My choices replace the earlier ones; none takes my vote back.
+  static Future<GroupPoll?> vote(String pollId, Set<int> choices) async =>
+      GroupPoll.fromJson(await SupabaseService.client.rpc('vote_group_poll',
+          params: {
+            'p_poll': pollId,
+            'p_options': choices.toList()..sort()
+          }).timeout(_timeout));
+
+  static Future<GroupPoll?> closePoll(String pollId) async =>
+      GroupPoll.fromJson(await SupabaseService.client.rpc('close_group_poll',
+          params: {'p_poll': pollId}).timeout(_timeout));
 }

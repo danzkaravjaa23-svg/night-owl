@@ -54,6 +54,14 @@ class UserProfile {
 
   String get shownName => nameToShow(username, name);
 
+  /// A `profiles` row for a list of people: its `username` is the name to
+  /// show (needs `full_name` in the row).
+  static Map<String, dynamic> withShownName(Map<String, dynamic> row) => {
+        ...row,
+        'username':
+            nameToShow(row['username'] as String?, row['full_name'] as String?),
+      };
+
   /// [shownName] of [person], or [unknown] when there is nothing to show.
   static String labelOf(UserProfile? person, [String unknown = 'Хэрэглэгч']) {
     final shown = person?.shownName ?? '';

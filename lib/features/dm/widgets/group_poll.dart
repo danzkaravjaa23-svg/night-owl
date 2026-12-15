@@ -1,0 +1,243 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/gradient_button.dart';
+import '../services/group_polls.dart';
+
+/// A poll in the thread: tap a choice to vote, tap it again to take the
+/// vote back. The bars show how the group has voted.
+class GroupPollCard extends StatelessWidget {
+  final GroupPoll poll;
+  final double width;
+  final void Function(Set<int> choices)? onVote;
+  final VoidCallback? onClose;
+  const GroupPollCard(
+      {super.key,
+      required this.poll,
+      required this.width,
+      this.onVote,
+      this.onClose});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: ValueKey('poll-${poll.id}'),
+        width: width,
+        padding: const EdgeInsets.all(AppSpacing.x3),
+        decoration: BoxDecoration(
+            color: AppColors.bgSurface, borderRadius: AppRadii.lgR),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(poll.question,
+                  style: AppTextStyles.labelLg
+                      .copyWith(color: AppColors.textPrimary)),
+              const SizedBox(height: AppSpacing.x1),
+              Text(
+                  poll.closed
+                      ? 'Санал асуулга хаагдсан'
+                      : poll.multiple
+                          ? 'Хэд хэдийг сонгож болно'
+                          : 'Нэгийг сонгоно уу',
+                  style: AppTextStyles.bodyXs
+                      .copyWith(color: AppColors.textSecondary)),
+              const SizedBox(height: AppSpacing.x2),
+              for (var i = 0; i < poll.options.length; i++) _option(i),
+              Row(children: [
+                Expanded(
+                    child: Text('${poll.voters} хүн санал өгсөн',
+                        style: AppTextStyles.bodyXs
+                            .copyWith(color: AppColors.textSecondary))),
+                if (poll.canClose && !poll.closed && onClose != null)
+                  TextButton(
+                      key: const ValueKey('poll-close'),
+                      onPressed: onClose,
+                      child: const Text('Хаах')),
+              ]),
+            ]),
+      );
+
+  Widget _option(int i) {
+    final chosen = poll.mine.contains(i);
+    final part = poll.voters == 0 ? 0.0 : poll.counts[i] / poll.voters;
+    final enabled = !poll.closed && onVote != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      selected: chosen,
+      label: '${poll.options[i]}, ${poll.counts[i]} санал',
+      excludeSemantics: true,
+      onTap: enabled ? () => onVote!(poll.choicesAfter(i)) : null,
+      child: GestureDetector(
+        key: ValueKey('poll-option-$i'),
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled
+            ? () {
+                HapticFeedback.selectionClick();
+                onVote!(poll.choicesAfter(i));
+              }
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.x2),
+          child: Column(children: [
+            Row(children: [
+              Icon(
+                  chosen
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 22,
+                  color:
+                      chosen ? AppColors.accentText : AppColors.textTertiary),
+              const SizedBox(width: AppSpacing.x2),
+              Expanded(
+                  child: Text(poll.options[i],
+                      style: AppTextStyles.bodyMd
+                          .copyWith(color: AppColors.textPrimary))),
+              const SizedBox(width: AppSpacing.x2),
+              Text('${poll.counts[i]}',
+                  style: AppTextStyles.labelMd
+                      .copyWith(color: AppColors.textSecondary)),
+            ]),
+            const SizedBox(height: AppSpacing.x1),
+            ClipRRect(
+              borderRadius: AppRadii.pillR,
+              child: LinearProgressIndicator(
+                  value: part.clamp(0.0, 1.0),
+                  minHeight: 5,
+                  color: AppColors.accentText,
+                  backgroundColor: AppColors.quiet),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Writes a poll. Null when the person backs out.
+Future<PollDraft?> showCreatePoll(BuildContext context) =>
+    showAppSheet<PollDraft>(
+        context: context, builder: (_) => const _CreatePollSheet());
+
+class _CreatePollSheet extends StatefulWidget {
+  const _CreatePollSheet();
+  @override
+  State<_CreatePollSheet> createState() => _CreatePollSheetState();
+}
+
+class _CreatePollSheetState extends State<_CreatePollSheet> {
+  static const _most = 10;
+  final _question = TextEditingController();
+  final _options = [TextEditingController(), TextEditingController()];
+  bool _multiple = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _question.addListener(_changed);
+    for (final option in _options) {
+      option.addListener(_changed);
+    }
+  }
+
+  /// A new empty line appears once the last one is written.
+  void _changed() => setState(() {
+        if (_options.length < _most && _options.last.text.trim().isNotEmpty) {
+          _options.add(TextEditingController()..addListener(_changed));
+        }
+      });
+
+  List<String> get _written => [
+        for (final o in _options)
+          if (o.text.trim().isNotEmpty) o.text.trim()
+      ];
+
+  bool get _repeated =>
+      {for (final o in _written) o.toLowerCase()}.length != _written.length;
+
+  bool get _ready =>
+      _question.text.trim().isNotEmpty && _written.length >= 2 && !_repeated;
+
+  @override
+  void dispose() {
+    _question.dispose();
+    for (final option in _options) {
+      option.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const AppSheetHeader(title: 'Санал асуулга'),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: AppSpacing.pageH,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                          key: const ValueKey('poll-question'),
+                          controller: _question,
+                          autofocus: true,
+                          maxLength: 200,
+                          minLines: 1,
+                          maxLines: 3,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                              counterText: '',
+                              hintText:
+                                  'Юу асуух вэ? Жишээ нь: Хаана уулзах вэ?')),
+                      const SizedBox(height: AppSpacing.x4),
+                      for (var i = 0; i < _options.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.x2),
+                          child: TextField(
+                              key: ValueKey('poll-choice-$i'),
+                              controller: _options[i],
+                              maxLength: 80,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                  counterText: '',
+                                  hintText: 'Хариулт ${i + 1}')),
+                        ),
+                      if (_repeated)
+                        Text('Ижил хариулт байна.',
+                            style: AppTextStyles.bodySm
+                                .copyWith(color: AppColors.danger)),
+                      SwitchListTile.adaptive(
+                          key: const ValueKey('poll-multiple'),
+                          contentPadding: EdgeInsets.zero,
+                          value: _multiple,
+                          onChanged: (v) => setState(() => _multiple = v),
+                          title: Text('Хэд хэдэн хариулт сонгож болно',
+                              style: AppTextStyles.bodyMd
+                                  .copyWith(color: AppColors.textPrimary))),
+                    ]),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.x2,
+                  AppSpacing.page, AppSpacing.x4),
+              child: GradientButton(
+                  key: const ValueKey('poll-send'),
+                  label: 'Группт илгээх',
+                  onPressed: _ready
+                      ? () => Navigator.of(context).pop(
+                          PollDraft(_question.text.trim(), _written, _multiple))
+                      : null),
+            ),
+          ]),
+        ),
+      );
+}

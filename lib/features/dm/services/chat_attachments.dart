@@ -1,0 +1,188 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../../core/widgets/network_video.dart' show isVideoUrl;
+import 'chat_files_stub.dart' if (dart.library.io) 'chat_files_io.dart'
+    as platform;
+
+/// What a chat message's `media_path` points at.
+enum ChatMediaKind { photo, video, voice, file }
+
+/// Files a chat accepts, with the type they are stored as. The `chat` bucket
+/// allows exactly these (migration 202612150001).
+const chatFileTypes = {
+  'pdf': 'application/pdf',
+  'doc': 'application/msword',
+  'docx':
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'xls': 'application/vnd.ms-excel',
+  'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'ppt': 'application/vnd.ms-powerpoint',
+  'pptx':
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'txt': 'text/plain',
+  'csv': 'text/csv',
+  'zip': 'application/zip',
+};
+
+String fileExtension(String name) {
+  final dot = name.lastIndexOf('.');
+  return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+}
+
+ChatMediaKind chatMediaKind(String path) {
+  if (isVideoUrl(path)) return ChatMediaKind.video;
+  final extension = fileExtension(path);
+  if (extension == 'm4a') return ChatMediaKind.voice;
+  return chatFileTypes.containsKey(extension)
+      ? ChatMediaKind.file
+      : ChatMediaKind.photo;
+}
+
+// ── Voice ──
+
+/// A recorded voice message, not sent yet.
+class VoiceClip {
+  final String path;
+  final Duration length;
+  const VoiceClip(this.path, this.length);
+}
+
+String clockOf(Duration length) =>
+    '${length.inMinutes}:${(length.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// The message text of a voice message. Notifications, the chat list and
+/// builds without voice messages show it as it is.
+String voiceBody(Duration length) => '🎤 Дуут мессеж · ${clockOf(length)}';
+
+/// The length written by [voiceBody], or null.
+Duration? voiceLengthIn(String body) {
+  final m = RegExp(r'· (\d{1,2}):(\d{2})$').firstMatch(body.trim());
+  return m == null
+      ? null
+      : Duration(minutes: int.parse(m[1]!), seconds: int.parse(m[2]!));
+}
+
+/// The microphone refused permission.
+class VoiceNotAllowed implements Exception {
+  const VoiceNotAllowed();
+}
+
+/// Records voice messages on iOS (NightOwlChatMedia.swift). Where there is
+/// no native side yet, [available] is false and the button is not shown.
+/// Tests replace [instance].
+class VoiceRecorder {
+  static VoiceRecorder instance = const VoiceRecorder();
+  const VoiceRecorder();
+  static const _channel = MethodChannel('night_owl/voice');
+  static const maxLength = Duration(minutes: 5);
+
+  bool get available => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  Future<void> start() async {
+    try {
+      await _channel.invokeMethod<void>('start');
+    } on PlatformException catch (error) {
+      if (error.code == 'denied') throw const VoiceNotAllowed();
+      rethrow;
+    }
+  }
+
+  /// How loud it is now, 0 to 1.
+  Future<double> level() async =>
+      await _channel.invokeMethod<double>('level') ?? 0;
+
+  /// [leaveSession] leaves the phone's audio as it is: a call has it now.
+  Future<VoiceClip?> stop({bool leaveSession = false}) async {
+    final clip = await _channel.invokeMapMethod<String, Object?>(
+        'stop', {'leaveSession': leaveSession});
+    final path = clip?['path'], ms = clip?['ms'];
+    return path is String && ms is int
+        ? VoiceClip(path, Duration(milliseconds: ms))
+        : null;
+  }
+
+  Future<void> cancel() => _channel.invokeMethod<void>('cancel');
+}
+
+// ── Files ──
+
+/// A document chosen for a chat message.
+class ChatFile {
+  final String path, name;
+  final int size;
+  const ChatFile({required this.path, required this.name, required this.size});
+}
+
+/// The message text of a file: its name.
+String fileBody(String name) {
+  final clean = name.replaceAll(RegExp(r'[\\/\x00-\x1f]'), '_').trim();
+  // The server accepts 2000 letters; a name never needs more than this.
+  return '📎 ${clean.length > 120 ? '${clean.substring(0, 100)}….${fileExtension(clean)}' : clean}';
+}
+
+/// The name to show for the file at [path], written by its sender in
+/// [body]. Its ending is always the stored file's own, so "photo.jpg" can
+/// never be something else.
+String fileNameIn(String body, String path) {
+  final extension = fileExtension(path);
+  final name = body
+      .replaceFirst('📎', '')
+      .replaceAll(RegExp(r'[\\/\x00-\x1f]'), '_')
+      .trim();
+  if (name.isEmpty) return 'file.$extension';
+  return fileExtension(name) == extension ? name : '$name.$extension';
+}
+
+/// Chooses and opens documents. Tests replace [instance].
+class ChatFiles {
+  static ChatFiles instance = const ChatFiles();
+  const ChatFiles();
+  static const _channel = MethodChannel('night_owl/files');
+
+  /// Whether a file can be chosen here.
+  bool get available => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// A document from the Files app, or null when the person backs out.
+  Future<ChatFile?> pick() async {
+    final file = await _channel.invokeMapMethod<String, Object?>(
+        'pick', {'extensions': chatFileTypes.keys.toList()});
+    final path = file?['path'], name = file?['name'], size = file?['size'];
+    return path is String && name is String
+        ? ChatFile(path: path, name: name, size: size is int ? size : 0)
+        : null;
+  }
+
+  /// Downloads the file at the signed [url] and shows it inside the app.
+  /// False where the app cannot: the caller then opens the link instead.
+  Future<bool> open(String url, String name) async {
+    if (!available) return false;
+    final path = await platform.downloadToTemporaryFile(url, name);
+    if (path == null) return false;
+    return await _channel.invokeMethod<bool>('open', {'path': path}) ?? false;
+  }
+}
+
+// ── Location ──
+
+/// The message text of a place on the map: a link any phone can open.
+String locationBody(LatLng at) => '📍 Байршил\n${locationLink(at)}';
+
+Uri locationLink(LatLng at) =>
+    Uri.parse('https://www.google.com/maps/search/?api=1&query='
+        '${at.latitude.toStringAsFixed(5)},${at.longitude.toStringAsFixed(5)}');
+
+final _location = RegExp(r'^📍[^\n]{0,60}\n'
+    r'https://www\.google\.com/maps/search/\?api=1&query='
+    r'(-?\d{1,2}\.\d{1,8}),(-?\d{1,3}\.\d{1,8})$');
+
+/// The place written by [locationBody], or null for any other text.
+LatLng? locationIn(String body) {
+  final m = _location.firstMatch(body.trim());
+  if (m == null) return null;
+  final latitude = double.parse(m[1]!), longitude = double.parse(m[2]!);
+  return latitude.abs() > 90 || longitude.abs() > 180
+      ? null
+      : LatLng(latitude, longitude);
+}

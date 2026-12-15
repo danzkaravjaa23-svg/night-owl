@@ -27,9 +27,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// Lowered on 2026-12-13 by the frameless pass: corner radii moved onto the
 /// AppRadii scale (227 → 40 literals).
 const _ceilings = (
-  colorLiterals: 190,
+  colorLiterals: 188,
   radiusLiterals: 40,
-  gapLiterals: 720,
+  gapLiterals: 719,
   fontSizeLiterals: 112,
   distinctRadii: 12,
   distinctGaps: 28,
