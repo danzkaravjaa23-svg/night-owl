@@ -84,8 +84,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 
   void _onScroll() {
+    // The next page is asked for two or three posts before the end, so it is
+    // usually there when the person arrives.
     if (_scrollCtrl.position.pixels >=
-        _scrollCtrl.position.maxScrollExtent - 300) {
+        _scrollCtrl.position.maxScrollExtent - 1600) {
       ref
           .read(
               (_followingOnly ? followingFeedProvider : feedProvider).notifier)
@@ -287,6 +289,59 @@ class _FeedToolbar extends StatelessWidget {
   const _FeedToolbar(
       {required this.followingOnly, required this.onFilterChanged});
 
+  /// One choice of the title's menu: what it is, what it shows, and a tick
+  /// on the one in use.
+  PopupMenuItem<String> _choice(
+          String value, IconData icon, String title, String about,
+          {bool chosen = false}) =>
+      PopupMenuItem(
+        value: value,
+        padding: EdgeInsets.zero,
+        child: Semantics(
+          selected: chosen,
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.x3),
+            decoration: BoxDecoration(
+                color: chosen
+                    ? AppColors.accentStart.withValues(alpha: 0.12)
+                    : null,
+                borderRadius: AppRadii.mdR),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: chosen ? AppColors.accentGradient : null,
+                    color: chosen ? null : AppColors.bgSurface),
+                child: Icon(icon,
+                    size: 20,
+                    color: chosen ? Colors.white : AppColors.textSecondary),
+              ),
+              const SizedBox(width: AppSpacing.x3),
+              Expanded(
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: AppTextStyles.labelLg
+                              .copyWith(color: AppColors.textPrimary)),
+                      Text(about,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyXs
+                              .copyWith(color: AppColors.textSecondary)),
+                    ]),
+              ),
+              if (chosen)
+                Icon(Icons.check_circle_rounded,
+                    size: 20, color: AppColors.accentText),
+            ]),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Padding(
         // One row: the title is the filter itself (as in Instagram), so the
@@ -298,7 +353,11 @@ class _FeedToolbar extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: PopupMenuButton<String>(
                     tooltip: 'Нийтлэлийн шүүлтүүр',
-                    initialValue: followingOnly ? 'following' : 'all',
+                    position: PopupMenuPosition.under,
+                    menuPadding: const EdgeInsets.all(AppSpacing.x2),
+                    constraints: const BoxConstraints(minWidth: 280),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.lgR),
                     onSelected: (value) {
                       if (value == 'events') {
                         // Root navigator дээр нээгдэж dock-ийг бүрхэнэ (DS-02);
@@ -312,12 +371,15 @@ class _FeedToolbar extends StatelessWidget {
                       }
                     },
                     color: AppColors.bgElevated,
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'all', child: Text('Бүх нийтлэл')),
-                      PopupMenuItem(
-                          value: 'following', child: Text('Дагаж буй')),
-                      PopupMenuDivider(),
-                      PopupMenuItem(value: 'events', child: Text('Эвентүүд')),
+                    itemBuilder: (_) => [
+                      _choice('all', Icons.auto_awesome_rounded, 'Бүх нийтлэл',
+                          'Хотын шинэ зураг, бичлэг',
+                          chosen: !followingOnly),
+                      _choice('following', Icons.favorite_rounded, 'Дагаж буй',
+                          'Зөвхөн таны дагадаг хүмүүс',
+                          chosen: followingOnly),
+                      _choice('events', Icons.celebration_rounded, 'Эвентүүд',
+                          'Ойрын үдэшлэг, тоглолт'),
                     ],
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 44),
