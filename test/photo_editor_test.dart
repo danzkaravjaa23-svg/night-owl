@@ -193,7 +193,14 @@ void main() {
   group('a new post', () {
     late Directory folder;
     setUp(() => folder = Directory.systemTemp.createTempSync('camera_test'));
-    tearDown(() => folder.deleteSync(recursive: true));
+    tearDown(() {
+      try {
+        folder.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Windows can still hold a picture that was just shown.
+        if (!Platform.isWindows) rethrow;
+      }
+    });
 
     testWidgets('takes a photo straight from the camera', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
