@@ -1,0 +1,14 @@
+Build 24 - a new font
+
+New
+1. The whole app is written in a new font, Montserrat, with all Mongolian letters. Plain text is a little bolder, so it is easier to read.
+
+Please look through the app: is any text cut off, too long for its button, or hard to read? A screenshot helps.
+
+New since build 23, please still try
+2. Message requests: you can keep writing while the other person has not accepted yet.
+3. Stickers on a video story: move, resize and turn them. Do they sit in the same place on a friend's phone?
+4. Tap the name on a story to open that person's profile.
+5. Video call: is switching between the front and back camera fast enough in a real call?
+6. Voice messages, files and polls between two phones.
+7. Sign in with Google, and the password reset e-mail (look in Spam too).
