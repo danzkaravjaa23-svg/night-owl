@@ -19,7 +19,7 @@ class _FakeService implements InstantsService {
   final Map<String, InstantPhoto?> photos;
   Object? sendError;
 
-  /// Null is a server that does not know my_instants yet.
+  /// Null is a server that does not know my_instants_summary yet.
   MyInstants? mineNow;
   _FakeService({this.photos = const {}, this.mineNow});
 

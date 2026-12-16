@@ -161,7 +161,8 @@ alter table public.stories add constraint stories_stickers_valid
 -- How many friends an instant reaches, and mine of the last 24 hours, newest
 -- first. The photo itself comes from open_instant, which gives senders their
 -- own as often as they like.
-create or replace function public.my_instants()
+-- (my_instants() of 202612090001 gives the rows only, and stays as it is.)
+create or replace function public.my_instants_summary()
 returns jsonb language sql stable security definer
 set search_path = pg_catalog, public, pg_temp as $$
   select case when auth.uid() is null then null else jsonb_build_object(
@@ -177,8 +178,8 @@ set search_path = pg_catalog, public, pg_temp as $$
         from public.instants i
        where i.user_id = auth.uid() and i.expires_at > now()), '[]'::jsonb)) end;
 $$;
-revoke all on function public.my_instants() from public, anon;
-grant execute on function public.my_instants() to authenticated;
+revoke all on function public.my_instants_summary() from public, anon;
+grant execute on function public.my_instants_summary() to authenticated;
 
 notify pgrst, 'reload schema';
 commit;

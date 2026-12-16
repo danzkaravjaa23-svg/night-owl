@@ -150,8 +150,8 @@ class InstantsService {
     }
   }
 
-  Future<MyInstants?> mine() async =>
-      MyInstants.fromJson(await client.rpc('my_instants').timeout(_timeout));
+  Future<MyInstants?> mine() async => MyInstants.fromJson(
+      await client.rpc('my_instants_summary').timeout(_timeout));
 
   /// Opens an instant once. Null when it is gone or was already opened.
   /// My own can be opened again and again.
