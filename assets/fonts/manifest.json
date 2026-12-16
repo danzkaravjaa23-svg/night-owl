@@ -81,15 +81,6 @@
       "sha256": "d00add3a7d91f903eb33bcb08d397693c60d68bb5673410ba279a83490f8b054",
       "bytes": 170408,
       "source": "https://fonts.gstatic.com/s/a/d00add3a7d91f903eb33bcb08d397693c60d68bb5673410ba279a83490f8b054.ttf"
-    },
-    {
-      "family": "BebasNeue",
-      "weight": 400,
-      "style": "normal",
-      "file": "BebasNeue-Regular.ttf",
-      "sha256": "a1b67d8679c6f4d301f4a05c13d1a4032cefed98bd9b61b11b2fac9689c99116",
-      "bytes": 38232,
-      "source": "https://fonts.gstatic.com/s/a/a1b67d8679c6f4d301f4a05c13d1a4032cefed98bd9b61b11b2fac9689c99116.ttf"
     }
   ],
   "license_repository_commit": "2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc",
@@ -128,13 +119,6 @@
       "source": "https://raw.githubusercontent.com/google/fonts/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/ofl/pacifico/OFL.txt",
       "sha256": "a47e5daeda73568969395c656823102678f2eefb0d7d7ecb47aac4cc17e42204",
       "bytes": 4389
-    },
-    {
-      "family": "BebasNeue",
-      "file": "BebasNeue-OFL.txt",
-      "source": "https://raw.githubusercontent.com/google/fonts/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/ofl/bebasneue/OFL.txt",
-      "sha256": "72082f6cb4d04be2ecf7cc7d9e1e7d73787f0af8a5a278a47cade70c16b78341",
-      "bytes": 4337
     }
   ]
 }

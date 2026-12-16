@@ -17,12 +17,11 @@ Only variants requested by the current code are included:
 
 | Family | Normal weights | Used by |
 | --- | --- | --- |
-| Onest | 400, 500, 600, 700, 800 | App theme, text tokens, wordmark (pubspec family); story fallback |
-| JetBrains Mono | 400 | Monospaced text tokens |
+| Onest | 400, 500, 600, 700, 800 | App theme, text tokens, wordmark (pubspec family) |
+| JetBrains Mono | 400 | Monospaced text tokens; story text option 3 (it replaced Bebas Neue, which has no Cyrillic) |
 | Manrope | 800 | Story text option 0 |
 | Playfair Display | 700 | Story text option 1 |
 | Pacifico | 400 | Story text option 2 |
-| Bebas Neue | 400 | Story text option 3 |
 
 Onest is also declared as a pubspec font family (`flutter > fonts` in
 `pubspec.yaml`, one file per weight: 400, 500, 600, 700, 800). The engine
@@ -31,17 +30,17 @@ registers it at launch. `ThemeData(fontFamily: 'Onest')` and `AppTextStyles`
 own file instead of an emboldened Regular. App code does not call
 `google_fonts` outside `lib/core/theme/` and the story editor
 (`test/design_token_ratchet_test.dart` enforces this). The package now serves
-only JetBrains Mono (`AppTextStyles.mono`/`monoSm`), the four story font options
-and the story editor's Onest w700 fallback, all from these bundled files.
+only JetBrains Mono (`AppTextStyles.mono`/`monoSm`) and the four story font
+options, all from these bundled files.
 
 The story selector changes family, not weight. `google_fonts` finds these
 filenames through Flutter's asset manifest before consulting device storage or
 the network. `AppFonts.configure()` disables
-runtime font downloads and registers the six OFL licenses with Flutter's
-`LicenseRegistry`. Font assets total **992,292 bytes**; licenses total
-**26,345 bytes**. No dynamic download or font transformation is part of a build.
+runtime font downloads and registers the five OFL licenses with Flutter's
+`LicenseRegistry`. Font assets total **954,060 bytes**; licenses total
+**22,008 bytes**. No dynamic download or font transformation is part of a build.
 
-All six families use SIL Open Font License 1.1. The accompanying original
+All five families use SIL Open Font License 1.1. The accompanying original
 copyright notices and full licenses are included as `<Family>-OFL.txt`, copied
 from the official `google/fonts` repository at the commit in `manifest.json`.
 Fonts were not renamed internally, subsetted, or otherwise modified.

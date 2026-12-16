@@ -83,8 +83,8 @@ void main() {
       ...provenance['fonts'] as List,
       ...provenance['licenses'] as List,
     ];
-    expect((provenance['fonts'] as List), hasLength(10));
-    expect((provenance['licenses'] as List), hasLength(6));
+    expect((provenance['fonts'] as List), hasLength(9));
+    expect((provenance['licenses'] as List), hasLength(5));
     // Detect a dependency update that changes the requested files, instead of
     // silently retaining a differently-versioned asset under the same name.
     final packageConfig = jsonDecode(
@@ -273,7 +273,6 @@ void main() {
       GoogleFonts.manrope(fontWeight: FontWeight.w800),
       GoogleFonts.playfairDisplay(fontWeight: FontWeight.w700),
       GoogleFonts.pacifico(),
-      GoogleFonts.bebasNeue(),
     ];
     await GoogleFonts.pendingFonts(styles).timeout(const Duration(seconds: 10));
 
@@ -327,7 +326,6 @@ void main() {
       'manrope': 'Manrope',
       'playfairDisplay': 'PlayfairDisplay',
       'pacifico': 'Pacifico',
-      'bebasNeue': 'BebasNeue',
     };
     final requested = <String>{};
     for (final file
@@ -362,7 +360,7 @@ void main() {
     expect(requested.union(declared), unorderedEquals(bundled));
   });
 
-  test('all six bundled OFLs are registered once for the app license screen',
+  test('all five bundled OFLs are registered once for the app license screen',
       () async {
     AppFonts.configure();
     AppFonts.configure();
@@ -372,12 +370,11 @@ void main() {
       'Manrope',
       'PlayfairDisplay',
       'Pacifico',
-      'BebasNeue',
     };
     final entries = await LicenseRegistry.licenses
         .where((entry) => entry.packages.any(families.contains))
         .toList();
-    expect(entries, hasLength(6));
+    expect(entries, hasLength(5));
     expect(
         entries.expand((entry) => entry.packages), unorderedEquals(families));
     for (final entry in entries) {

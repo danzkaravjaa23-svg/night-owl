@@ -22,7 +22,6 @@ abstract final class AppFonts {
         'Manrope',
         'PlayfairDisplay',
         'Pacifico',
-        'BebasNeue',
       ]) {
         final license =
             await rootBundle.loadString('assets/fonts/$family-OFL.txt');

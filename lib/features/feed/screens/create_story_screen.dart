@@ -458,11 +458,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       case 2:
         return GoogleFonts.pacifico(fontSize: size * 0.92, color: c);
       case 3:
-        return GoogleFonts.bebasNeue(
-                fontSize: size * 1.15, color: c, letterSpacing: 1.5)
-            .copyWith(fontFamilyFallback: [
-          GoogleFonts.onest(fontWeight: FontWeight.w700).fontFamily!
-        ]);
+        return GoogleFonts.jetBrainsMono(fontSize: size * 0.92, color: c);
       default:
         return GoogleFonts.manrope(
             fontSize: size, color: c, fontWeight: FontWeight.w800);
