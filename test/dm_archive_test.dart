@@ -34,6 +34,7 @@ Future<void> _pumpDm(WidgetTester tester) async {
   await tester.pumpWidget(ProviderScope(
       overrides: [
         instantInboxProvider.overrideWith((_) async => const []),
+        myInstantsProvider.overrideWith((_) async => null),
         incomingMessagesProvider.overrideWith((_) => const Stream.empty())
       ],
       child: MaterialApp.router(
@@ -218,6 +219,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(overrides: [
       instantInboxProvider.overrideWith((_) async => const []),
+      myInstantsProvider.overrideWith((_) async => null),
       incomingMessagesProvider.overrideWith((_) => const Stream.empty())
     ], child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle();

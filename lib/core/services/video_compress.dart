@@ -42,7 +42,9 @@ Future<String> filterVideoForUpload(String path, List<double> matrix) async {
 }
 
 /// A small JPEG of an early frame of the video at [path], used as the grid
-/// thumbnail. Null when the platform or the file cannot provide one.
+/// thumbnail. [path] may also be an https address; only the part of the video
+/// that holds the frame is fetched. Null when the platform or the file cannot
+/// provide one.
 Future<Uint8List?> videoPosterJpeg(String path) async {
   if (!isPhoneApp) return null;
   try {

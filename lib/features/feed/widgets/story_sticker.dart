@@ -31,11 +31,83 @@ class StorySticker {
   double angle;
   StorySticker(this.text,
       {this.center = const Offset(0.5, 0.35), this.scale = 1, this.angle = 0});
+
+  static const minScale = 0.35, maxScale = 2.4;
+
+  /// As `stories.stickers` keeps it: a video cannot have its stickers drawn
+  /// into the picture.
+  Map<String, dynamic> toJson() => {
+        't': text,
+        'x': double.parse(center.dx.toStringAsFixed(4)),
+        'y': double.parse(center.dy.toStringAsFixed(4)),
+        's': double.parse(scale.toStringAsFixed(3)),
+        'a': double.parse(angle.toStringAsFixed(3)),
+      };
+
+  /// The stickers of a saved story. Only owl stickers and emoji are shown:
+  /// the column is no way to put other words on a story.
+  static List<StorySticker> listFrom(Object? json) => [
+        if (json is List)
+          for (final row in json.take(20))
+            if (row is Map)
+              if ((row['t'], row['x'], row['y'], row['s'], row['a'])
+                  case (
+                    final String text,
+                    final num x,
+                    final num y,
+                    final num scale,
+                    final num angle
+                  ))
+                if (isOwlSticker(text) ||
+                    (text.length <= 12 &&
+                        !text.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))))
+                  StorySticker(text,
+                      center: Offset(x.toDouble().clamp(0.0, 1.0),
+                          y.toDouble().clamp(0.0, 1.0)),
+                      scale: scale.toDouble().clamp(minScale, maxScale),
+                      angle: angle.toDouble()),
+      ];
+
+  /// How wide and high it is on a canvas that is [width] wide.
+  double side(double width) =>
+      width * (isOwlSticker(text) ? 0.42 : 0.22) * scale;
 }
+
+/// The stickers of a published video story, where its author put them.
+class StoryStickersLayer extends StatelessWidget {
+  final List<StorySticker> stickers;
+  const StoryStickersLayer({super.key, required this.stickers});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: LayoutBuilder(
+          builder: (_, box) => Stack(children: [
+            for (final sticker in stickers)
+              Positioned(
+                left: sticker.center.dx * box.maxWidth -
+                    sticker.side(box.maxWidth) / 2,
+                top: sticker.center.dy * box.maxHeight -
+                    sticker.side(box.maxWidth) / 2,
+                child: Transform.rotate(
+                  angle: sticker.angle,
+                  child: SizedBox.square(
+                      dimension: sticker.side(box.maxWidth),
+                      child: _picture(sticker.text, animated: true)),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+Widget _picture(String text, {bool animated = false}) => isOwlSticker(text)
+    ? OwlSticker(text, animated: animated)
+    : FittedBox(child: Text(text));
 
 /// Draws [sticker] on a canvas of [canvas]. One finger moves it, two make it
 /// larger or smaller and turn it; a tap selects it, and the selected one has
-/// a button that takes it away.
+/// a button that takes it away and a corner that is dragged to change its
+/// size with one finger.
 class StoryStickerView extends StatefulWidget {
   final StorySticker sticker;
   final Size canvas;
@@ -58,11 +130,13 @@ class StoryStickerView extends StatefulWidget {
 class _StoryStickerViewState extends State<StoryStickerView> {
   double _scale = 1, _angle = 0;
 
+  /// Where the size corner is held, from the middle of the sticker.
+  Offset _corner = Offset.zero, _cornerFrom = Offset.zero;
+
   @override
   Widget build(BuildContext context) {
     final sticker = widget.sticker, canvas = widget.canvas;
-    final owl = isOwlSticker(sticker.text);
-    final side = canvas.width * (owl ? 0.42 : 0.22) * sticker.scale;
+    final side = sticker.side(canvas.width);
     // Room around it for a finger and for the button.
     const margin = 22.0;
     final box = side + margin * 2;
@@ -73,6 +147,7 @@ class _StoryStickerViewState extends State<StoryStickerView> {
     const button = 44.0;
     final buttonLeft = math.min(box - button, canvas.width - left - button);
     final buttonTop = math.max(0.0, -top);
+    final cornerTop = math.min(box - button, canvas.height - top - button);
     return Positioned(
       left: left,
       top: top,
@@ -100,7 +175,8 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                               move.focalPointDelta.dy / canvas.height)
                           .clamp(0.0, 1.0));
                   if (move.pointerCount > 1) {
-                    sticker.scale = (_scale * move.scale).clamp(0.35, 2.4);
+                    sticker.scale = (_scale * move.scale)
+                        .clamp(StorySticker.minScale, StorySticker.maxScale);
                     sticker.angle = _angle + move.rotation;
                   }
                   widget.onChanged();
@@ -116,15 +192,12 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                             ? Colors.white70
                             : Colors.transparent)),
                 child: SizedBox.square(
-                    dimension: side,
-                    child: owl
-                        ? OwlSticker(sticker.text)
-                        : FittedBox(child: Text(sticker.text))),
+                    dimension: side, child: _picture(sticker.text)),
               ),
             ),
           ),
         ),
-        if (widget.selected && widget.enabled)
+        if (widget.selected && widget.enabled) ...[
           Positioned(
             left: buttonLeft,
             top: buttonTop,
@@ -135,24 +208,59 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                 key: const ValueKey('story-sticker-remove'),
                 behavior: HitTestBehavior.opaque,
                 onTap: widget.onRemove,
-                child: const SizedBox.square(
-                  dimension: button,
-                  child: Center(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                          color: Colors.black87, shape: BoxShape.circle),
-                      child: Padding(
-                        padding: EdgeInsets.all(6),
-                        child: Icon(Icons.close_rounded,
-                            color: Colors.white, size: 16),
-                      ),
-                    ),
-                  ),
-                ),
+                child: const _Knob(Icons.close_rounded, size: button),
               ),
             ),
           ),
+          Positioned(
+            left: buttonLeft,
+            top: cornerTop,
+            child: Semantics(
+              label: 'Sticker-ийн хэмжээ',
+              child: GestureDetector(
+                key: const ValueKey('story-sticker-size'),
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (_) {
+                  _scale = sticker.scale;
+                  _corner = _cornerFrom = Offset(
+                      buttonLeft + button / 2 - box / 2,
+                      cornerTop + button / 2 - box / 2);
+                },
+                onPanUpdate: (drag) {
+                  _corner += drag.delta;
+                  final from = math.max(1.0, _cornerFrom.distance);
+                  sticker.scale = (_scale * _corner.distance / from)
+                      .clamp(StorySticker.minScale, StorySticker.maxScale);
+                  widget.onChanged();
+                },
+                child: const _Knob(Icons.open_in_full_rounded, size: button),
+              ),
+            ),
+          ),
+        ],
       ]),
     );
   }
+}
+
+/// A small round button on the edge of a sticker, with room for a finger.
+class _Knob extends StatelessWidget {
+  final IconData icon;
+  final double size;
+  const _Knob(this.icon, {required this.size});
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+                color: Colors.black87, shape: BoxShape.circle),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(icon, color: Colors.white, size: 16),
+            ),
+          ),
+        ),
+      );
 }

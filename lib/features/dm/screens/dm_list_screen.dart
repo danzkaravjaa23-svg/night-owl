@@ -699,6 +699,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
           backgroundColor: AppColors.bgElevated,
           onRefresh: () {
             ref.invalidate(instantInboxProvider);
+            ref.invalidate(myInstantsProvider);
             return _load();
           },
           child: ListView(

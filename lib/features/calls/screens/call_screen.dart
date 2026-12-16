@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import '../../live/services/media_service.dart';
 import '../services/call_kit.dart';
 import '../services/call_sounds.dart';
 import '../services/call_video_filters.dart';
+import '../services/camera_switch.dart';
 
 /// Who is on the other end of a call, and which way it rings.
 class CallArgs {
@@ -136,6 +138,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
   Timer? _ringTimer, _clock;
   DateTime? _connectedAt;
   bool _micOn = true, _cameraOn = true, _speaker = false, _front = true;
+
+  /// Set while the other camera starts.
+  bool _flipping = false;
   bool _closing = false, _busy = false;
 
   late final MediaService _media = ref.read(mediaServiceProvider);
@@ -504,15 +509,25 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (mounted) _syncFilter();
   }
 
+  /// The own picture is blurred until the other camera delivers, and turns
+  /// (the front camera is shown like a mirror) while it cannot be made out:
+  /// the last picture of the old camera must not be seen the wrong way round.
   Future<void> _flip() async {
     final track = _video(_room?.localParticipant);
-    if (track is! lk.LocalVideoTrack) return;
-    _front = !_front;
-    await track.setCameraPosition(
-        _front ? lk.CameraPosition.front : lk.CameraPosition.back);
+    if (track is! lk.LocalVideoTrack || _flipping) return;
+    final front = !_front;
+    setState(() => _flipping = true);
+    try {
+      await switchCameraTo(track, front: front);
+      _front = front;
+    } catch (_) {
+      // The call goes on with the camera it has.
+    }
     if (!mounted) return;
     _syncFilter();
     setState(() {});
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    if (mounted) setState(() => _flipping = false);
   }
 
   Future<void> _toggleSpeaker() async {
@@ -798,8 +813,16 @@ class _CallScreenState extends ConsumerState<CallScreen>
                 height: 160,
                 child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadii.md),
-                    child: lk.VideoTrackRenderer(local,
-                        fit: lk.VideoViewFit.cover))),
+                    child: ImageFiltered(
+                        key: const ValueKey('call-own-picture'),
+                        enabled: _flipping,
+                        imageFilter: ui.ImageFilter.blur(
+                            sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp),
+                        child: lk.VideoTrackRenderer(local,
+                            fit: lk.VideoViewFit.cover,
+                            mirrorMode: _front
+                                ? lk.VideoViewMirrorMode.mirror
+                                : lk.VideoViewMirrorMode.off)))),
         ]),
       ),
     );

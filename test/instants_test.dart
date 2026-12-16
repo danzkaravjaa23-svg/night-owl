@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/instants/instants_row.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // 1x1 transparent PNG.
 final _png = base64Decode(
@@ -16,7 +18,13 @@ class _FakeService implements InstantsService {
   final opened = <String>[];
   final Map<String, InstantPhoto?> photos;
   Object? sendError;
-  _FakeService({this.photos = const {}});
+
+  /// Null is a server that does not know my_instants yet.
+  MyInstants? mineNow;
+  _FakeService({this.photos = const {}, this.mineNow});
+
+  @override
+  Future<MyInstants?> mine() async => mineNow;
 
   @override
   Future<void> send(Uint8List bytes, {String mime = 'image/jpeg'}) async {
@@ -51,6 +59,7 @@ Widget _app(_FakeService service, List<InstantSender> senders,
       overrides: [
         instantsServiceProvider.overrideWithValue(service),
         instantInboxProvider.overrideWith((ref) async => senders),
+        sessionUserIdProvider.overrideWith((ref) => 'me'),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -182,7 +191,80 @@ void main() {
     expect(service.opened, ['a'], reason: 'b stays unopened for later');
   });
 
+  testWidgets('the first time it says who sees the photo, and where',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final service = _FakeService(mineNow: const MyInstants(friends: 7));
+    await tester
+        .pumpWidget(_app(service, const [], takePhoto: () async => _png));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('instant-mine')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('instant-camera')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('7 найзад'), findsOneWidget);
+    expect(find.textContaining('дээд эгнээнээс'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('instant-intro-go')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('7 найз тань'), findsOneWidget);
+    await tester.tap(find.text('Дахин авах'));
+    await tester.pumpAndSettle();
+    // The second time the camera opens at once.
+    await tester.tap(find.byKey(const ValueKey('instant-camera')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('instant-intro-go')), findsNothing);
+    expect(find.byKey(const ValueKey('instant-send')), findsOneWidget);
+  });
+
+  testWidgets('with no friends to receive it the camera is not opened',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'instant_intro_seen': true});
+    var shots = 0;
+    final service = _FakeService(mineNow: const MyInstants(friends: 0));
+    await tester.pumpWidget(_app(service, const [], takePhoto: () async {
+      shots++;
+      return _png;
+    }));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('instant-camera')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('хэнд ч очихгүй'), findsOneWidget);
+    await tester.tap(find.text('Ойлголоо'));
+    await tester.pumpAndSettle();
+    expect(shots, 0);
+  });
+
+  testWidgets('my own photo stays in the row with how many have seen it',
+      (tester) async {
+    final at = DateTime.now().subtract(const Duration(minutes: 5));
+    final service = _FakeService(
+        photos: {
+          'm1': InstantPhoto(id: 'm1', userId: 'me', bytes: _png, createdAt: at)
+        },
+        mineNow: MyInstants(
+            friends: 7, sent: [(id: 'm1', createdAt: at, views: 3)]));
+    await tester.pumpWidget(_app(service, const []));
+    await tester.pumpAndSettle();
+    expect(find.text('Таны зураг'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('instant-mine')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 хүн үзсэн'), findsOneWidget);
+    await tester.tap(find.byTooltip('Хаах'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InstantViewer), findsNothing);
+  });
+
   test('rows from the server are parsed defensively', () {
+    expect(MyInstants.fromJson(null), isNull);
+    final mine = MyInstants.fromJson({
+      'friends': 2,
+      'sent': [
+        {'id': 'a', 'created_at': '2026-12-16T10:00:00Z', 'views': 1},
+        {'id': 'b', 'created_at': null},
+        'nonsense',
+      ]
+    })!;
+    expect((mine.friends, mine.sent.length, mine.sent.single.views), (2, 1, 1));
     expect(InstantPreview.fromRow({'id': 1}), isNull);
     final p = InstantPreview.fromRow({
       'id': 'x',

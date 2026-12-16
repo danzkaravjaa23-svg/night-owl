@@ -396,6 +396,14 @@ void main() {
     for (final state in ['requested', 'incoming', 'closed', 'blocked']) {
       expect(SocialRelationship(dmState: state).canSend, isFalse);
     }
+    // A request that still waits takes more messages once the server says so;
+    // a blocked or closed chat never does.
+    SocialRelationship from(String state) => SocialRelationship.fromJson(
+        {'dm_state': state, 'can_message': true});
+    expect(from('requested').canSend, isTrue);
+    for (final state in ['incoming', 'closed', 'blocked']) {
+      expect(from(state).canSend, isFalse);
+    }
   });
 
   test('Following uses a separate server query and a composite cursor',

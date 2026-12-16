@@ -707,10 +707,13 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
     return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
   }
 
-  /// A small JPEG of an early frame, so grids never download the video.
+  /// A small JPEG of an early frame, so grids never download the video. [path]
+  /// is a file or an https address, of which only the needed part is fetched.
   private static func poster(_ path: String, result: @escaping FlutterResult) {
     DispatchQueue.global(qos: .userInitiated).async {
-      let generator = AVAssetImageGenerator(asset: AVURLAsset(url: URL(fileURLWithPath: path)))
+      let remote = path.hasPrefix("https://") ? URL(string: path) : nil
+      let generator = AVAssetImageGenerator(
+        asset: AVURLAsset(url: remote ?? URL(fileURLWithPath: path)))
       generator.appliesPreferredTrackTransform = true
       generator.maximumSize = CGSize(width: 480, height: 480)
       let time = CMTime(seconds: 0.3, preferredTimescale: 600)

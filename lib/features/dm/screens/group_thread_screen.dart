@@ -1048,7 +1048,7 @@ class _GroupBubble extends StatelessWidget {
         children: [
           if (kind == ChatMediaKind.video)
             ChatVideoTile(
-                posterUrl: '$url$chatPosterSuffix',
+                videoUrl: url,
                 maxWidth: maxWidth * .85,
                 onTap: () => showChatVideo(context, url))
           else

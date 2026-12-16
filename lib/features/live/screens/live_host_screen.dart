@@ -11,6 +11,7 @@ import '../../../core/services/screen_awake.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../calls/services/camera_switch.dart';
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
 
@@ -99,12 +100,14 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   }
 
   Future<void> _flip() async {
-    _front = !_front;
     final camera = _camera;
     if (camera != null && _stage == _Stage.live) {
-      await camera.setCameraPosition(
-          _front ? lk.CameraPosition.front : lk.CameraPosition.back);
+      // Mirrored only once the front camera delivers, not before.
+      final front = !_front;
+      await switchCameraTo(camera, front: front);
+      _front = front;
     } else {
+      _front = !_front;
       await _openCamera();
     }
     if (mounted) setState(() {});

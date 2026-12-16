@@ -155,6 +155,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [
           instantInboxProvider.overrideWith((_) async => const []),
+          myInstantsProvider.overrideWith((_) async => null),
           incomingMessagesProvider.overrideWith((ref) {
             final controller = StreamController<_Rows>();
             ref.onDispose(controller.close);

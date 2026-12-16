@@ -403,6 +403,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     });
   }
 
+  /// The story waits where it was until the profile is closed.
+  Future<void> _openAuthor() async {
+    _unlockSound();
+    _pause();
+    await context.push('/creator/${_currentStory.userId}');
+    if (mounted && !_closed) _resume();
+  }
+
   @override
   Widget build(BuildContext context) =>
       DarkSystemUi(child: _buildPage(context));
@@ -412,6 +420,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final author = _currentRing.author;
     final isVideo = _isVideoStory;
     final caption = splitStoryCaption(story.caption);
+    final stickers = isVideo
+        ? StorySticker.listFrom(story.stickers)
+        : const <StorySticker>[];
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -530,6 +541,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               ),
             ),
 
+            if (stickers.isNotEmpty)
+              Positioned.fill(
+                  key: const ValueKey('story-stickers'),
+                  child: StoryStickersLayer(stickers: stickers)),
+
             // ── Progress bars ──
             Positioned(
               top: MediaQuery.of(context).padding.top + 10,
@@ -589,35 +605,48 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               left: 12,
               right: 4,
               child: Row(children: [
-                AppAvatar(
-                  imageUrl: author.avatarUrl,
-                  initial: author.initial,
-                  size: 36,
-                  showRing: true,
-                  onDark: true,
-                ),
-                const SizedBox(width: 10),
+                // The picture or the name opens the person's profile.
                 Expanded(
-                    child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(UserProfile.labelOf(author, '—'),
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14)),
-                    const SizedBox(height: 1),
-                    if (story.userId == _myId)
-                      ContentReviewNotice(
-                          status: story.moderationStatus, onDark: true),
-                    // Micro цагийн шошго
-                    Text(_timeAgo(story.createdAt),
-                        style: const TextStyle(
-                            color: Colors.white60,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0.3)),
-                  ],
+                    child: Semantics(
+                  button: true,
+                  label: 'Профайл нээх',
+                  child: GestureDetector(
+                    key: const ValueKey('story-author'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _openAuthor,
+                    child: Row(children: [
+                      AppAvatar(
+                        imageUrl: author.avatarUrl,
+                        initial: author.initial,
+                        size: 36,
+                        showRing: true,
+                        onDark: true,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                          child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(UserProfile.labelOf(author, '—'),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14)),
+                          const SizedBox(height: 1),
+                          if (story.userId == _myId)
+                            ContentReviewNotice(
+                                status: story.moderationStatus, onDark: true),
+                          // Micro цагийн шошго
+                          Text(_timeAgo(story.createdAt),
+                              style: const TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: 0.3)),
+                        ],
+                      )),
+                    ]),
+                  ),
                 )),
                 if (story.userId != _myId)
                   IconButton(
@@ -762,7 +791,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                               Icons.alternate_email_rounded,
                                               '${story.mentions.length} хүн'),
                                       ])),
-                            if (story.caption?.isNotEmpty == true)
+                            if (caption.words.isNotEmpty ||
+                                (caption.sticker != null && stickers.isEmpty))
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: Column(
@@ -781,7 +811,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                         blurRadius: 8,
                                                         color: Colors.black54)
                                                   ])),
-                                        if (caption.sticker != null)
+                                        if (caption.sticker != null &&
+                                            stickers.isEmpty)
                                           OwlSticker(caption.sticker!,
                                               size: 150, animated: true),
                                       ])),

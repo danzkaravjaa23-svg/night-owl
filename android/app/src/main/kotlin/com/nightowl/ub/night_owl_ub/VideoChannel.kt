@@ -309,7 +309,12 @@ class VideoChannel(private val context: Context) {
     private fun poster(path: String): ByteArray? {
         val reader = MediaMetadataRetriever()
         try {
-            reader.setDataSource(path)
+            // An https address is read in parts, only as far as the frame.
+            if (path.startsWith("https://")) {
+                reader.setDataSource(path, HashMap<String, String>())
+            } else {
+                reader.setDataSource(path)
+            }
             val frame = reader.getFrameAtTime(POSTER_US, MediaMetadataRetriever.OPTION_CLOSEST)
                 ?: reader.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 ?: return null

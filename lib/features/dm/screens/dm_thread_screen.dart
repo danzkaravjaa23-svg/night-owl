@@ -415,10 +415,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         : null;
   }
 
-  /// The small poster stored next to a chat video.
-  String _posterUrl(String mediaPath) =>
-      chatMediaUrl('$mediaPath$chatPosterSuffix');
-
   void _startReply(Map<String, dynamic> m) {
     HapticFeedback.selectionClick();
     // Replying ends an edit in progress and gives the draft back, so the
@@ -2008,10 +2004,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                         _fileKind(m) != null
                                                                     ? null
                                                                     : mediaUrl,
-                                                                videoPosterUrl:
-                                                                    isVideo
-                                                                        ? _posterUrl(mediaPath!)
-                                                                        : null,
+                                                                videoUrl: isVideo ? mediaUrl : null,
                                                                 onPhotoTap: mediaUrl == null ? null : () => isVideo ? showChatVideo(context, mediaUrl) : showPhotoViewer(context, mediaUrl),
                                                                 edited: m['edited_at'] != null,
                                                                 replyText: m['reply_to'] == null ? null : (_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? 'Мессеж устсан'),
@@ -2146,10 +2139,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                           leading: Icon(Icons.mark_chat_unread_outlined),
                           title: Text('Эхний мессеж хүсэлт болж очно')),
                     if (_relationship.dmState == 'requested')
-                      const ListTile(
-                          leading: Icon(Icons.hourglass_empty),
-                          title: Text(
-                              'Хүсэлт илгээгдсэн · Зөвшөөрөл хүлээж байна')),
+                      ListTile(
+                          leading: const Icon(Icons.hourglass_empty),
+                          title: const Text(
+                              'Хүсэлт илгээгдсэн · Зөвшөөрөл хүлээж байна'),
+                          subtitle: _relationship.canSend
+                              ? const Text(
+                                  'Зөвшөөрөхөөс нь өмнө ч үргэлжлүүлэн бичиж болно')
+                              : null),
                     if (_relationship.dmState == 'incoming')
                       ListTile(
                           title: const Text('Мессежийн хүсэлт'),
@@ -3072,7 +3069,7 @@ class _Bubble extends StatelessWidget {
   final String? filePath;
 
   /// Poster of a video message (the video opens on tap).
-  final String? videoPosterUrl;
+  final String? videoUrl;
 
   /// Shows "edited" under a message whose text was changed after sending.
   final bool edited;
@@ -3091,7 +3088,7 @@ class _Bubble extends StatelessWidget {
   const _Bubble(
       {this.photoUrl,
       this.filePath,
-      this.videoPosterUrl,
+      this.videoUrl,
       this.edited = false,
       this.onPhotoTap,
       this.replyText,
@@ -3192,7 +3189,7 @@ class _Bubble extends StatelessWidget {
   Widget _buildBody(BuildContext context) {
     final maxW = MediaQuery.of(context).size.width * kBubbleMaxWidthFactor;
     final photo = photoUrl;
-    final video = videoPosterUrl;
+    final video = videoUrl;
     if (photo == null && video == null && replyText == null) {
       return _buildCore(context, maxW);
     }
@@ -3240,7 +3237,7 @@ class _Bubble extends StatelessWidget {
             ),
           if (video != null)
             ChatVideoTile(
-                posterUrl: video, maxWidth: maxW * .85, onTap: onPhotoTap),
+                videoUrl: video, maxWidth: maxW * .85, onTap: onPhotoTap),
           if (text.isNotEmpty) ...[
             if (photo != null || video != null) const SizedBox(height: 4),
             _buildCore(context, maxW),

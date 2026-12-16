@@ -1,18 +1,74 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+
+import '../../../core/services/media_access.dart';
+import '../../../core/services/video_compress.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
+import '../services/chat_media.dart' show chatPosterSuffix;
+
+/// Where the pictures below are kept on the phone. Tests give none.
+BaseCacheManager? Function() chatFrameStore = DefaultCacheManager.new;
+
+/// An early frame of a chat video that came without a poster: Android builds
+/// before 23 sent none. Only the part of the video that holds the frame is
+/// fetched, once.
+class ChatVideoFrame extends StatelessWidget {
+  final String videoUrl;
+  final Widget blank;
+  const ChatVideoFrame(
+      {super.key, required this.videoUrl, required this.blank});
+
+  static final _frames = <String, Future<Uint8List?>>{};
+
+  static Future<Uint8List?> _load(String url, String source) {
+    final key = 'chat-frame/${protectedStorageObject(url)?.path ?? url}';
+    return _frames[key] ??= () async {
+      final store = chatFrameStore();
+      try {
+        final kept = await store?.getFileFromCache(key);
+        if (kept != null) return await kept.file.readAsBytes();
+      } catch (_) {} // Not kept: it is made again.
+      final frame = await videoPosterJpeg(source);
+      if (frame == null) {
+        _frames.remove(key); // Offline, perhaps: the next look tries again.
+        return null;
+      }
+      try {
+        await store?.putFile(source, frame,
+            key: key, maxAge: const Duration(days: 30), fileExtension: 'jpg');
+      } catch (_) {}
+      return frame;
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) => AuthorizedMedia(
+      url: videoUrl,
+      placeholder: () => blank,
+      error: () => blank,
+      builder: (source) => FutureBuilder(
+          future: _load(videoUrl, source),
+          builder: (_, frame) => frame.data == null
+              ? blank
+              : Image.memory(frame.data!,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => blank)));
+}
 
 /// A video message in the thread: its small poster with a play mark. The
 /// video itself is fetched only when the person opens it.
 class ChatVideoTile extends StatelessWidget {
-  final String posterUrl;
+  final String videoUrl;
   final double maxWidth;
   final VoidCallback? onTap;
   const ChatVideoTile(
-      {super.key, required this.posterUrl, required this.maxWidth, this.onTap});
+      {super.key, required this.videoUrl, required this.maxWidth, this.onTap});
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -30,11 +86,12 @@ class ChatVideoTile extends StatelessWidget {
                     maxWidth: maxWidth,
                     maxHeight: 320),
                 child: AuthorizedImage(
-                    imageUrl: posterUrl,
+                    imageUrl: '$videoUrl$chatPosterSuffix',
                     fit: BoxFit.cover,
                     memCacheWidth: 720,
                     placeholder: (_, __) => _blank(),
-                    errorWidget: (_, __, ___) => _blank()),
+                    errorWidget: (_, __, ___) =>
+                        ChatVideoFrame(videoUrl: videoUrl, blank: _blank())),
               ),
               Container(
                 width: 52,

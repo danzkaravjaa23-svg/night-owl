@@ -50,9 +50,51 @@ void main() {
     expect(sticker.scale, greaterThan(1.3));
     expect(sticker.scale, lessThanOrEqualTo(2.4));
 
+    // The corner changes the size with one finger, and leaves the place.
+    final before = sticker.scale, place = sticker.center;
+    await tester.timedDrag(find.byKey(const ValueKey('story-sticker-size')),
+        const Offset(-40, -40), const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(sticker.scale, lessThan(before * 0.85));
+    expect(sticker.center, place);
+
     await tester.tap(remove);
     await tester.pump();
     expect(removed, isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  test('stickers of a video story are saved and read back; words are not', () {
+    final sticker = StorySticker(kOwlStickers.first,
+        center: const Offset(0.25, 0.8), scale: 1.5, angle: -0.4);
+    final back = StorySticker.listFrom([
+      sticker.toJson(),
+      StorySticker('❤️').toJson(),
+      {'t': 'гадны үг', 'x': 0.5, 'y': 0.5, 's': 1, 'a': 0},
+      {'t': '🔥', 'x': 9, 'y': -3, 's': 40, 'a': 0},
+      {'t': '🔥', 'x': 0.5},
+      'nonsense',
+    ]);
+    expect(back.map((s) => s.text), [kOwlStickers.first, '❤️', '🔥']);
+    expect(back.first.center, const Offset(0.25, 0.8));
+    expect(back.first.scale, 1.5);
+    expect(back.first.angle, -0.4);
+    expect(back.last.center, const Offset(1, 0));
+    expect(back.last.scale, StorySticker.maxScale);
+    expect(StorySticker.listFrom(null), isEmpty);
+  });
+
+  testWidgets('a published video story shows them where they were put',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+                width: 400,
+                height: 600,
+                child: StoryStickersLayer(stickers: [
+                  StorySticker('🔥', center: const Offset(0.25, 0.75))
+                ])))));
+    expect(tester.getCenter(find.text('🔥')), const Offset(100, 450));
   });
 }

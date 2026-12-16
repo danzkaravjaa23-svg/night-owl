@@ -669,7 +669,7 @@ void main() {
           CreateStoryScreen(
               publicationService: _Publisher(),
               gallery: _Phone([])..now = GalleryAccess.denied));
-      for (final label in ['Зөвшөөрөх', 'Зургийн сан', 'Камер', 'Видео']) {
+      for (final label in ['Зөвшөөрөх', 'Зургийн сан', 'Камер', 'Видео сан']) {
         expect(find.text(label), findsOneWidget);
       }
       await tester.tap(find.text('Зургийн сан'));

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -170,6 +171,41 @@ void main() {
     expect(viewer, findsNothing);
     expect(find.text('fixture-home'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the name opens the profile and the story waits meanwhile',
+      (tester) async {
+    disableAnimations(tester);
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) =>
+              StoryViewerScreen(rings: [_ring([_story('one', 'Нэг')])])),
+      GoRoute(
+          path: '/creator/:id',
+          builder: (_, state) => Scaffold(
+              appBar: AppBar(),
+              body: Text('profile-${state.pathParameters['id']}'))),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWith((ref) => null)],
+        child: MaterialApp.router(routerConfig: router)));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final before = progress(tester);
+    await tester.tap(find.byKey(const ValueKey('story-author')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('profile-${_story('one', '').userId}'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 20));
+    router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(viewer, findsOneWidget);
+    expect(progress(tester), closeTo(before, 0.2));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('single taps on a story act immediately (no double-tap wait)',

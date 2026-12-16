@@ -53,6 +53,7 @@ Future<void> _pumpDm(WidgetTester tester) async {
   // The list listens for live messages; no fixture opens a realtime stream.
   await tester.pumpWidget(ProviderScope(overrides: [
     instantInboxProvider.overrideWith((_) async => const []),
+    myInstantsProvider.overrideWith((_) async => null),
     incomingMessagesProvider.overrideWith((_) => const Stream.empty())
   ], child: MaterialApp.router(routerConfig: router)));
   await tester.pumpAndSettle();

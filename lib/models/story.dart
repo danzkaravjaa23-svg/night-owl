@@ -23,6 +23,9 @@ class Story {
   /// The post this story shares ("Нийтлэлийг харах" opens it).
   final String? sharedPostId;
 
+  /// `stories.stickers` of a video story, as saved (StorySticker.listFrom).
+  final List<Object?> stickers;
+
   const Story({
     required this.id,
     this.moderationStatus = 'approved',
@@ -43,6 +46,7 @@ class Story {
     this.musicTitle,
     this.musicArtist,
     this.sharedPostId,
+    this.stickers = const [],
   });
 
   bool get isExpired => DateTime.now().isAfter(expiresAt);
@@ -72,6 +76,8 @@ class Story {
         musicTitle: json['music_title'] as String?,
         musicArtist: json['music_artist'] as String?,
         sharedPostId: json['shared_post_id'] as String?,
+        stickers:
+            json['stickers'] is List ? json['stickers'] as List : const [],
       );
 
   static UserProfile? _parseProfile(dynamic p) {

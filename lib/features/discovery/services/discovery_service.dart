@@ -8,21 +8,30 @@ typedef JsonRow = Map<String, dynamic>;
 class SocialRelationship {
   final bool following, requested, isPrivate, canView, blocked;
   final String dmState;
+
+  /// Whether more can be written while a request still waits for an answer.
+  /// Only servers since 2026-12-16 say so.
+  final bool canMessage;
   const SocialRelationship(
       {this.following = false,
       this.requested = false,
       this.isPrivate = true,
       this.canView = false,
       this.blocked = false,
-      this.dmState = 'blocked'});
+      this.dmState = 'blocked',
+      this.canMessage = false});
   factory SocialRelationship.fromJson(JsonRow row) => SocialRelationship(
       following: row['following'] == true,
       requested: row['requested'] == true,
       isPrivate: row['private'] == true,
       canView: row['can_view'] == true,
       blocked: row['blocked'] == true,
-      dmState: row['dm_state'] as String? ?? 'blocked');
-  bool get canSend => dmState == 'new' || dmState == 'accepted';
+      dmState: row['dm_state'] as String? ?? 'blocked',
+      canMessage: row['can_message'] == true);
+  bool get canSend =>
+      dmState == 'new' ||
+      dmState == 'accepted' ||
+      (dmState == 'requested' && canMessage);
 }
 
 String discoveryError(Object error) {

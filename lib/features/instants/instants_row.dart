@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
+import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/image_uploader.dart';
 import '../../core/widgets/app_avatar.dart';
@@ -28,6 +30,7 @@ class InstantsRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final senders =
         ref.watch(instantInboxProvider).valueOrNull ?? const <InstantSender>[];
+    final mine = ref.watch(myInstantsProvider).valueOrNull;
     // Grows with the user's text size so the names never clip.
     final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
     final cells = [
@@ -53,6 +56,16 @@ class InstantsRow extends ConsumerWidget {
                       ])),
               child: const Icon(Icons.camera_alt_rounded,
                   color: Colors.white, size: 28))),
+      if (mine != null && mine.sent.isNotEmpty)
+        _Bubble(
+            key: const ValueKey('instant-mine'),
+            label: 'Таны зураг',
+            semantics:
+                'Таны илгээсэн Яг Одоо, ${mine.sent.first.views} хүн үзсэн',
+            inline: inline,
+            onTap: () => openMyInstants(context, ref, mine),
+            child: _MyPicture(
+                id: mine.sent.first.id, views: mine.sent.first.views)),
       for (final sender in senders)
         _Bubble(
             key: ValueKey('instant-from-${sender.userId}'),
@@ -102,6 +115,49 @@ class InstantsRow extends ConsumerWidget {
         children: cells,
       ),
     );
+  }
+}
+
+/// My newest instant, round like the others, with how many have opened it.
+class _MyPicture extends ConsumerWidget {
+  final String id;
+  final int views;
+  const _MyPicture({required this.id, required this.views});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photo = ref.watch(myInstantPhotoProvider(id)).valueOrNull;
+    return Stack(clipBehavior: Clip.none, children: [
+      ClipOval(
+          child: SizedBox.square(
+              dimension: 64,
+              child: photo == null
+                  ? ColoredBox(
+                      color: AppColors.bgSurface,
+                      child: Icon(Icons.photo_rounded,
+                          color: AppColors.textTertiary))
+                  : Image.memory(photo.bytes,
+                      fit: BoxFit.cover,
+                      cacheWidth: 192,
+                      gaplessPlayback: true))),
+      Positioned(
+          right: -4,
+          bottom: -2,
+          child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                  color: AppColors.bgElevated,
+                  borderRadius: AppRadii.pillR,
+                  boxShadow: AppColors.shadowCard),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.visibility_rounded,
+                    size: 12, color: AppColors.textSecondary),
+                const SizedBox(width: AppSpacing.x1),
+                Text('$views',
+                    style: AppTextStyles.bodyXs
+                        .copyWith(fontWeight: FontWeight.w700)),
+              ]))),
+    ]);
   }
 }
 
@@ -156,10 +212,84 @@ void _toast(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
+const _introSeen = 'instant_intro_seen';
+
+/// What an instant is and where friends see it: shown before the first one,
+/// and to someone nobody would receive it from. False when the person leaves
+/// it there. Without an answer from the server nothing is asked.
+Future<bool> _explainFirst(BuildContext context, MyInstants? mine) async {
+  if (mine == null) return true;
+  SharedPreferences? store;
+  try {
+    store = await SharedPreferences.getInstance();
+  } catch (_) {}
+  final seen = mine.sent.isNotEmpty || (store?.getBool(_introSeen) ?? false);
+  if ((seen && mine.friends > 0) || !context.mounted) return context.mounted;
+  final go = await showAppSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _Intro(friends: mine.friends));
+  if (go == true) {
+    try {
+      await store?.setBool(_introSeen, true);
+    } catch (_) {}
+  }
+  return go == true;
+}
+
+class _Intro extends StatelessWidget {
+  final int friends;
+  const _Intro({required this.friends});
+
+  Widget _line(IconData icon, String text) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 22, color: AppColors.accentText),
+          const SizedBox(width: AppSpacing.x3),
+          Expanded(
+              child: Text(text,
+                  style: AppTextStyles.bodyMd
+                      .copyWith(color: AppColors.textPrimary, height: 1.35))),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Яг Одоо', style: AppTextStyles.title),
+                _line(
+                    Icons.people_alt_rounded,
+                    friends > 0
+                        ? 'Зураг тань таныг дагадаг, та ч дагадаг $friends найзад очно.'
+                        : 'Бие биеэ дагадаг найз одоогоор алга тул зураг хэнд ч очихгүй. Эхлээд найзуудаа дагаарай.'),
+                _line(Icons.send_rounded,
+                    'Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс, "Яг Одоо" товчны хажуугаас харна.'),
+                _line(Icons.timer_outlined,
+                    'Нэг удаа нээгдээд алга болно. Нээгээгүй бол 24 цагийн дараа устна.'),
+                const SizedBox(height: AppSpacing.x5),
+                FilledButton(
+                    key: const ValueKey('instant-intro-go'),
+                    onPressed: () => Navigator.pop(context, friends > 0),
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48)),
+                    child: Text(friends > 0 ? 'Камер нээх' : 'Ойлголоо')),
+              ]),
+        ),
+      );
+}
+
 /// Camera -> preview -> send to mutual followers.
 Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
     {Future<Uint8List?> Function()? takePhoto,
     Future<Uint8List?> Function()? pickPhoto}) async {
+  final mine = ref.read(myInstantsProvider).valueOrNull;
+  if (!await _explainFirst(context, mine) || !context.mounted) return;
   Uint8List? bytes;
   try {
     bytes = await (takePhoto ?? ImageUploader.pickBytesFromCamera)();
@@ -195,15 +325,17 @@ Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.black,
-    builder: (sheetContext) => _SendPreview(bytes: photo),
+    builder: (sheetContext) =>
+        _SendPreview(bytes: photo, friends: mine?.friends),
   );
   if (send != true || !context.mounted) return;
   try {
     await ref.read(instantsServiceProvider).send(photo);
     HapticFeedback.lightImpact();
     if (context.mounted) {
+      ref.invalidate(myInstantsProvider);
       _toast(context,
-          'Яг Одоо илгээгдлээ. Харилцан дагадаг найзууд 24 цагийн дотор нэг удаа харна.');
+          'Яг Одоо илгээгдлээ. Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс харна.');
     }
   } on InstantSendException catch (e) {
     if (context.mounted) _toast(context, e.message);
@@ -216,7 +348,10 @@ Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
 
 class _SendPreview extends StatelessWidget {
   final Uint8List bytes;
-  const _SendPreview({required this.bytes});
+
+  /// How many receive it; null when the server did not say.
+  final int? friends;
+  const _SendPreview({required this.bytes, this.friends});
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -233,7 +368,7 @@ class _SendPreview extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-                'Харилцан дагадаг найзууд тань нэг удаа харна. 24 цагийн дараа алга болно.',
+                '${friends == null ? 'Харилцан дагадаг найзууд тань' : 'Харилцан дагадаг $friends найз тань'} Мессеж хуудасныхаа дээд эгнээнээс нэг удаа харна. 24 цагийн дараа алга болно.',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodySm.copyWith(color: Colors.white70)),
             const SizedBox(height: 14),
@@ -293,11 +428,49 @@ Future<void> openInstantsFrom(
   ref.invalidate(instantInboxProvider);
 }
 
+/// Shows my own instants, newest first, and how many have opened each.
+Future<void> openMyInstants(
+    BuildContext context, WidgetRef ref, MyInstants mine) async {
+  for (final one in mine.sent) {
+    final photo = await ref.read(myInstantPhotoProvider(one.id).future);
+    if (!context.mounted) return;
+    if (photo == null) {
+      ref.invalidate(myInstantPhotoProvider(one.id));
+      continue;
+    }
+    final next = await Navigator.of(context, rootNavigator: true).push<bool>(
+      PageRouteBuilder<bool>(
+        opaque: true,
+        pageBuilder: (_, __, ___) => InstantViewer(
+            photo: photo,
+            sender: InstantSender(
+                userId: photo.userId,
+                username: 'Таны зураг',
+                instants: const []),
+            note: one.views == 0
+                ? 'одоогоор үзсэн хүн алга'
+                : '${one.views} хүн үзсэн'),
+        transitionsBuilder: (_, a, __, child) =>
+            FadeTransition(opacity: a, child: child),
+      ),
+    );
+    if (next != true) break;
+  }
+  if (context.mounted) ref.invalidate(myInstantsProvider);
+}
+
 /// Full-screen, one-time view of an instant. Tap to go to the next one.
 class InstantViewer extends StatelessWidget {
   final InstantPhoto photo;
   final InstantSender sender;
-  const InstantViewer({super.key, required this.photo, required this.sender});
+
+  /// What stands beside the time.
+  final String note;
+  const InstantViewer(
+      {super.key,
+      required this.photo,
+      required this.sender,
+      this.note = 'нэг удаа харагдана'});
 
   String _ago(DateTime at) {
     final d = DateTime.now().difference(at);
@@ -333,7 +506,7 @@ class InstantViewer extends StatelessWidget {
                             style: AppTextStyles.labelLg.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700)),
-                        Text('${_ago(photo.createdAt)} · нэг удаа харагдана',
+                        Text('${_ago(photo.createdAt)} · $note',
                             style: AppTextStyles.bodyXs
                                 .copyWith(color: Colors.white70)),
                       ],

@@ -171,11 +171,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   String _text = '';
   Offset? _textPos;
 
-  /// Owl stickers and emoji on a photo, beside the words and as many as
-  /// wanted. A video carries one owl sticker in its caption instead.
+  /// Owl stickers and emoji, beside the words and as many as wanted. A photo
+  /// has them drawn into it; a video story saves where they are.
   final _stickers = <StorySticker>[];
   StorySticker? _stickerPicked;
-  String? _videoSticker;
   int _font = 0;
   int _color = 0;
 
@@ -561,10 +560,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     );
     if (e == null || !mounted || !_canEdit) return;
     setState(() {
-      if (_isVideo) {
-        isOwlSticker(e) ? _videoSticker = e : _text = '$_text$e';
-        return;
-      }
+      if (_isVideo && _stickers.length >= 20) return; // what a story keeps
       // Each new one starts a little lower, not on top of the last.
       final sticker = StorySticker(e,
           center: Offset(0.5, 0.28 + 0.12 * (_stickers.length % 4)));
@@ -750,8 +746,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     }
     final bytes = _bytes!;
     final video = _isVideo;
-    final caption =
-        joinStoryCaption(_text, video ? _videoSticker : null);
+    // Builds that do not know `stickers` show the first owl of a video from
+    // its caption.
+    final caption = joinStoryCaption(
+        _text,
+        video
+            ? _stickers.map((s) => s.text).where(isOwlSticker).firstOrNull
+            : null);
     final metadata = <String, dynamic>{
       'user_id': _session.ownerId,
       ...storyMediaFields(
@@ -763,6 +764,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       if (_venueId != null) 'venue_id': _venueId,
       if (_venueRef != null) 'venue_ref': _venueRef,
       if (_sharedPostId != null) 'shared_post_id': _sharedPostId,
+      if (video && _stickers.isNotEmpty)
+        'stickers': [for (final sticker in _stickers) sticker.toJson()],
       if (_mentions.isNotEmpty)
         'mentions':
             _mentions.map((m) => m['id'] as String).toList(growable: false),
@@ -905,6 +908,22 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     );
   }
 
+  List<Widget> _stickerViews(Size canvas) => [
+        for (final sticker in _stickers)
+          StoryStickerView(
+              key: ObjectKey(sticker),
+              sticker: sticker,
+              canvas: canvas,
+              enabled: _canEdit && !_drawMode,
+              selected: sticker == _stickerPicked,
+              onSelect: () => setState(() => _stickerPicked = sticker),
+              onChanged: () => setState(() {}),
+              onRemove: () => setState(() {
+                    _stickers.remove(sticker);
+                    _stickerPicked = null;
+                  })),
+      ];
+
   Widget _editorScreen() {
     final hasText = _text.trim().isNotEmpty;
     return Scaffold(
@@ -967,20 +986,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                     child: IgnorePointer(
                                         child: CustomPaint(
                                             painter: _DrawPainter(_strokes)))),
-                              for (final sticker in _stickers)
-                                StoryStickerView(
-                                    key: ObjectKey(sticker),
-                                    sticker: sticker,
-                                    canvas: Size(w, h),
-                                    enabled: _canEdit && !_drawMode,
-                                    selected: sticker == _stickerPicked,
-                                    onSelect: () => setState(
-                                        () => _stickerPicked = sticker),
-                                    onChanged: () => setState(() {}),
-                                    onRemove: () => setState(() {
-                                          _stickers.remove(sticker);
-                                          _stickerPicked = null;
-                                        })),
+                              ..._stickerViews(Size(w, h)),
                               if (hasText)
                                 Positioned(
                                     left: pos.dx,
@@ -1081,25 +1087,23 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       })))),
 
         // Caption (видеоны үед — bake хийхгүй тул overlay)
-        if (_isVideo && (hasText || _videoSticker != null))
-          Center(
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (hasText)
-                      Text(_text,
+        if (_isVideo && hasText)
+          IgnorePointer(
+              child: Center(
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(_text,
                           textAlign: TextAlign.center,
                           style: _textStyle(28).copyWith(shadows: const [
                             Shadow(blurRadius: 12, color: Colors.black)
-                          ])),
-                    if (_videoSticker != null)
-                      GestureDetector(
-                          key: const ValueKey('story-video-sticker'),
-                          onTap: _canEdit
-                              ? () => setState(() => _videoSticker = null)
-                              : null,
-                          child: OwlSticker(_videoSticker!, size: 180)),
-                  ]))),
+                          ]))))),
+        // On the whole screen, as the viewer shows them.
+        if (_isVideo && _stickers.isNotEmpty)
+          Positioned.fill(
+              key: const ValueKey('story-video-stickers'),
+              child: LayoutBuilder(
+                  builder: (_, box) =>
+                      Stack(children: _stickerViews(box.biggest)))),
 
         const IgnorePointer(
             child: DecoratedBox(
@@ -1580,7 +1584,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           children: [
             _bigPick(Icons.photo_library_outlined, 'Зургийн сан', _pickGallery),
             _bigPick(Icons.camera_alt_outlined, 'Камер', _openCamera),
-            _bigPick(Icons.videocam_outlined, 'Видео', _pickVideo),
+            _bigPick(Icons.video_library_outlined, 'Видео сан', _pickVideo),
           ]);
 
   Widget _bigPick(IconData icon, String label, VoidCallback onTap) =>

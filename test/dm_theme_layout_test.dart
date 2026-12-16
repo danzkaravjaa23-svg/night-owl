@@ -117,6 +117,7 @@ void main() {
       // The list listens for live messages; no fixture opens a realtime stream.
       await tester.pumpWidget(ProviderScope(overrides: [
         instantInboxProvider.overrideWith((_) async => const []),
+        myInstantsProvider.overrideWith((_) async => null),
         incomingMessagesProvider.overrideWith((_) => const Stream.empty())
       ], child: _ThemeFixture(router)));
       await tester.runAsync(() => GoogleFonts.pendingFonts([

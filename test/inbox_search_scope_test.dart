@@ -127,6 +127,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [
           instantInboxProvider.overrideWith((_) async => const []),
+          myInstantsProvider.overrideWith((_) async => null),
           incomingMessagesProvider.overrideWith((_) => const Stream.empty())
         ],
         child: MaterialApp.router(

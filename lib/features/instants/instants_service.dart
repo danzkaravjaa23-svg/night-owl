@@ -66,6 +66,31 @@ class InstantPhoto {
       required this.createdAt});
 }
 
+/// My instants of the last 24 hours, newest first, and how many friends
+/// receive one.
+class MyInstants {
+  final int friends;
+  final List<({String id, DateTime createdAt, int views})> sent;
+  const MyInstants({required this.friends, this.sent = const []});
+
+  static MyInstants? fromJson(Object? json) {
+    if (json is! Map || json['friends'] is! num) return null;
+    final rows = json['sent'];
+    return MyInstants(friends: (json['friends'] as num).toInt(), sent: [
+      if (rows is List)
+        for (final row in rows)
+          if (row is Map)
+            if ((row['id'], DateTime.tryParse('${row['created_at']}'))
+                case (final String id, final DateTime at))
+              (
+                id: id,
+                createdAt: at.toLocal(),
+                views: (row['views'] as num?)?.toInt() ?? 0
+              ),
+    ]);
+  }
+}
+
 /// Sending failed for a reason worth telling the user.
 class InstantSendException implements Exception {
   final String message;
@@ -125,7 +150,11 @@ class InstantsService {
     }
   }
 
+  Future<MyInstants?> mine() async =>
+      MyInstants.fromJson(await client.rpc('my_instants').timeout(_timeout));
+
   /// Opens an instant once. Null when it is gone or was already opened.
+  /// My own can be opened again and again.
   Future<InstantPhoto?> open(String id) async {
     final row = await client
         .rpc('open_instant', params: {'p_id': id}).timeout(_timeout);
@@ -158,5 +187,26 @@ final instantInboxProvider =
     return await ref.read(instantsServiceProvider).inbox();
   } catch (_) {
     return const [];
+  }
+});
+
+/// My own instants. Null when signed out, offline, or when the server does
+/// not know them yet: then nothing about them is shown.
+final myInstantsProvider = FutureProvider.autoDispose<MyInstants?>((ref) async {
+  if (ref.watch(sessionUserIdProvider) == null) return null;
+  try {
+    return await ref.read(instantsServiceProvider).mine();
+  } catch (_) {
+    return null;
+  }
+});
+
+/// The picture of one of my own instants, fetched once.
+final myInstantPhotoProvider =
+    FutureProvider.family<InstantPhoto?, String>((ref, id) async {
+  try {
+    return await ref.read(instantsServiceProvider).open(id);
+  } catch (_) {
+    return null;
   }
 });
