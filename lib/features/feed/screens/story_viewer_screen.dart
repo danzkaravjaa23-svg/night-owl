@@ -404,11 +404,16 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   /// The story waits where it was until the profile is closed.
-  Future<void> _openAuthor() async {
+  /// Opens a page over the story, which waits meanwhile. The phone's own bar
+  /// on top (clock, battery) is back as long as that page is open.
+  Future<void> _openOver(String path) async {
     _unlockSound();
     _pause();
-    await context.push('/creator/${_currentStory.userId}');
-    if (mounted && !_closed) _resume();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await context.push(path);
+    if (!mounted || _closed) return;
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
+    _resume();
   }
 
   @override
@@ -613,7 +618,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   child: GestureDetector(
                     key: const ValueKey('story-author'),
                     behavior: HitTestBehavior.opaque,
-                    onTap: _openAuthor,
+                    onTap: () =>
+                        _openOver('/creator/${_currentStory.userId}'),
                     child: Row(children: [
                       AppAvatar(
                         imageUrl: author.avatarUrl,
@@ -781,7 +787,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                           InkWell(
                                               onTap: story.venueRef == null
                                                   ? null
-                                                  : () => context.push(
+                                                  : () => _openOver(
                                                       '/place/${Uri.encodeComponent(story.venueRef!)}'),
                                               child: _storyPill(
                                                   AppIcons.venue,

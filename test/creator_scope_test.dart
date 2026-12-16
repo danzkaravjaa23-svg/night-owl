@@ -21,6 +21,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   AppFonts.configure();
   var readable = true;
+  var posted = true;
+  var username = 'creator_fixture';
   Completer<http.Response>? oldPage;
   var capturePage = false;
   late ProviderContainer container;
@@ -43,7 +45,7 @@ void main() {
               return response([
                 {
                   'id': _creator,
-                  'username': 'creator_fixture',
+                  'username': username,
                   'full_name': 'Creator',
                   'bio': 'public identity',
                   'followers_count': 1
@@ -55,7 +57,7 @@ void main() {
                 capturePage = false;
                 return oldPage!.future;
               }
-              return response(readable
+              return response(readable && posted
                   ? [
                       {
                         'id': _post,
@@ -83,6 +85,8 @@ void main() {
   tearDownAll(() => Supabase.instance.dispose());
   setUp(() async {
     readable = true;
+    posted = true;
+    username = 'creator_fixture';
     capturePage = false;
     oldPage = null;
     final payload = base64Url
@@ -136,6 +140,17 @@ void main() {
     container.read(_viewer.notifier).state = null;
     await flush(tester);
   }
+
+  testWidgets('a person without posts has a profile, not an empty page',
+      (tester) async {
+    posted = false;
+    username = 'sr6rbkd4yk'; // made by the app, not chosen
+    await render(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Пост алга байна'), findsOneWidget);
+    expect(find.text('Creator').hitTestable(), findsOneWidget);
+    expect(find.text('@sr6rbkd4yk'), findsOneWidget);
+  });
 
   testWidgets('creator private grid clears after logout on the same route',
       (tester) async {

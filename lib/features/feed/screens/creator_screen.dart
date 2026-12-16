@@ -27,6 +27,7 @@ import '../../profile/widgets/block_report_sheet.dart';
 import '../providers/feed_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
+import '../../../models/user_profile.dart';
 import '../../../core/widgets/tab_swipe.dart';
 
 class CreatorScreen extends ConsumerStatefulWidget {
@@ -607,7 +608,10 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           // ── Нэр (голд, h2) + @handle eyebrow ──
-                          Text(handle,
+                          // The same name as on their stories and posts.
+                          Text(
+                              UserProfile.nameToShow(
+                                  handle, _profile?['full_name'] as String?),
                               textAlign: TextAlign.center,
                               style: AppTextStyles.h2),
                           const SizedBox(height: 4),
@@ -806,8 +810,9 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     // Бүгд ачаалагдсан ч хоосон — өөрийнх бол хуваалцах CTA
     if (shown.isEmpty && !pg.hasMore && !pg.loading) {
       return [
-        SliverFillRemaining(
-            hasScrollBody: false,
+        // Not SliverFillRemaining: it asks for an intrinsic height, which
+        // EmptyState's LayoutBuilder cannot give, and the page stayed empty.
+        SliverToBoxAdapter(
             child: EmptyState(
               illustration: _tab == 1
                   ? 'assets/images/illustrations/empty_creator.svg'
