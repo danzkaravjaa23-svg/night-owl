@@ -233,7 +233,11 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                       .clamp(StorySticker.minScale, StorySticker.maxScale);
                   widget.onChanged();
                 },
-                child: const _Knob(Icons.open_in_full_rounded, size: button),
+                // Arrows along the way this corner is dragged.
+                child: Transform.flip(
+                    flipX: true,
+                    child:
+                        const _Knob(Icons.open_in_full_rounded, size: button)),
               ),
             ),
           ),

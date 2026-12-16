@@ -1,0 +1,16 @@
+Build 23 - what you asked for in the group
+
+New
+1. Message requests: while the other person has not accepted yet, you can keep writing. Their phone rings once, not for every message.
+2. Videos in a chat always show a cover picture, older ones too.
+3. Stickers on a video story: move them with a finger, pinch to resize and turn, or drag the corner button. Friends see them exactly where you put them. Put on as many as you like, up to 20.
+4. Tap the name or picture on a story to open that person's profile. The story waits and goes on when you come back.
+5. Video call: switching between the front and back camera is immediate. Your own picture is blurred for a moment instead of turning around.
+6. "Yag Odoo" in Messages now says who gets the photo and where they see it. Your own photo stays in the row with how many friends opened it.
+7. Story: the button for videos from your phone is called "Video san", and the fourth text style now has Mongolian letters.
+
+Still please try
+8. Voice messages, files and polls between two phones.
+9. Sign in with Google, and the password reset e-mail (look in Spam too).
+
+Please tell us: is the camera switch fast enough in a real call? Does a sticker sit in the same place on a friend's phone?
