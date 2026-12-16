@@ -92,7 +92,7 @@ class AppTheme {
     // AppTextStyles токенуудыг Material-ийн textTheme рүү буулгав —
     // ингэснээр загварлаагүй Material widget-үүд ч апп-ын хэмжээст ордог.
     // Өнгийг тухайн горимын дагуу шууд өгнө (dyn* getter build үеийн
-    // горимоос хамаардаг тул энд найдвартай биш). Бүх style нэг 'Onest'
+    // горимоос хамаардаг тул энд найдвартай биш). Бүх style нэг 'Montserrat'
     // family-тай тул өвлөсөн style дээр жин нэмэхэд жинхэнэ тод файл сонгогдоно.
     final textTheme = (isDark ? ThemeData.dark() : ThemeData.light())
         .textTheme
@@ -136,7 +136,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: isDark ? Brightness.dark : Brightness.light,
-      // pubspec.yaml-ийн Onest family (5 жин) — google_fonts-гүй.
+      // pubspec.yaml-ийн Montserrat family (5 жин) — google_fonts-гүй.
       fontFamily: AppTextStyles.fontFamily,
       scaffoldBackgroundColor: bg,
       // DataTable, ExpansionTile г.м. dividerTheme-гүй хэсэг ч hairline.

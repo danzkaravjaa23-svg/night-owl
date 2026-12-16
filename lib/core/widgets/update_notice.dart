@@ -128,7 +128,10 @@ class _UpdateNoticeState extends ConsumerState<UpdateNotice>
                           AppTextStyles.bodyMd.copyWith(color: Colors.white))),
               TextButton(
                   onPressed: () => _open(release.url),
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      // Keeps the sentence beside it on one line.
+                      padding: const EdgeInsets.symmetric(horizontal: 8)),
                   child: const Text('Шинэчлэх')),
               IconButton(
                   tooltip: 'Хаах',

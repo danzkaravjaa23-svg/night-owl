@@ -31,7 +31,7 @@ class NightOwlBrand extends StatelessWidget {
           const SizedBox(width: 8),
           Text('Night Owl',
               style: TextStyle(
-                // The bundled Onest family: w700 renders Onest-Bold, also
+                // The bundled Montserrat family: w700 renders Montserrat-Bold, also
                 // where no app theme sets the font (DS-04).
                 fontFamily: AppTextStyles.fontFamily,
                 fontSize: size * .78,

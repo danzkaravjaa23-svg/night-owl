@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// The fonts used by the app and story editor ship with every build.
 ///
-/// Onest is a pubspec font family (five real weights) that the engine
+/// Montserrat is a pubspec font family (five real weights) that the engine
 /// registers at launch. google_fonts only serves JetBrains Mono and the story
 /// fonts, from the same bundled assets and never from the network.
 abstract final class AppFonts {
@@ -17,7 +17,7 @@ abstract final class AppFonts {
     _licensesRegistered = true;
     LicenseRegistry.addLicense(() async* {
       for (final family in const [
-        'Onest',
+        'Montserrat',
         'JetBrainsMono',
         'Manrope',
         'PlayfairDisplay',

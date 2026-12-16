@@ -18,8 +18,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
 
 /// flutter_test нь pubspec.yaml-ийн `fonts:`-ийг өөрөө ачаалдаггүй тул
 /// бүртгэлгүй family FlutterTest фонт руу унадаг. Апп эхлэхэд engine-ийн
-/// уншдаг FontManifest.json-оос Onest family-ийн 5 файлыг нэг удаа бүртгэснээр
-/// widget тест ба visual capture жинхэнэ жинтэй Onest-ээр хэмжиж, зурна.
+/// уншдаг FontManifest.json-оос Montserrat family-ийн 5 файлыг нэг удаа бүртгэснээр
+/// widget тест ба visual capture жинхэнэ жинтэй Montserrat-ээр хэмжиж, зурна.
 Future<void> _loadBundledFont() async {
   final manifest =
       jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;

@@ -1199,8 +1199,9 @@ class _ConvoTileState extends State<_ConvoTile> {
                                 color: isRead
                                     ? AppColors.textSecondary
                                     : AppColors.textPrimary,
-                                fontWeight:
-                                    isRead ? FontWeight.w400 : FontWeight.w600),
+                                fontWeight: isRead
+                                    ? AppTextStyles.reading
+                                    : FontWeight.w600),
                             overflow: TextOverflow.ellipsis),
                       ])),
                   const SizedBox(width: 10),
@@ -1212,8 +1213,9 @@ class _ConvoTileState extends State<_ConvoTile> {
                             color: isRead
                                 ? AppColors.textSecondary
                                 : AppColors.accentText,
-                            fontWeight:
-                                isRead ? FontWeight.w400 : FontWeight.w600)),
+                            fontWeight: isRead
+                                ? AppTextStyles.reading
+                                : FontWeight.w600)),
                     const SizedBox(height: 5),
                     if (!isRead)
                       Container(

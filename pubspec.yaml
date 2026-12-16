@@ -90,17 +90,17 @@ flutter:
     - assets/stickers/animated/
     - assets/music/
 
-  # Onest нь 5 жинтэй НЭГ family: w500-w800 бүр өөрийн файлаар (жинхэнэ тод)
+  # Montserrat нь 5 жинтэй НЭГ family: w500-w800 бүр өөрийн файлаар (жинхэнэ тод)
   # зурагдана. Файлууд assets/fonts/manifest.json-той яг ижил байна.
   fonts:
-    - family: Onest
+    - family: Montserrat
       fonts:
-        - asset: assets/fonts/Onest-Regular.ttf
-        - asset: assets/fonts/Onest-Medium.ttf
+        - asset: assets/fonts/Montserrat-Regular.ttf
+        - asset: assets/fonts/Montserrat-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Onest-SemiBold.ttf
+        - asset: assets/fonts/Montserrat-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Onest-Bold.ttf
+        - asset: assets/fonts/Montserrat-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Onest-ExtraBold.ttf
+        - asset: assets/fonts/Montserrat-ExtraBold.ttf
           weight: 800

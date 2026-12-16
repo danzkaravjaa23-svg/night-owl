@@ -101,9 +101,6 @@ void main() {
         contains('version: ${provenance['google_fonts_version']}'));
     for (final font in provenance['fonts'] as List) {
       final family = font['family'] as String;
-      // The package still describes an Onest without Ө and Ү; the app ships
-      // the later release from its pubspec family.
-      if (family == AppTextStyles.fontFamily) continue;
       final source = File.fromUri(packageRoot.resolve(
         'lib/src/google_fonts_parts/part_${family[0].toLowerCase()}.g.dart',
       )).readAsStringSync();
@@ -121,31 +118,31 @@ void main() {
     }
   });
 
-  test('pubspec registers the five bundled Onest files as one font family',
+  test('pubspec registers the five bundled Montserrat files as one font family',
       () async {
     final provenance = jsonDecode(
       await rootBundle.loadString('assets/fonts/manifest.json'),
     ) as Map<String, dynamic>;
-    final bundledOnest = {
+    final bundledMontserrat = {
       for (final font in provenance['fonts'] as List)
         if (font['family'] == AppTextStyles.fontFamily)
           'assets/fonts/${font['file']}': '${font['weight']}:${font['style']}',
     };
-    expect(bundledOnest, hasLength(5));
+    expect(bundledMontserrat, hasLength(5));
 
     final declared = _pubspecFonts();
     expect(
         declared.map((font) => font.asset).toSet(), hasLength(declared.length),
         reason: 'A font file must be declared once');
-    final declaredOnest = {
+    final declaredMontserrat = {
       for (final font in declared)
         if (font.family == AppTextStyles.fontFamily)
           font.asset: '${font.weight}:${font.style}',
     };
-    expect(declaredOnest, bundledOnest);
+    expect(declaredMontserrat, bundledMontserrat);
 
     // The engine registers families from the tool's FontManifest.json on
-    // launch; it must carry the same Onest files and weights.
+    // launch; it must carry the same Montserrat files and weights.
     final fontManifest =
         jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
     final built = fontManifest
@@ -155,7 +152,7 @@ void main() {
       for (final font in (built['fonts'] as List).cast<Map<String, dynamic>>())
         font['asset'] as String:
             '${font['weight'] ?? 400}:${font['style'] ?? 'normal'}',
-    }, bundledOnest);
+    }, bundledMontserrat);
   });
 
   test('every Mongolian letter is in every weight of the app font', () async {
@@ -170,16 +167,16 @@ void main() {
     }
   });
 
-  test('each Onest weight renders its own bundled file, never a fake bold',
+  test('each Montserrat weight renders its own bundled file, never a fake bold',
       () async {
-    final onest = _pubspecFonts()
+    final montserrat = _pubspecFonts()
         .where((font) => font.family == AppTextStyles.fontFamily)
         .toList()
       ..sort((a, b) => a.weight.compareTo(b.weight));
-    expect(onest.map((font) => font.weight), [400, 500, 600, 700, 800]);
+    expect(montserrat.map((font) => font.weight), [400, 500, 600, 700, 800]);
     // A single-file probe family per weight gives the reference metrics.
-    for (final font in onest) {
-      final probe = FontLoader('OnestProbe${font.weight}')
+    for (final font in montserrat) {
+      final probe = FontLoader('MontserratProbe${font.weight}')
         ..addFont(rootBundle.load(font.asset));
       await probe.load();
     }
@@ -201,20 +198,20 @@ void main() {
     }
 
     final widths = <double>[];
-    for (final font in onest) {
-      // flutter_test_config registers the app's Onest family the way the
+    for (final font in montserrat) {
+      // flutter_test_config registers the app's Montserrat family the way the
       // engine does on launch. Each weight must select its own file instead
       // of emboldening the Regular outlines.
       final real = width(AppTextStyles.fontFamily, font.weight);
-      expect(
-          real, closeTo(width('OnestProbe${font.weight}', font.weight), 0.01),
-          reason: 'Onest w${font.weight} must render ${font.asset}');
+      expect(real,
+          closeTo(width('MontserratProbe${font.weight}', font.weight), 0.01),
+          reason: 'Montserrat w${font.weight} must render ${font.asset}');
       widths.add(real);
     }
-    // Heavier Onest files are wider, so every weight is a distinct face.
+    // Heavier Montserrat files are wider, so every weight is a distinct face.
     for (var i = 1; i < widths.length; i++) {
       expect(widths[i], greaterThan(widths[i - 1]),
-          reason: 'w${onest[i].weight} vs w${onest[i - 1].weight}');
+          reason: 'w${montserrat[i].weight} vs w${montserrat[i - 1].weight}');
     }
   });
 
@@ -279,7 +276,7 @@ void main() {
     expect(themes.map((theme) => theme.brightness),
         [Brightness.dark, Brightness.light]);
     expect(styles.every((style) => style.fontFamily != null), isTrue);
-    // App text uses the pubspec Onest family, never a per-weight google_fonts
+    // App text uses the pubspec Montserrat family, never a per-weight google_fonts
     // family, so a weight added on an inherited style picks a real file.
     for (final style in appTokens) {
       expect(style.fontFamily, AppTextStyles.fontFamily);
@@ -321,7 +318,7 @@ void main() {
         '${file['family']}:${file['weight']}:${file['style']}',
     };
     const families = {
-      'onest': 'Onest',
+      'montserrat': 'Montserrat',
       'jetBrainsMono': 'JetBrainsMono',
       'manrope': 'Manrope',
       'playfairDisplay': 'PlayfairDisplay',
@@ -365,7 +362,7 @@ void main() {
     AppFonts.configure();
     AppFonts.configure();
     const families = {
-      'Onest',
+      'Montserrat',
       'JetBrainsMono',
       'Manrope',
       'PlayfairDisplay',

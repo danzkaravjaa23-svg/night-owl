@@ -5,14 +5,21 @@ import 'app_colors.dart';
 /// Өнгөнүүд нь AppColors.dyn* getter-ээр theme-aware —
 /// Light горимд бараан, Dark горимд цайвар текст автоматаар буцаана.
 ///
-/// Onest нь pubspec.yaml-д 400/500/600/700/800 жинтэй НЭГ family тул
+/// Montserrat нь pubspec.yaml-д 400/500/600/700/800 жинтэй НЭГ family тул
 /// `copyWith(fontWeight: ...)` хийсэн ч жин бүр өөрийн файлаар (жинхэнэ
 /// тод) зурагдана — Regular файлаас хуурамч тод үүсгэхгүй (DS-04).
 abstract class AppTextStyles {
-  /// pubspec.yaml-ийн `fonts:` хэсэгт бүртгэсэн Onest family.
-  static const String fontFamily = 'Onest';
+  /// pubspec.yaml-ийн `fonts:` хэсэгт бүртгэсэн Montserrat family.
+  static const String fontFamily = 'Montserrat';
 
-  // ─── Display (Onest — монгол кириллд тод, геометрик heading) ───
+  /// Энгийн бичвэрийн жин. Montserrat Regular-ийн зураас нимгэн (71/1000,
+  /// өмнөх Onest-ийнх 85) тул жижиг үсэг бүдэг уншигддаг — Medium (96) авна.
+  static const FontWeight reading = FontWeight.w500;
+
+  // letterSpacing: 0 — байхгүй бол Material-ийн 0.1–0.5 өвлөгдөж, угаасаа
+  // өргөн Montserrat сул, урт харагдана.
+
+  // ─── Display (Montserrat — монгол кириллд тод, геометрик heading) ───
   static TextStyle get displayLg => TextStyle(
     fontFamily: fontFamily,
     fontSize: 36, fontWeight: FontWeight.w800,
@@ -43,10 +50,10 @@ abstract class AppTextStyles {
   static TextStyle get title => TextStyle(
     fontFamily: fontFamily,
     fontSize: 17, fontWeight: FontWeight.w700,
-    color: AppColors.dynTextPrimary,
+    letterSpacing: 0, color: AppColors.dynTextPrimary,
   );
 
-  // ─── Heading (Onest) ───
+  // ─── Heading (Montserrat) ───
   static TextStyle get h1 => TextStyle(
     fontFamily: fontFamily,
     fontSize: 24, fontWeight: FontWeight.w700,
@@ -56,52 +63,52 @@ abstract class AppTextStyles {
   static TextStyle get h2 => TextStyle(
     fontFamily: fontFamily,
     fontSize: 19, fontWeight: FontWeight.w700,
-    color: AppColors.dynTextPrimary,
+    letterSpacing: 0, color: AppColors.dynTextPrimary,
   );
 
   static TextStyle get h3 => TextStyle(
     fontFamily: fontFamily,
     fontSize: 15, fontWeight: FontWeight.w600,
-    color: AppColors.dynTextPrimary,
+    letterSpacing: 0, color: AppColors.dynTextPrimary,
   );
 
   // ─── Body ───
   static TextStyle get bodyLg => TextStyle(
     fontFamily: fontFamily,
-    fontSize: 16, fontWeight: FontWeight.w400,
-    color: AppColors.dynTextPrimary,
+    fontSize: 16, fontWeight: reading,
+    letterSpacing: 0, color: AppColors.dynTextPrimary,
   );
 
   static TextStyle get bodyMd => TextStyle(
     fontFamily: fontFamily,
-    fontSize: 14, fontWeight: FontWeight.w400,
-    color: AppColors.dynTextPrimary,
+    fontSize: 14, fontWeight: reading,
+    letterSpacing: 0, color: AppColors.dynTextPrimary,
   );
 
   static TextStyle get bodySm => TextStyle(
     fontFamily: fontFamily,
-    fontSize: 13, fontWeight: FontWeight.w400,
-    color: AppColors.dynTextSecondary,
+    fontSize: 13, fontWeight: reading,
+    letterSpacing: 0, color: AppColors.dynTextSecondary,
   );
 
   static TextStyle get bodyXs => TextStyle(
     fontFamily: fontFamily,
-    fontSize: 11, fontWeight: FontWeight.w400,
-    color: AppColors.dynTextSecondary,
+    fontSize: 11, fontWeight: reading,
+    letterSpacing: 0, color: AppColors.dynTextSecondary,
   );
 
   /// Туслах мэдээлэл (огноо, тоо, зургийн тайлбар) — 12/w500.
   static TextStyle get caption => TextStyle(
     fontFamily: fontFamily,
     fontSize: 12, fontWeight: FontWeight.w500,
-    color: AppColors.dynTextSecondary,
+    letterSpacing: 0, color: AppColors.dynTextSecondary,
   );
 
   // ─── Label ───
   static TextStyle get labelLg => TextStyle(
     fontFamily: fontFamily,
     fontSize: 14, fontWeight: FontWeight.w600,
-    color: AppColors.dynTextPrimary,
+    letterSpacing: 0, color: AppColors.dynTextPrimary,
   );
 
   static TextStyle get labelMd => TextStyle(
@@ -147,7 +154,7 @@ abstract class AppTextStyles {
   static TextStyle get btnSm => TextStyle(
     fontFamily: fontFamily,
     fontSize: 13, fontWeight: FontWeight.w600,
-    color: AppColors.dynTextPrimary,
+    letterSpacing: 0, color: AppColors.dynTextPrimary,
   );
 }
 

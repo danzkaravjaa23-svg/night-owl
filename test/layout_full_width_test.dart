@@ -50,12 +50,12 @@ const _live = '40000000-0000-4000-8000-000000000001';
 const _venue = '30000000-0000-4000-8000-000000000001';
 
 const _bundledFonts = {
-  'Onest': [
-    'Onest-Regular.ttf',
-    'Onest-Medium.ttf',
-    'Onest-SemiBold.ttf',
-    'Onest-Bold.ttf',
-    'Onest-ExtraBold.ttf',
+  'Montserrat': [
+    'Montserrat-Regular.ttf',
+    'Montserrat-Medium.ttf',
+    'Montserrat-SemiBold.ttf',
+    'Montserrat-Bold.ttf',
+    'Montserrat-ExtraBold.ttf',
   ],
   'JetBrainsMono': ['JetBrainsMono-Regular.ttf'],
   'Manrope': ['Manrope-ExtraBold.ttf'],
