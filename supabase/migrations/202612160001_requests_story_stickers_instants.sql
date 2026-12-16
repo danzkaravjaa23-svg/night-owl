@@ -152,6 +152,10 @@ returns boolean language sql immutable set search_path = pg_catalog, pg_temp as 
           or jsonb_typeof(e->'a') is distinct from 'number')
   end;
 $$;
+-- A check runs with the rights of whoever writes the story: without this no
+-- one could publish a story at all.
+revoke all on function public.story_stickers_valid(jsonb) from public, anon;
+grant execute on function public.story_stickers_valid(jsonb) to authenticated, service_role;
 alter table public.stories add column if not exists stickers jsonb;
 alter table public.stories drop constraint if exists stories_stickers_valid;
 alter table public.stories add constraint stories_stickers_valid
