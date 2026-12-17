@@ -362,6 +362,57 @@ void main() {
     expect(find.text('Гишүүн нэмэх'), findsNothing);
   });
 
+  testWidgets('adding people: who does not follow me is asked first',
+      (tester) async {
+    intercept = (r) async {
+      if (r.url.path.endsWith('/rpc/add_group_members')) {
+        return json(r, {'added': 0, 'invited': 1});
+      }
+      if (r.url.path.endsWith('/rpc/group_invited')) {
+        return json(r, [
+          {'user_id': _other, 'username': 'asked', 'full_name': null}
+        ]);
+      }
+      return null;
+    };
+    await mount(tester);
+    await tester.tap(find.text('Group eq.$_group'));
+    await tester.pumpAndSettle();
+    // The maker sees whom they wait for, below the members.
+    expect(find.text('@asked'), findsOneWidget);
+    expect(find.text('Урилга илгээсэн'), findsOneWidget);
+    await tester.tap(find.text('Гишүүн нэмэх'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('@candidate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Нэмэх (1)'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Урилга илгээлээ. Зөвшөөрвөл группт орно.'), findsOneWidget);
+    final sent = requests
+        .lastWhere((r) => r.url.path.endsWith('/rpc/add_group_members'));
+    expect(jsonDecode(sent.body), {
+      'p_group': _group,
+      'p_user_ids': [_b]
+    });
+    // The server decides who joins: the app writes no member itself.
+    expect(
+        requests.where(
+            (r) => r.method == 'POST' && r.url.path.endsWith('/group_members')),
+        isEmpty);
+  });
+
+  testWidgets('a member who did not make the group sees no invitations',
+      (tester) async {
+    groupOwner = _b;
+    await mount(tester);
+    await tester.tap(find.text('Group eq.$_group'));
+    await tester.pumpAndSettle();
+    expect(find.text('Урилга илгээсэн'), findsNothing);
+    expect(requests.where((r) => r.url.path.endsWith('/rpc/group_invited')),
+        isEmpty);
+  });
+
   testWidgets('a long chat opens at the newest message and stays there',
       (tester) async {
     // Small rows: a big answer is read on another thread, which a widget

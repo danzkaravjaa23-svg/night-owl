@@ -206,7 +206,9 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
           // still fit on short phones. ──
           AppSheetHeader(
               title: 'Групп чат үүсгэх',
-              subtitle: keyboardOpen ? null : 'Найзуудаа нэг чатад цуглуул'),
+              // Who does not follow me is asked first and joins on a yes.
+              subtitle:
+                  keyboardOpen ? null : 'Таныг дагадаггүй хүнд урилга очно'),
           const SizedBox(height: 8),
 
           // Группийн нэр — шилэн pill талбар

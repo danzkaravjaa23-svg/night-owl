@@ -22,6 +22,7 @@ import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
+import '../services/group_invites.dart';
 import '../services/group_polls.dart';
 import '../widgets/chat_attach_sheet.dart';
 import '../widgets/chat_attachment_tiles.dart';
@@ -449,6 +450,10 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
   // Гишүүдийн жагсаалт — нэмэх / гарах үйлдэлтэй
   void _showMembers() {
     if (!_isCurrent || _memberActionBusy) return;
+    // Whom the maker asked and who has not said yes: only they see it.
+    final waiting = _ownerId == _myId
+        ? GroupInvites.waiting(widget.groupId)
+        : Future.value(const <Map<String, dynamic>>[]);
     // showAppSheet (DS-02): root navigator, бариул/дэвсгэрийг theme өгнө.
     // Sheet-ийг зөвхөн sheetCtx-ээр хаана; дараагийн үйлдэл хуудасны context-оор.
     showAppSheet<void>(
@@ -475,9 +480,16 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                         constraints: BoxConstraints(
                             maxHeight:
                                 MediaQuery.of(context).size.height * 0.42),
-                        child: ListView(shrinkWrap: true, children: [
-                          for (final m in _profiles.values) _memberTile(m),
-                        ])),
+                        child: FutureBuilder<List<Map<String, dynamic>>>(
+                            future: waiting,
+                            builder: (_, asked) =>
+                                ListView(shrinkWrap: true, children: [
+                                  for (final m in _profiles.values)
+                                    _memberTile(m),
+                                  for (final m in asked.data ?? const [])
+                                    if (!_profiles.containsKey(m['id']))
+                                      _memberTile(m, waiting: true),
+                                ]))),
                     Divider(height: 1, color: AppColors.hairline),
                     if (_ownerId == _myId)
                       ListTile(
@@ -506,7 +518,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
     );
   }
 
-  Widget _memberTile(Map<String, dynamic> m) {
+  /// [waiting]: invited, has not answered yet.
+  Widget _memberTile(Map<String, dynamic> m, {bool waiting = false}) {
     final uname = ((m['username'] as String?) ?? 'user').replaceAll('@', '');
     final isMe = m['id'] == _myId;
     return ListTile(
@@ -516,8 +529,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
           size: 38),
       title: Text('@$uname',
           style: AppTextStyles.labelMd.copyWith(color: AppColors.textPrimary)),
-      trailing: isMe
-          ? Text('Та',
+      trailing: isMe || waiting
+          ? Text(waiting ? 'Урилга илгээсэн' : 'Та',
               style:
                   AppTextStyles.bodyXs.copyWith(color: AppColors.textTertiary))
           : null,
@@ -538,20 +551,26 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
       setState(() => _memberActionBusy = false);
       return;
     }
-    final ok = await GroupService.addMembers(widget.groupId, picked)
-        .then<bool?>((result) => result)
-        .timeout(const Duration(seconds: 20), onTimeout: () => null);
+    // Who follows me joins at once; everybody else is asked first.
+    ({int added, int invited})? done;
+    var unsure = false;
+    try {
+      done = await GroupInvites.add(widget.groupId, picked)
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      unsure = true;
+    } catch (_) {}
     if (!mounted || !_isCurrent) return;
     setState(() => _memberActionBusy = false);
-    if (ok == true) {
+    if (done != null) {
       _loadMembers();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: const Text('Гишүүн нэмэгдлээ'),
+          content: Text(addedMembersText(done.added, done.invited)),
           backgroundColor: AppColors.bgElevated));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-              ok == null
+              unsure
                   ? 'Нэмэгдсэн эсэхийг баталж чадсангүй. Гишүүдийн жагсаалтаа дахин шалгаарай.'
                   : 'Нэмж чадсангүй. Дахин оролдоно уу.',
               style: const TextStyle(color: Colors.white)),

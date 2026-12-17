@@ -112,7 +112,9 @@ void main() {
               }
             ]);
           }
-          if (path == '/rest/v1/rpc/my_chat_state') {
+          // Read with every load, like the chat state.
+          if (path == '/rest/v1/rpc/my_chat_state' ||
+              path == '/rest/v1/rpc/my_group_invites') {
             return _reply(request, const <Object>[]);
           }
           if (path == '/rest/v1/rpc/get_relationship') {

@@ -24,6 +24,8 @@ import '../widgets/notes_row.dart';
 import '../../instants/instants_row.dart';
 import '../../instants/instants_service.dart';
 import '../widgets/create_group_sheet.dart';
+import '../widgets/group_invites_section.dart';
+import '../services/group_invites.dart';
 import '../widgets/people_to_write.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
@@ -57,6 +59,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   bool get _active =>
       mounted && SupabaseService.currentUser?.id == widget.ownerId;
   bool _groupSheetOpen = false;
+  bool _loadedBefore = false;
   static final _userIdPattern = RegExp(
       r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
       caseSensitive: false);
@@ -195,6 +198,10 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     });
     // Notes мөрийг зэрэг сэргээнэ
     _notesKey.currentState?.reload();
+    // Group invitations with every reload. Not the first time: this runs
+    // inside initState, and the section reads them itself once it is built.
+    if (_loadedBefore) ref.invalidate(groupInvitesProvider);
+    _loadedBefore = true;
     try {
       final me = widget.ownerId;
       if (me == null) {
@@ -724,6 +731,10 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
                     child: Text('Хайлтын илэрц', style: AppTextStyles.h3),
                   ),
+                // Groups I am asked to join: answered here, also by somebody
+                // who has no chat yet.
+                if (_search.isEmpty && !_showArchived)
+                  GroupInvitesSection(onJoined: _reloadLive),
                 if (_error && (_convos.isNotEmpty || _groups.isNotEmpty))
                   _RefreshError(onRetry: _load),
                 if (_loading)

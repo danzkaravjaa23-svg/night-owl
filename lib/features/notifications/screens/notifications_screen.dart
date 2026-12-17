@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../feathers/services/feather_service.dart' show feathersProvider;
+import '../../dm/services/group_invites.dart' show groupInvitesProvider;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -277,6 +278,10 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
         // Where it is accepted or refused.
         ref.invalidate(followRequestsProvider);
         await context.push('/privacy');
+      } else if (type == 'group_invite') {
+        // Answered in the chat list.
+        ref.invalidate(groupInvitesProvider);
+        context.go(AppRoutes.dmList);
       } else if (type == 'feather') {
         ref.invalidate(feathersProvider);
         await context.push(AppRoutes.feathers);
@@ -532,6 +537,7 @@ class _NotifTile extends StatelessWidget {
       'message' => AppIcons.messageActive,
       'mention' => Icons.alternate_email_rounded,
       'event' => Icons.event_rounded,
+      'group_invite' => Icons.groups_rounded,
       'call' => Icons.call_rounded,
       'feather' => Icons.redeem_rounded,
       _ => AppIcons.notificationsActive,
@@ -541,7 +547,7 @@ class _NotifTile extends StatelessWidget {
       'like' => AppColors.accentEnd,
       'follow' || 'follow_request' => AppColors.neonCyan,
       'comment' => AppColors.accentPurple,
-      'message' => AppColors.neonCyan,
+      'message' || 'group_invite' => AppColors.neonCyan,
       'mention' => AppColors.accentEnd,
       'event' => AppColors.success,
       'call' => AppColors.success,
