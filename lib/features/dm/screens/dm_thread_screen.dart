@@ -2643,10 +2643,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   Widget _emojiTabBtn(String key, String label, {Widget? icon}) {
     final active = _emojiTab == key;
     return Expanded(
-        child: GestureDetector(
+        // Read out as a tab that is chosen or not, and never lower than a
+        // finger.
+        child: Semantics(
+            button: true,
+            selected: active,
+            child: GestureDetector(
             onTap: () => setState(() => _emojiTab = key),
             behavior: HitTestBehavior.opaque,
             child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(vertical: 11),
               decoration: BoxDecoration(
                   border: Border(
@@ -2664,7 +2671,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         fontWeight:
                             active ? FontWeight.w700 : FontWeight.w500)),
               ]),
-            )));
+            ))));
   }
 }
 

@@ -209,6 +209,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a chosen photo is taken off again by the mark in its corner',
+      (tester) async {
+    final previous = pickReviewPhotos;
+    pickReviewPhotos = ({required bool camera, required int limit}) async =>
+        [Uint8List.fromList(_png)];
+    addTearDown(() => pickReviewPhotos = previous);
+    await open(tester, [_review('r1', _other)]);
+    await tester.tap(find.byKey(const ValueKey('place-review-write')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-add-photo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('review-photo-new-0')), findsOneWidget);
+    // As large as a finger, and named for a screen reader.
+    final remove = find.bySemanticsLabel('Зургийг хасах');
+    expect(tester.getSize(remove), const Size(44, 44));
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('review-photo-new-0')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('without photos is fine too, and my review can be deleted',
       (tester) async {
     final service =

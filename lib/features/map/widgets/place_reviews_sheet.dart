@@ -195,9 +195,14 @@ class _ReviewTile extends StatelessWidget {
                             .copyWith(color: AppColors.textTertiary)),
                     if (mine && review.moderationStatus == 'pending') ...[
                       const SizedBox(width: 6),
-                      Text('· шалгагдаж байна',
-                          style: AppTextStyles.bodyXs
-                              .copyWith(color: AppColors.textTertiary)),
+                      // Gives way on a narrow phone or with large text.
+                      Flexible(
+                        child: Text('· шалгагдаж байна',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyXs
+                                .copyWith(color: AppColors.textTertiary)),
+                      ),
                     ],
                   ]),
                 ])),
@@ -526,18 +531,30 @@ class _PhotoTile extends StatelessWidget {
             Positioned(
               top: 0,
               right: 0,
-              child: GestureDetector(
-                onTap: onRemove,
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
+              // The mark stays small in its corner; the finger gets 44, and
+              // a screen reader hears what it does.
+              child: Semantics(
+                button: true,
+                label: 'Зургийг хасах',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onRemove,
                   child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(
-                        color: Colors.black54, shape: BoxShape.circle),
-                    child:
-                        const Icon(Icons.close, color: Colors.white, size: 14),
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.topRight,
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
+                            color: Colors.black54, shape: BoxShape.circle),
+                        child: const Icon(Icons.close,
+                            color: Colors.white, size: 14),
+                      ),
+                    ),
                   ),
                 ),
               ),
