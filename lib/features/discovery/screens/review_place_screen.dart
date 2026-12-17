@@ -171,8 +171,11 @@ class _ReviewPlaceScreenState extends ConsumerState<ReviewPlaceScreen> {
                     borderRadius: AppRadii.lgR,
                     child: AspectRatio(
                         aspectRatio: 16 / 10,
+                        // Decoded at screen size, not at the photo's own.
                         child: AuthorizedImage(
-                            imageUrl: _cover!, fit: BoxFit.cover))),
+                            imageUrl: _cover!,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 1440))),
                 gap,
               ],
               OutlineButton(
