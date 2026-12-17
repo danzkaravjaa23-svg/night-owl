@@ -631,6 +631,9 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   @override
   Widget build(BuildContext context) {
     final unreadCount = _convos.where((c) => c['is_read'] == false).length;
+    // Filtered once for this build, not at every place it is asked for.
+    final filtered = _filtered;
+    final filteredGroups = _filteredGroups;
 
     return Scaffold(
       backgroundColor: AppColors.bgBase,
@@ -710,8 +713,13 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
             ref.invalidate(myInstantsProvider);
             return _load();
           },
+          // Every chat is a child of this list itself, so only the rows on
+          // screen are built (and only their pictures asked for), however
+          // many chats there are.
           child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
+              // Scrolling through what was found puts the keyboard away.
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
                 // Notes / online rail — контенттой хамт гүйлгэгдэнэ (Instagram-маяг)
                 if (_search.isEmpty && _showArchived)
@@ -744,8 +752,8 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                       constraints: BoxConstraints(
                           minHeight: MediaQuery.of(context).size.height * 0.4),
                       child: _ErrorState(onRetry: _load))
-                else if (_filtered.isEmpty &&
-                    _filteredGroups.isEmpty &&
+                else if (filtered.isEmpty &&
+                    filteredGroups.isEmpty &&
                     (_archived.isEmpty || _search.isNotEmpty))
                   _peopleOr(ConstrainedBox(
                       constraints: BoxConstraints(
@@ -757,13 +765,14 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                             setState(() => _search = '');
                           })))
                 else ...[
-                  if (_filteredGroups.isNotEmpty && !_showArchived) ...[
+                  if (filteredGroups.isNotEmpty && !_showArchived) ...[
                     _sectionHeader('Групп чат',
-                        trailing: '${_filteredGroups.length}'),
-                    _SectionCard(children: [
-                      for (final g in _filteredGroups)
-                        _GroupTile(group: g, onChanged: _reloadLive),
-                    ]),
+                        trailing: '${filteredGroups.length}'),
+                    for (final g in filteredGroups)
+                      _GroupTile(
+                          key: ValueKey('group-${g['id']}'),
+                          group: g,
+                          onChanged: _reloadLive),
                   ],
                   if (_archived.isNotEmpty && _search.isEmpty && !_showArchived)
                     _ArchiveRow(
@@ -772,18 +781,16 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                             .where((c) => c['is_read'] == false)
                             .length,
                         onTap: () => setState(() => _showArchived = true)),
-                  if (_filtered.isNotEmpty) ...[
+                  if (filtered.isNotEmpty) ...[
                     if (!_showArchived || _search.isNotEmpty)
                       _sectionHeader('Мессежүүд', top: 12),
-                    _SectionCard(children: [
-                      for (final c in _filtered)
-                        _ConvoTile(
-                            key: ValueKey(c['partner_id']),
-                            convo: c,
-                            ownerId: widget.ownerId!,
-                            onChanged: _reloadLive,
-                            onLocalState: _applyLocalChatState),
-                    ]),
+                    for (final c in filtered)
+                      _ConvoTile(
+                          key: ValueKey(c['partner_id']),
+                          convo: c,
+                          ownerId: widget.ownerId!,
+                          onChanged: _reloadLive,
+                          onLocalState: _applyLocalChatState),
                   ],
                   if (_search.isNotEmpty) _peopleOr(null),
                 ],
@@ -793,17 +800,6 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
       ])),
     );
   }
-}
-
-/// Яриануудын хэсэг — мөрүүд бүтэн өргөнөөр (full-bleed) урсана. Мөрүүдийг
-/// зураас биш зай тусгаарлана (2026-12-13: хүрээ, зураас хэт их гэсэн
-/// тестерийн санал).
-class _SectionCard extends StatelessWidget {
-  final List<Widget> children;
-  const _SectionCard({required this.children});
-
-  @override
-  Widget build(BuildContext context) => Column(children: children);
 }
 
 /// Сүүлийн 2 минутад идэвхтэй байсан бол online гэж үзнэ
@@ -842,10 +838,14 @@ class _ConvoTileState extends State<_ConvoTile> {
   Future<void> _openThread(String partnerId) async {
     if (!_active || _opening) return;
     _opening = true;
+    // The list's own reload. A row is built only while it is near the
+    // screen, so it may be gone by the time the chat closes; the list is
+    // reloaded all the same (it looks at the account itself).
+    final reload = onChanged;
     await context.push('/dm/$partnerId');
-    if (!_active) return;
     _opening = false;
-    onChanged();
+    if (SupabaseService.currentUser?.id != ownerId) return;
+    reload();
   }
 
   // Партнёроос ирсэн мессежийг уншсан/уншаагүй болгоно
@@ -1415,15 +1415,17 @@ class _ListSkeleton extends StatelessWidget {
 class _SkeletonTile extends StatelessWidget {
   const _SkeletonTile();
   @override
+  // The measures of a real row (picture 56, gap 14, 9 above and below), so
+  // the list does not shift when the chats take the skeleton's place.
   Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
       child: Row(children: [
         Container(
-            width: 52,
-            height: 52,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
                 shape: BoxShape.circle, color: AppColors.bgSurface)),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1605,43 +1607,46 @@ class _ArchiveRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         key: const ValueKey('archived-chats'),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-          child: Row(children: [
-            Icon(Icons.archive_outlined,
-                size: 20, color: AppColors.textSecondary),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Text('Архивласан чат',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.bodyMd.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600))),
-            if (unread > 0) ...[
-              Container(
-                  constraints:
-                      const BoxConstraints(minWidth: 22, minHeight: 22),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                      borderRadius: AppRadii.pillR,
-                      gradient: AppColors.accentGradient),
-                  alignment: Alignment.center,
-                  child: Text(unread > 9 ? '9+' : '$unread',
-                      semanticsLabel: '$unread уншаагүй',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700))),
-              const SizedBox(width: 8),
-            ],
-            Text('$count',
-                style: AppTextStyles.bodySm
-                    .copyWith(color: AppColors.textSecondary)),
-            Icon(AppIcons.forward, size: 20, color: AppColors.textTertiary),
-          ]),
-        ),
+        // Never lower than a finger: the words alone made it about 42.
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+              child: Row(children: [
+                Icon(Icons.archive_outlined,
+                    size: 20, color: AppColors.textSecondary),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Text('Архивласан чат',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMd.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600))),
+                if (unread > 0) ...[
+                  Container(
+                      constraints:
+                          const BoxConstraints(minWidth: 22, minHeight: 22),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                          borderRadius: AppRadii.pillR,
+                          gradient: AppColors.accentGradient),
+                      alignment: Alignment.center,
+                      child: Text(unread > 9 ? '9+' : '$unread',
+                          semanticsLabel: '$unread уншаагүй',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700))),
+                  const SizedBox(width: 8),
+                ],
+                Text('$count',
+                    style: AppTextStyles.bodySm
+                        .copyWith(color: AppColors.textSecondary)),
+                Icon(AppIcons.forward, size: 20, color: AppColors.textTertiary),
+              ]),
+            )),
       );
 }
 
