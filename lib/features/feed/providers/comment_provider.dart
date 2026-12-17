@@ -111,7 +111,8 @@ class CommentService {
           .maybeSingle();
       return (error: null, status: savedModerationStatus(saved));
     } catch (e) {
-      return (error: e.toString(), status: null);
+      // Words a person can read, not the exception's own text.
+      return (error: discoveryError(e), status: null);
     }
   }
 

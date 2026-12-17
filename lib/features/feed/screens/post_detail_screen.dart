@@ -334,8 +334,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       }
     }
     // Орфан reply (эх нь устсан) — top болгож харуулна
+    final ids = {for (final c in comments) c.id};
     for (final c in comments) {
-      if (c.parentId != null && !comments.any((t) => t.id == c.parentId)) {
+      if (c.parentId != null && !ids.contains(c.parentId)) {
         tops.add(c);
       }
     }
@@ -357,6 +358,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         (ctx, i) {
           final (comment, isReply) = flat[i];
           return _CommentTile(
+            // Its own like state: a row above may come or go.
+            key: ValueKey('comment-${comment.id}'),
             comment: comment,
             isOwn: comment.userId == me,
             isReply: isReply,
@@ -488,9 +491,17 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                     error: (e, _) => SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(discoveryError(e),
-                            style: AppTextStyles.bodyXs
-                                .copyWith(color: AppColors.textTertiary)),
+                        child: Column(children: [
+                          Text(discoveryError(e),
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.bodyXs
+                                  .copyWith(color: AppColors.textTertiary)),
+                          TextButton(
+                              key: const ValueKey('post-comments-retry'),
+                              onPressed: () => ref
+                                  .invalidate(commentsProvider(widget.postId)),
+                              child: const Text('Дахин оролдох')),
+                        ]),
                       ),
                     ),
                     data: (comments) => comments.isEmpty
@@ -1028,38 +1039,48 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           boxShadow: AppColors.shadowCard,
         ),
         child: Row(children: [
-          _Press(
-            scale: 0.85,
-            onTap: widget.onLike,
-            // Удаан дарвал лайк дарсан хүмүүс.
-            onLongPress: () => openLikers(context, LikeTarget.post, post.id),
-            child: _ActionHitBox(
-                child: Row(children: [
-              Icon(
-                post.isLikedByMe ? AppIcons.likeActive : AppIcons.like,
-                color:
-                    post.isLikedByMe ? AppColors.like : AppColors.textSecondary,
-                size: 24,
-              ),
-              const SizedBox(width: 6),
-              Text(post.formattedLikes,
-                  style: AppTextStyles.labelSm
-                      .copyWith(color: AppColors.textSecondary)),
-            ])),
+          Semantics(
+            button: true,
+            toggled: post.isLikedByMe,
+            label: 'Таалагдах',
+            child: _Press(
+              scale: 0.85,
+              onTap: widget.onLike,
+              // Удаан дарвал лайк дарсан хүмүүс.
+              onLongPress: () => openLikers(context, LikeTarget.post, post.id),
+              child: _ActionHitBox(
+                  child: Row(children: [
+                Icon(
+                  post.isLikedByMe ? AppIcons.likeActive : AppIcons.like,
+                  color: post.isLikedByMe
+                      ? AppColors.like
+                      : AppColors.textSecondary,
+                  size: 24,
+                ),
+                const SizedBox(width: 6),
+                Text(post.formattedLikes,
+                    style: AppTextStyles.labelSm
+                        .copyWith(color: AppColors.textSecondary)),
+              ])),
+            ),
           ),
           const SizedBox(width: 20),
-          _Press(
-            scale: 0.88,
-            onTap: widget.onComment,
-            child: _ActionHitBox(
-                child: Row(children: [
-              Icon(Icons.chat_bubble_outline,
-                  color: AppColors.textSecondary, size: 24),
-              const SizedBox(width: 6),
-              Text(_fmt(widget.commentCount ?? post.commentsCount),
-                  style: AppTextStyles.labelSm
-                      .copyWith(color: AppColors.textSecondary)),
-            ])),
+          Semantics(
+            button: true,
+            label: 'Сэтгэгдэл',
+            child: _Press(
+              scale: 0.88,
+              onTap: widget.onComment,
+              child: _ActionHitBox(
+                  child: Row(children: [
+                Icon(Icons.chat_bubble_outline,
+                    color: AppColors.textSecondary, size: 24),
+                const SizedBox(width: 6),
+                Text(_fmt(widget.commentCount ?? post.commentsCount),
+                    style: AppTextStyles.labelSm
+                        .copyWith(color: AppColors.textSecondary)),
+              ])),
+            ),
           ),
           const Spacer(),
           Tooltip(
@@ -1075,19 +1096,25 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
                           color: AppColors.textSecondary, size: 24))),
             ),
           ),
-          _Press(
-            scale: 0.85,
-            onTap: _toggleSave,
-            // Удаан дарвал цуглуулга сонгох цонх.
-            onLongPress: _openCollections,
-            child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Center(
-                    child: Icon(_saved ? AppIcons.saveActive : AppIcons.save,
-                        color:
-                            _saved ? AppColors.saved : AppColors.textSecondary,
-                        size: 24))),
+          Semantics(
+            button: true,
+            toggled: _saved,
+            label: 'Хадгалах',
+            child: _Press(
+              scale: 0.85,
+              onTap: _toggleSave,
+              // Удаан дарвал цуглуулга сонгох цонх.
+              onLongPress: _openCollections,
+              child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                      child: Icon(_saved ? AppIcons.saveActive : AppIcons.save,
+                          color: _saved
+                              ? AppColors.saved
+                              : AppColors.textSecondary,
+                          size: 24))),
+            ),
           ),
         ]),
       ),
@@ -1119,6 +1146,7 @@ class _CommentTile extends StatefulWidget {
   final VoidCallback onDelete;
   final VoidCallback onReply;
   const _CommentTile({
+    super.key,
     required this.comment,
     required this.isOwn,
     this.isReply = false,
@@ -1133,6 +1161,7 @@ class _CommentTile extends StatefulWidget {
 class _CommentTileState extends State<_CommentTile> {
   late bool _liked;
   late int _likes;
+  bool _liking = false;
 
   @override
   void initState() {
@@ -1158,12 +1187,18 @@ class _CommentTileState extends State<_CommentTile> {
           '/auth?next=${Uri.encodeComponent('/post/${widget.comment.postId}')}');
       return;
     }
+    // A second tap waits for the first answer: two requests at once could
+    // land in either order.
+    if (_liking) return;
+    _liking = true;
     final was = _liked;
+    HapticFeedback.selectionClick();
     setState(() {
       _liked = !was;
       _likes += was ? -1 : 1;
     });
     final err = await CommentService.toggleLike(widget.comment.id, was);
+    _liking = false;
     if (err != null && mounted) {
       setState(() {
         _liked = was;
@@ -1246,26 +1281,32 @@ class _CommentTileState extends State<_CommentTile> {
           ]),
         ),
         // Like — icon 16px хэвээр, гэхдээ 44×44 хүрэлтийн талбайтай
-        _Press(
-          scale: 0.8,
-          onTap: _toggleLike,
-          onLongPress: () =>
-              openLikers(context, LikeTarget.comment, comment.id),
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child:
-                Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(_liked ? AppIcons.likeActive : AppIcons.like,
-                  color: _liked ? AppColors.like : AppColors.textTertiary,
-                  size: 16),
-              if (_likes > 0) ...[
-                const SizedBox(height: 2),
-                Text('$_likes',
-                    style: AppTextStyles.bodyXs
-                        .copyWith(color: AppColors.textTertiary)),
-              ],
-            ]),
+        Semantics(
+          button: true,
+          toggled: _liked,
+          label: 'Таалагдах',
+          child: _Press(
+            scale: 0.8,
+            onTap: _toggleLike,
+            onLongPress: () =>
+                openLikers(context, LikeTarget.comment, comment.id),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(_liked ? AppIcons.likeActive : AppIcons.like,
+                        color: _liked ? AppColors.like : AppColors.textTertiary,
+                        size: 16),
+                    if (_likes > 0) ...[
+                      const SizedBox(height: 2),
+                      Text('$_likes',
+                          style: AppTextStyles.bodyXs
+                              .copyWith(color: AppColors.textTertiary)),
+                    ],
+                  ]),
+            ),
           ),
         ),
       ]),
@@ -1368,21 +1409,30 @@ class _CommentInput extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         // Reply banner
         if (replyingTo != null)
-          Padding(
-            padding: const EdgeInsets.only(right: 8, top: 8, bottom: 6),
-            child: Row(children: [
-              Icon(Icons.reply, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 6),
-              Expanded(
-                  child: Text('@$replyingTo-д хариулж байна',
-                      style: AppTextStyles.bodyXs
-                          .copyWith(color: AppColors.textSecondary))),
-              _Press(
+          Row(children: [
+            Icon(Icons.reply, size: 14, color: AppColors.textSecondary),
+            const SizedBox(width: 6),
+            Expanded(
+                child: Text('@$replyingTo-д хариулж байна',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyXs
+                        .copyWith(color: AppColors.textSecondary))),
+            // A 44 px target around the 16 px glyph.
+            Semantics(
+              button: true,
+              label: 'Хариулахаа болих',
+              child: _Press(
                   onTap: onCancelReply,
-                  child: Icon(AppIcons.close,
-                      size: 16, color: AppColors.textTertiary)),
-            ]),
-          ),
+                  child: SizedBox(
+                      key: const ValueKey('comment-cancel-reply'),
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                          child: Icon(AppIcons.close,
+                              size: 16, color: AppColors.textTertiary)))),
+            ),
+          ]),
         TagSuggestions(
             controller: controller,
             maxLength: 500,
@@ -1433,33 +1483,38 @@ class _CommentInput extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          _Press(
-            scale: 0.88,
-            onTap: sending ? null : onSend,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 44, height: 44,
-              // Primary CTA — неон glow сүүдэр
-              decoration: BoxDecoration(
-                gradient: sending ? null : AppColors.accentGradient,
-                color: sending ? AppColors.bgSurface : null,
-                shape: BoxShape.circle,
-                boxShadow: sending
-                    ? null
-                    : [
-                        BoxShadow(
-                            color:
-                                AppColors.accentStart.withValues(alpha: 0.35),
-                            blurRadius: 18,
-                            spreadRadius: -2),
-                      ],
+          Semantics(
+            button: true,
+            enabled: !sending,
+            label: 'Илгээх',
+            child: _Press(
+              scale: 0.88,
+              onTap: sending ? null : onSend,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 44, height: 44,
+                // Primary CTA — неон glow сүүдэр
+                decoration: BoxDecoration(
+                  gradient: sending ? null : AppColors.accentGradient,
+                  color: sending ? AppColors.bgSurface : null,
+                  shape: BoxShape.circle,
+                  boxShadow: sending
+                      ? null
+                      : [
+                          BoxShadow(
+                              color:
+                                  AppColors.accentStart.withValues(alpha: 0.35),
+                              blurRadius: 18,
+                              spreadRadius: -2),
+                        ],
+                ),
+                child: sending
+                    ? Padding(
+                        padding: const EdgeInsets.all(13),
+                        child: CircularProgressIndicator(
+                            color: AppColors.accentText, strokeWidth: 2))
+                    : const Icon(AppIcons.send, color: Colors.white, size: 20),
               ),
-              child: sending
-                  ? Padding(
-                      padding: const EdgeInsets.all(13),
-                      child: CircularProgressIndicator(
-                          color: AppColors.accentText, strokeWidth: 2))
-                  : const Icon(AppIcons.send, color: Colors.white, size: 20),
             ),
           ),
         ]),

@@ -50,9 +50,22 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
   Comment? _replyTo;
   bool _sending = false;
 
+  /// What the sheet has to say about the last send. A SnackBar would be
+  /// painted under this sheet (it is on the root navigator), so it is shown
+  /// above the input instead, until the person types again.
+  ({String text, bool failed})? _notice;
+
+  void _say(String text, {bool failed = false}) =>
+      setState(() => _notice = (text: text, failed: failed));
+
+  void _clearNotice() {
+    if (_notice != null && mounted) setState(() => _notice = null);
+  }
+
   @override
   void initState() {
     super.initState();
+    _ctrl.addListener(_onTyped);
     if (widget.focusInput) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focus.requestFocus();
@@ -60,8 +73,21 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     }
   }
 
+  String _typed = '';
+
+  /// The notice goes away with the next thing typed, not when the field is
+  /// only cleared after a send.
+  void _onTyped() {
+    final text = _ctrl.text;
+    if (text == _typed) return;
+    final wrote = text.isNotEmpty;
+    _typed = text;
+    if (wrote && !_sending) _clearNotice();
+  }
+
   @override
   void dispose() {
+    _ctrl.removeListener(_onTyped);
     _ctrl.dispose();
     _focus.dispose();
     _scroll.dispose();
@@ -72,11 +98,13 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     final text = _ctrl.text.trim();
     if (text.isEmpty || _sending) return;
     if (SupabaseService.currentUser == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Нэвтэрнэ үү')));
+      _say('Нэвтэрнэ үү', failed: true);
       return;
     }
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _notice = null;
+    });
     final parentId =
         _replyTo == null ? null : (_replyTo!.parentId ?? _replyTo!.id);
     final result = await CommentService.addComment(
@@ -84,15 +112,14 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     if (!mounted) return;
     setState(() => _sending = false);
     if (result.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(result.error!), backgroundColor: AppColors.error));
+      _say(result.error!, failed: true);
       return;
     }
     _ctrl.clear();
     setState(() => _replyTo = null);
     HapticFeedback.lightImpact();
     if (result.status != 'approved') {
-      showPublicationFeedback(context, SavedContentKind.comment, result.status);
+      _say(publicationFeedback(SavedContentKind.comment, result.status));
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -164,9 +191,16 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       height: 24,
                       child: CircularProgressIndicator(strokeWidth: 2))),
               error: (_, __) => Center(
-                  child: Text('Сэтгэгдэл ачаалж чадсангүй',
-                      style: AppTextStyles.bodySm
-                          .copyWith(color: AppColors.textSecondary))),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('Сэтгэгдэл ачаалж чадсангүй',
+                    style: AppTextStyles.bodySm
+                        .copyWith(color: AppColors.textSecondary)),
+                TextButton(
+                    key: const ValueKey('comment-sheet-retry'),
+                    onPressed: () =>
+                        ref.invalidate(commentsProvider(widget.postId)),
+                    child: const Text('Дахин оролдох')),
+              ])),
               data: (all) {
                 final list = _ordered(all);
                 if (list.isEmpty) {
@@ -182,6 +216,9 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                 }
                 return ListView.builder(
                   controller: _scroll,
+                  // Reading on: a drag puts the keyboard away.
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: list.length,
                   itemBuilder: (_, i) {
@@ -227,6 +264,35 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               ]),
             ),
           Divider(height: 1, color: AppColors.hairline),
+          if (_notice case final notice?)
+            Semantics(
+              key: const ValueKey('comment-sheet-notice'),
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.x4, AppSpacing.x2, AppSpacing.x4, 0),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                          notice.failed
+                              ? Icons.error_outline_rounded
+                              : Icons.schedule_rounded,
+                          size: 16,
+                          color: notice.failed
+                              ? AppColors.danger
+                              : AppColors.textSecondary),
+                      const SizedBox(width: AppSpacing.x2),
+                      Expanded(
+                        child: Text(notice.text,
+                            style: AppTextStyles.bodySm.copyWith(
+                                color: notice.failed
+                                    ? AppColors.danger
+                                    : AppColors.textSecondary)),
+                      ),
+                    ]),
+              ),
+            ),
           TagSuggestions(
               controller: _ctrl,
               maxLength: 500,
@@ -303,7 +369,8 @@ class _CommentTile extends StatelessWidget {
     final a = comment.author;
     final name = a?.username ?? '';
     return Padding(
-      padding: EdgeInsets.fromLTRB(isReply ? 56 : 16, 8, 4, 8),
+      // The bottom 8 is inside the "Хариулах" target below.
+      padding: EdgeInsets.fromLTRB(isReply ? 56 : 16, 8, 4, 0),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         AppAvatar(
             imageUrl: a?.avatarUrl,
@@ -327,13 +394,22 @@ class _CommentTile extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             TaggedText(comment.body, style: AppTextStyles.bodyMd),
-            const SizedBox(height: 4),
-            GestureDetector(
-              onTap: onReply,
-              child: Text('Хариулах',
-                  style: AppTextStyles.bodyXs.copyWith(
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w600)),
+            // The gaps around the word are part of what can be tapped: the
+            // word alone was a 14 px strip.
+            Semantics(
+              button: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onReply,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      0, AppSpacing.x1, AppSpacing.x8, AppSpacing.x2),
+                  child: Text('Хариулах',
+                      style: AppTextStyles.bodyXs.copyWith(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600)),
+                ),
+              ),
             ),
           ]),
         ),
