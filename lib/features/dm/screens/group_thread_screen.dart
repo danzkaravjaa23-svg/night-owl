@@ -185,6 +185,23 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
     }
   }
 
+  // Where each message stands in [_msgs]. The list is newest first on
+  // screen, so a new message moves every row one place: without this a row
+  // took over its neighbour's state, and a voice message that was playing
+  // stopped (a file that was opening forgot it) whenever someone wrote.
+  List<Map<String, dynamic>>? _placesOf;
+  var _places = const <Object?, int>{};
+
+  int? _rowOfKey(Key key) {
+    if (key is! ValueKey<Object?>) return null;
+    if (!identical(_placesOf, _msgs)) {
+      _placesOf = _msgs;
+      _places = {for (var i = 0; i < _msgs.length; i++) _msgs[i]['id']: i};
+    }
+    final place = _places[key.value];
+    return place == null ? null : _msgs.length - 1 - place;
+  }
+
   void _subscribe() {
     if (!mounted || !_isCurrent) return;
     final version = ++_subscriptionVersion;
@@ -680,6 +697,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                       20,
                                       12),
                                   itemCount: _msgs.length,
+                                  findChildIndexCallback: _rowOfKey,
                                   itemBuilder: (_, fromNewest) {
                                     final i = _msgs.length - 1 - fromNewest;
                                     final m = _msgs[i];
@@ -709,6 +727,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                         _msgs[i + 1]['sender_id'] ==
                                             m['sender_id'];
                                     return Column(
+                                        key: ValueKey<Object?>(m['id']),
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
                                         children: [

@@ -228,6 +228,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a message row is found again by its id when rows move',
+      (tester) async {
+    await mount(tester);
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final rows = list.childrenDelegate as SliverChildBuilderDelegate;
+    // The newest message is row 0. Found by id, a row keeps its state (a
+    // voice message that is playing) when a new message moves it one place.
+    const id = '30000000-0000-4000-8000-000000000001';
+    expect(find.byKey(const ValueKey<Object?>(id)), findsOneWidget);
+    expect(rows.findChildIndexCallback!(const ValueKey<Object?>(id)), 0);
+    expect(
+        rows.findChildIndexCallback!(const ValueKey<Object?>('gone')), isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('fresh login to same owner clears draft, refresh retains it',
       (tester) async {
     await mount(tester);
