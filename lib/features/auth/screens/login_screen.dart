@@ -263,6 +263,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                               hint: '••••••••',
                                               icon: Icons.lock_outline_rounded,
                                               suffix: IconButton(
+                                                tooltip: _showPw
+                                                    ? 'Нууц үгийг нуух'
+                                                    : 'Нууц үгийг харуулах',
                                                 onPressed: () => setState(
                                                     () => _showPw = !_showPw),
                                                 icon: Icon(
