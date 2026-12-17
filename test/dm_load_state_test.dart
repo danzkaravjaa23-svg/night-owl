@@ -33,7 +33,9 @@ http.Response _reply(http.Request request, Object? body, [int status = 200]) =>
         headers: {'content-type': 'application/json; charset=utf-8'});
 
 Future<void> _pumpDm(WidgetTester tester,
-    {Size size = const Size(390, 1000), double textScale = 1}) async {
+    {Size size = const Size(390, 1000),
+    double textScale = 1,
+    List<GoRoute> more = const []}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -44,6 +46,7 @@ Future<void> _pumpDm(WidgetTester tester,
         path: '/search',
         builder: (_, __) =>
             const Scaffold(body: Text('Fixture people search'))),
+    ...more,
   ]);
   addTearDown(router.dispose);
   // The list listens for live messages; no fixture opens a realtime stream.
@@ -193,6 +196,33 @@ void main() {
     expect(find.text('Refreshed conversation'), findsOneWidget);
     expect(find.text('Шинэчилж чадсангүй'), findsNothing);
     expect(conversationRequests, 3);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('A group opens once however fast it is tapped', (tester) async {
+    hasGroup = true;
+    await _pumpDm(tester, more: [
+      GoRoute(
+          path: '/group/:id',
+          builder: (context, __) => Scaffold(
+              body: TextButton(
+                  onPressed: () => context.pop(),
+                  child: const Text('Fixture group page')))),
+    ]);
+    final pages = find.text('Fixture group page', skipOffstage: false);
+    await tester.tap(find.text('Fixture group'));
+    await tester.tap(find.text('Fixture group'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(pages, findsOneWidget);
+
+    // Back in the list the row answers again.
+    await tester.tap(find.text('Fixture group page'));
+    await tester.pumpAndSettle();
+    expect(pages, findsNothing);
+    await tester.tap(find.text('Fixture group'));
+    await tester.pumpAndSettle();
+    expect(pages, findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

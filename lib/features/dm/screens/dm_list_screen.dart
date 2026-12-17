@@ -1444,10 +1444,34 @@ class _SkeletonTile extends StatelessWidget {
 }
 
 /// Групп чатын мөр
-class _GroupTile extends StatelessWidget {
+class _GroupTile extends StatefulWidget {
   final Map<String, dynamic> group;
   final VoidCallback onChanged;
-  const _GroupTile({required this.group, required this.onChanged});
+  const _GroupTile({super.key, required this.group, required this.onChanged});
+
+  @override
+  State<_GroupTile> createState() => _GroupTileState();
+}
+
+class _GroupTileState extends State<_GroupTile> {
+  Map<String, dynamic> get group => widget.group;
+
+  // A second tap while the chat is opening would open it twice, one page
+  // on top of the other (the rows of people have the same guard).
+  bool _opening = false;
+
+  Future<void> _open(String name) async {
+    if (_opening) return;
+    _opening = true;
+    final reload = widget.onChanged;
+    try {
+      await context
+          .push('/group/${group['id']}?name=${Uri.encodeComponent(name)}');
+    } finally {
+      _opening = false;
+    }
+    reload();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1455,9 +1479,7 @@ class _GroupTile extends StatelessWidget {
     final last = group['last_msg'] as String?;
     // Convo мөртэй ижил бүтэц — ДАВХАРЛАСАН групп avatar (stacked) + chevron
     return InkWell(
-      onTap: () => context
-          .push('/group/${group['id']}?name=${Uri.encodeComponent(name)}')
-          .then((_) => onChanged()),
+      onTap: () => _open(name),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         child: Row(children: [

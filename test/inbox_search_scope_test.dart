@@ -440,6 +440,32 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('A person found in the inbox opens once however fast the tap',
+      (tester) async {
+    intercept = (r) async => r.url.path == '/rest/v1/profiles' &&
+            (r.url.queryParameters['or'] ?? '').contains('nats')
+        ? _reply(r, [
+            {
+              'id': '30000000-0000-4000-8000-000000000077',
+              'username': 'sr6rbkd4yk',
+              'full_name': 'Natse',
+            }
+          ])
+        : null;
+    await mount(tester, const DmListScreen());
+    await tester.enterText(find.byType(TextField).first, 'nats');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Natse'));
+    await tester.tap(find.text('Natse'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    // One chat on top of the list, not two.
+    expect(find.text('Destination', skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Inbox filters group names as well as message conversations',
       (tester) async {
     groups = [

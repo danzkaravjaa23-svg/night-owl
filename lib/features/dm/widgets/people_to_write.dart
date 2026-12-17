@@ -123,10 +123,23 @@ class _PeopleToWriteState extends ConsumerState<PeopleToWrite> {
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.bodySm
                   .copyWith(color: AppColors.textSecondary)),
-      onTap: () async {
-        await context.push('/dm/${person['id']}');
-        widget.onReturn?.call();
-      },
+      onTap: () => _open(person['id']),
     );
+  }
+
+  // A second tap while the chat is opening would open it twice, one page
+  // on top of the other (the rows of chats have the same guard).
+  bool _opening = false;
+
+  Future<void> _open(Object? id) async {
+    if (_opening) return;
+    _opening = true;
+    final onReturn = widget.onReturn;
+    try {
+      await context.push('/dm/$id');
+    } finally {
+      _opening = false;
+    }
+    onReturn?.call();
   }
 }
