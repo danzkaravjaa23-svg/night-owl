@@ -302,6 +302,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ref.read(sessionUserIdProvider) == user &&
         identical(session, SupabaseService.client.auth.currentSession);
     if (user.isEmpty || !current() || !_liking.add(id)) return;
+    // The same tick as a like in the feed.
+    HapticFeedback.lightImpact();
     _changedLikes.add(id);
     final wasLiked = _liked.contains(id);
     setState(() {
@@ -396,6 +398,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         return;
       }
       final was = saves.contains(id);
+      HapticFeedback.lightImpact();
       setState(() {
         was ? _savedIds.remove(id) : _savedIds.add(id);
       });
@@ -450,11 +453,18 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (_myId.isEmpty || userId == _myId || _followingIds.contains(userId)) {
       return;
     }
+    HapticFeedback.lightImpact();
     setState(() => _followingIds.add(userId));
     try {
       final result = await DiscoveryService().follow(userId, true);
       if (mounted && result != 'following') {
         setState(() => _followingIds.remove(userId));
+        // A private account: the button going back to "Дагах" without a
+        // word looked like the tap had been lost.
+        if (result == 'requested') {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Дагах хүсэлт илгээлээ')));
+        }
       }
       ref.read(socialVersionProvider.notifier).state++;
     } catch (_) {
@@ -1427,7 +1437,11 @@ class _ReelPageState extends State<_ReelPage>
                     const SizedBox(height: 18),
 
                     // Доод: эргэлддэг музикийн диск (creator avatar дотор)
-                    RotationTransition(
+                    // In its own layer: it turns every frame, and without
+                    // one the whole page (texts and icons with blurred
+                    // shadows) was redrawn with it.
+                    RepaintBoundary(
+                        child: RotationTransition(
                       turns: _spin,
                       child: Container(
                         width: 40,
@@ -1458,7 +1472,7 @@ class _ReelPageState extends State<_ReelPage>
                             size: 34,
                             onDark: true),
                       ),
-                    ),
+                    )),
                   ])))),
 
       // ── Доод зүүн: зохиогч + дагах pill + тайлбар + аудио мөр ──
@@ -1571,15 +1585,18 @@ class _ReelPageState extends State<_ReelPage>
           left: 0,
           right: 0,
           bottom: dock,
-          child: _ReelScrubber(
-              progress: _progress,
-              onSeek: (fraction) {
-                _progress.value = fraction;
-                // Clear first: the same spot twice (the left edge, say)
-                // must still notify the player.
-                _seek.value = null;
-                _seek.value = fraction;
-              })),
+          // The line grows with every position report of the player; in its
+          // own layer that redraws the line alone.
+          child: RepaintBoundary(
+              child: _ReelScrubber(
+                  progress: _progress,
+                  onSeek: (fraction) {
+                    _progress.value = fraction;
+                    // Clear first: the same spot twice (the left edge, say)
+                    // must still notify the player.
+                    _seek.value = null;
+                    _seek.value = fraction;
+                  }))),
     ]);
   }
 }
@@ -1693,10 +1710,16 @@ class _MusicMarquee extends StatefulWidget {
 class _MusicMarqueeState extends State<_MusicMarquee>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 7))
-        ..repeat();
+      AnimationController(vsync: this, duration: const Duration(seconds: 7));
 
   static const double _gap = 36;
+
+  /// The ticker runs only while the text is really moving: a line that fits
+  /// (most of them) asked for a frame sixty times a second for nothing.
+  void _run(bool on) {
+    if (on == _c.isAnimating) return;
+    on ? _c.repeat() : _c.stop();
+  }
 
   @override
   void dispose() {
@@ -1711,22 +1734,33 @@ class _MusicMarqueeState extends State<_MusicMarquee>
         fontSize: 12,
         fontWeight: FontWeight.w600,
         shadows: const [Shadow(color: Colors.black, blurRadius: 4)]);
+    // Measured the way the Text below is drawn: with the phone's text size,
+    // or the loop would jump where it wraps.
+    final scaler = MediaQuery.textScalerOf(context);
+    final still = AppMotion.reduced(context);
     return LayoutBuilder(builder: (context, box) {
       final painter = TextPainter(
           text: TextSpan(text: widget.text, style: style),
           maxLines: 1,
+          textScaler: scaler,
           textDirection: TextDirection.ltr)
         ..layout();
       final textW = painter.width;
+      painter.dispose();
+      final fits = textW <= box.maxWidth;
+      _run(!fits && !still);
       // Багтаж байвал хөдөлгөөнгүй
-      if (textW <= box.maxWidth) {
+      if (fits || still) {
         return Align(
             alignment: Alignment.centerLeft,
             child: Text(widget.text,
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: style));
       }
       final total = textW + _gap;
-      return ClipRect(
+      // Its own layer: the moving line is redrawn alone, not with the
+      // caption, the rail and their shadows.
+      return RepaintBoundary(
+          child: ClipRect(
         child: ShaderMask(
           shaderCallback: (r) => const LinearGradient(colors: [
             Colors.transparent,
@@ -1757,7 +1791,7 @@ class _MusicMarqueeState extends State<_MusicMarquee>
             ),
           ),
         ),
-      );
+      ));
     });
   }
 }

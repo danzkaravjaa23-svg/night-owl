@@ -211,8 +211,8 @@ void main() {
       // Traverse actual keyboard focus until the More action owns it.
       for (var i = 0;
           i < 30 &&
-              !Focus.of(tester
-                      .element(find.byIcon(AppIcons.more).hitTestable()))
+              !Focus.of(
+                      tester.element(find.byIcon(AppIcons.more).hitTestable()))
                   .hasFocus;
           i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -685,6 +685,69 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  testWidgets('a follow request to a private account says it was sent',
+      (tester) async {
+    final asked = <String>[];
+    reply = (request) async {
+      if (request.url.path == '/auth/v1/token') {
+        return http.Response(jsonEncode(_authSession('viewer')), 200,
+            headers: {'content-type': 'application/json'}, request: request);
+      }
+      if (request.url.path == '/rest/v1/rpc/set_follow') {
+        asked.add(request.body);
+        return http.Response('"requested"', 200,
+            headers: {'content-type': 'application/json'}, request: request);
+      }
+      return http.Response('[]', 200,
+          headers: {'content-type': 'application/json'}, request: request);
+    };
+    await Supabase.instance.client.auth
+        .signInWithPassword(email: 'fixture@example.test', password: 'fixture');
+    await render(tester);
+
+    await tester.tap(find.text('Дагах').hitTestable());
+    for (var frame = 0; frame < 5; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(jsonDecode(asked.single),
+        {'p_target': 'author-clip-2', 'p_follow': true});
+    // Not followed yet, so the button is back; the notice says why.
+    expect(find.text('Дагах').hitTestable(), findsOneWidget);
+    expect(find.text('Дагах хүсэлт илгээлээ'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets(
+      'the sound line moves only when it does not fit, and asks for no '
+      'frames when it is still', (tester) async {
+    Map<String, dynamic> named(String name) => {
+          ..._reel('clip-2'),
+          'profiles': {'username': name}
+        };
+    const long = 'a_venue_with_a_name_far_too_long_for_one_line_of_a_reel';
+
+    // Paused, so that the disc is still: what is left is the page's own
+    // tickers, with or without one for the sound line.
+    Future<int> tickers(String name) async {
+      await render(tester, all: () async => [named(name)]);
+      await tester.tapAt(const Offset(200, 450));
+      await tester.pump(const Duration(seconds: 2));
+      final count = tester.binding.transientCallbackCount;
+      expect(find.text('@$name · эх дуу'), findsNWidgets(name == long ? 2 : 1),
+          reason: 'a line too long follows itself in a loop');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      return count;
+    }
+
+    final still = await tickers('short');
+    final moving = await tickers(long);
+    expect(moving, still + 1, reason: 'a line that fits asks for no frames');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a long press on the like count lists who liked the reel',
