@@ -227,6 +227,34 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('A long list builds only the rows near the screen',
+      (tester) async {
+    // Twenty-four chats: about 1800 px of rows on a 1000 px screen. (Kept
+    // under 10 KB of JSON: larger replies are decoded off the test clock.)
+    String id(int i) =>
+        '00000000-0000-4000-8000-0000000001${i.toString().padLeft(2, '0')}';
+    conversations = [
+      for (var i = 0; i < 24; i++)
+        {
+          ..._conversation('Message $i'),
+          'partner_id': id(i),
+          'last_sender_id': id(i),
+          'partner_username': 'friend_$i',
+          'unread_count': 0,
+        }
+    ];
+    await _pumpDm(tester);
+    expect(find.text('Message 0'), findsOneWidget);
+    expect(find.text('Message 23', skipOffstage: false), findsNothing);
+    // The last one is built once it is scrolled to.
+    await tester.drag(find.text('Message 3'), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(find.text('Message 23'), findsOneWidget);
+    expect(find.text('Message 0', skipOffstage: false), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Unmatched search can clear its query and restore conversations',
       (tester) async {
     conversations = [_conversation('Previous conversation')];
