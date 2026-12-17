@@ -427,6 +427,26 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('a viewer who could not join can try again', (tester) async {
+    await pump(tester, const LiveViewerScreen(liveId: _live));
+    await tester.pump(const Duration(milliseconds: 300));
+    final retry = find.byKey(const ValueKey('live-viewer-retry'));
+    expect(retry, findsOneWidget);
+    // Held, to see the screen while it is joining again.
+    media.grantHold = Completer<MediaGrant>();
+    await tester.tap(retry);
+    await tester.pump();
+    expect(media.calls, ['grant live_view $_live', 'grant live_view $_live']);
+    expect(find.text('Холбогдож байна…'), findsOneWidget);
+    // Nothing to press twice while it joins.
+    expect(retry, findsNothing);
+    media.grantHold!.completeError(const MediaFailure('Сүлжээ тасарлаа.'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Сүлжээ тасарлаа.'), findsOneWidget);
+    expect(retry, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a live keeps the screen on until it is left', (tester) async {
     final awake = _Awake();
     await pump(tester, const LiveViewerScreen(liveId: _live),

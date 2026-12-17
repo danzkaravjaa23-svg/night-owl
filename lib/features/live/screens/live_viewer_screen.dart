@@ -10,6 +10,7 @@ import '../../../core/services/screen_awake.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../calls/screens/call_screen.dart' show roomConnectorProvider;
@@ -103,6 +104,18 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     }
   }
 
+  /// Joins again after a failure. The button is shown only then, so a
+  /// second tap finds nothing to press.
+  void _retry() {
+    if (_stage != _Stage.failed) return;
+    setState(() {
+      _stage = _Stage.connecting;
+      _error = null;
+    });
+    if (_hostId == null) _loadHost();
+    _join();
+  }
+
   void _onRoom() {
     if (mounted) setState(() {});
   }
@@ -182,6 +195,21 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                     key: const ValueKey('live-viewer-status'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white, fontSize: 16)),
+                // Not a dead end: a failed join can be tried again, and a
+                // live that is over closes with one tap (as for its host).
+                if (_stage == _Stage.failed) ...[
+                  const SizedBox(height: AppSpacing.x5),
+                  FilledButton(
+                      key: const ValueKey('live-viewer-retry'),
+                      onPressed: _retry,
+                      child: const Text('Дахин оролдох')),
+                ] else if (_stage == _Stage.ended) ...[
+                  const SizedBox(height: AppSpacing.x5),
+                  FilledButton(
+                      key: const ValueKey('live-viewer-close'),
+                      onPressed: _close,
+                      child: const Text('Хаах')),
+                ],
               ]),
             ),
           ),
