@@ -116,12 +116,26 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   /// Calls with this person, shown among the messages (newest 50).
   List<CallInfo> _calls = [];
 
+  /// What [_timeline] last merged, and from which two lists. Both lists are
+  /// always replaced, never changed in place, so the same two lists mean the
+  /// same answer and a rebuild (typing, a reaction) does not sort again.
+  List<Map<String, dynamic>>? _timelineRows, _timelineOfMsgs;
+  List<CallInfo>? _timelineOfCalls;
+
   /// Messages and calls in time order; a call is a row with a '_call' key.
   List<Map<String, dynamic>> get _timeline {
     if (_calls.isEmpty) return _msgs;
-    DateTime at(Map<String, dynamic> row) =>
+    final merged = _timelineRows;
+    if (merged != null &&
+        identical(_timelineOfMsgs, _msgs) &&
+        identical(_timelineOfCalls, _calls)) {
+      return merged;
+    }
+    // Each time is read once, not at every comparison of the sort.
+    final times = Map<Map<String, dynamic>, DateTime>.identity();
+    DateTime at(Map<String, dynamic> row) => times[row] ??=
         DateTime.tryParse(row['created_at'] as String? ?? '') ??
-        DateTime.fromMillisecondsSinceEpoch(0);
+            DateTime.fromMillisecondsSinceEpoch(0);
     final rows = [
       ..._msgs,
       for (final call in _calls)
@@ -133,7 +147,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         },
     ];
     rows.sort((a, b) => at(a).compareTo(at(b)));
-    return rows;
+    _timelineOfMsgs = _msgs;
+    _timelineOfCalls = _calls;
+    return _timelineRows = rows;
   }
 
   /// A call screen closed (it ticks while being disposed): reload after.
@@ -1586,7 +1602,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   final _composerFocus = FocusNode();
 
   // ── The day of the messages on screen, shown while scrolling up ──
-  String? _scrollDay; // null: hidden
+  // A notifier: the chip comes and goes while the list is moving, and only
+  // the chip is rebuilt then, not the whole chat under the finger.
+  final _scrollDay = ValueNotifier<String?>(null); // null: hidden
   String _scrollDayShown = ''; // kept for the fade-out
   Timer? _scrollDayTimer;
   Timer? _scrollDayCheck;
@@ -1623,16 +1641,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     if (!mounted || !_scroll.hasClients || _msgs.isEmpty) return;
     // At the newest messages the day is plain; it matters further up.
     final day = _scroll.offset > 200 ? _topVisibleDay() : null;
-    if (day != _scrollDay) {
-      setState(() {
-        _scrollDay = day;
-        if (day != null) _scrollDayShown = day;
-      });
+    if (day != _scrollDay.value) {
+      if (day != null) _scrollDayShown = day;
+      _scrollDay.value = day;
     }
     _scrollDayTimer?.cancel();
     if (day != null) {
       _scrollDayTimer = Timer(const Duration(milliseconds: 1500), () {
-        if (mounted && _scrollDay != null) setState(() => _scrollDay = null);
+        if (mounted) _scrollDay.value = null;
       });
     }
   }
@@ -1716,6 +1732,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _canSend.dispose();
     _scrollDayTimer?.cancel();
     _scrollDayCheck?.cancel();
+    _scrollDay.dispose();
     _composerFocus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -2094,11 +2111,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   right: 0,
                   child: IgnorePointer(
                       child: Center(
-                          child: AnimatedOpacity(
-                              key: const ValueKey('scroll-day'),
-                              opacity: _scrollDay == null ? 0 : 1,
-                              duration: const Duration(milliseconds: 180),
-                              child: _DateChip(label: _scrollDayShown))))),
+                          child: ValueListenableBuilder<String?>(
+                              valueListenable: _scrollDay,
+                              builder: (_, day, __) => AnimatedOpacity(
+                                  key: const ValueKey('scroll-day'),
+                                  opacity: day == null ? 0 : 1,
+                                  duration: const Duration(milliseconds: 180),
+                                  child:
+                                      _DateChip(label: _scrollDayShown)))))),
             if (_pinnedMessage != null &&
                 !_loading &&
                 !_streamError &&
