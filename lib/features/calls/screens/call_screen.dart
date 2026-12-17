@@ -660,20 +660,36 @@ class _CallScreenState extends ConsumerState<CallScreen>
                     size: 112),
                 const SizedBox(height: 18),
               ],
-              Text(widget.args.partnerName,
-                  key: const ValueKey('call-partner'),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      shadows: [Shadow(blurRadius: 8, color: Colors.black54)])),
+              // A long name keeps off the edges of the screen: two lines
+              // at most, both centred.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x6),
+                child: Text(widget.args.partnerName,
+                    key: const ValueKey('call-partner'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        shadows: [
+                          Shadow(blurRadius: 8, color: Colors.black54)
+                        ])),
+              ),
               const SizedBox(height: 6),
-              Text(_status,
-                  key: const ValueKey('call-status'),
-                  style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 16,
-                      shadows: [Shadow(blurRadius: 8, color: Colors.black54)])),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x6),
+                child: Text(_status,
+                    key: const ValueKey('call-status'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 16,
+                        shadows: [
+                          Shadow(blurRadius: 8, color: Colors.black54)
+                        ])),
+              ),
               const Spacer(),
               if (_showFilters &&
                   widget.args.video &&
