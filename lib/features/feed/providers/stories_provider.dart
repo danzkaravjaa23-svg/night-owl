@@ -6,6 +6,45 @@ import '../../profile/services/safety_controls.dart';
 import '../../../models/story.dart';
 import '../../../models/user_profile.dart';
 
+const _storyColumns =
+    '*, profiles!user_id (id, username, full_name, avatar_url, is_verified), venues!venue_id (name), venue_catalog!venue_ref(name)';
+
+/// [rows] of `stories` with the names of the people tagged in them, in one
+/// request for all. Without an answer the stories still show.
+Future<List<Map<String, dynamic>>> _withMentionNames(List<dynamic> rows) async {
+  final stories = rows.cast<Map<String, dynamic>>();
+  List<String> tagged(Map<String, dynamic> story) =>
+      [...?(story['mentions'] as List?)?.map((id) => '$id')];
+  final ids = {for (final story in stories) ...tagged(story)};
+  if (ids.isEmpty) return stories;
+  try {
+    final people = await SupabaseService.client
+        .from('profiles')
+        .select('id, username, full_name')
+        .inFilter('id', ids.take(200).toList())
+        .timeout(const Duration(seconds: 8));
+    final names = {
+      for (final person in people as List)
+        if (UserProfile.nameToShow(
+                person['username'] as String?, person['full_name'] as String?)
+            case final name when name.isNotEmpty)
+          '${person['id']}': name
+    };
+    return [
+      for (final story in stories)
+        {
+          ...story,
+          'mention_names': {
+            for (final id in tagged(story))
+              if (names[id] case final name?) id: name
+          }
+        }
+    ];
+  } catch (_) {
+    return stories;
+  }
+}
+
 // ─── Active stories grouped by user ──────────────────────────────────────────
 final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
   // Зөвхөн дагадаг хүмүүс + өөрийн story (500к scale дээр global fetch болохгүй)
@@ -30,16 +69,14 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
 
   var query = SupabaseService.client
       .from('stories')
-      .select(
-          '*, profiles!user_id (id, username, full_name, avatar_url, is_verified), venues!venue_id (name), venue_catalog!venue_ref(name)')
+      .select(_storyColumns)
       // Хугацаа дууссан story-г сервер талд шүүнэ (200 мөрийн limit үрэхгүй)
       .gt('expires_at', DateTime.now().toUtc().toIso8601String());
   if (targetIds.isNotEmpty) query = query.inFilter('user_id', targetIds);
 
   final data = await query.order('created_at', ascending: false).limit(200);
 
-  final stories = (data as List)
-      .cast<Map<String, dynamic>>()
+  final stories = (await _withMentionNames(data as List))
       .map((j) => Story.fromJson(j))
       .where((s) => !s.isExpired)
       .toList();
@@ -126,6 +163,50 @@ class StoryService {
       return e.toString();
     }
   }
+
+  /// The story [id] by itself, or null when it is over, was deleted or is
+  /// not for me. Throws when there is no answer.
+  static Future<StoryRing?> ring(String id) async {
+    final rows = await SupabaseService.client
+        .from('stories')
+        .select(_storyColumns)
+        .eq('id', id)
+        .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+        .limit(1)
+        .timeout(const Duration(seconds: 10));
+    final found = await _withMentionNames(rows as List);
+    if (found.isEmpty) return null;
+    final story = Story.fromJson(found.first);
+    return StoryRing(
+        userId: story.userId,
+        author: story.author ?? UserProfile(id: story.userId, username: 'User'),
+        stories: [story]);
+  }
+
+  /// Deletes my story for everyone. Throws when it is still there.
+  static Future<void> delete(String id) async {
+    final gone = await SupabaseService.client
+        .from('stories')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', SupabaseService.currentUser?.id ?? '')
+        .select('id')
+        .timeout(const Duration(seconds: 15));
+    if ((gone as List).isEmpty) throw StateError('The story was not deleted');
+  }
+
+  /// Saves the words, the place and the people of my story; the picture
+  /// stays. Gives back its review status.
+  static Future<String> edit(String id,
+          {required String? caption,
+          required String? venueRef,
+          required List<String> mentions}) async =>
+      '${await SupabaseService.client.rpc('edit_story', params: {
+            'p_story': id,
+            'p_caption': caption,
+            'p_venue': venueRef,
+            'p_mentions': mentions,
+          }).timeout(const Duration(seconds: 15))}';
 
   static Future<void> markViewed(String storyId) async {
     final me = SupabaseService.currentUser?.id;

@@ -53,8 +53,9 @@ Future<ChatAttachment?> showChatAttachSheet(BuildContext context,
 }
 
 /// Asks where to send: the map opens where the person is (when they allow
-/// it) and nothing is sent until they press the button under it.
-Future<LatLng?> chooseChatLocation(BuildContext context) async {
+/// it), offers the places around by name, and nothing is sent until they
+/// press the button under it.
+Future<PickedPlace?> chooseChatLocation(BuildContext context) async {
   LocationFix? here;
   try {
     here = await LocationService.current();
@@ -65,11 +66,11 @@ Future<LatLng?> chooseChatLocation(BuildContext context) async {
         .showSnackBar(SnackBar(content: Text(failure.message)));
   }
   if (!context.mounted) return null;
-  return pickLocation(context,
-      initial: here == null ? null : LatLng(here.latitude, here.longitude),
+  return pickPlace(context,
+      here: here == null ? null : LatLng(here.latitude, here.longitude),
       title: 'Байршил илгээх',
       hint: here == null
           ? 'Газрын зургийг хөдөлгөж илгээх газраа улаан цэгт тааруулна уу.'
-          : 'Улаан цэг таны байгаа газар дээр байна. Газрын зургийг хөдөлгөж өөр газар сонгож болно.',
+          : 'Улаан цэг таны байгаа газар дээр байна. Доороос газрын нэрийг сонгоно уу.',
       confirm: 'Энэ байршлыг илгээх');
 }

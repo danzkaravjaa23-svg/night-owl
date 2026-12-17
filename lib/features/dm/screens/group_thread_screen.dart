@@ -306,7 +306,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
       case ChatAttachment.location:
         final at = await chooseChatLocation(context);
         if (at == null || !_isCurrent) return;
-        if (!await GroupService.sendMessage(widget.groupId, locationBody(at))) {
+        if (!await GroupService.sendMessage(
+            widget.groupId, locationBody(at.at, name: at.name))) {
           _failed('Байршил илгээж чадсангүй. Дахин оролдоно уу.');
         }
       case ChatAttachment.poll:
@@ -1018,7 +1019,8 @@ class _GroupBubble extends StatelessWidget {
     }
     final place = locationIn(text);
     if (place != null) {
-      return LocationMessageTile(at: place, maxWidth: maxWidth);
+      return LocationMessageTile(
+          at: place, name: placeNameIn(text), maxWidth: maxWidth);
     }
     final path = mediaPath;
     if (path == null || path.isEmpty) return _words(maxWidth);

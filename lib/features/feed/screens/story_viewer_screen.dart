@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../discovery/services/discovery_service.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../core/theme/app_colors.dart';
@@ -17,8 +18,12 @@ import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import '../../../core/services/supabase_service.dart';
 import '../../../models/story.dart';
 import '../providers/stories_provider.dart';
+import '../widgets/mention_picker.dart' show maxStoryMentions;
+import '../widgets/story_edit_sheet.dart';
 import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
+import '../widgets/tagged_text.dart';
+import '../../map/providers/venue_story_activity_provider.dart';
 import '../../../core/constants/story_music.dart';
 import '../../../core/widgets/owl_sticker.dart';
 import '../../../models/user_profile.dart';
@@ -39,6 +44,8 @@ class StoryViewerScreen extends StatefulWidget {
 
 class _StoryViewerScreenState extends State<StoryViewerScreen>
     with TickerProviderStateMixin {
+  /// The rings as they are now: my own story may be changed or deleted here.
+  late final List<StoryRing> _rings = [...widget.rings];
   late int _ringIndex;
   int _storyIndex = 0;
   late AnimationController _progressCtrl;
@@ -48,6 +55,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   String? _playingMusicUrl;
   // story_id → лайк дарсан эсэх (одоогийн харагдаж буй story-ийн төлөв)
   final Map<String, bool> _likedMap = {};
+
+  /// A story that tags many shows a few names until it is asked for all.
+  static const _taggedShown = 4;
+  bool _allTagged = false;
 
   // Видео удирдлага
   final ValueNotifier<bool> _videoPaused = ValueNotifier<bool>(false);
@@ -110,7 +121,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     super.dispose();
   }
 
-  StoryRing get _currentRing => widget.rings[_ringIndex];
+  StoryRing get _currentRing => _rings[_ringIndex];
   Story get _currentStory => _currentRing.stories[_storyIndex];
   int get _totalStories => _currentRing.stories.length;
   bool get _isVideoStory =>
@@ -209,6 +220,122 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     );
   }
 
+  /// What I can do with my own story: change it or take it away.
+  Future<void> _ownStoryMenu() async {
+    final story = _currentStory;
+    _unlockSound();
+    _pause();
+    final choice = await showAppSheet<String>(
+      context: context,
+      dark: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+              key: const ValueKey('story-edit'),
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Засах'),
+              subtitle: const Text('Тайлбар, байршил, тэмдэглэсэн хүмүүс'),
+              onTap: () => Navigator.pop(sheet, 'edit')),
+          ListTile(
+              key: const ValueKey('story-delete'),
+              leading: const Icon(Icons.delete_outline_rounded),
+              title: const Text('Устгах'),
+              iconColor: AppColors.dangerDark,
+              textColor: AppColors.dangerDark,
+              onTap: () => Navigator.pop(sheet, 'delete')),
+        ]),
+      ),
+    );
+    if (!mounted || _closed) return;
+    if (choice == 'edit') await _editStory(story);
+    if (choice == 'delete' && await _deleteStory(story)) return;
+    if (mounted && !_closed) _resume();
+  }
+
+  Future<void> _editStory(Story story) async {
+    final changed = await showStoryEditSheet(context, story);
+    if (changed == null || !mounted) return;
+    final ring = _currentRing;
+    setState(() => _rings[_ringIndex] = StoryRing(
+        userId: ring.userId,
+        author: ring.author,
+        stories: [
+          for (final other in ring.stories)
+            other.id == story.id ? changed : other
+        ],
+        hasUnseenStories: ring.hasUnseenStories));
+    _refreshPlaces();
+    _say('Story засагдлаа');
+  }
+
+  /// True when the story is gone and the next one, or nothing, is showing.
+  Future<bool> _deleteStory(Story story) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Story-г устгах уу?'),
+        content: const Text('Бүх хүнээс алга болно. Буцааж болохгүй.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Болих')),
+          FilledButton(
+              key: const ValueKey('story-delete-confirm'),
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.dangerFill,
+                  foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Устгах')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return false;
+    try {
+      await StoryService.delete(story.id);
+    } catch (_) {
+      _say('Устгаж чадсангүй. Дахин оролдоно уу.', failed: true);
+      return false;
+    }
+    if (!mounted) return true;
+    _refreshPlaces();
+    _say('Story устлаа');
+    final ring = _currentRing;
+    final left = [
+      for (final other in ring.stories)
+        if (other.id != story.id) other
+    ];
+    if (left.isEmpty) {
+      _close();
+      return true;
+    }
+    setState(() {
+      _rings[_ringIndex] = StoryRing(
+          userId: ring.userId,
+          author: ring.author,
+          stories: left,
+          hasUnseenStories: ring.hasUnseenStories);
+      _storyIndex = _storyIndex.clamp(0, left.length - 1);
+    });
+    _startProgress();
+    return true;
+  }
+
+  /// The map counts the stories of a place.
+  void _refreshPlaces() => ProviderScope.containerOf(context, listen: false)
+      .invalidate(venueStoryActivityProvider);
+
+  void _say(String text, {bool failed = false}) {
+    if (!mounted) return;
+    // dangerFill дээр цагаан текст (Day-ийн SnackBar текст бараан тул).
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(text,
+            style: failed ? const TextStyle(color: Colors.white) : null),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: failed ? AppColors.dangerFill : null));
+  }
+
   void _pause() {
     _progressCtrl.stop();
     _musicPlayer.pause();
@@ -268,6 +395,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   void _startProgress() {
+    _allTagged = false;
     _progressCtrl.reset();
     _videoPaused.value = false;
     // Бага/буруу утганаас хамгаалж хязгаар тавина — зураг ~5с,
@@ -332,7 +460,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     } else if (_ringIndex > 0) {
       setState(() {
         _ringIndex--;
-        _storyIndex = widget.rings[_ringIndex].stories.length - 1;
+        _storyIndex = _rings[_ringIndex].stories.length - 1;
       });
       _startProgress();
     } else {
@@ -343,7 +471,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   void _nextRing() {
-    if (_ringIndex < widget.rings.length - 1) {
+    if (_ringIndex < _rings.length - 1) {
       setState(() {
         _ringIndex++;
         _storyIndex = 0;
@@ -388,7 +516,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       return;
     }
     HapticFeedback.selectionClick();
-    final last = forward && _ringIndex == widget.rings.length - 1;
+    final last = forward && _ringIndex == _rings.length - 1;
     if (last) return _close();
     // The next person comes in from the side the finger pulled from.
     setState(() => _dragX =
@@ -654,7 +782,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     ]),
                   ),
                 )),
-                if (story.userId != _myId)
+                if (story.userId == _myId)
+                  IconButton(
+                      key: const ValueKey('story-menu'),
+                      tooltip: 'Засах, устгах',
+                      icon: const Icon(AppIcons.more, color: Colors.white),
+                      onPressed: _ownStoryMenu)
+                else
                   IconButton(
                       tooltip: 'Story-г мэдээлэх',
                       icon:
@@ -775,7 +909,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                 ),
                               ),
                             if (story.venueName != null ||
-                                story.mentions.isNotEmpty)
+                                story.mentionNames.isNotEmpty)
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 8),
                                   child: Wrap(
@@ -792,10 +926,31 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                               child: _storyPill(
                                                   AppIcons.venue,
                                                   story.venueName!)),
-                                        if (story.mentions.isNotEmpty)
-                                          _storyPill(
-                                              Icons.alternate_email_rounded,
-                                              '${story.mentions.length} хүн'),
+                                        // Each opens that person's profile.
+                                        for (final person in story
+                                            .mentionNames.entries
+                                            .take(_allTagged
+                                                ? maxStoryMentions
+                                                : _taggedShown))
+                                          InkWell(
+                                              key: ValueKey(
+                                                  'story-mention-${person.key}'),
+                                              onTap: () => _openOver(
+                                                  '/creator/${person.key}'),
+                                              child: _storyPill(
+                                                  Icons.alternate_email_rounded,
+                                                  person.value)),
+                                        if (!_allTagged &&
+                                            story.mentionNames.length >
+                                                _taggedShown)
+                                          InkWell(
+                                              key: const ValueKey(
+                                                  'story-mentions-more'),
+                                              onTap: () => setState(
+                                                  () => _allTagged = true),
+                                              child: _storyPill(
+                                                  Icons.people_outline_rounded,
+                                                  '+${story.mentionNames.length - _taggedShown}')),
                                       ])),
                             if (caption.words.isNotEmpty ||
                                 (caption.sticker != null && stickers.isEmpty))
@@ -805,8 +960,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         if (caption.words.isNotEmpty)
-                                          Text(caption.words,
+                                          TaggedText(caption.words,
                                               textAlign: TextAlign.center,
+                                              tagColor: Colors.white,
+                                              onOpen: _openOver,
                                               style: const TextStyle(
                                                   color: Colors.white,
                                                   fontSize: 15,
@@ -1014,11 +1171,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, color: AppColors.neonCyanDark, size: 13),
         const SizedBox(width: 5),
-        Text(text,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600)),
+        Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600))),
       ]));
 
   String _timeAgo(DateTime dt) {

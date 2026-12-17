@@ -9,7 +9,9 @@ import 'package:image/image.dart' as image;
 import 'package:night_owl_ub/core/constants/story_music.dart';
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
+import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
+import 'package:night_owl_ub/features/profile/services/people_service.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -90,6 +92,25 @@ class _PreviewPlatform extends VideoPlayerPlatform {
   Future<void> seekTo(int playerId, Duration position) async {}
   @override
   Future<Duration> getPosition(int playerId) async => Duration.zero;
+}
+
+class _People extends PeopleService {
+  static const _rows = [
+    {'id': 'uyanga-id', 'username': 'uyangaa'},
+    {'id': 'bat-id', 'username': 'bat'},
+  ];
+  @override
+  Future<List<PersonRow>> following(String me, {int limit = 100}) async =>
+      _rows;
+  @override
+  Future<List<PersonRow>> search(String query, String me,
+          {int limit = 30}) async =>
+      _rows;
+  @override
+  Future<List<PersonRow>> named(Iterable<String> usernames) async => [
+        for (final row in _rows)
+          if (usernames.contains(row['username'])) row
+      ];
 }
 
 void main() {
@@ -175,6 +196,10 @@ void main() {
         VideoPlayerPlatform.instance = previous;
       });
       await tester.pumpWidget(ProviderScope(
+          overrides: [
+            sessionUserIdProvider.overrideWith((ref) => 'me'),
+            peopleServiceProvider.overrideWithValue(_People()),
+          ],
           child: MaterialApp(
               home: CreateStoryScreen(
                   publicationService: publisher,
@@ -222,6 +247,36 @@ void main() {
       expect(row['music_artist'], kNightOwlMusicArtist);
       expect(row.containsKey('music_url'), isFalse);
       expect(row['duration'], 15);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('people are tagged by the button and by an @name in the words',
+        (tester) async {
+      await openPhotoEditor(tester);
+      await tester.tap(find.byKey(const ValueKey('story-tag-people')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mention-uyanga-id')));
+      await tester.pumpAndSettle();
+      expect(find.text('uyangaa'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.text_fields_rounded));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Өнөөдөр @bat @nobody');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Болсон'));
+      await tester.pumpAndSettle();
+      expect(find.text('bat'), findsOneWidget);
+
+      // Taking the words away leaves who is tagged (and nothing to draw).
+      await tester.tap(find.byIcon(Icons.text_fields_rounded));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '');
+      await tester.tap(find.text('Болсон'));
+      await tester.pumpAndSettle();
+      await share(tester);
+      expect(publisher.rows.single['mentions'], ['uyanga-id', 'bat-id']);
       expect(tester.takeException(), isNull);
     });
 

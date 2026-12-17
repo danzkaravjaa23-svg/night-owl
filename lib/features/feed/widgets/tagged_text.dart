@@ -83,6 +83,7 @@ class TaggedText extends StatefulWidget {
   final Color? tagColor;
   final int? maxLines;
   final TextOverflow? overflow;
+  final TextAlign? textAlign;
   final void Function(String location)? onOpen;
   const TaggedText(this.text,
       {super.key,
@@ -91,6 +92,7 @@ class TaggedText extends StatefulWidget {
       this.tagColor,
       this.maxLines,
       this.overflow,
+      this.textAlign,
       this.onOpen});
 
   @override
@@ -113,6 +115,7 @@ class _TaggedTextState extends State<TaggedText> {
         ...widget.prefix,
         ..._links.spans(widget.text, widget.style, color: widget.tagColor),
       ]),
+      textAlign: widget.textAlign,
       maxLines: widget.maxLines,
       overflow: widget.overflow);
 }

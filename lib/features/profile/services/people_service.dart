@@ -209,6 +209,23 @@ class PeopleService {
     return found.isEmpty ? null : found.first['id'] as String?;
   }
 
+  /// The people called [usernames] in @mentions; at most ten are looked up.
+  Future<List<PersonRow>> named(Iterable<String> usernames) async {
+    final names = {
+      for (final username in usernames)
+        if (escapeLike(username) case final name when name.isNotEmpty) name
+    }.take(10);
+    if (names.isEmpty) return const [];
+    final rows = await SupabaseService.client
+        .from('profiles')
+        .select(_columns)
+        .or([for (final name in names) 'username.ilike.$name'].join(','))
+        .eq('is_banned', false)
+        .limit(10)
+        .timeout(_timeout);
+    return (rows as List).cast<PersonRow>();
+  }
+
   /// People [me] may know and does not follow yet.
   Future<List<SuggestedPerson>> suggestions(String me, {int limit = 12}) async {
     final client = SupabaseService.client;

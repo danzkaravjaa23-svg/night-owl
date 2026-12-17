@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/utils/phone_app.dart';
@@ -170,8 +171,16 @@ class ChatFiles {
 
 // ── Location ──
 
-/// The message text of a place on the map: a link any phone can open.
-String locationBody(LatLng at) => '📍 Байршил\n${locationLink(at)}';
+const _noPlaceName = 'Байршил';
+
+/// The message text of a place on the map: its name, when one was chosen,
+/// and a link any phone can open.
+String locationBody(LatLng at, {String? name}) {
+  final words = (name ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+  final short = words.characters.take(40).toString().trim();
+  return '📍 ${short.isEmpty || short.length > 58 ? _noPlaceName : short}'
+      '\n${locationLink(at)}';
+}
 
 Uri locationLink(LatLng at) =>
     Uri.parse('https://www.google.com/maps/search/?api=1&query='
@@ -189,4 +198,13 @@ LatLng? locationIn(String body) {
   return latitude.abs() > 90 || longitude.abs() > 180
       ? null
       : LatLng(latitude, longitude);
+}
+
+/// The name of the place in a message [locationIn] reads, or null when only
+/// a point was sent.
+String? placeNameIn(String body) {
+  final first = body.trim().split('\n').first;
+  final name =
+      first.startsWith('📍') ? first.substring('📍'.length).trim() : '';
+  return name.isEmpty || name == _noPlaceName ? null : name;
 }

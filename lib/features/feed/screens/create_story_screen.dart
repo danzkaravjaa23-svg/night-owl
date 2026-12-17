@@ -19,8 +19,6 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/services/supabase_service.dart';
-import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/camera_choice.dart';
 import '../../../core/widgets/gallery_picker.dart';
@@ -35,10 +33,15 @@ import '../../../core/widgets/owl_sticker.dart';
 import '../../../core/constants/story_music.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../core/utils/web_media_picker.dart';
+import '../../../models/user_profile.dart';
+import '../../profile/services/people_service.dart';
 import '../providers/stories_provider.dart';
+import '../services/hashtags.dart';
+import '../widgets/mention_picker.dart';
 import '../../post/services/content_publication.dart';
 import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
+import '../widgets/tag_suggestions.dart';
 import 'story_camera.dart';
 
 const _kStoryEmojis = [
@@ -191,7 +194,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   String? _sharedPostId;
   String? _venueName;
   bool _choosingVenue = false;
-  final List<Map<String, dynamic>> _mentions = [];
+
+  /// The tagged people: their names by id.
+  final _mentions = <String, String>{};
   late final ContentPublicationService _publisher;
   late final PublicationSession _session;
   bool _picking = false;
@@ -477,14 +482,22 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.bgElevated,
         title: const Text('Текст'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLines: 3,
-          style: TextStyle(color: AppColors.textPrimary),
-          decoration: InputDecoration(
-              hintText: 'Текст бичих...',
-              hintStyle: TextStyle(color: AppColors.textTertiary)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              maxLines: 3,
+              style: TextStyle(color: AppColors.textPrimary),
+              decoration: InputDecoration(
+                  hintText: 'Текст бичих... @нэр гэж хүн тэмдэглэнэ',
+                  hintStyle: TextStyle(color: AppColors.textTertiary)),
+            ),
+            TagSuggestions(
+                controller: ctrl,
+                padding: const EdgeInsets.only(top: AppSpacing.x2)),
+          ]),
         ),
         actions: [
           TextButton(
@@ -496,7 +509,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         ],
       ),
     );
-    if (res != null && mounted && _canEdit) setState(() => _text = res);
+    if (res == null || !mounted || !_canEdit) return;
+    setState(() => _text = res);
+    await _tagNamed(res);
   }
 
   // Story-гийн sheet-үүд дээрх диалог шиг theme-ийг дагана. Агуулгын өнгийг
@@ -589,16 +604,44 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   Future<void> _pickMentions() async {
     if (!_canEdit) return;
-    final u = await showAppSheet<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => const _PickerSheet(mode: _PickerMode.user),
-    );
-    if (u != null &&
-        mounted &&
-        _canEdit &&
-        !_mentions.any((m) => m['id'] == u['id'])) {
-      setState(() => _mentions.add(u));
+    if (_mentions.length >= maxStoryMentions) {
+      return _toast('Нэг story-д $maxStoryMentions хүн хүртэл тэмдэглэнэ.');
     }
+    final person = await pickMention(context, tagged: _mentions.keys.toSet());
+    if (person == null || !mounted || !_canEdit) return;
+    setState(() => _mentions[person.id] = person.name);
+  }
+
+  /// An @name in the words tags that person, like picking them does.
+  Future<void> _tagNamed(String words) async {
+    final named = mentionsIn(words);
+    if (named.isEmpty || !_canEdit) return;
+    setState(() => _picking = true); // nothing is shared before the answer
+    var found = const <PersonRow>[];
+    try {
+      found = await ref
+          .read(peopleServiceProvider)
+          .named(named)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      if (mounted) {
+        _toast('Тэмдэглэсэн хүнийг олж чадсангүй. @ товчоор сонгоно уу.');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _picking = false;
+      for (final person in found) {
+        final id = person['id'] as String;
+        if (id == _session.ownerId || _mentions.length >= maxStoryMentions) {
+          continue;
+        }
+        _mentions.putIfAbsent(
+            id,
+            () => UserProfile.nameToShow(person['username'] as String?,
+                person['full_name'] as String?));
+      }
+    });
   }
 
   // Хөгжмийн цуглуулга — дуу сонгох
@@ -763,8 +806,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       if (video && _stickers.isNotEmpty)
         'stickers': [for (final sticker in _stickers) sticker.toJson()],
       if (_mentions.isNotEmpty)
-        'mentions':
-            _mentions.map((m) => m['id'] as String).toList(growable: false),
+        'mentions': _mentions.keys.toList(growable: false),
     };
     setState(() {
       _drawMode = false;
@@ -1401,7 +1443,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                                       : AppIcons.venueActive,
                                                   size: 20),
                                               label: Text(
-                                                  _venueName ?? 'Байршил нэмэх (сонголтоор)',
+                                                  _venueName ?? 'Байршил',
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis))),
                                       if (_venueRef != null)
@@ -1460,21 +1502,35 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                       color: Colors.white70, fontSize: 11))),
-                        if (_mentions.isNotEmpty)
-                          Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    ..._mentions.map((m) => _selChip(
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  TextButton.icon(
+                                      key: const ValueKey('story-tag-people'),
+                                      onPressed:
+                                          _canEdit ? _pickMentions : null,
+                                      style: TextButton.styleFrom(
+                                          foregroundColor: Colors.white,
+                                          disabledForegroundColor:
+                                              Colors.white54,
+                                          backgroundColor: Colors.black54,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 10)),
+                                      icon: const Icon(
+                                          Icons.alternate_email_rounded,
+                                          size: 20),
+                                      label: const Text('Хүн тэмдэглэх')),
+                                  for (final person in _mentions.entries)
+                                    _selChip(
                                         Icons.alternate_email_rounded,
-                                        (m['username'] as String)
-                                            .replaceAll('@', ''),
-                                        () => setState(
-                                            () => _mentions.remove(m)))),
-                                  ])),
+                                        person.value,
+                                        () => setState(() =>
+                                            _mentions.remove(person.key))),
+                                ])),
                         if (_busy)
                           Padding(
                               padding: const EdgeInsets.only(bottom: 8),
@@ -1630,8 +1686,11 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, color: Colors.white, size: 14),
             const SizedBox(width: 4),
-            Text(label,
-                style: const TextStyle(color: Colors.white, fontSize: 12)),
+            Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 12))),
             _Pressable(
                 onTap: _canEdit ? onClear : null,
                 child: const Padding(
@@ -1675,8 +1734,6 @@ class _PressableState extends State<_Pressable> {
   }
 }
 
-enum _PickerMode { venue, user }
-
 /// Reports its child's laid-out height after the frame, so a sibling in a
 /// Stack can keep clear of it.
 class _HeightReporter extends SingleChildRenderObjectWidget {
@@ -1705,169 +1762,5 @@ class _RenderHeightReporter extends RenderProxyBox {
     if (height == _reported) return;
     _reported = height;
     WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(height));
-  }
-}
-
-class _PickerSheet extends StatefulWidget {
-  final _PickerMode mode;
-  const _PickerSheet({required this.mode});
-  @override
-  State<_PickerSheet> createState() => _PickerSheetState();
-}
-
-class _PickerSheetState extends State<_PickerSheet> {
-  final _searchCtrl = TextEditingController();
-  List<Map<String, dynamic>> _results = [];
-  bool _loading = false;
-  bool _failed = false; // сүлжээний алдаа — "олдсонгүй"-ээс ялгаатай
-  Timer? _debounce;
-  int _reqSeq = 0; // хоцорсон хариу шинэ үр дүнг дарж бичихээс сэргийлнэ
-
-  @override
-  void initState() {
-    super.initState();
-    _search('');
-  }
-
-  // Keystroke бүрт биш — 300мс debounce-тэй хайна
-  void _onQueryChanged(String q) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () => _search(q));
-  }
-
-  Future<void> _search(String q) async {
-    final myReq = ++_reqSeq;
-    setState(() => _loading = true);
-    try {
-      List<Map<String, dynamic>> results;
-      if (widget.mode == _PickerMode.venue) {
-        var query =
-            SupabaseService.client.from('venues').select('id, name, district');
-        if (q.isNotEmpty) query = query.ilike('name', '%$q%');
-        final data = await query.limit(30);
-        results = (data as List).cast<Map<String, dynamic>>();
-      } else {
-        final me = SupabaseService.currentUser?.id;
-        var query = SupabaseService.client
-            .from('profiles')
-            .select('id, username, avatar_url');
-        if (q.isNotEmpty) query = query.ilike('username', '%$q%');
-        final data = await query.limit(30);
-        results = (data as List)
-            .cast<Map<String, dynamic>>()
-            .where((p) => p['id'] != me)
-            .toList();
-      }
-      if (myReq != _reqSeq) return; // хуучин хүсэлт — хэрэгсэхгүй
-      _results = results;
-      _failed = false;
-    } catch (_) {
-      if (myReq != _reqSeq) return;
-      _results = [];
-      _failed = true;
-    }
-    if (mounted && myReq == _reqSeq) setState(() => _loading = false);
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isVenue = widget.mode == _PickerMode.venue;
-    // Өнгийг sheet-ийн Theme-ээс авна — dark sheet-д ч зөв уншигдана
-    // (primary = текст/icon-ы accent).
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      // Бариулыг theme (showDragHandle) зурна — энд дахин зурахгүй.
-      child: SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          AppSheetHeader(title: isVenue ? 'Байршил сонгох' : 'Хүн тэмдэглэх'),
-          // Зай байвал жагсаалт 340; жижиг дэлгэц дээр гар нээлттэй үед
-          // overflow болохын оронд намсна.
-          Flexible(
-              child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.page, 0, AppSpacing.page, AppSpacing.x3),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                controller: _searchCtrl, autofocus: true,
-                style: AppTextStyles.bodyMd.copyWith(color: scheme.onSurface),
-                // Keystroke бүрт биш — 300мс debounce-тэй хайна
-                onChanged: _onQueryChanged,
-                decoration: InputDecoration(
-                    hintText: isVenue ? 'Газар хайх...' : '@ хэрэглэгч хайх...',
-                    prefixIcon: Icon(AppIcons.search, color: scheme.outline),
-                    filled: true,
-                    fillColor: scheme.surface,
-                    isDense: true,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide.none)),
-              ),
-              const SizedBox(height: 8),
-              Flexible(
-                  child: SizedBox(
-                height: 340,
-                child: _loading
-                    // Sheet-ийн progressIndicatorTheme (accentText).
-                    ? const Center(
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : _results.isEmpty
-                        ? Center(
-                            child: Text(
-                                _failed
-                                    ? 'Сүлжээний алдаа. Дахин оролдоно уу.'
-                                    : isVenue
-                                        ? 'Газар олдсонгүй'
-                                        : 'Хэрэглэгч олдсонгүй',
-                                textAlign: TextAlign.center,
-                                style: AppTextStyles.bodyMd.copyWith(
-                                    color: scheme.onSurfaceVariant)))
-                        : ListView.builder(
-                            itemCount: _results.length,
-                            itemBuilder: (_, i) {
-                              final r = _results[i];
-                              if (isVenue) {
-                                return ListTile(
-                                  leading: Icon(AppIcons.venue,
-                                      color: scheme.primary),
-                                  title: Text(r['name'] as String? ?? '',
-                                      style: AppTextStyles.bodyMd
-                                          .copyWith(color: scheme.onSurface)),
-                                  subtitle: r['district'] != null
-                                      ? Text(r['district'] as String,
-                                          style: AppTextStyles.bodyXs.copyWith(
-                                              color: scheme.onSurfaceVariant))
-                                      : null,
-                                  onTap: () => Navigator.of(context).pop(r),
-                                );
-                              }
-                              final uname =
-                                  (r['username'] as String? ?? 'User')
-                                      .replaceAll('@', '');
-                              return ListTile(
-                                leading: AppAvatar(
-                                    imageUrl: r['avatar_url'] as String?,
-                                    size: 40),
-                                title: Text('@$uname',
-                                    style: AppTextStyles.bodyMd
-                                        .copyWith(color: scheme.onSurface)),
-                                onTap: () => Navigator.of(context).pop(r),
-                              );
-                            }),
-              )),
-            ]),
-          )),
-        ]),
-      ),
-    );
   }
 }

@@ -19,6 +19,9 @@ import '../../../core/widgets/premium_surface.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/screen_cache.dart';
 import '../providers/notification_provider.dart';
+import '../../../models/story.dart';
+import '../../feed/providers/stories_provider.dart';
+import '../../feed/screens/story_viewer_screen.dart';
 import '../push_nudge.dart';
 import '../../auth/providers/auth_provider.dart';
 
@@ -262,6 +265,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       if ((type == 'message' || type == 'call') && actorId != null) {
         // A call notification opens the chat with the caller (call back).
         await context.push('/dm/$actorId');
+      } else if (type == 'mention' && n['story_id'] != null) {
+        await _openStory(n['story_id'] as String);
       } else if (postId != null &&
           (type == 'like' || type == 'comment' || type == 'mention')) {
         await context.push('/post/$postId');
@@ -277,6 +282,29 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     } finally {
       if (_active) setState(() => _openingIds.remove(id));
     }
+  }
+
+  /// The story I was tagged in, over the list.
+  Future<void> _openStory(String id) async {
+    final StoryRing? ring;
+    try {
+      ring = await StoryService.ring(id);
+    } catch (_) {
+      if (_active) _showError('Story-г нээж чадсангүй — дахин оролдоно уу');
+      return;
+    }
+    if (!mounted || !_active) return;
+    if (ring == null) {
+      _showError('Энэ story дууссан эсвэл устгагдсан байна');
+      return;
+    }
+    final shown = ring;
+    await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
+        opaque: false,
+        pageBuilder: (_, __, ___) => StoryViewerScreen(rings: [shown]),
+        transitionsBuilder: (_, animation, __, child) =>
+            FadeTransition(opacity: animation, child: child)));
+    if (mounted && _active) ref.invalidate(storiesProvider);
   }
 
   /// Мэдэгдлүүдийг цагаар нь бүлэглэнэ: ӨНӨӨДӨР / ЭНЭ 7 ХОНОГ / ӨМНӨХ.

@@ -18,6 +18,12 @@ List<String> hashtagsIn(String text) => {
         if (match[0]!.startsWith('#')) match[0]!.substring(1).toLowerCase()
     }.toList();
 
+/// The people named with an @ in [text], without the '@', each once.
+List<String> mentionsIn(String text) => {
+      for (final match in tagPattern.allMatches(text))
+        if (match[0]!.startsWith('@')) match[0]!.substring(1).toLowerCase()
+    }.toList();
+
 /// The #tag or @name being typed at the cursor, or null.
 ({int start, bool mention, String query})? tagBeingTyped(
     TextEditingValue value) {

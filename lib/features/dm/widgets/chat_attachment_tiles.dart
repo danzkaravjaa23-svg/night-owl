@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -12,6 +13,8 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/chat_links.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/photo_viewer.dart';
+import '../../map/providers/venue_provider.dart';
+import '../../map/services/nearby_places.dart';
 import '../services/chat_attachments.dart';
 
 void _failed(BuildContext context, String message) =>
@@ -134,12 +137,15 @@ class _FileMessageTileState extends State<FileMessageTile> {
   }
 }
 
-/// A place sent in a chat: a small map that opens the phone's maps app.
-class LocationMessageTile extends StatelessWidget {
+/// A place sent in a chat: a small map that opens the phone's maps app. With
+/// a [name] it also says what the place is, and opens its page when it is
+/// registered with Night Owl.
+class LocationMessageTile extends ConsumerWidget {
   final LatLng at;
+  final String? name;
   final double maxWidth;
   const LocationMessageTile(
-      {super.key, required this.at, required this.maxWidth});
+      {super.key, required this.at, this.name, required this.maxWidth});
 
   Future<void> _open(BuildContext context) async {
     var opened = false;
@@ -152,77 +158,118 @@ class LocationMessageTile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: 'Байршлыг газрын зураг дээр нээх',
-        child: GestureDetector(
-          key: const ValueKey('location-message'),
-          onTap: () => _open(context),
-          child: ClipRRect(
-            borderRadius: AppRadii.mdR,
-            child: Container(
-              width: maxWidth.clamp(0, 240),
-              color: AppColors.bgSurface,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                SizedBox(
-                  height: 140,
-                  // Taps belong to the bubble, not to the map.
-                  child: IgnorePointer(
-                    child: Stack(children: [
-                      FlutterMap(
-                        options: MapOptions(
-                            initialCenter: at,
-                            initialZoom: 16,
-                            interactionOptions: const InteractionOptions(
-                                flags: InteractiveFlag.none)),
-                        children: [
-                          TileLayer(
-                            urlTemplate: AppConstants.mapTileUrl,
-                            maxNativeZoom: 19,
-                            userAgentPackageName:
-                                'com.nightowl.ub.night_owl_ub',
-                          ),
-                        ],
-                      ),
-                      const Center(
-                        child: Padding(
-                          // The tip of the pin marks the place.
-                          padding: EdgeInsets.only(bottom: AppSpacing.x8),
-                          child: Icon(Icons.location_on_rounded,
-                              size: 36, color: AppColors.dangerFill),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = this.name;
+    final venue = name == null
+        ? null
+        : placeNamed(
+            ref.watch(venuesProvider).valueOrNull ?? const [], name, at);
+    final about = venue == null
+        ? ''
+        : [venue.typeLabel, venue.address ?? venue.district]
+            .whereType<String>()
+            .where((part) => part.trim().isNotEmpty)
+            .join(' · ');
+    return Semantics(
+      button: true,
+      label: 'Байршлыг газрын зураг дээр нээх',
+      child: GestureDetector(
+        key: const ValueKey('location-message'),
+        onTap: () => _open(context),
+        child: ClipRRect(
+          borderRadius: AppRadii.mdR,
+          child: Container(
+            width: maxWidth.clamp(0, 240),
+            color: AppColors.bgSurface,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                height: 140,
+                // Taps belong to the bubble, not to the map.
+                child: IgnorePointer(
+                  child: Stack(children: [
+                    FlutterMap(
+                      options: MapOptions(
+                          initialCenter: at,
+                          initialZoom: 16,
+                          interactionOptions: const InteractionOptions(
+                              flags: InteractiveFlag.none)),
+                      children: [
+                        TileLayer(
+                          urlTemplate: AppConstants.mapTileUrl,
+                          maxNativeZoom: 19,
+                          userAgentPackageName: 'com.nightowl.ub.night_owl_ub',
                         ),
+                      ],
+                    ),
+                    const Center(
+                      child: Padding(
+                        // The tip of the pin marks the place.
+                        padding: EdgeInsets.only(bottom: AppSpacing.x8),
+                        child: Icon(Icons.location_on_rounded,
+                            size: 36, color: AppColors.dangerFill),
                       ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.x1),
-                          color: Colors.black54,
-                          child: Text(AppConstants.mapAttribution,
-                              style: AppTextStyles.bodyXs
-                                  .copyWith(color: Colors.white)),
-                        ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.x1),
+                        color: Colors.black54,
+                        child: Text(AppConstants.mapAttribution,
+                            style: AppTextStyles.bodyXs
+                                .copyWith(color: Colors.white)),
                       ),
-                    ]),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.x3, vertical: AppSpacing.x2),
-                  child: Row(children: [
-                    Expanded(
-                        child: Text('Байршил',
-                            style: AppTextStyles.labelMd
-                                .copyWith(color: AppColors.textPrimary))),
-                    Text('Нээх',
-                        style: AppTextStyles.labelMd
-                            .copyWith(color: AppColors.accentText)),
+                    ),
                   ]),
                 ),
-              ]),
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.x3, vertical: AppSpacing.x2),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name ?? 'Байршил',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.labelMd
+                                  .copyWith(color: AppColors.textPrimary)),
+                          if (about.isNotEmpty)
+                            Text(about,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodyXs
+                                    .copyWith(color: AppColors.textSecondary)),
+                        ]),
+                  ),
+                  const SizedBox(width: AppSpacing.x2),
+                  Text('Нээх',
+                      style: AppTextStyles.labelMd
+                          .copyWith(color: AppColors.accentText)),
+                ]),
+              ),
+              if (venue != null && venue.communityEnabled)
+                InkWell(
+                  key: const ValueKey('location-message-place'),
+                  onTap: () =>
+                      context.push('/place/${Uri.encodeComponent(venue.id)}'),
+                  child: Container(
+                    width: double.infinity,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(AppSpacing.x3),
+                    color: AppColors.bgElevated,
+                    child: Text('Газрын мэдээлэл',
+                        style: AppTextStyles.labelMd
+                            .copyWith(color: AppColors.accentText)),
+                  ),
+                ),
+            ]),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

@@ -16,6 +16,9 @@ class Story {
   final String? venueRef;
   final String? venueName;
   final List<String> mentions;
+
+  /// The names of [mentions] by id; someone who cannot be found has none.
+  final Map<String, String> mentionNames;
   final String? musicUrl;
   final String? musicTitle;
   final String? musicArtist;
@@ -42,6 +45,7 @@ class Story {
     this.venueRef,
     this.venueName,
     this.mentions = const [],
+    this.mentionNames = const {},
     this.musicUrl,
     this.musicTitle,
     this.musicArtist,
@@ -72,6 +76,10 @@ class Story {
         mentions:
             (json['mentions'] as List?)?.map((e) => e.toString()).toList() ??
                 const [],
+        mentionNames: {
+          if (json['mention_names'] case final Map names)
+            for (final name in names.entries) '${name.key}': '${name.value}'
+        },
         musicUrl: json['music_url'] as String?,
         musicTitle: json['music_title'] as String?,
         musicArtist: json['music_artist'] as String?,
@@ -79,6 +87,39 @@ class Story {
         stickers:
             json['stickers'] is List ? json['stickers'] as List : const [],
       );
+
+  /// This story after its author changed it. [people] are the tagged ones
+  /// by id, with an empty name where it is not known.
+  Story edited(
+          {required String? caption,
+          required String? venueRef,
+          required String? venueName,
+          required Map<String, String> people,
+          required String status}) =>
+      Story(
+          id: id,
+          moderationStatus: status,
+          userId: userId,
+          mediaUrl: mediaUrl,
+          mediaType: mediaType,
+          caption: caption,
+          duration: duration,
+          viewCount: viewCount,
+          expiresAt: expiresAt,
+          createdAt: createdAt,
+          author: author,
+          venueRef: venueRef,
+          venueName: venueName,
+          mentions: people.keys.toList(),
+          mentionNames: {
+            for (final person in people.entries)
+              if (person.value.isNotEmpty) person.key: person.value
+          },
+          musicUrl: musicUrl,
+          musicTitle: musicTitle,
+          musicArtist: musicArtist,
+          sharedPostId: sharedPostId,
+          stickers: stickers);
 
   static UserProfile? _parseProfile(dynamic p) {
     if (p == null) return null;

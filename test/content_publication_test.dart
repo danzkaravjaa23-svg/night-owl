@@ -624,7 +624,7 @@ void main() {
       expect(find.text('Газрын зураг дахь газар'), findsOneWidget);
       await tester.tap(find.byTooltip('Байршлыг хасах'));
       await tester.pumpAndSettle();
-      expect(find.text('Байршил нэмэх (сонголтоор)'), findsOneWidget);
+      expect(find.text('Байршил'), findsOneWidget);
       await tester.tap(find.text('Story-д хуваалцах'));
       await tester.pumpAndSettle();
       expect(publisher.rows, hasLength(1));

@@ -594,7 +594,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     try {
       await SupabaseService.client.rpc('send_chat_message', params: {
         'p_receiver': widget.threadId,
-        'p_body': locationBody(at),
+        'p_body': locationBody(at.at, name: at.name),
         'p_reply': _replyTo?['id'],
       }).timeout(const Duration(seconds: 20));
       if (!mounted) return;
@@ -3265,7 +3265,10 @@ class _Bubble extends StatelessWidget {
               maxWidth: maxW);
     }
     final place = locationIn(text);
-    if (place != null) return LocationMessageTile(at: place, maxWidth: maxW);
+    if (place != null) {
+      return LocationMessageTile(
+          at: place, name: placeNameIn(text), maxWidth: maxW);
+    }
     // 📝 Note-д хариулсан → note ишлэл + хариу bubble
     if (noteText != null && noteText!.trim().isNotEmpty) {
       return Column(
