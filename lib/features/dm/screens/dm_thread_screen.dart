@@ -18,6 +18,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/constants/stickers.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/owl_sticker.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../widgets/chat_tokens.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
@@ -2849,31 +2850,15 @@ class _ScaleTapState extends State<_ScaleTap> {
 }
 
 // ── Thread ачааллах skeleton — ээлжлэн зүүн/баруун bubble хэлбэрүүд ──
-class _ThreadSkeleton extends StatefulWidget {
+// The shared pulse: the same rhythm as every other loading page, and still
+// for someone who turned motion off.
+class _ThreadSkeleton extends StatelessWidget {
   const _ThreadSkeleton();
-  @override
-  State<_ThreadSkeleton> createState() => _ThreadSkeletonState();
-}
-
-class _ThreadSkeletonState extends State<_ThreadSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-      lowerBound: 0.4,
-      upperBound: 1.0)
-    ..repeat(reverse: true);
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
-    return FadeTransition(
-      opacity: _c,
+    return SkeletonPulse(
       child: ListView(
         // Glass app bar-ын доороос эхэлнэ
         padding: EdgeInsets.fromLTRB(

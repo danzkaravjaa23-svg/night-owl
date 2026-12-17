@@ -16,6 +16,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../events/providers/event_provider.dart' show EventItem;
 import '../../events/widgets/events_rail.dart' show showEventDetailSheet;
@@ -802,37 +803,21 @@ class _TapState extends State<_Tap> {
 }
 
 // ─── Зөөлөн цохилдог skeleton хайрцаг ───
-class _SkelBox extends StatefulWidget {
+// The shared pulse: the same rhythm as every other loading page, and still
+// for someone who turned motion off.
+class _SkelBox extends StatelessWidget {
   final double? width, height;
   final double radius;
   const _SkelBox({this.width, this.height, this.radius = 12});
-  @override
-  State<_SkelBox> createState() => _SkelBoxState();
-}
-
-class _SkelBoxState extends State<_SkelBox>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-      lowerBound: 0.45,
-      upperBound: 1.0)
-    ..repeat(reverse: true);
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
-        opacity: _c,
+  Widget build(BuildContext context) => SkeletonPulse(
         child: Container(
-          width: widget.width,
-          height: widget.height,
+          width: width,
+          height: height,
           decoration: BoxDecoration(
               color: AppColors.bgSurface,
-              borderRadius: BorderRadius.circular(widget.radius)),
+              borderRadius: BorderRadius.circular(radius)),
         ),
       );
 }

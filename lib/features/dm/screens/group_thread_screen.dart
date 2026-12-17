@@ -17,6 +17,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/keyboard_dismiss_area.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
@@ -1339,31 +1340,15 @@ class _ScaleTapState extends State<_ScaleTap> {
 }
 
 // ── Групп ачааллах skeleton ──
-class _GroupSkeleton extends StatefulWidget {
+// The shared pulse: the same rhythm as every other loading page, and still
+// for someone who turned motion off.
+class _GroupSkeleton extends StatelessWidget {
   const _GroupSkeleton();
-  @override
-  State<_GroupSkeleton> createState() => _GroupSkeletonState();
-}
-
-class _GroupSkeletonState extends State<_GroupSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-      lowerBound: 0.4,
-      upperBound: 1.0)
-    ..repeat(reverse: true);
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
-    return FadeTransition(
-      opacity: _c,
+    return SkeletonPulse(
       child: ListView(
         // Glass app bar-ын доороос эхэлнэ
         padding: EdgeInsets.fromLTRB(

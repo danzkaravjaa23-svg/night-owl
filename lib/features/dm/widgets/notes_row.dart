@@ -17,6 +17,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/user_profile.dart';
 
@@ -940,26 +941,11 @@ class _PressableState extends State<_Pressable> {
 }
 
 /// Notes мөрийн skeleton — үсгийн хэмжээнд таарсан өндрийг хадгална.
-class _NotesRowSkeleton extends StatefulWidget {
+// The shared pulse: the same rhythm as every other loading page, and still
+// for someone who turned motion off.
+class _NotesRowSkeleton extends StatelessWidget {
   final Widget? leading;
   const _NotesRowSkeleton({this.leading});
-  @override
-  State<_NotesRowSkeleton> createState() => _NotesRowSkeletonState();
-}
-
-class _NotesRowSkeletonState extends State<_NotesRowSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-      lowerBound: 0.4,
-      upperBound: 1.0)
-    ..repeat(reverse: true);
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -972,9 +958,18 @@ class _NotesRowSkeletonState extends State<_NotesRowSkeleton>
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           children: [
-            if (widget.leading != null) widget.leading!,
-            for (var i = 0; i < 4; i++)
-              FadeTransition(opacity: _c, child: const _NoteSkeletonCell()),
+            if (leading != null) leading!,
+            // One pulse for the four cells; "my note" beside them stays lit.
+            const SkeletonPulse(
+                child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                  _NoteSkeletonCell(),
+                  _NoteSkeletonCell(),
+                  _NoteSkeletonCell(),
+                  _NoteSkeletonCell(),
+                ])),
           ],
         ),
       ),
