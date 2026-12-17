@@ -338,6 +338,53 @@ void main() {
     });
   });
 
+  testWidgets('turning the camera twice at once turns it once', (tester) async {
+    media.allowedLive = true;
+    final opened = <bool>[];
+    final turning = Completer<void>();
+    await pump(tester, const GoLiveScreen(), overrides: [
+      cameraOpenerProvider.overrideWithValue(({required bool front}) async {
+        opened.add(front);
+        // The first opening is the preview; the next one is held.
+        if (opened.length > 1) await turning.future;
+        return _Camera();
+      }),
+      cameraViewProvider.overrideWithValue(
+          (camera, {required mirror}) => const Text('camera')),
+    ]);
+    expect(opened, [true]);
+    await tester.tap(find.byTooltip('Камер эргүүлэх'));
+    await tester.tap(find.byTooltip('Камер эргүүлэх'));
+    await tester.pump();
+    // The second tap came while the camera was still turning.
+    expect(opened, [true, false]);
+    turning.complete();
+    await tester.pump();
+    // Once it has turned, the button answers again.
+    await tester.tap(find.byTooltip('Камер эргүүлэх'));
+    await tester.pump();
+    expect(opened, [true, false, true]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving while the camera opens does not leave it on',
+      (tester) async {
+    media.allowedLive = true;
+    final opening = Completer<lk.LocalVideoTrack>();
+    await pump(tester, const GoLiveScreen(), overrides: [
+      cameraOpenerProvider
+          .overrideWithValue(({required bool front}) => opening.future),
+      cameraViewProvider.overrideWithValue(
+          (camera, {required mirror}) => const Text('camera')),
+    ]);
+    await tester.pumpWidget(const SizedBox());
+    final camera = _Camera();
+    opening.complete(camera);
+    await tester.pump();
+    expect(camera.stopped, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   group('a live that is on', () {
     late _Camera camera;
     late _Room room;

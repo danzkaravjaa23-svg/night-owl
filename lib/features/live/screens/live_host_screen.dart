@@ -124,7 +124,14 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   Future<void> _openCamera() async {
     try {
       final old = _camera;
-      _camera = await ref.read(cameraOpenerProvider)(front: _front);
+      final opened = await ref.read(cameraOpenerProvider)(front: _front);
+      if (!mounted) {
+        // Left while the camera was opening: nobody would close it, and it
+        // would stay on behind the app.
+        await opened.stop();
+        return;
+      }
+      _camera = opened;
       await old?.stop();
       _error = null;
     } catch (_) {
@@ -133,16 +140,26 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     }
   }
 
+  // One turn at a time. A second tap while the camera was still turning
+  // opened another camera on top of it, and the first was never closed.
+  bool _flipping = false;
+
   Future<void> _flip() async {
-    final camera = _camera;
-    if (camera != null && _stage == _Stage.live) {
-      // Mirrored only once the front camera delivers, not before.
-      final front = !_front;
-      await switchCameraTo(camera, front: front);
-      _front = front;
-    } else {
-      _front = !_front;
-      await _openCamera();
+    if (_flipping) return;
+    _flipping = true;
+    try {
+      final camera = _camera;
+      if (camera != null && _stage == _Stage.live) {
+        // Mirrored only once the front camera delivers, not before.
+        final front = !_front;
+        await switchCameraTo(camera, front: front);
+        _front = front;
+      } else {
+        _front = !_front;
+        await _openCamera();
+      }
+    } finally {
+      _flipping = false;
     }
     if (mounted) setState(() {});
   }
