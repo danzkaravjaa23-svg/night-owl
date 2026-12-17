@@ -125,6 +125,66 @@ void main() {
     });
   }
 
+  testWidgets('note place search says when it failed, and tries again',
+      (tester) async {
+    var fail = true;
+    respond = (request) async {
+      if (request.url.path.endsWith('/profiles')) {
+        return json(request, {'id': account, 'username': 'fixture'});
+      }
+      if (request.url.path.endsWith('/venues')) {
+        return fail
+            ? http.Response(jsonEncode({'message': 'offline'}), 500,
+                request: request, headers: {'content-type': 'application/json'})
+            : json(request, [
+                {'id': 'v1', 'name': 'Fixture bar', 'district': 'СБД'}
+              ]);
+      }
+      return json(request, []);
+    };
+    await render(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Note үлдээх...'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Газар тэмдэглэх (заавал биш)'));
+    await tester.pumpAndSettle();
+    // A failed load is not "no place found".
+    expect(find.text('Газар олдсонгүй'), findsNothing);
+    expect(find.text('Газруудыг ачаалж чадсангүй'), findsOneWidget);
+    fail = false;
+    await tester.tap(find.text('Дахин оролдох'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fixture bar'), findsOneWidget);
+    expect(find.text('Газруудыг ачаалж чадсангүй'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('note place search asks once the typing rests', (tester) async {
+    await render(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Note үлдээх...'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Газар тэмдэглэх (заавал биш)'));
+    await tester.pumpAndSettle();
+    Iterable<http.Request> named() => requests.where((request) =>
+        request.url.path.endsWith('/venues') &&
+        request.url.queryParameters.containsKey('name'));
+    final field = find.byType(TextField).last;
+    await tester.enterText(field, 'f');
+    await tester.enterText(field, 'fi');
+    await tester.enterText(field, 'fix');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(named(), isEmpty);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    // One question, for what was typed last.
+    expect(named().map((request) => request.url.queryParameters['name']),
+        ['ilike.%fix%']);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final (status, message) in [
     ('approved', 'Нийтлэгдлээ'),
     ('pending', 'Шалгалтад байна. Модератор баталсны дараа бусдад харагдана.'),

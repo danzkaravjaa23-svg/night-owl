@@ -805,7 +805,12 @@ class _VenueSearchSheet extends StatefulWidget {
 class _VenueSearchSheetState extends State<_VenueSearchSheet> {
   List<Map<String, dynamic>> _results = [];
   bool _loading = false;
+  // The places could not be read: said as it is, with a way to try again
+  // ("no place found" would be untrue).
+  bool _failed = false;
   int _searchGeneration = 0;
+  String _query = '';
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -813,10 +818,24 @@ class _VenueSearchSheetState extends State<_VenueSearchSheet> {
     _search('');
   }
 
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  // Asked once the typing rests, not at every letter.
+  void _onChanged(String q) {
+    _query = q;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () => _search(q));
+  }
+
   Future<void> _search(String q) async {
     final generation = ++_searchGeneration;
     setState(() => _loading = true);
     List<Map<String, dynamic>> results;
+    var failed = false;
     try {
       var query =
           SupabaseService.client.from('venues').select('id, name, district');
@@ -825,11 +844,13 @@ class _VenueSearchSheetState extends State<_VenueSearchSheet> {
       results = (data as List).cast<Map<String, dynamic>>();
     } catch (_) {
       results = [];
+      failed = true;
     }
     if (!mounted || generation != _searchGeneration) return;
     setState(() {
       _results = results;
       _loading = false;
+      _failed = failed;
     });
   }
 
@@ -851,7 +872,7 @@ class _VenueSearchSheetState extends State<_VenueSearchSheet> {
                 padding: EdgeInsetsDirectional.only(bottom: AppSpacing.x3)),
             TextField(
               autofocus: true,
-              onChanged: _search,
+              onChanged: _onChanged,
               style:
                   AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
               decoration: InputDecoration(
@@ -871,16 +892,35 @@ class _VenueSearchSheetState extends State<_VenueSearchSheet> {
             Flexible(
                 child: SizedBox(
                     height: 320,
-                    child: _loading
+                    // What was found stays while the next search runs, so
+                    // the list does not blink at every letter.
+                    child: _loading && _results.isEmpty
                         ? Center(
                             child: CircularProgressIndicator(
                                 color: AppColors.accentText, strokeWidth: 2))
-                        : _results.isEmpty
+                        : _failed
+                            ? Center(
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                    Text('Газруудыг ачаалж чадсангүй',
+                                        textAlign: TextAlign.center,
+                                        style: AppTextStyles.bodyMd.copyWith(
+                                            color: AppColors.textSecondary)),
+                                    TextButton(
+                                        onPressed: () => _search(_query),
+                                        child: const Text('Дахин оролдох')),
+                                  ]))
+                            : _results.isEmpty
                             ? Center(
                                 child: Text('Газар олдсонгүй',
                                     style: AppTextStyles.bodyMd.copyWith(
                                         color: AppColors.textSecondary)))
                             : ListView.builder(
+                                // Scrolling the places puts the keyboard
+                                // away: on a small phone it covers them.
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
                                 itemCount: _results.length,
                                 itemBuilder: (_, i) {
                                   final r = _results[i];
