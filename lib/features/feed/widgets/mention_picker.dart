@@ -18,16 +18,23 @@ const maxStoryMentions = 20;
 
 /// Asks whom to tag: the people I follow first, then whoever the search
 /// finds. [tagged] are left out. Null when closed without choosing.
+/// [title] and [subtitle] are for other lists of people (the staff of a place).
 Future<({String id, String name})?> pickMention(BuildContext context,
-        {Set<String> tagged = const {}, bool dark = false}) =>
+        {Set<String> tagged = const {},
+        bool dark = false,
+        String title = 'Хүн тэмдэглэх',
+        String subtitle = 'Тэмдэглэсэн хүнд мэдэгдэл очно.'}) =>
     showAppSheet<({String id, String name})>(
         context: context,
         dark: dark,
-        builder: (_) => _MentionPicker(tagged: tagged));
+        builder: (_) =>
+            _MentionPicker(tagged: tagged, title: title, subtitle: subtitle));
 
 class _MentionPicker extends ConsumerStatefulWidget {
   final Set<String> tagged;
-  const _MentionPicker({required this.tagged});
+  final String title, subtitle;
+  const _MentionPicker(
+      {required this.tagged, required this.title, required this.subtitle});
 
   @override
   ConsumerState<_MentionPicker> createState() => _MentionPickerState();
@@ -98,9 +105,7 @@ class _MentionPickerState extends ConsumerState<_MentionPicker> {
       child: SafeArea(
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const AppSheetHeader(
-              title: 'Хүн тэмдэглэх',
-              subtitle: 'Тэмдэглэсэн хүнд мэдэгдэл очно.'),
+          AppSheetHeader(title: widget.title, subtitle: widget.subtitle),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
             child: TextField(

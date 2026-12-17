@@ -63,6 +63,9 @@ import '../../features/admin/screens/admin_audit_screen.dart';
 import '../../features/admin/screens/admin_content_screen.dart';
 import '../../features/admin/widgets/admin_gate.dart';
 import '../../features/profile/screens/invite_screen.dart';
+import '../../features/feathers/screens/feathers_screen.dart';
+import '../../features/feathers/screens/venue_code_screen.dart';
+import '../../features/admin/screens/admin_feathers_screen.dart';
 import '../../features/live/screens/go_live_entry.dart';
 import '../widgets/dark_system_ui.dart';
 import '../widgets/app_motion.dart';
@@ -111,6 +114,11 @@ abstract class AppRoutes {
   static const affiliateUnlock = '/affiliate/unlock';
   static const affiliate = '/affiliate';
   static const invite = '/invite';
+
+  /// "Өд", the points of Night Owl.
+  static const feathers = '/feathers';
+  static String featherCode(String venueRef) =>
+      '/feathers/code/${Uri.encodeComponent(venueRef)}';
   static const goLive = '/live/go';
   static const liveView = '/live/view/:id';
   static const createStory = '/story/create';
@@ -125,6 +133,7 @@ abstract class AppRoutes {
   static const adminPanel = '/admin';
   static const adminFeaturedEvents = '/admin/featured-events';
   static const adminFeaturedVenues = '/admin/featured-venues';
+  static const adminFeathers = '/admin/feathers';
   static const adminReports = '/admin/reports';
   static const adminUsers = '/admin/users';
   static const adminAudit = '/admin/audit';
@@ -492,6 +501,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: AppRoutes.invite,
           pageBuilder: (ctx, s) => _slidePage(ctx, s, const InviteScreen())),
       GoRoute(
+          path: AppRoutes.feathers,
+          pageBuilder: (ctx, s) => _slidePage(ctx, s, const FeathersScreen())),
+      GoRoute(
+          path: '${AppRoutes.feathers}/code/:ref',
+          pageBuilder: (ctx, s) => _slidePage(
+              ctx, s, VenueCodeScreen(venueRef: s.pathParameters['ref']!))),
+      GoRoute(
           path: AppRoutes.goLive,
           pageBuilder: (ctx, s) => _sheetPage(ctx, s, const GoLiveScreen())),
       GoRoute(
@@ -560,6 +576,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: AppRoutes.adminFeaturedVenues,
           pageBuilder: (ctx, s) => _slidePage(
               ctx, s, const AdminGate(child: AdminFeaturedVenuesScreen()))),
+      GoRoute(
+          path: AppRoutes.adminFeathers,
+          pageBuilder: (ctx, s) =>
+              _slidePage(ctx, s, const AdminFeathersScreen())),
       GoRoute(
           path: AppRoutes.adminPanel,
           pageBuilder: (ctx, s) =>

@@ -75,6 +75,9 @@ void main() {
         email: '$id@example.test', password: 'fixture-password');
   }
 
+  final inviters = <String>[];
+  var inviterReply = 'ok';
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     profile = savedProfile();
@@ -109,6 +112,10 @@ void main() {
       if (path == '/rest/v1/profiles' && request.method == 'POST') {
         writes.add(Map<String, dynamic>.from(jsonDecode(request.body) as Map));
         return response(request, {});
+      }
+      if (path == '/rest/v1/rpc/name_my_inviter') {
+        inviters.add('${(jsonDecode(request.body) as Map)['p_username']}');
+        return response(request, inviterReply);
       }
       if (path == '/auth/v1/user' && request.method == 'PUT') {
         metadataWrites++;
@@ -363,6 +370,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Profile destination'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a new person names who invited them and joins either way',
+      (tester) async {
+    for (final (reply, says) in [
+      ('ok', 'өд авна'),
+      ('not_found', 'дахин бичиж болно')
+    ]) {
+      inviters.clear();
+      inviterReply = reply;
+      setupComplete = false;
+      profile = savedProfile();
+      await signIn();
+      await render(tester, height: 1800);
+      await tester.enterText(
+          find.byKey(const ValueKey('setup-inviter')), ' @saruul ');
+      await tapKey(tester, 'setup-community-agreement');
+      await tapKey(tester, 'setup-save');
+      await settle(tester);
+      expect(inviters, ['saruul']);
+      expect(find.text('Feed destination'), findsOneWidget);
+      expect(find.textContaining(says), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   for (final dark in [true, false]) {

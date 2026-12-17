@@ -16,6 +16,7 @@ import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../services/discovery_service.dart';
 import 'discovery_screen.dart';
+import '../../feathers/screens/feathers_screen.dart' show PartnerPlaceCard;
 import '../../profile/utils/app_links.dart';
 import '../../../core/share/share_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -234,6 +235,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                             in (venue['vibes'] as List? ?? []))
                                           Chip(label: Text('$vibe'))
                                       ]),
+                                  PartnerPlaceCard(venueRef: widget.venueRef),
                                   const SizedBox(height: AppSpacing.x4),
                                   Wrap(
                                       spacing: AppSpacing.x2,

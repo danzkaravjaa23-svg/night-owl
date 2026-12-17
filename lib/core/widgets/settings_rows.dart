@@ -102,6 +102,10 @@ class SettingsRow extends StatelessWidget {
   /// text so the copy keeps its width.
   final IconData icon;
 
+  /// Drawn in place of [icon] in the same size and colour, for a mark that
+  /// Material does not have (FeatherIcon).
+  final Widget? glyph;
+
   /// Row title (`h3`).
   final String title;
 
@@ -132,6 +136,7 @@ class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
     required this.icon,
+    this.glyph,
     required this.title,
     this.subtitle,
     this.value,
@@ -160,7 +165,12 @@ class SettingsRow extends StatelessWidget {
                   color: iconColor.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Center(child: Icon(icon, size: 21, color: iconColor)),
+                child: Center(
+                    child: glyph == null
+                        ? Icon(icon, size: 21, color: iconColor)
+                        : IconTheme.merge(
+                            data: IconThemeData(size: 21, color: iconColor),
+                            child: glyph!)),
               ),
               const SizedBox(width: 12),
             ],

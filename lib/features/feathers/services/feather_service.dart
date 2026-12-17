@@ -1,0 +1,310 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../../../core/services/supabase_service.dart';
+import '../../auth/providers/auth_provider.dart';
+
+int _int(Object? value, [int fallback = 0]) =>
+    value is num ? value.toInt() : fallback;
+DateTime? _time(Object? value) =>
+    value is String ? DateTime.tryParse(value)?.toLocal() : null;
+List<Map<String, dynamic>> _rows(Object? value) => [
+      for (final row in value is List ? value : const [])
+        if (row is Map) row.cast<String, dynamic>()
+    ];
+
+/// 1000 → "1,000".
+String featherCount(int count) => count
+    .toString()
+    .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+
+/// How many feathers for what, and the limits. Set on the server.
+class FeatherRules {
+  final int invite, visit, content;
+  final int friendDays, friendWindow, claimDays, invitesPerMonth, holdDays;
+  FeatherRules(Map<String, dynamic> row)
+      : invite = _int(row['invite']),
+        visit = _int(row['visit']),
+        content = _int(row['content']),
+        friendDays = _int(row['friend_days'], 3),
+        friendWindow = _int(row['friend_window'], 30),
+        claimDays = _int(row['claim_days'], 14),
+        invitesPerMonth = _int(row['invites_per_month'], 10),
+        holdDays = _int(row['hold_days'], 14);
+}
+
+/// A partner place. [staff]: I can show its code.
+class FeatherPartner {
+  final String ref, name;
+  final bool staff;
+  FeatherPartner(Map<String, dynamic> row)
+      : ref = '${row['ref']}',
+        name = row['name'] as String? ?? 'Газар',
+        staff = row['staff'] == true;
+}
+
+/// Somebody who named me as their inviter. [done]: I got the feathers;
+/// [missed]: they did not use the app enough in time.
+class FeatherFriend {
+  final String id, username;
+  final String? avatarUrl;
+  final bool done, missed;
+  FeatherFriend(Map<String, dynamic> row)
+      : id = '${row['id']}',
+        username = (row['username'] as String? ?? '').replaceAll('@', ''),
+        avatarUrl = row['avatar_url'] as String?,
+        done = row['done'] == true,
+        missed = row['missed'] == true;
+}
+
+enum FeatherKind { invite, visit, content }
+
+FeatherKind _kind(Object? value) => switch (value) {
+      'invite' => FeatherKind.invite,
+      'visit' => FeatherKind.visit,
+      _ => FeatherKind.content,
+    };
+
+/// One line of the book.
+class FeatherEntry {
+  final String id;
+  final FeatherKind kind;
+  final int amount;
+  final DateTime? at, countsFrom;
+  final bool voided;
+  final String? venue, friend;
+  FeatherEntry(Map<String, dynamic> row)
+      : id = '${row['id']}',
+        kind = _kind(row['kind']),
+        amount = _int(row['amount']),
+        at = _time(row['created_at']),
+        countsFrom = _time(row['available_at']),
+        voided = row['voided'] == true,
+        venue = row['venue'] as String?,
+        friend = row['friend'] as String?;
+
+  bool get waiting => !voided && (countsFrom?.isAfter(DateTime.now()) ?? false);
+}
+
+/// Everything the "Өд" screen shows.
+class Feathers {
+  final bool enabled, visitedTonight, canNameInviter;
+  final int total, waiting;
+  final FeatherRules rules;
+  final List<FeatherPartner> partners;
+  final List<FeatherFriend> friends;
+  final List<FeatherEntry> entries;
+  Feathers(Map<String, dynamic> row)
+      : enabled = row['enabled'] == true,
+        visitedTonight = row['visited'] == true,
+        canNameInviter = row['can_name_inviter'] == true,
+        total = _int(row['total']),
+        waiting = _int(row['waiting']),
+        rules = FeatherRules((row['rules'] as Map? ?? {}).cast()),
+        partners = [for (final r in _rows(row['partners'])) FeatherPartner(r)],
+        friends = [for (final r in _rows(row['friends'])) FeatherFriend(r)],
+        entries = [for (final r in _rows(row['entries'])) FeatherEntry(r)];
+
+  FeatherPartner? partner(String ref) {
+    for (final partner in partners) {
+      if (partner.ref == ref) return partner;
+    }
+    return null;
+  }
+}
+
+/// What came of naming who invited me. [unavailable]: no answer.
+enum InviterAnswer {
+  ok,
+  already,
+  late,
+  notFound,
+  self,
+  newer,
+  off,
+  unavailable;
+
+  String get message => switch (this) {
+        ok => 'Баярлалаа! Найз тань танаас болж өд авна.',
+        already => 'Та урьсан хүнээ аль хэдийн бичсэн байна.',
+        late => 'Урьсан хүнээ бичих хугацаа дууссан байна.',
+        notFound => 'Ийм нэртэй хүн олдсонгүй. Нэрийг нь шалгана уу.',
+        self => 'Өөрийнхөө нэрийг биш, урьсан хүнийхээ нэрийг бичээрэй.',
+        newer => 'Энэ хүн танаас хойш бүртгүүлсэн байна.',
+        off => 'Өд түр зогссон байна.',
+        unavailable => 'Холбогдож чадсангүй. Дахин оролдоно уу.',
+      };
+}
+
+/// What came of entering the code at a place.
+class FeatherVisit {
+  final String status;
+  final int amount, content;
+  final String? venue;
+  FeatherVisit(Map<String, dynamic> row)
+      : status = '${row['status']}',
+        amount = _int(row['amount']),
+        content = _int(row['content']),
+        venue = row['venue'] as String?;
+
+  bool get ok => status == 'ok';
+
+  /// Why there are no feathers.
+  String get message => switch (status) {
+        'wrong' =>
+          'Код буруу эсвэл хугацаа нь дууссан байна. Ажилтнаас шинэ кодыг нь аваарай.',
+        'slow' => 'Хэт олон удаа оролдлоо. Нэг цагийн дараа дахин оролдоорой.',
+        'already' => 'Та өнөө шөнийн өдөө аль хэдийн авсан байна.',
+        'staff' => 'Ажилтан өөрийн газраас өд авахгүй.',
+        'full' => 'Энэ сарын өд дууссан байна. Дараа сард дахин нээгдэнэ.',
+        'off' => 'Өд түр зогссон байна.',
+        _ => 'Холбогдож чадсангүй. Дахин оролдоно уу.',
+      };
+}
+
+/// The code on the staff's phone and how long it stays.
+typedef FeatherCode = ({String name, String code, int seconds});
+
+/// One partner place on the admin screen.
+class AdminFeatherVenue {
+  final String ref, name;
+  final bool active;
+  final int tonight, month;
+  final List<({String id, String username})> staff;
+  AdminFeatherVenue(Map<String, dynamic> row)
+      : ref = '${row['ref']}',
+        name = row['name'] as String? ?? 'Газар',
+        active = row['active'] == true,
+        tonight = _int(row['tonight']),
+        month = _int(row['month']),
+        staff = [
+          for (final r in _rows(row['staff']))
+            (id: '${r['id']}', username: r['username'] as String? ?? '')
+        ];
+}
+
+class AdminFeatherEntry {
+  final FeatherEntry entry;
+  final String username;
+  AdminFeatherEntry(Map<String, dynamic> row)
+      : entry = FeatherEntry(row),
+        username = row['username'] as String? ?? '';
+}
+
+class AdminFeathers {
+  final bool enabled;
+  final int monthGiven, monthBudget, people;
+  final List<AdminFeatherVenue> venues;
+  final List<AdminFeatherEntry> entries;
+  AdminFeathers(Map<String, dynamic> row)
+      : enabled = row['enabled'] == true,
+        monthGiven = _int(row['month_given']),
+        monthBudget = _int(row['month_budget']),
+        people = _int(row['people']),
+        venues = [for (final r in _rows(row['venues'])) AdminFeatherVenue(r)],
+        entries = [for (final r in _rows(row['entries'])) AdminFeatherEntry(r)];
+}
+
+/// "Өд" (feathers), the points of Night Owl. The server decides every
+/// feather (supabase/migrations/202612180001_feathers.sql); this only asks.
+class FeatherService {
+  static const _patience = Duration(seconds: 12);
+
+  Future<Object?> _ask(String fn, [Map<String, dynamic>? params]) =>
+      SupabaseService.client
+          .rpc<Object?>(fn, params: params)
+          .timeout(_patience);
+
+  /// Null on a server without feathers.
+  Future<Feathers?> mine() async {
+    try {
+      final row = await _ask('my_feathers');
+      return row is Map ? Feathers(row.cast()) : null;
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST202') return null;
+      rethrow;
+    }
+  }
+
+  Future<InviterAnswer> nameInviter(String username) async {
+    try {
+      return switch (
+          await _ask('name_my_inviter', {'p_username': username.trim()})) {
+        'ok' => InviterAnswer.ok,
+        'already' => InviterAnswer.already,
+        'late' => InviterAnswer.late,
+        'not_found' => InviterAnswer.notFound,
+        'self' => InviterAnswer.self,
+        'newer' => InviterAnswer.newer,
+        'off' => InviterAnswer.off,
+        _ => InviterAnswer.unavailable,
+      };
+    } catch (_) {
+      return InviterAnswer.unavailable;
+    }
+  }
+
+  Future<FeatherVisit> enterCode(String code) async {
+    try {
+      final row = await _ask('enter_feather_code', {'p_code': code});
+      return FeatherVisit(row is Map ? row.cast() : const {});
+    } catch (_) {
+      return FeatherVisit(const {});
+    }
+  }
+
+  Future<FeatherCode> venueCode(String ref) async {
+    final row =
+        (await _ask('feather_venue_code', {'p_ref': ref}) as Map).cast();
+    return (
+      name: row['name'] as String? ?? 'Газар',
+      code: row['code'] as String,
+      seconds: _int(row['seconds'], 1),
+    );
+  }
+
+  // Who already said "opened today", and for which night.
+  static String? _said;
+
+  /// Tells the server once a day that the app was opened. It keeps the day
+  /// only while somebody who invited me waits for it.
+  Future<void> seenToday() async {
+    final me = SupabaseService.currentUser?.id;
+    if (me == null) return;
+    final today = '$me ${featherNight(DateTime.now())}';
+    if (_said == today) return;
+    _said = today;
+    try {
+      await _ask('feathers_seen');
+    } on PostgrestException {
+      // The server answered: nothing to repeat today.
+    } catch (_) {
+      if (_said == today) _said = null; // no network; the next beat asks again
+    }
+  }
+
+  // ── Admins; the server checks the role on every call ──
+  Future<AdminFeathers> admin() async =>
+      AdminFeathers((await _ask('admin_feathers') as Map).cast());
+  Future<void> takeBack(String entry, String reason) => _ask(
+      'admin_void_feathers', {'p_entry': entry, 'p_reason': reason.trim()});
+  Future<void> setVenue(String ref, bool active) =>
+      _ask('admin_set_feather_venue', {'p_ref': ref, 'p_active': active});
+  Future<void> setStaff(String ref, String user, bool on) => _ask(
+      'admin_set_feather_staff', {'p_ref': ref, 'p_user': user, 'p_on': on});
+  Future<void> setEnabled(bool enabled) =>
+      _ask('admin_set_feathers_enabled', {'p_enabled': enabled});
+}
+
+/// The night [time] belongs to in Ulaanbaatar (UTC+8); it ends at six in the
+/// morning. The same rule as feather_night() on the server.
+String featherNight(DateTime time) =>
+    time.toUtc().add(const Duration(hours: 2)).toIso8601String().split('T')[0];
+
+final featherServiceProvider = Provider((_) => FeatherService());
+
+/// My feathers; null when signed out or on a server without them.
+final feathersProvider = FutureProvider.autoDispose<Feathers?>((ref) async {
+  if (ref.watch(sessionUserIdProvider) == null) return null;
+  return ref.watch(featherServiceProvider).mine();
+});

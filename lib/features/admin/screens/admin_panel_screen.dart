@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
@@ -148,6 +149,12 @@ class _DashboardState extends ConsumerState<_Dashboard> {
                       'Онцлох газрууд',
                       'Газар нэмэх, онцлохыг сонгох',
                       '/admin/featured-venues'),
+                  const SettingsDivider(),
+                  _navigation(
+                      Icons.redeem_outlined,
+                      'Өд',
+                      'Түнш газар, ажилтан, тараасан өд',
+                      AppRoutes.adminFeathers),
                   const SettingsDivider(),
                   _navigation(Icons.insights_outlined, 'Эхний туршилт',
                       'Creator, газар, контент ба үр дүн', '/admin/pilot'),

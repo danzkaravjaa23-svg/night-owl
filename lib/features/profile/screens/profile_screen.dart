@@ -30,6 +30,8 @@ import '../../feed/providers/feed_provider.dart';
 import '../../feed/screens/feed_viewer_screen.dart';
 import '../../../models/post.dart';
 import '../../feed/providers/stories_provider.dart';
+import '../../feathers/screens/feathers_screen.dart' show FeatherCard;
+import '../../feathers/services/feather_service.dart' show feathersProvider;
 import '../../feed/screens/story_viewer_screen.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/supabase_service.dart';
@@ -132,6 +134,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
     ref.invalidate(storiesProvider);
     ref.invalidate(savedCollectionsProvider);
     ref.invalidate(suggestedPeopleProvider);
+    ref.invalidate(feathersProvider);
     try {
       await Future.wait<void>([
         ref.refresh(currentProfileProvider.future),
@@ -307,6 +310,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                                         child: _ChooseNameCard(
                                             username: profile.username!,
                                             onPressed: _openEditProfile))),
+                              const SliverToBoxAdapter(
+                                  child: FeatherCard(
+                                      padding: EdgeInsets.fromLTRB(
+                                          AppSpacing.page,
+                                          0,
+                                          AppSpacing.page,
+                                          AppSpacing.x3))),
                               SliverToBoxAdapter(
                                   child: Padding(
                                       padding: const EdgeInsets.fromLTRB(

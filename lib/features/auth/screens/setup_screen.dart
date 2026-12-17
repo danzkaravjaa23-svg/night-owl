@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/app_avatar.dart';
@@ -26,6 +27,7 @@ import '../services/account_metadata_service.dart';
 import '../../feed/providers/feed_provider.dart';
 import '../../feed/providers/reels_provider.dart';
 import '../../feed/providers/stories_provider.dart';
+import '../../feathers/services/feather_service.dart';
 import '../../post/services/content_publication.dart'
     show savedModerationStatus;
 import '../widgets/auth_ui.dart';
@@ -69,6 +71,9 @@ class _SetupScreenState extends State<SetupScreen> {
   final _usernameCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
+
+  /// New people only: who invited them, for the inviter's feathers ("Өд").
+  final _inviterCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   final _usernameKey = GlobalKey<FormFieldState<String>>();
   final _usernameFocus = FocusNode();
@@ -290,6 +295,7 @@ class _SetupScreenState extends State<SetupScreen> {
     _usernameCtrl.dispose();
     _nameCtrl.dispose();
     _bioCtrl.dispose();
+    _inviterCtrl.dispose();
     _bioFocus.dispose();
     _usernameFocus.dispose();
     super.dispose();
@@ -455,12 +461,29 @@ class _SetupScreenState extends State<SetupScreen> {
       }
       if (!mounted || !_isSetupUser(savedUser)) return;
       final container = ProviderScope.containerOf(context, listen: false);
+      final inviter = _inviterCtrl.text.replaceAll('@', '').trim();
+      InviterAnswer? invited;
+      if (!_isEditMode && inviter.isNotEmpty) {
+        // Never in the way of joining: a wrong name can be put right later.
+        invited =
+            await container.read(featherServiceProvider).nameInviter(inviter);
+        if (!mounted || !_isSetupUser(savedUser)) return;
+      }
       container.invalidate(currentProfileProvider);
       container.invalidate(feedProvider);
       container.invalidate(reelsProvider);
       container.invalidate(storiesProvider);
       authGate.refresh();
       if (!mounted || !_isSetupUser(savedUser)) return;
+      if (invited != null) {
+        final again = invited == InviterAnswer.notFound ||
+            invited == InviterAnswer.self ||
+            invited == InviterAnswer.unavailable;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+            content: Text(again
+                ? '${invited.message} Профайлынхаа "Өд" хэсгээс дахин бичиж болно.'
+                : invited.message)));
+      }
       if (widget.forceEdit) {
         // Засах горим — ирсэн газраа буцна (профайл/тохиргоо)
         showPublicationFeedback(context, SavedContentKind.profile, savedStatus);
@@ -1089,6 +1112,26 @@ class _SetupScreenState extends State<SetupScreen> {
                   );
                 }).toList(),
               ),
+
+              if (!_isEditMode) ...[
+                const SizedBox(height: AppSpacing.x6),
+                const FieldLabel('Хэн таныг урьсан бэ?'),
+                const SizedBox(height: AppSpacing.x2),
+                TextField(
+                  key: const ValueKey('setup-inviter'),
+                  enabled: _canEdit,
+                  controller: _inviterCtrl,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  maxLength: 40,
+                  textInputAction: TextInputAction.done,
+                  style: authFieldStyle,
+                  decoration: authInputDec(
+                          hint: 'Найзын @нэр (заавал биш)',
+                          icon: Icons.waving_hand_outlined)
+                      .copyWith(counterText: ''),
+                ),
+              ],
 
               // Шинэ хэрэглэгч: зөвшөөрлийн карт хадгалах товчны шууд дээр
               if (_needsAgreement) ...[

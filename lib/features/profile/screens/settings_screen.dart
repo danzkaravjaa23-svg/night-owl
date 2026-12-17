@@ -12,6 +12,7 @@ import '../../../core/theme/theme_provider.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/feather_icon.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/settings_rows.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -397,6 +398,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           title: 'Бизнес самбар',
                           subtitle: 'Газрынхаа мэдээллийг удирдах',
                           onTap: () => context.push(AppRoutes.business)),
+                      const SettingsDivider(),
+                      SettingsRow(
+                          icon: Icons.redeem_outlined,
+                          glyph: const FeatherIcon(),
+                          title: 'Өд',
+                          subtitle: 'Найзаа урьж, газар очиж цуглуулах',
+                          onTap: () => context.push(AppRoutes.feathers)),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.person_add_alt_1_outlined,

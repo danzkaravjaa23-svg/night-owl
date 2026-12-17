@@ -163,6 +163,13 @@ String adminActionLabel(String action) => switch (action) {
       'resolve_report' => 'Шийдвэрлэсэн гэж тэмдэглэх',
       'dismiss_report' => 'Үндэслэлгүй гэж хаах',
       'reopen_report' => 'Дахин нээх',
+      'void_feathers' => 'Өд цуцлах',
+      'feather_venue_on' => 'Өдийн түнш газар нэмэх',
+      'feather_venue_off' => 'Өдийн түнш газрыг зогсоох',
+      'feather_staff_on' => 'Код үзүүлэх ажилтан нэмэх',
+      'feather_staff_off' => 'Код үзүүлэх ажилтныг хасах',
+      'feathers_on' => 'Өдийг асаах',
+      'feathers_off' => 'Өдийг түр зогсоох',
       _ => action,
     };
 

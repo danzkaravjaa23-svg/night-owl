@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
+import '../../feathers/services/feather_service.dart' show feathersProvider;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -270,6 +271,9 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       } else if (postId != null &&
           (type == 'like' || type == 'comment' || type == 'mention')) {
         await context.push('/post/$postId');
+      } else if (type == 'feather') {
+        ref.invalidate(feathersProvider);
+        await context.push(AppRoutes.feathers);
       } else if (type == 'event') {
         context.go('/feed');
       } else if (actorId != null) {
@@ -523,6 +527,7 @@ class _NotifTile extends StatelessWidget {
       'mention' => Icons.alternate_email_rounded,
       'event' => Icons.event_rounded,
       'call' => Icons.call_rounded,
+      'feather' => Icons.redeem_rounded,
       _ => AppIcons.notificationsActive,
     };
     // Төрлийн өнгө — like=pink, follow/message=cyan, comment=purple, event=lime
@@ -534,6 +539,7 @@ class _NotifTile extends StatelessWidget {
       'mention' => AppColors.accentEnd,
       'event' => AppColors.success,
       'call' => AppColors.success,
+      'feather' => AppColors.accentStart,
       _ => AppColors.textSecondary,
     };
 

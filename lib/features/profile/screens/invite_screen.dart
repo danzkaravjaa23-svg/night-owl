@@ -4,9 +4,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../feathers/screens/feathers_screen.dart' show FeatherCard;
 import '../widgets/invite_sheet.dart';
 
-/// Free invitations have no membership purchase, reward or local access flag.
+/// Free invitations: no membership purchase, no local access flag. What an
+/// invite brings ("Өд") is decided on the server; see [FeatherCard].
 class InviteScreen extends StatelessWidget {
   const InviteScreen({super.key});
 
@@ -30,6 +33,7 @@ class InviteScreen extends StatelessWidget {
         const SizedBox(height: 28),
         GradientButton(label: 'Урилгын холбоос',
           onPressed: () => showInviteSheet(context)),
+        const FeatherCard(padding: EdgeInsets.only(top: AppSpacing.x5)),
       ]),
     ))),
   );

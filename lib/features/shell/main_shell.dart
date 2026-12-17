@@ -12,6 +12,7 @@ import '../../core/services/supabase_service.dart';
 import '../../core/providers/user_settings_provider.dart';
 import '../feed/providers/feed_provider.dart' show feedTabReselectProvider;
 import '../calls/widgets/incoming_call_watcher.dart';
+import '../feathers/services/feather_service.dart' show featherServiceProvider;
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/gradient_button.dart';
 import '../../core/widgets/night_owl_brand.dart';
@@ -70,6 +71,8 @@ class _MainShellState extends ConsumerState<MainShell>
     if (!mounted || !_foreground || _beating) return;
     final me = SupabaseService.currentUser?.id;
     if (me == null) return;
+    // Once a day at most; not part of the activity status.
+    unawaited(ref.read(featherServiceProvider).seenToday());
     _beating = true;
     try {
       final notifier = ref.read(userSettingsProvider.notifier);
