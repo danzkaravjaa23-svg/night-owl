@@ -205,6 +205,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('who saw it: a list that did not come can be asked for again',
+      (tester) async {
+    await open(tester, [_story('one')]);
+    await tap(tester, key('story-viewers'));
+    expect(find.text('Ачаалж чадсангүй'), findsOneWidget);
+
+    answers['POST story_viewers'] = [
+      {'viewer_id': 'v1', 'username': 'bolor', 'avatar_url': null}
+    ];
+    await tap(tester, key('story-viewers-retry'));
+    expect(find.text('Ачаалж чадсангүй'), findsNothing);
+    expect(find.text('1 хүн үзсэн'), findsOneWidget);
+    expect(find.text('bolor'), findsOneWidget);
+    expect(jsonDecode(sent.single.body), {'p_story': 'one'});
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('deleting the only one closes the viewer', (tester) async {
     answers['DELETE stories'] = [
       {'id': 'one'}

@@ -155,10 +155,18 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // ── Түр зогсоох / үргэлжлүүлэх (progress + хөгжим + видео хамт) ──
   /// Sheet listing the people who saw [storyId], newest first.
   Future<void> _showViewers(String storyId) async {
-    final future = SupabaseService.client
-        .rpc('story_viewers', params: {'p_story': storyId})
-        .timeout(const Duration(seconds: 10))
-        .then((rows) => (rows as List).cast<Map<String, dynamic>>());
+    Future<List<Map<String, dynamic>>> load() {
+      final rows = SupabaseService.client
+          .rpc('story_viewers', params: {'p_story': storyId})
+          .timeout(const Duration(seconds: 10))
+          .then((rows) => (rows as List).cast<Map<String, dynamic>>());
+      // The sheet starts listening a frame later: a failure quicker than
+      // that is still the sheet's to show, not an unheard error.
+      rows.ignore();
+      return rows;
+    }
+
+    var future = load();
     // Always-dark screen, so a dark sheet (DS-02); the theme draws the handle.
     await showAppSheet<void>(
       context: context,
@@ -168,7 +176,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         child: ConstrainedBox(
           constraints:
               BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .6),
-          child: FutureBuilder<List<Map<String, dynamic>>>(
+          child: StatefulBuilder(
+              builder: (_, setSheet) =>
+                  FutureBuilder<List<Map<String, dynamic>>>(
             future: future,
             builder: (_, snap) {
               if (snap.connectionState != ConnectionState.done) {
@@ -191,6 +201,21 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                             fontWeight: FontWeight.w700, fontSize: 16)),
                   ]),
                 ),
+                // The list did not come: it can be asked for again without
+                // closing the sheet.
+                if (snap.hasError)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                      child: TextButton(
+                          key: const ValueKey('story-viewers-retry'),
+                          onPressed: () => setSheet(() {
+                                future = load();
+                              }),
+                          child: const Text('Дахин оролдох')),
+                    ),
+                  ),
                 Flexible(
                   child: ListView.builder(
                     shrinkWrap: true,
@@ -214,7 +239,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                 ),
               ]);
             },
-          ),
+          )),
         ),
       ),
     );
@@ -438,11 +463,18 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // Зүрх дарж лайк toggle хийнэ (DM илгээхгүй); алдаа гарвал буцаана
   Future<void> _toggleLike() async {
     final id = _currentStory.id;
+    // One request at a time for a story: a like and its undo sent together
+    // could land in either order.
+    if (!_likingStories.add(id)) return;
     final now = !(_likedMap[id] ?? false);
+    HapticFeedback.lightImpact();
     setState(() => _likedMap[id] = now);
     final ok = await StoryService.toggleLike(id, now);
+    _likingStories.remove(id);
     if (!ok && mounted) setState(() => _likedMap[id] = !now);
   }
+
+  final _likingStories = <String>{};
 
   void _nextStory() {
     if (_storyIndex < _totalStories - 1) {
@@ -762,6 +794,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(UserProfile.labelOf(author, '—'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
@@ -804,26 +838,39 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       }),
                 // Sound on/off: a video's own sound or a photo's music.
                 if (isVideo || _hasMusic)
-                  _Pressable(
-                      onTap: _toggleMute,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: ValueListenableBuilder<bool>(
-                            valueListenable: _videoMuted,
-                            builder: (_, m, __) => Icon(
-                                (isVideo ? m : _userMuted)
-                                    ? Icons.volume_off_rounded
-                                    : Icons.volume_up_rounded,
-                                color: Colors.white,
-                                size: 22)),
-                      )),
+                  ValueListenableBuilder<bool>(
+                      valueListenable: _videoMuted,
+                      builder: (_, m, __) {
+                        final muted = isVideo ? m : _userMuted;
+                        return Semantics(
+                          button: true,
+                          label: muted ? 'Дуу асаах' : 'Дуу хаах',
+                          child: _Pressable(
+                              onTap: _toggleMute,
+                              // 11 + 22 + 11: a 44 px target.
+                              child: Padding(
+                                key: const ValueKey('story-sound'),
+                                padding: const EdgeInsets.all(11),
+                                child: Icon(
+                                    muted
+                                        ? Icons.volume_off_rounded
+                                        : Icons.volume_up_rounded,
+                                    color: Colors.white,
+                                    size: 22),
+                              )),
+                        );
+                      }),
                 // Хаах 32 — 40px+ хүрэлтийн талбай
-                _Pressable(
-                  onTap: _close,
-                  child: const Padding(
-                      padding: EdgeInsets.all(8),
-                      child:
-                          Icon(AppIcons.close, color: Colors.white, size: 32)),
+                Semantics(
+                  button: true,
+                  label: 'Хаах',
+                  child: _Pressable(
+                    onTap: _close,
+                    child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(AppIcons.close,
+                            color: Colors.white, size: 32)),
+                  ),
                 ),
               ]),
             ),
@@ -1139,19 +1186,24 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                 ),
                                 const SizedBox(width: 8),
                                 // Илгээх — градиент дугуй CTA + glow
-                                _Pressable(
-                                    onTap: () => _sendReply(_replyCtrl.text),
-                                    child: Container(
-                                        width: 44,
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            gradient: AppColors.accentGradient,
-                                            boxShadow: AppColors.glowShadow(
-                                                AppColors.accentStart)),
-                                        alignment: Alignment.center,
-                                        child: const Icon(AppIcons.send,
-                                            color: Colors.white, size: 20))),
+                                Semantics(
+                                  button: true,
+                                  label: 'Илгээх',
+                                  child: _Pressable(
+                                      onTap: () => _sendReply(_replyCtrl.text),
+                                      child: Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              gradient:
+                                                  AppColors.accentGradient,
+                                              boxShadow: AppColors.glowShadow(
+                                                  AppColors.accentStart)),
+                                          alignment: Alignment.center,
+                                          child: const Icon(AppIcons.send,
+                                              color: Colors.white, size: 20))),
+                                ),
                               ]),
                           ])),
                 )),
@@ -1183,6 +1235,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   String _timeAgo(DateTime dt) {
     final diff = DateTime.now().difference(dt);
+    // Not "0м өмнө": posts and comments say "Одоо" too.
+    if (diff.inSeconds < 60) return 'Одоо';
     if (diff.inMinutes < 60) return '${diff.inMinutes}м өмнө';
     return '${diff.inHours}ц өмнө';
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -47,9 +48,12 @@ StoryRing _ring(List<Story> stories) => StoryRing(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late List<http.Request> likeWrites;
+  // When set, a like's answer waits for it.
+  Completer<void>? likeGate;
 
   setUp(() async {
     likeWrites = [];
+    likeGate = null;
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'https://example.test',
@@ -83,6 +87,7 @@ void main() {
         if (path == '/rest/v1/story_likes') {
           if (request.method == 'POST' || request.method == 'DELETE') {
             likeWrites.add(request);
+            await likeGate?.future;
             return http.Response('', 201, request: request);
           }
           return http.Response('[]', 200,
@@ -179,8 +184,9 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(
           path: '/',
-          builder: (_, __) =>
-              StoryViewerScreen(rings: [_ring([_story('one', 'Нэг')])])),
+          builder: (_, __) => StoryViewerScreen(rings: [
+                _ring([_story('one', 'Нэг')])
+              ])),
       GoRoute(
           path: '/creator/:id',
           builder: (_, state) => Scaffold(
@@ -314,6 +320,47 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a second tap on the heart waits for the first answer',
+      (tester) async {
+    await tester.runAsync(() => Supabase.instance.client.auth
+        .signInWithPassword(
+            email: 'viewer@example.test', password: 'fixture-password'));
+    disableAnimations(tester);
+    await open(tester, _ring([_story('first', 'Эхний түүх')]));
+    await tester.pump(const Duration(milliseconds: 100));
+    final heart = find.bySemanticsLabel('Таалагдах');
+
+    likeGate = Completer<void>();
+    await tester.tap(heart);
+    await tester.pump();
+    await tester.tap(heart);
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+    // Not a like and its undo racing each other.
+    expect(likeWrites, hasLength(1));
+    expect(likeWrites.single.method, 'POST');
+
+    likeGate!.complete();
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+    // Answered: the next tap is the undo.
+    await tester.tap(heart);
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+    expect(likeWrites.map((r) => r.method), ['POST', 'DELETE']);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
   testWidgets('a pull to the side goes straight to the next or previous person',
       (tester) async {
     StoryRing person(String id, String name) => StoryRing(

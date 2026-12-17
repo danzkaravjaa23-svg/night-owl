@@ -191,6 +191,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'the speaker and the close button have names, the speaker a 44 px '
+      'target', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, [_story('clip', video: true)]);
+    expect(tester.getSize(find.byKey(const ValueKey('story-sound'))),
+        const Size(44, 44));
+    expect(find.bySemanticsLabel('Дуу хаах'), findsOneWidget);
+    expect(find.bySemanticsLabel('Хаах'), findsOneWidget);
+
+    await tap(tester, soundOn);
+    expect(find.bySemanticsLabel('Дуу асаах'), findsOneWidget);
+    expect(find.bySemanticsLabel('Дуу хаах'), findsNothing);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
   testWidgets('a photo story without music has no speaker', (tester) async {
     await open(tester, [_story('photo')]);
     expect(player.tracks, isEmpty);
