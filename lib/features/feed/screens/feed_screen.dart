@@ -1065,22 +1065,35 @@ class _PostCardState extends ConsumerState<_PostCard>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    _ActionBtn(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        widget.onLike();
-                      },
-                      onLongPress: _openLikers,
-                      icon: liked ? AppIcons.likeActive : AppIcons.like,
-                      color: liked ? AppColors.like : AppColors.textPrimary,
-                      glow: liked,
-                      label: inlineCounts ? likes : '',
+                    // Names for screen readers: the two were a bare icon and
+                    // a number (a long press on the heart lists who liked, so
+                    // no Tooltip here).
+                    Semantics(
+                      button: true,
+                      toggled: liked,
+                      label: 'Таалагдах',
+                      child: _ActionBtn(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          widget.onLike();
+                        },
+                        onLongPress: _openLikers,
+                        icon: liked ? AppIcons.likeActive : AppIcons.like,
+                        color: liked ? AppColors.like : AppColors.textPrimary,
+                        glow: liked,
+                        label: inlineCounts ? likes : '',
+                      ),
                     ),
-                    _ActionBtn(
-                      onTap: () => showCommentsSheet(context, widget.post.id),
-                      icon: Icons.chat_bubble_outline_rounded,
-                      color: AppColors.textPrimary,
-                      label: inlineCounts ? comments : '',
+                    Semantics(
+                      button: true,
+                      label: 'Сэтгэгдэл',
+                      child: _ActionBtn(
+                        onTap: () =>
+                            showCommentsSheet(context, widget.post.id),
+                        icon: Icons.chat_bubble_outline_rounded,
+                        color: AppColors.textPrimary,
+                        label: inlineCounts ? comments : '',
+                      ),
                     ),
                     Tooltip(
                       message: 'Хуваалцах',
@@ -1291,10 +1304,12 @@ class _FeedImageState extends State<_FeedImage> {
           if (mounted) setState(() {});
         },
         placeholder: (_, __) => Container(color: AppColors.bgSurface),
+        // The same mark a picture of a carousel gets when it does not load.
         errorWidget: (_, __, ___) => Container(
           color: AppColors.bgSurface,
-          child:
-              const Center(child: Text('📸', style: TextStyle(fontSize: 48))),
+          child: Center(
+              child: Icon(AppIcons.imageBroken,
+                  size: 34, color: AppColors.textTertiary)),
         ),
       ),
     );
