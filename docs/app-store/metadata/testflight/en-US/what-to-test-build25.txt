@@ -1,0 +1,17 @@
+Build 25 - your requests of 16 December
+
+New
+1. Tag people in a story: the "Хүн тэмдэглэх" button, or write @name in the text. They get a notification that opens the story, and their name on the story opens their profile.
+2. Your own story has a "..." button: edit the caption, the place and the tagged people, or delete the story. Words and stickers drawn on a photo are part of the picture and cannot be changed; delete the story and make a new one for that.
+3. Send a location with the name of the place: in a chat tap +, then Location. The places around you are listed under the map, and the message shows the name and what it is.
+4. The same map has a round button at the bottom right that comes back to where you are.
+
+Please check on a real phone
+- Tag a friend in a story: did the notification arrive, and did it open the story?
+- Send your location from inside a bar or restaurant: was the right name offered? Is a place missing?
+
+Still worth trying
+5. The new font Montserrat: is any text cut off or hard to read? A screenshot helps.
+6. Switching between the front and back camera in a real video call.
+7. Voice messages, files and polls between two phones.
+8. Sign in with Google, and the password reset e-mail (look in Spam too).
