@@ -105,15 +105,18 @@ class GroupService {
     }
   }
 
-  /// Группийн нэрийг id-аар авна (deep-link / reload үед name query байхгүй үед)
-  static Future<String?> groupName(String groupId) async {
+  /// The group's name (a deep link brings none) and who made it: only that
+  /// person can add members. Null when it cannot be read.
+  static Future<({String? name, String? owner})?> about(String groupId) async {
     try {
       final g = await SupabaseService.client
           .from('group_chats')
-          .select('name')
+          .select('name, created_by')
           .eq('id', groupId)
           .maybeSingle();
-      return g?['name'] as String?;
+      return g == null
+          ? null
+          : (name: g['name'] as String?, owner: g['created_by'] as String?);
     } catch (_) {
       return null;
     }

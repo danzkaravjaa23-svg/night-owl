@@ -18,6 +18,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../models/user_profile.dart';
 
 /// Note үүссэн хугацааг "Xм/Xц/Xө өмнө" болгож харуулна
 String _noteTimeAgo(String? iso) {
@@ -141,7 +142,7 @@ class NotesRowState extends State<NotesRow> {
       if (me.isNotEmpty) {
         profile = await SupabaseService.client
             .from('profiles')
-            .select('id, username, avatar_url')
+            .select('id, username, full_name, avatar_url')
             .eq('id', me)
             .maybeSingle();
         if (!current()) return;
@@ -170,12 +171,12 @@ class NotesRowState extends State<NotesRow> {
       if (userIds.isNotEmpty) {
         final profs = await SupabaseService.client
             .from('profiles')
-            .select('id, username, avatar_url')
+            .select('id, username, full_name, avatar_url')
             .inFilter('id', userIds);
         if (!current()) return;
         pmap = {
           for (final p in (profs as List).cast<Map<String, dynamic>>())
-            p['id'] as String: p
+            p['id'] as String: UserProfile.withShownName(p)
         };
       }
       if (venueIds.isNotEmpty) {

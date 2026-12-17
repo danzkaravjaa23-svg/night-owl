@@ -96,7 +96,7 @@ class UserProfile {
         'cover_url': coverUrl,
         'interests': interests,
         'is_business': isBusiness,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
 
   UserProfile copyWith({

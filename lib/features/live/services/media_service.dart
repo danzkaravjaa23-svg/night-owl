@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/supabase_service.dart';
+import '../../../models/user_profile.dart';
 import '../providers/live_provider.dart';
 
 /// Where and how to join one LiveKit room (from the livekit-token function).
@@ -196,12 +197,13 @@ class MediaService {
     try {
       final profile = await _db
           .from('profiles')
-          .select('username, avatar_url')
+          .select('username, full_name, avatar_url')
           .eq('id', userId)
           .maybeSingle();
+      final name = UserProfile.nameToShow(
+          profile?['username'] as String?, profile?['full_name'] as String?);
       return (
-        name: (profile?['username'] as String? ?? 'Хэрэглэгч')
-            .replaceAll('@', ''),
+        name: name.isEmpty ? 'Хэрэглэгч' : name,
         avatar: profile?['avatar_url'] as String?
       );
     } catch (_) {

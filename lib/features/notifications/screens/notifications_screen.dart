@@ -25,6 +25,8 @@ import '../../feed/providers/stories_provider.dart';
 import '../../feed/screens/story_viewer_screen.dart';
 import '../push_nudge.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../discovery/services/discovery_service.dart'
+    show followRequestsProvider;
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
@@ -271,6 +273,10 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       } else if (postId != null &&
           (type == 'like' || type == 'comment' || type == 'mention')) {
         await context.push('/post/$postId');
+      } else if (type == 'follow_request') {
+        // Where it is accepted or refused.
+        ref.invalidate(followRequestsProvider);
+        await context.push('/privacy');
       } else if (type == 'feather') {
         ref.invalidate(feathersProvider);
         await context.push(AppRoutes.feathers);
@@ -521,7 +527,7 @@ class _NotifTile extends StatelessWidget {
     // (DS-09): сэтгэгдэл ≠ мессеж (чат бөмбөлөг нь мессежийнх).
     final icon = switch (type) {
       'like' => AppIcons.likeActive,
-      'follow' => Icons.person_add_rounded,
+      'follow' || 'follow_request' => Icons.person_add_rounded,
       'comment' => AppIcons.commentActive,
       'message' => AppIcons.messageActive,
       'mention' => Icons.alternate_email_rounded,
@@ -533,7 +539,7 @@ class _NotifTile extends StatelessWidget {
     // Төрлийн өнгө — like=pink, follow/message=cyan, comment=purple, event=lime
     final color = switch (type) {
       'like' => AppColors.accentEnd,
-      'follow' => AppColors.neonCyan,
+      'follow' || 'follow_request' => AppColors.neonCyan,
       'comment' => AppColors.accentPurple,
       'message' => AppColors.neonCyan,
       'mention' => AppColors.accentEnd,

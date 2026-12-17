@@ -69,6 +69,7 @@ void main() {
   late String account;
   late int login;
   late List<http.Request> requests;
+  var groupOwner = _a; // who made the group
   Future<http.Response?> Function(http.Request)? intercept;
 
   http.Response json(http.Request r, Object? body, [int status = 200]) =>
@@ -142,6 +143,7 @@ void main() {
     account = _a;
     login = 0;
     requests = [];
+    groupOwner = _a;
     intercept = null;
     await Supabase.initialize(
         url: 'https://fixture.example.test',
@@ -176,7 +178,10 @@ void main() {
           final result = await intercept?.call(r);
           if (result != null) return result;
           if (r.url.path.endsWith('/group_chats')) {
-            return json(r, {'name': 'Group ${r.url.queryParameters['id']}'});
+            return json(r, {
+              'name': 'Group ${r.url.queryParameters['id']}',
+              'created_by': groupOwner
+            });
           }
           if (r.url.path.endsWith('/group_members') && r.method == 'GET') {
             return json(r, [
@@ -344,6 +349,46 @@ void main() {
     expect(find.text('@private_member_$_a'), findsNothing);
     expect(find.text('Гишүүн нэмэх'), findsNothing);
     expect(find.text('Нэвтрэх хаяг өөрчлөгдсөн байна.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only the one who made the group is offered to add members',
+      (tester) async {
+    groupOwner = _b;
+    await mount(tester);
+    await tester.tap(find.text('Group eq.$_group'));
+    await tester.pumpAndSettle();
+    expect(find.text('Группээс гарах'), findsOneWidget);
+    expect(find.text('Гишүүн нэмэх'), findsNothing);
+  });
+
+  testWidgets('a long chat opens at the newest message and stays there',
+      (tester) async {
+    // Small rows: a big answer is read on another thread, which a widget
+    // test does not wait for.
+    final history = [
+      for (var i = 0; i < 40; i++)
+        {
+          'id': '30000000-0000-4000-8000-0000000000${10 + i}',
+          'sender_id': i.isEven ? _peer : _a,
+          'body': 'message $i',
+          'created_at': DateTime.utc(2026, 11, 3, 0, 0, i).toIso8601String(),
+        }
+    ];
+    intercept = (r) async =>
+        r.url.path.endsWith('/group_messages') ? json(r, history) : null;
+    await mount(tester);
+    final rows = find.textContaining(RegExp(r'^message \d+'));
+    String newest() => tester.widget<Text>(rows.first).data!.split(' ')[1];
+    final bottom = tester.getBottomLeft(rows.first).dy;
+    expect(newest(), '39');
+    expect(bottom, lessThan(tester.getTopLeft(find.byType(TextField)).dy));
+    // The keyboard comes up: the newest message is still above the field.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(newest(), '39');
+    expect(tester.getBottomLeft(rows.first).dy, closeTo(bottom - 300, 40));
     expect(tester.takeException(), isNull);
   });
 

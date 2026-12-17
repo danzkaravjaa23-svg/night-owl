@@ -25,6 +25,7 @@ void main() {
   Future<http.Response> Function(http.Request)? postReply;
   Future<http.Response> Function(http.Request)? uploadReply;
   var refuseCoverWrite = false;
+  var pinned = <String>[];
   http.Response response(http.Request request, Object? body,
           [int status = 200]) =>
       http.Response(jsonEncode(body), status,
@@ -86,6 +87,9 @@ void main() {
               {'id': signedIn, 'username': signedIn, 'full_name': 'Fixture Owl'}
             ]);
           }
+          if (path == '/rest/v1/rpc/pinned_post_ids') {
+            return response(request, pinned);
+          }
           if (path == '/rest/v1/posts') {
             if (postReply != null) return postReply!(request);
             return response(request, posts);
@@ -103,6 +107,7 @@ void main() {
     postReply = null;
     uploadReply = null;
     refuseCoverWrite = false;
+    pinned = [];
     await signIn();
     requests.clear();
   });
@@ -260,6 +265,47 @@ void main() {
     await tester.tap(tiles().first);
     await tester.pumpAndSettle();
     expect(find.text('Post fresh-post'), findsOneWidget);
+  });
+
+  testWidgets('pinned posts do not hide the older ones', (tester) async {
+    // 70 posts, newest first; an old one and one of page 2 are pinned.
+    final all = [
+      for (var i = 0; i < 70; i++)
+        {
+          ...post('p$i'),
+          'created_at': DateTime.utc(2026, 11, 3)
+              .subtract(Duration(minutes: i))
+              .toIso8601String(),
+        }
+    ];
+    pinned = ['p40', 'p2'];
+    final cursors = <String>[];
+    postReply = (request) async {
+      final query = request.url.queryParameters;
+      if (query.containsKey('id')) {
+        return response(request,
+            [for (final p in all) if (query['id']!.contains(p['id']!)) p]);
+      }
+      final before = query['created_at']?.replaceFirst('lt.', '');
+      if (before != null) cursors.add(before);
+      return response(
+          request,
+          all
+              .where((p) =>
+                  before == null || '${p['created_at']}'.compareTo(before) < 0)
+              .take(int.parse(query['limit'] ?? '30'))
+              .toList());
+    };
+    await render(tester);
+    for (var i = 0; i < 12; i++) {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+    }
+    // Page 1 ends at p29, page 2 at p59: nothing is asked twice or skipped.
+    expect(cursors.map((c) => DateTime.parse(c)), [
+      DateTime.parse(all[29]['created_at'] as String),
+      DateTime.parse(all[59]['created_at'] as String),
+    ]);
   });
 
   testWidgets('confirmed deletion wins over an already pending refresh',

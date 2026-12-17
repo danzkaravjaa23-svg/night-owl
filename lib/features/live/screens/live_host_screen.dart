@@ -26,6 +26,38 @@ Future<lk.LocalVideoTrack> openCamera({required bool front}) =>
 
 final cameraOpenerProvider = Provider<CameraOpener>((_) => openCamera);
 
+/// Connects the host and sends [camera] and the microphone. Replaced in tests.
+typedef LiveRoomOpener = Future<lk.Room> Function(
+    MediaGrant grant, lk.LocalVideoTrack camera);
+
+Future<lk.Room> openLiveRoom(
+    MediaGrant grant, lk.LocalVideoTrack camera) async {
+  final room = lk.Room(
+      roomOptions: const lk.RoomOptions(adaptiveStream: true, dynacast: true));
+  try {
+    await room.connect(grant.url, grant.token);
+    await room.localParticipant?.publishVideoTrack(camera);
+    await room.localParticipant?.setMicrophoneEnabled(true);
+    return room;
+  } catch (_) {
+    unawaited(room.disconnect().then((_) => room.dispose()));
+    rethrow;
+  }
+}
+
+final liveRoomOpenerProvider = Provider<LiveRoomOpener>((_) => openLiveRoom);
+
+/// Draws what the camera sees. Replaced in tests, which have no camera.
+typedef CameraView = Widget Function(lk.VideoTrack camera,
+    {required bool mirror});
+
+final cameraViewProvider = Provider<CameraView>((_) =>
+    (camera, {required mirror}) => lk.VideoTrackRenderer(camera,
+        fit: lk.VideoViewFit.cover,
+        mirrorMode: mirror
+            ? lk.VideoViewMirrorMode.mirror
+            : lk.VideoViewMirrorMode.off));
+
 enum _Stage { checking, notAllowed, preview, starting, live, ended }
 
 /// Going live (accounts with 100+ followers; the server checks too).
@@ -42,11 +74,12 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   bool _front = true;
   lk.LocalVideoTrack? _camera;
   lk.Room? _room;
+  lk.EventsListener<lk.RoomEvent>? _events;
   Timer? _beat;
 
-  MediaService get _media => ref.read(mediaServiceProvider);
-
-  /// Read once: it is also needed while the screen is being disposed.
+  /// Read once: they are also needed while the screen is being disposed,
+  /// when `ref` no longer answers.
+  late final MediaService _media = ref.read(mediaServiceProvider);
   late final ScreenAwake _awake = ref.read(screenAwakeProvider);
 
   @override
@@ -54,6 +87,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     super.initState();
     // The host's screen must not lock: that would stop the camera.
     _awake.hold();
+    _media;
     _check();
   }
 
@@ -120,28 +154,25 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       _stage = _Stage.starting;
       _error = null;
     });
+    lk.Room? room;
     try {
       final id = await _media.startLive();
       _liveId = id;
+      // Left meanwhile: nobody would end this live any more.
+      if (!mounted) return _abandon(room);
       final grant = await _media.grant('live_host', id);
-      final room = lk.Room(
-          roomOptions:
-              const lk.RoomOptions(adaptiveStream: true, dynacast: true));
-      await room.connect(grant.url, grant.token);
-      await room.localParticipant?.publishVideoTrack(camera);
-      await room.localParticipant?.setMicrophoneEnabled(true);
-      if (!mounted) {
-        await room.disconnect();
-        return;
-      }
+      if (!mounted) return _abandon(room);
+      room = await ref.read(liveRoomOpenerProvider)(grant, camera);
+      if (!mounted) return _abandon(room);
       _room = room;
       room.addListener(_onRoom);
+      // The connection was lost for good, or the live was closed elsewhere.
+      _events = room.createListener()
+        ..on<lk.RoomDisconnectedEvent>((_) => _end());
       _beat = Timer.periodic(const Duration(seconds: 15), (_) => _heartbeat());
       setState(() => _stage = _Stage.live);
     } catch (error) {
-      final id = _liveId;
-      _liveId = null;
-      if (id != null) unawaited(_media.endLive(id).catchError((Object _) {}));
+      _abandon(room);
       if (!mounted) return;
       setState(() {
         _stage = _Stage.preview;
@@ -150,6 +181,21 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
             : 'Live эхлүүлж чадсангүй. Дахин оролдоно уу.';
       });
     }
+  }
+
+  /// Ends a live that did not get going, for everyone.
+  void _abandon(lk.Room? room) {
+    final id = _liveId;
+    _liveId = null;
+    if (id != null) unawaited(_media.endLive(id).catchError((Object _) {}));
+    if (room != null) unawaited(_closeRoom(room));
+  }
+
+  static Future<void> _closeRoom(lk.Room room) async {
+    try {
+      await room.disconnect();
+      await room.dispose();
+    } catch (_) {} // it is gone either way
   }
 
   void _onRoom() {
@@ -193,18 +239,22 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       true;
 
   Future<void> _end() async {
-    _beat?.cancel();
-    final id = _liveId;
-    _liveId = null;
-    if (id != null) unawaited(_media.endLive(id).catchError((Object _) {}));
-    final room = _room;
-    _room = null;
-    room?.removeListener(_onRoom);
-    await room?.disconnect();
-    await room?.dispose();
-    await _camera?.stop();
-    _camera = null;
+    if (_stage == _Stage.ended) return;
     if (mounted) setState(() => _stage = _Stage.ended);
+    await _tearDown();
+  }
+
+  /// Closes the live, the connection and the camera.
+  Future<void> _tearDown() async {
+    _beat?.cancel();
+    final events = _events, room = _room, camera = _camera;
+    _events = null;
+    _room = null;
+    _camera = null;
+    room?.removeListener(_onRoom);
+    unawaited(events?.dispose());
+    _abandon(room);
+    await camera?.stop();
   }
 
   void _close() =>
@@ -213,15 +263,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   @override
   void dispose() {
     _awake.release();
-    _beat?.cancel();
-    final id = _liveId;
-    if (id != null) unawaited(_media.endLive(id).catchError((Object _) {}));
-    final room = _room;
-    if (room != null) {
-      room.removeListener(_onRoom);
-      unawaited(room.disconnect().then((_) => room.dispose()));
-    }
-    unawaited(_camera?.stop());
+    unawaited(_tearDown());
     super.dispose();
   }
 
@@ -264,11 +306,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
           action: FilledButton(onPressed: _close, child: const Text('Хаах'))),
       _ => Stack(fit: StackFit.expand, children: [
           if (camera != null)
-            lk.VideoTrackRenderer(camera,
-                fit: lk.VideoViewFit.cover,
-                mirrorMode: _front
-                    ? lk.VideoViewMirrorMode.mirror
-                    : lk.VideoViewMirrorMode.off)
+            ref.watch(cameraViewProvider)(camera, mirror: _front)
           else
             _message(Icons.no_photography_outlined, 'Камер алга', _error ?? ''),
           if (_stage == _Stage.live)

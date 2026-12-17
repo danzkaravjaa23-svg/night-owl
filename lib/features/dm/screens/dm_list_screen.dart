@@ -27,6 +27,7 @@ import '../widgets/create_group_sheet.dart';
 import '../widgets/people_to_write.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
+import '../services/chat_unread.dart';
 import '../services/chat_mutes.dart';
 import '../../../core/widgets/tab_stack.dart';
 import '../../../models/user_profile.dart';
@@ -843,11 +844,16 @@ class _ConvoTileState extends State<_ConvoTile> {
     setState(() => _readInFlight = true);
     final me = ownerId;
     try {
-      await SupabaseService.client
-          .from('messages')
-          .update({'is_read': read})
-          .eq('sender_id', partnerId)
-          .eq('receiver_id', me);
+      if (read) {
+        await SupabaseService.client
+            .from('messages')
+            .update({'is_read': true})
+            .eq('sender_id', partnerId)
+            .eq('receiver_id', me)
+            .eq('is_read', false);
+      } else {
+        await markChatUnread(me: me, partner: partnerId);
+      }
     } catch (_) {
       if (context.mounted && _active) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

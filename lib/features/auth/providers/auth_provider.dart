@@ -87,7 +87,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
     if (user == null) throw StateError('Нэвтэрнэ үү');
     await SupabaseService.client
         .from('profiles')
-        .update({...updates, 'updated_at': DateTime.now().toIso8601String()})
+        .update({...updates, 'updated_at': DateTime.now().toUtc().toIso8601String()})
         .eq('id', user.id);
     // Refresh
     final data = await SupabaseService.client

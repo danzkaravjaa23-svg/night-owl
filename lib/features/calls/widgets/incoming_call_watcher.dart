@@ -336,23 +336,14 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
       return;
     }
     if (!mounted || CallScreen.open > 0) return;
-    String name = 'Хэрэглэгч';
-    String? avatar;
-    try {
-      final profile = await SupabaseService.client
-          .from('profiles')
-          .select('username, avatar_url')
-          .eq('id', call.callerId)
-          .maybeSingle();
-      name = (profile?['username'] as String? ?? name).replaceAll('@', '');
-      avatar = profile?['avatar_url'] as String?;
-    } catch (_) {}
-    if (!mounted) return;
+    final caller = await _media.callerProfile(call.callerId);
+    // Another call may have been answered while the name was read.
+    if (!mounted || CallScreen.open > 0) return;
     ref.read(callLayerProvider.notifier).open(CallArgs(
         callId: call.id,
         partnerId: call.callerId,
-        partnerName: name,
-        partnerAvatar: avatar,
+        partnerName: caller.name,
+        partnerAvatar: caller.avatar,
         video: call.video,
         outgoing: false));
   }

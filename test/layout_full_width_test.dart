@@ -336,7 +336,7 @@ void main() {
       route = (r) async {
         final path = r.url.path;
         if (path.endsWith('/group_chats')) {
-          return json(r, {'name': 'Night crew'});
+          return json(r, {'name': 'Night crew', 'created_by': _userA});
         }
         if (path.endsWith('/group_members') && r.method == 'GET') {
           return json(r, [

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +43,19 @@ class _Media extends MediaService {
   final status = StreamController<CallInfo>.broadcast();
   Object? startCallError;
 
+  // Going live.
+  Completer<String>? liveHold;
+  bool alive = true; // what the server answers to "is my live still on?"
+  @override
+  Future<String> startLive() async {
+    calls.add('start live');
+    return await (liveHold?.future ?? Future.value(_live));
+  }
+
+  @override
+  Future<void> endLive(String liveId) async => calls.add('end live $liveId');
+  @override
+  Future<bool> heartbeat(String liveId, int viewers) async => alive;
   @override
   Future<bool> canGoLive() async => allowedLive;
   @override
@@ -107,6 +121,38 @@ class _Media extends MediaService {
   @override
   Future<({String name, String? avatar})> callerProfile(String userId) async =>
       (name: 'night_owl', avatar: null);
+}
+
+/// A camera that films nothing.
+class _Camera extends Fake implements lk.LocalVideoTrack {
+  int stopped = 0;
+  @override
+  Future<bool> stop() async => ++stopped > 0;
+}
+
+/// A live room that never connects anywhere.
+class _Room extends Fake implements lk.Room {
+  final log = <String>[];
+  final _listeners = <VoidCallback>[];
+  @override
+  void addListener(VoidCallback listener) => _listeners.add(listener);
+  @override
+  void removeListener(VoidCallback listener) => _listeners.remove(listener);
+  @override
+  lk.EventsListener<lk.RoomEvent> createListener({bool synchronized = false}) =>
+      lk.EventsListener<lk.RoomEvent>(events, synchronized: synchronized);
+  @override
+  final events = lk.EventsEmitter<lk.RoomEvent>();
+  @override
+  UnmodifiableMapView<String, lk.RemoteParticipant> get remoteParticipants =>
+      UnmodifiableMapView(const {});
+  @override
+  Future<void> disconnect() async => log.add('disconnect');
+  @override
+  Future<bool> dispose() async {
+    log.add('dispose');
+    return true;
+  }
 }
 
 class _CallKit extends CallKitChannel {
@@ -289,6 +335,86 @@ void main() {
                   as ButtonStyleButton)
               .onPressed,
           isNull);
+    });
+  });
+
+  group('a live that is on', () {
+    late _Camera camera;
+    late _Room room;
+    Future<void> preview(WidgetTester tester,
+        {Future<lk.Room> Function()? open}) async {
+      media
+        ..allowedLive = true
+        ..grantError = null
+        ..grantHold = (Completer()
+          ..complete(const MediaGrant(url: 'wss://example.test', token: 't')));
+      camera = _Camera();
+      room = _Room();
+      await pump(tester, const GoLiveScreen(), overrides: [
+        cameraOpenerProvider
+            .overrideWithValue(({required front}) async => camera),
+        cameraViewProvider.overrideWithValue(
+            (camera, {required mirror}) => const Text('camera')),
+        liveRoomOpenerProvider.overrideWithValue(
+            (grant, camera) => open?.call() ?? Future.value(room)),
+      ]);
+      expect(find.text('camera'), findsOneWidget);
+    }
+
+    Future<void> start(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('live-start')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('leaving the screen ends it for everyone', (tester) async {
+      await preview(tester);
+      await start(tester);
+      expect(find.byKey(const ValueKey('live-start')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(media.calls.last, 'end live $_live');
+      expect(room.log, ['disconnect', 'dispose']);
+      expect(camera.stopped, 1);
+    });
+
+    testWidgets('leaving while it starts does not leave it running',
+        (tester) async {
+      media.liveHold = Completer();
+      await preview(tester);
+      await start(tester);
+      expect(find.text('Эхлүүлж байна…'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      media.liveHold!.complete(_live);
+      await tester.pump();
+      expect(media.calls.last, 'end live $_live');
+      expect(media.calls, isNot(contains('grant live_host $_live')));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'a connection that fails closes the live and offers another try',
+        (tester) async {
+      await preview(tester, open: () async => throw StateError('no network'));
+      await start(tester);
+      expect(media.calls.last, 'end live $_live');
+      expect(find.text('Live эхлүүлж чадсангүй. Дахин оролдоно уу.'),
+          findsOneWidget);
+      expect(find.text('Live эхлүүлэх'), findsOneWidget);
+    });
+
+    testWidgets('a lost connection says that the live is over', (tester) async {
+      await preview(tester);
+      await start(tester);
+      // ignore: invalid_use_of_internal_member
+      room.events.emit(lk.RoomDisconnectedEvent());
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Live дууслаа'), findsOneWidget);
+      expect(media.calls.where((c) => c == 'end live $_live'), hasLength(1));
+      expect(room.log, ['disconnect', 'dispose']);
+      await tester.pumpWidget(const SizedBox());
+      expect(media.calls.where((c) => c == 'end live $_live'), hasLength(1));
     });
   });
 

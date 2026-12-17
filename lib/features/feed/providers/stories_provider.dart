@@ -45,6 +45,19 @@ Future<List<Map<String, dynamic>>> _withMentionNames(List<dynamic> rows) async {
   }
 }
 
+/// Ids go into the address of a request, which may only be so long.
+const _partSize = 100;
+
+Future<List<dynamic>> _inParts(List<String> ids,
+        Future<List<dynamic>> Function(List<String> part) ask) async =>
+    [
+      for (final rows in await Future.wait([
+        for (var i = 0; i < ids.length; i += _partSize)
+          ask(ids.skip(i).take(_partSize).toList())
+      ]))
+        ...rows
+    ];
+
 // ─── Active stories grouped by user ──────────────────────────────────────────
 final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
   // Зөвхөн дагадаг хүмүүс + өөрийн story (500к scale дээр global fetch болохгүй)
@@ -57,7 +70,9 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
       final f = await SupabaseService.client
           .from('follows')
           .select('following_id')
-          .eq('follower_id', me);
+          .eq('follower_id', me)
+          .order('created_at', ascending: false)
+          .limit(1000);
       targetIds = (f as List).map((e) => e['following_id'].toString()).toList();
     } catch (_) {}
     // People whose stories I muted stay out of the row (their profile
@@ -67,29 +82,41 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
     targetIds.add(me); // өөрийн story үргэлж багтана
   }
 
-  var query = SupabaseService.client
-      .from('stories')
-      .select(_storyColumns)
-      // Хугацаа дууссан story-г сервер талд шүүнэ (200 мөрийн limit үрэхгүй)
-      .gt('expires_at', DateTime.now().toUtc().toIso8601String());
-  if (targetIds.isNotEmpty) query = query.inFilter('user_id', targetIds);
+  Future<List<dynamic>> latest(List<String> authors) async {
+    var query = SupabaseService.client
+        .from('stories')
+        .select(_storyColumns)
+        // Хугацаа дууссан story-г сервер талд шүүнэ (200 мөрийн limit үрэхгүй)
+        .gt('expires_at', DateTime.now().toUtc().toIso8601String());
+    if (authors.isNotEmpty) query = query.inFilter('user_id', authors);
+    return await query.order('created_at', ascending: false).limit(200);
+  }
 
-  final data = await query.order('created_at', ascending: false).limit(200);
+  final data = targetIds.isEmpty
+      ? await latest(const [])
+      : await _inParts(targetIds, latest);
+  if (targetIds.length > _partSize) {
+    data.sort((a, b) =>
+        '${b['created_at']}'.compareTo('${a['created_at']}')); // newest first
+  }
 
-  final stories = (await _withMentionNames(data as List))
+  final stories = (await _withMentionNames(data.take(200).toList()))
       .map((j) => Story.fromJson(j))
       .where((s) => !s.isExpired)
       .toList();
 
   // Which stories has the current user already seen?
   final Set<String> viewedIds = {};
-  if (me != null) {
+  if (me != null && stories.isNotEmpty) {
     try {
-      final views = await SupabaseService.client
-          .from('story_views')
-          .select('story_id')
-          .eq('viewer_id', me);
-      for (final v in (views as List)) {
+      final views = await _inParts(
+          [for (final s in stories) s.id],
+          (ids) async => await SupabaseService.client
+              .from('story_views')
+              .select('story_id')
+              .eq('viewer_id', me)
+              .inFilter('story_id', ids));
+      for (final v in views) {
         final id = v['story_id'];
         if (id != null) viewedIds.add(id.toString());
       }

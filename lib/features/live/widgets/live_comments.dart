@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../models/user_profile.dart';
 
 /// Comments over a live video, newest at the bottom, and a box to write one.
 class LiveComments extends ConsumerStatefulWidget {
@@ -49,12 +50,13 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
     try {
       final found = await SupabaseService.client
           .from('profiles')
-          .select('id, username')
+          .select('id, username, full_name')
           .inFilter('id', missing);
       if (!mounted) return;
       setState(() {
         for (final p in (found as List).cast<Map<String, dynamic>>()) {
-          _names[p['id'] as String] = p['username'] as String? ?? '';
+          _names[p['id'] as String] = UserProfile.nameToShow(
+              p['username'] as String?, p['full_name'] as String?);
         }
       });
     } catch (_) {}

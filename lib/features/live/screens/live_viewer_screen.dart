@@ -13,6 +13,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../calls/screens/call_screen.dart' show roomConnectorProvider;
+import '../../../models/user_profile.dart';
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
 
@@ -55,16 +56,17 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       if (host == null) return;
       final profile = await SupabaseService.client
           .from('profiles')
-          .select('id, username, avatar_url')
+          .select('id, username, full_name, avatar_url')
           .eq('id', host)
           .maybeSingle();
       if (!mounted) return;
       setState(() {
         _hostId = host;
-        _hostName = profile?['username'] as String?;
+        _hostName = UserProfile.nameToShow(
+            profile?['username'] as String?, profile?['full_name'] as String?);
         _hostAvatar = profile?['avatar_url'] as String?;
-        if (live?['is_live'] == false) _stage = _Stage.ended;
       });
+      if (live?['is_live'] == false) _ended();
     } catch (_) {}
   }
 
@@ -82,6 +84,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         return;
       }
       _room = room;
+      // The live was already over when the answer came.
+      if (_stage == _Stage.ended) return _leave();
       room.addListener(_onRoom);
       _events = room.createListener()
         ..on<lk.ParticipantDisconnectedEvent>((event) {
@@ -90,7 +94,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ..on<lk.RoomDisconnectedEvent>((_) => _ended());
       setState(() => _stage = _Stage.watching);
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || _stage == _Stage.ended) return;
       setState(() {
         _stage = _Stage.failed;
         _error =

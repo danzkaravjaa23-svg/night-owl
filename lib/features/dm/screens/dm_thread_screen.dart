@@ -27,6 +27,7 @@ import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/services/clipboard_image.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import '../../../models/user_profile.dart';
+import '../services/chat_unread.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
 import '../services/chat_mutes.dart';
@@ -1443,11 +1444,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _markedUnread =
         true; // stream-ийн авто-read-ийг зогсооно (доор эргэж уншуулахгүй)
     try {
-      await SupabaseService.client
-          .from('messages')
-          .update({'is_read': false})
-          .eq('sender_id', widget.threadId)
-          .eq('receiver_id', me);
+      await markChatUnread(me: me, partner: widget.threadId);
       if (mounted && _isCurrent) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Уншаагүй болголоо'),
@@ -2373,6 +2370,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         focusNode: _composerFocus,
                                         minLines: 1,
                                         maxLines: chatComposerMaxLines,
+                                        // The server refuses anything longer.
+                                        maxLength: 2000,
                                         style: AppTextStyles.bodyMd.copyWith(
                                             color: AppColors.textPrimary),
                                         textInputAction: chatReturnKey,
@@ -2388,6 +2387,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         onEditingComplete: () {},
                                         onSubmitted: (_) => _send(),
                                         decoration: InputDecoration(
+                                            counterText: '',
                                             hintText: 'Мессеж бичих…',
                                             hintStyle: AppTextStyles.bodyMd
                                                 .copyWith(

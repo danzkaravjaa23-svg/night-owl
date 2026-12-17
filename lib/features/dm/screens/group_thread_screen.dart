@@ -137,6 +137,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
   bool _sending = false;
   bool _streamError = false; // realtime stream алдаа
   String? _name; // группийн нэр (query байхгүй бол refetch хийнэ)
+  String? _ownerId; // who made the group: only they can add members
   StreamSubscription? _sub;
   int _subscriptionVersion = 0;
   bool _memberActionBusy = false;
@@ -154,7 +155,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
   void initState() {
     super.initState();
     _name = widget.groupName;
-    _fetchName();
+    _loadAbout();
     _ctrl.addListener(_syncCanSend);
     _loadMembers();
     _subscribe();
@@ -165,9 +166,13 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
       _canSend.value = _isCurrent && _ctrl.text.trim().isNotEmpty;
 
   // Deep-link / reload үед name query байхгүй тул DB-ээс авна
-  Future<void> _fetchName() async {
-    final n = await GroupService.groupName(widget.groupId);
-    if (_isCurrent && n != null) setState(() => _name = n);
+  Future<void> _loadAbout() async {
+    final about = await GroupService.about(widget.groupId);
+    if (!_isCurrent || about == null) return;
+    setState(() {
+      _name = about.name ?? _name;
+      _ownerId = about.owner;
+    });
   }
 
   Future<void> _loadMembers() async {
@@ -223,15 +228,14 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
     _subscribe();
   }
 
-  bool _isNearBottom() {
-    if (!_scroll.hasClients) return true;
-    return _scroll.position.maxScrollExtent - _scroll.offset < 120;
-  }
+  // The list is upside down: the newest message is at offset 0, so it opens
+  // there and stays there when the keyboard comes up.
+  bool _isNearBottom() => !_scroll.hasClients || _scroll.offset < 120;
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_isCurrent && _scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
+        _scroll.animateTo(0,
             duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
       }
     });
@@ -475,16 +479,17 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                           for (final m in _profiles.values) _memberTile(m),
                         ])),
                     Divider(height: 1, color: AppColors.hairline),
-                    ListTile(
-                        leading: SculptedIcon(Icons.person_add_alt_1_outlined,
-                            color: AppColors.accentText, size: 22),
-                        title: Text('Гишүүн нэмэх',
-                            style: AppTextStyles.bodyMd
-                                .copyWith(color: AppColors.textPrimary)),
-                        onTap: () {
-                          Navigator.pop(sheetCtx);
-                          _addMembers();
-                        }),
+                    if (_ownerId == _myId)
+                      ListTile(
+                          leading: SculptedIcon(Icons.person_add_alt_1_outlined,
+                              color: AppColors.accentText, size: 22),
+                          title: Text('Гишүүн нэмэх',
+                              style: AppTextStyles.bodyMd
+                                  .copyWith(color: AppColors.textPrimary)),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            _addMembers();
+                          }),
                     ListTile(
                         leading: SculptedIcon(Icons.logout_rounded,
                             color: AppColors.danger, size: 22),
@@ -646,6 +651,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                   subtitle: 'Группийн яриа эхлүүлээрэй!')
                               : ListView.builder(
                                   controller: _scroll,
+                                  reverse: true,
                                   // Glass app bar-ын доороос эхэлж, гүйлгэхэд арын шилээр орно
                                   padding: EdgeInsets.fromLTRB(
                                       20,
@@ -655,7 +661,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                       20,
                                       12),
                                   itemCount: _msgs.length,
-                                  itemBuilder: (_, i) {
+                                  itemBuilder: (_, fromNewest) {
+                                    final i = _msgs.length - 1 - fromNewest;
                                     final m = _msgs[i];
                                     final isMe = m['sender_id'] == _myId;
                                     final sender = _profiles[m['sender_id']];

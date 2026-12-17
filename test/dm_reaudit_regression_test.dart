@@ -162,6 +162,12 @@ void main() {
                 (r) => r.method == 'PATCH' && r.url.path.endsWith('/messages'))
             .any((r) => jsonDecode(r.body)['is_read'] == false),
         isTrue);
+    // Only the newest message: the badge counts one, not the whole chat.
+    final unread = requests.lastWhere((r) =>
+        r.method == 'PATCH' && jsonDecode(r.body)['is_read'] == false);
+    expect(unread.url.queryParameters['id'],
+        'eq.30000000-0000-0000-0000-000000000001');
+    expect(unread.url.queryParameters['receiver_id'], 'eq.$_me');
     requests.clear();
     await tester.pump(const Duration(seconds: 16));
     await tester.pumpAndSettle();
@@ -171,6 +177,16 @@ void main() {
                 (r) => r.method == 'PATCH' && r.url.path.endsWith('/messages'))
             .any((r) => jsonDecode(r.body)['is_read'] == true),
         isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the composer takes no more than the server does',
+      (tester) async {
+    await render(tester, StateProvider<String>((ref) => _peer));
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'a' * 2500);
+    expect(tester.widget<TextField>(field).controller!.text.length, 2000);
+    expect(find.textContaining('2000'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

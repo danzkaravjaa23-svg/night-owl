@@ -820,6 +820,12 @@ class _PostsGridState extends State<_PostsGrid> {
       final data =
           await query.order('created_at', ascending: false).limit(limit);
       var rows = (data as List).cast<Map<String, dynamic>>();
+      // Counted before the pinned posts move: they are on page 1 already, so
+      // the rows below say nothing about what the server still has.
+      final hasMore = rows.length == limit;
+      final next = rows.isEmpty
+          ? null
+          : DateTime.tryParse(rows.last['created_at'] as String? ?? '');
       if (cursor == null) {
         _gridHidden = await _loadGridHidden(userId);
         _pinnedIds = await _loadPinnedIds(userId);
@@ -854,14 +860,7 @@ class _PostsGridState extends State<_PostsGrid> {
             if (!_pinnedIds.contains(row['id'])) row
         ];
       }
-      return (
-        rows: rows,
-        cursor: rows.isEmpty
-            ? null
-            : DateTime.tryParse(rows.last['created_at'] as String? ?? ''),
-        hasMore: rows.length == limit,
-        count: rows.length
-      );
+      return (rows: rows, cursor: next, hasMore: hasMore, count: rows.length);
     }
     var query = SupabaseService.client
         .from('saved_posts')

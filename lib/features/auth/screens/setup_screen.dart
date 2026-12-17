@@ -407,7 +407,7 @@ class _SetupScreenState extends State<SetupScreen> {
       'full_name': _nameCtrl.text.trim(),
       'bio': _bioCtrl.text.trim(),
       'interests': List<String>.from(_interests),
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
     setState(() {
       _loading = true;
