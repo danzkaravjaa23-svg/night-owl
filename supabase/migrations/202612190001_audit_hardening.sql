@@ -8,6 +8,7 @@
 --     letters, digits, dots, underscores) is now the server's too;
 --   * liking or following again and again sent a notification every time;
 --   * who a private account follows was readable by everybody;
+--   * a private person was never told that somebody asks to follow them;
 --   * guests (anon) had write grants that only row security held back.
 -- Runs on a live database and can be run again. Staging first.
 begin;
@@ -200,6 +201,34 @@ begin
   values (new.following_id, new.follower_id, v_name, 'follow',
           coalesce(v_name, 'Хэн нэгэн') || ' таныг дагаж эхэллээ');
   return new;
+end $$;
+
+-- A private person answers requests in the privacy page and has to know.
+create or replace function public.create_follow_request_notification() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare v_name text;
+begin
+  if exists (select 1 from public.notifications where user_id = new.target_id
+      and actor_id = new.requester_id and type = 'follow_request'
+      and created_at > now() - interval '24 hours') then return new; end if;
+  select username into v_name from public.profiles where id = new.requester_id;
+  insert into public.notifications (user_id, actor_id, actor_name, type, message)
+  values (new.target_id, new.requester_id, v_name, 'follow_request',
+          coalesce(v_name, 'Хэн нэгэн') || ' таныг дагах хүсэлт илгээлээ');
+  return new;
+end $$;
+revoke all on function public.create_follow_request_notification() from public, anon, authenticated;
+drop trigger if exists on_follow_request_notify on public.follow_requests;
+create trigger on_follow_request_notify after insert on public.follow_requests
+  for each row execute function public.create_follow_request_notification();
+-- Its push opens the notices, where the row leads to the answer; the
+-- person's profile has no button for it.
+do $$
+declare v_old text := 'kind_type in (''follow'', ''follow_request'')'; v_def text;
+begin
+  if to_regprocedure('public.push_claim(text,uuid)') is null then return; end if;
+  v_def := pg_get_functiondef('public.push_claim(text,uuid)'::regprocedure);
+  if position(v_old in v_def) > 0 then execute replace(v_def, v_old, 'kind_type = ''follow'''); end if;
 end $$;
 
 -- ── Chats ──

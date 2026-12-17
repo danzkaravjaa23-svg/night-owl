@@ -31,7 +31,7 @@ create table public.follows(id uuid primary key default gen_random_uuid(), follo
 create table public.likes(post_id uuid, user_id uuid, primary key(post_id, user_id));
 create table public.comment_likes(comment_id uuid, user_id uuid, primary key(comment_id, user_id));
 create table public.chat_state(user_id uuid, partner_id uuid, hidden_at timestamptz);
-${["dm_requests(target_id uuid)", "follow_requests(target_id uuid)", "group_members(user_id uuid)", "live_comments(user_id uuid)", "place_collections(user_id uuid)",
+${["dm_requests(target_id uuid)", "follow_requests(requester_id uuid, target_id uuid)", "group_members(user_id uuid)", "live_comments(user_id uuid)", "place_collections(user_id uuid)",
   "saved_posts(post_id uuid)", "story_likes(user_id uuid)", "venue_reviews(user_id uuid)", "message_reactions(user_id uuid)", "instant_views(viewer_id uuid)",
   "dm_chat_state(partner_id uuid)", "dm_pinned_messages(message_id uuid, user_high uuid)", "dm_message_hides(message_id uuid)", "story_hides(viewer_id uuid)",
   "user_mutes(muted_id uuid)", "saved_collection_posts(user_id uuid)"].map((t) => `create table public.${t};`).join("\n")}
@@ -48,6 +48,8 @@ create function public.update_likes_count() returns trigger language plpgsql sec
 create function public.increment_viewer(p uuid) returns void language sql security definer as $$ select $$;
 create trigger on_like after insert or delete on public.likes for each row execute function public.update_likes_count();
 create function public.handle_new_user() returns trigger language plpgsql security definer as $$ begin return new; end $$;
+create function public.push_claim(p_kind text, p_id uuid) returns text language plpgsql as $$ declare kind_type text := p_kind; begin
+  return case when kind_type in ('follow', 'follow_request') then '/creator/' else '/notifications' end; end $$;
 create function public.create_like_notification() returns trigger language plpgsql as $$ begin return new; end $$;
 create function public.create_comment_like_notification() returns trigger language plpgsql as $$ begin return new; end $$;
 create function public.create_follow_notification() returns trigger language plpgsql as $$ begin return new; end $$;
@@ -172,6 +174,16 @@ Deno.test("one notice a day for the same like or follow", async () => {
   await db.exec("update public.notifications set created_at = now() - interval '2 days'");
   await as(BAT, `insert into public.likes values ('${POST}', '${BAT}')`);
   assertEquals(await notices(), 5); // another day
+});
+
+Deno.test("a private person hears about a follow request", async () => {
+  const { as, one } = await open();
+  for (let i = 0; i < 2; i++) {
+    await as(FAN, `insert into public.follow_requests values ('${FAN}', '${PRIV}')`); await as(FAN, "delete from public.follow_requests");
+  }
+  assertEquals(await one("select count(*)::int n, min(user_id::text) u, min(type) t, min(message) m from public.notifications"),
+    { n: 1, u: PRIV, t: "follow_request", m: "fan таныг дагах хүсэлт илгээлээ" });
+  assertEquals(await one(`select public.push_claim('follow', '${FAN}') f, public.push_claim('follow_request', '${FAN}') r`), { f: "/creator/", r: "/notifications" });
 });
 
 Deno.test("chats: unread per chat, and a deleted chat leaves the badge", async () => {
