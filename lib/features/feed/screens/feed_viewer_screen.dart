@@ -7,6 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/pinch_zoom.dart';
 import '../../../core/widgets/swipe_back.dart';
 import '../../../models/post.dart';
 import '../widgets/comments_sheet.dart';
@@ -235,14 +236,17 @@ class _ViewerPageState extends State<_ViewerPage> {
     final song = postSong(post);
 
     Widget media(String url) => isVideoUrl(url.split('?').first)
-        ? NetworkVideo(
+        // A photo here is zoomed and stays zoomed; a video is pulled
+        // larger with two fingers and goes back, as in the feed.
+        ? PinchZoom(
+            child: NetworkVideo(
             url: url,
             autoplay: true,
             active: widget.active,
             muted: widget.muted,
             showControls: false,
             showPlayBadge: false,
-          )
+          ))
         : InteractiveViewer(
             minScale: 1,
             maxScale: 4,

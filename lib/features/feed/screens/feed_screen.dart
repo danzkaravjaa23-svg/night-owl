@@ -23,6 +23,7 @@ import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/pinch_zoom.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/share/share_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -1291,7 +1292,9 @@ class _FeedImageState extends State<_FeedImage> {
     final ratio = _feedImageRatios[widget.url] ?? 0.8;
     return AspectRatio(
       aspectRatio: ratio,
-      child: AuthorizedImage(
+      // Two fingers pull the photo larger, above the page.
+      child: PinchZoom(
+          child: AuthorizedImage(
         imageUrl: widget.url,
         width: double.infinity,
         fit: BoxFit.cover,
@@ -1311,7 +1314,7 @@ class _FeedImageState extends State<_FeedImage> {
               child: Icon(AppIcons.imageBroken,
                   size: 34, color: AppColors.textTertiary)),
         ),
-      ),
+      )),
     );
   }
 }
@@ -1364,7 +1367,9 @@ class _FeedVideoState extends State<_FeedVideo> {
   @override
   Widget build(BuildContext context) => AspectRatio(
         aspectRatio: 4 / 5,
-        child: NetworkVideo(
+        // The video keeps playing while two fingers hold it larger.
+        child: PinchZoom(
+            child: NetworkVideo(
           url: widget.url,
           cover: true,
           autoplay: true,
@@ -1372,7 +1377,7 @@ class _FeedVideoState extends State<_FeedVideo> {
           muted: widget.muted,
           showControls: false,
           showPlayBadge: false,
-        ),
+        )),
       );
 }
 
@@ -1416,9 +1421,10 @@ class _PostCarouselState extends State<_PostCarousel> {
             itemBuilder: (_, i) {
               final url = widget.urls[i];
               if (_isVideoUrl(url)) {
-                return NetworkVideo(url: url, cover: true);
+                return PinchZoom(child: NetworkVideo(url: url, cover: true));
               }
-              return AuthorizedImage(
+              return PinchZoom(
+                  child: AuthorizedImage(
                 imageUrl: url,
                 width: double.infinity,
                 fit: BoxFit.cover,
@@ -1431,7 +1437,7 @@ class _PostCarouselState extends State<_PostCarousel> {
                       child: Icon(AppIcons.imageBroken,
                           size: 34, color: AppColors.textTertiary)),
                 ),
-              );
+              ));
             },
           ),
         ),

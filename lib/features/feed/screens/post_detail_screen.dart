@@ -17,6 +17,7 @@ import '../../../core/widgets/bare_input.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/pinch_zoom.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../../models/post.dart';
@@ -884,10 +885,12 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     if (post.mediaUrls.length > 1) {
       return _DetailCarousel(urls: post.mediaUrls);
     }
+    // Two fingers pull the photo or the video larger, as in the feed.
     if (isVideoUrl(post.mediaUrl?.split('?').first)) {
-      return NetworkVideo(url: post.mediaUrl!);
+      return PinchZoom(child: NetworkVideo(url: post.mediaUrl!));
     }
-    return AuthorizedImage(
+    return PinchZoom(
+        child: AuthorizedImage(
       imageUrl: post.mediaUrl!,
       width: double.infinity,
       fit: BoxFit.cover,
@@ -901,7 +904,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
             child: Icon(AppIcons.imageBroken,
                 size: 34, color: AppColors.textTertiary)),
       ),
-    );
+    ));
   }
 
   @override
@@ -1574,9 +1577,10 @@ class _DetailCarouselState extends State<_DetailCarousel> {
           itemBuilder: (_, i) {
             final url = widget.urls[i];
             if (isVideoUrl(url.split('?').first)) {
-              return NetworkVideo(url: url, height: 400);
+              return PinchZoom(child: NetworkVideo(url: url, height: 400));
             }
-            return AuthorizedImage(
+            return PinchZoom(
+                child: AuthorizedImage(
               imageUrl: url,
               width: double.infinity,
               fit: BoxFit.cover,
@@ -1588,7 +1592,7 @@ class _DetailCarouselState extends State<_DetailCarousel> {
                     child: Icon(AppIcons.imageBroken,
                         size: 34, color: AppColors.textTertiary)),
               ),
-            );
+            ));
           },
         ),
         // Тоолуур — хөвөгч back товчтой давхцахгүй байрлалд
