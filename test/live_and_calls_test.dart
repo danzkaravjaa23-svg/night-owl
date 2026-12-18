@@ -450,6 +450,25 @@ void main() {
       expect(find.text('Live эхлүүлэх'), findsOneWidget);
     });
 
+    testWidgets('the keyboard comes over the picture and lifts the comments',
+        (tester) async {
+      await preview(tester);
+      await start(tester);
+      final picture = find.text('camera');
+      final input = find.byKey(const ValueKey('live-comment-input'));
+      final whole = tester.getSize(picture);
+      expect(whole.height, 844);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      // The picture is not squeezed into what the keyboard leaves...
+      expect(tester.getSize(picture), whole);
+      // ...and the box to write in stands just above the keyboard.
+      expect(tester.getRect(input).bottom, closeTo(844 - 300 - 12, 1));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('a lost connection says that the live is over', (tester) async {
       await preview(tester);
       await start(tester);
@@ -492,6 +511,29 @@ void main() {
     expect(find.text('Сүлжээ тасарлаа.'), findsOneWidget);
     expect(retry, findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a viewer who writes a comment sees the picture keep its place',
+      (tester) async {
+    media.grantHold = Completer()
+      ..complete(const MediaGrant(url: 'wss://example.test', token: 't'));
+    await pump(tester, const LiveViewerScreen(liveId: _live), overrides: [
+      roomConnectorProvider.overrideWithValue(
+          (grant, {required camera, microphone = true}) async => _Room()),
+    ]);
+    await tester.pump(const Duration(milliseconds: 300));
+    // No video has come yet: these words stand in the middle of the picture.
+    final middle = find.byKey(const ValueKey('live-viewer-status'));
+    final input = find.byKey(const ValueKey('live-comment-input'));
+    expect(input, findsOneWidget);
+    final before = tester.getCenter(middle);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    expect(tester.getCenter(middle), before);
+    expect(tester.getRect(input).bottom, closeTo(844 - 300 - 12, 1));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a live keeps the screen on until it is left', (tester) async {

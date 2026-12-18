@@ -168,51 +168,61 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(fit: StackFit.expand, children: [
-        if (video != null)
-          lk.VideoTrackRenderer(video, fit: lk.VideoViewFit.cover)
-        else
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (_stage == _Stage.connecting)
-                  const CircularProgressIndicator(color: Colors.white)
-                else
-                  Icon(
-                      _stage == _Stage.ended
-                          ? Icons.check_circle_outline
-                          : Icons.videocam_off_outlined,
-                      color: Colors.white70,
-                      size: 56),
-                const SizedBox(height: 14),
-                Text(
-                    switch (_stage) {
-                      _Stage.connecting => 'Холбогдож байна…',
-                      _Stage.watching => 'Видео ачаалж байна…',
-                      _Stage.ended => 'Live дууслаа',
-                      _Stage.failed => _error ?? 'Live-д нэгдэж чадсангүй.',
-                    },
-                    key: const ValueKey('live-viewer-status'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 16)),
-                // Not a dead end: a failed join can be tried again, and a
-                // live that is over closes with one tap (as for its host).
-                if (_stage == _Stage.failed) ...[
-                  const SizedBox(height: AppSpacing.x5),
-                  FilledButton(
-                      key: const ValueKey('live-viewer-retry'),
-                      onPressed: _retry,
-                      child: const Text('Дахин оролдох')),
-                ] else if (_stage == _Stage.ended) ...[
-                  const SizedBox(height: AppSpacing.x5),
-                  FilledButton(
-                      key: const ValueKey('live-viewer-close'),
-                      onPressed: _close,
-                      child: const Text('Хаах')),
-                ],
-              ]),
-            ),
-          ),
+        // The picture keeps the whole screen when the keyboard comes up, and
+        // the keyboard covers its foot. Laid out in what the keyboard leaves,
+        // it jumped up each time a comment was begun, and back afterwards.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: MediaQuery.sizeOf(context).height,
+          child: video != null
+              ? lk.VideoTrackRenderer(video, fit: lk.VideoViewFit.cover)
+              : Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (_stage == _Stage.connecting)
+                        const CircularProgressIndicator(color: Colors.white)
+                      else
+                        Icon(
+                            _stage == _Stage.ended
+                                ? Icons.check_circle_outline
+                                : Icons.videocam_off_outlined,
+                            color: Colors.white70,
+                            size: 56),
+                      const SizedBox(height: 14),
+                      Text(
+                          switch (_stage) {
+                            _Stage.connecting => 'Холбогдож байна…',
+                            _Stage.watching => 'Видео ачаалж байна…',
+                            _Stage.ended => 'Live дууслаа',
+                            _Stage.failed =>
+                              _error ?? 'Live-д нэгдэж чадсангүй.',
+                          },
+                          key: const ValueKey('live-viewer-status'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 16)),
+                      // Not a dead end: a failed join can be tried again, and a
+                      // live that is over closes with one tap (as for its host).
+                      if (_stage == _Stage.failed) ...[
+                        const SizedBox(height: AppSpacing.x5),
+                        FilledButton(
+                            key: const ValueKey('live-viewer-retry'),
+                            onPressed: _retry,
+                            child: const Text('Дахин оролдох')),
+                      ] else if (_stage == _Stage.ended) ...[
+                        const SizedBox(height: AppSpacing.x5),
+                        FilledButton(
+                            key: const ValueKey('live-viewer-close'),
+                            onPressed: _close,
+                            child: const Text('Хаах')),
+                      ],
+                    ]),
+                  ),
+                ),
+        ),
         if (_stage == _Stage.watching)
           Positioned(
               left: 14,

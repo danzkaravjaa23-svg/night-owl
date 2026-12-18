@@ -322,10 +322,18 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
           'Хамгийн олондоо $_peak хүн зэрэг үзсэн.',
           action: FilledButton(onPressed: _close, child: const Text('Хаах'))),
       _ => Stack(fit: StackFit.expand, children: [
-          if (camera != null)
-            ref.watch(cameraViewProvider)(camera, mirror: _front)
-          else
-            _message(Icons.no_photography_outlined, 'Камер алга', _error ?? ''),
+          // The picture keeps the whole screen when the keyboard comes up,
+          // and the keyboard covers its foot. Laid out in what the keyboard
+          // leaves, it jumped up each time a comment was begun.
+          Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.sizeOf(context).height,
+              child: camera != null
+                  ? ref.watch(cameraViewProvider)(camera, mirror: _front)
+                  : _message(Icons.no_photography_outlined, 'Камер алга',
+                      _error ?? '')),
           if (_stage == _Stage.live)
             Positioned(
                 left: 14,
