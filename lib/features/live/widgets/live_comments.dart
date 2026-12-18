@@ -1,14 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../models/user_profile.dart';
+import '../../profile/services/block_report_service.dart';
+import '../../profile/widgets/block_report_sheet.dart';
 
 /// Comments over a live video, newest at the bottom, and a box to write one.
+/// Holding a comment offers to report or block the person who wrote it.
 class LiveComments extends ConsumerStatefulWidget {
   final String liveId;
   const LiveComments({super.key, required this.liveId});
@@ -19,6 +23,7 @@ class LiveComments extends ConsumerStatefulWidget {
 class _LiveCommentsState extends ConsumerState<LiveComments> {
   final _text = TextEditingController();
   final _names = <String, String>{};
+  final _usernames = <String, String>{};
   final _asked = <String>{};
   StreamSubscription<List<Map<String, dynamic>>>? _sub;
   List<Map<String, dynamic>> _rows = const [];
@@ -57,6 +62,8 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
         for (final p in (found as List).cast<Map<String, dynamic>>()) {
           _names[p['id'] as String] = UserProfile.nameToShow(
               p['username'] as String?, p['full_name'] as String?);
+          _usernames[p['id'] as String] =
+              (p['username'] as String? ?? '').replaceAll('@', '');
         }
       });
     } catch (_) {}
@@ -84,6 +91,11 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
     }
   }
 
+  void _writerMenu(String writer, String text) => showUserOptionsSheet(context,
+      userId: writer,
+      username: _usernames[writer] ?? 'хэрэглэгч',
+      reportNote: 'Live-ийн сэтгэгдэл: “$text”');
+
   @override
   void dispose() {
     _sub?.cancel();
@@ -91,8 +103,41 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
     super.dispose();
   }
 
+  Widget _comment(Map<String, dynamic> row) {
+    final writer = row['user_id'] as String?;
+    final text = row['text'] as String? ?? '';
+    final line = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Text.rich(
+          TextSpan(children: [
+            TextSpan(
+                text: '${_names[writer] ?? ''}  ',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            TextSpan(text: text),
+          ]),
+          style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              shadows: [Shadow(blurRadius: 6, color: Colors.black87)])),
+    );
+    if (writer == null || writer == ref.read(sessionUserIdProvider)) {
+      return line;
+    }
+    return Semantics(
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: 'Мэдээлэх, блоклох'): () =>
+            _writerMenu(writer, text),
+      },
+      child: GestureDetector(
+          onLongPress: () => _writerMenu(writer, text), child: line),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    // Blocked while watching: what they wrote goes at once.
+    final blocked = ref.watch(blockedIdsProvider).valueOrNull ?? const {};
+    return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -111,23 +156,7 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
                 padding: EdgeInsets.zero,
                 children: [
                   for (final row in _rows.reversed)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Text.rich(
-                          TextSpan(children: [
-                            TextSpan(
-                                text: '${_names[row['user_id']] ?? ''}  ',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
-                            TextSpan(text: row['text'] as String? ?? ''),
-                          ]),
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              shadows: [
-                                Shadow(blurRadius: 6, color: Colors.black87)
-                              ])),
-                    ),
+                    if (!blocked.contains(row['user_id'])) _comment(row),
                 ],
               ),
             ),
@@ -160,8 +189,8 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
                   icon: const Icon(Icons.send_rounded, color: Colors.white)),
             ),
           ),
-        ],
-      );
+        ]);
+  }
 }
 
 /// Why the server refused a live comment (202612120001_live_comment_guard).

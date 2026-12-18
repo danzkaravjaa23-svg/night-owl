@@ -100,6 +100,8 @@ Future<void> _blockWithConfirmation(BuildContext context,
 /// The selected target is reviewed under the account that opened this form.
 /// [authorId] and [authorName] (the person behind the content) let "Надад
 /// зүгээр л таалагдахгүй байна" offer to mute or block them instead.
+/// [note] goes to the moderator before what the person writes, for something
+/// that leaves no trace to look at, such as a live.
 ///
 /// Sheet нь root navigator дээр (showAppSheet, DS-02): sheet-ийг зөвхөн
 /// sheet-ийн context-оор хаана; toast нь [context]-оор, sheet хаагдсаны
@@ -111,6 +113,7 @@ Future<void> showReportSheet(
   String? title,
   String? authorId,
   String? authorName,
+  String? note,
 }) async {
   final sent = await showAppSheet<bool>(
     context: context,
@@ -119,7 +122,8 @@ Future<void> showReportSheet(
         targetId: targetId,
         title: title,
         authorId: targetType == 'user' ? targetId : authorId,
-        authorName: authorName),
+        authorName: authorName,
+        note: note),
   );
   if (sent == true && context.mounted) {
     _toast(context, 'Мэдээлэл хүлээн авлаа. Модератор шалгана.');
@@ -128,13 +132,14 @@ Future<void> showReportSheet(
 
 class _ReportForm extends ConsumerStatefulWidget {
   final String targetType, targetId;
-  final String? title, authorId, authorName;
+  final String? title, authorId, authorName, note;
   const _ReportForm(
       {required this.targetType,
       required this.targetId,
       this.title,
       this.authorId,
-      this.authorName});
+      this.authorName,
+      this.note});
   @override
   ConsumerState<_ReportForm> createState() => _ReportFormState();
 }
@@ -188,7 +193,9 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
           targetType: widget.targetType,
           targetId: widget.targetId,
           reason: _reason!,
-          details: _details.text);
+          details: [widget.note ?? '', _details.text.trim()]
+              .where((part) => part.isNotEmpty)
+              .join('\n'));
       if (mounted && _session.isCurrent) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
@@ -356,11 +363,13 @@ class _DislikeChoices extends StatelessWidget {
   }
 }
 
-/// Хэрэглэгчийн "..." options sheet (Block + Report)
+/// Хэрэглэгчийн "..." options sheet (Block + Report). [reportNote] is the
+/// [showReportSheet] note of a report made from here.
 Future<void> showUserOptionsSheet(
   BuildContext context, {
   required String userId,
   required String username,
+  String? reportNote,
   VoidCallback? onBlocked,
 }) async {
   final service = ProviderScope.containerOf(context, listen: false)
@@ -404,6 +413,7 @@ Future<void> showUserOptionsSheet(
                       targetType: 'user',
                       targetId: userId,
                       authorName: username,
+                      note: reportNote,
                       title: '@$username-г юунд мэдээлэх вэ?');
                 },
               ),

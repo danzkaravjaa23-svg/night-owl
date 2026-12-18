@@ -15,6 +15,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../calls/screens/call_screen.dart' show roomConnectorProvider;
 import '../../../models/user_profile.dart';
+import '../../profile/widgets/block_report_sheet.dart';
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
 
@@ -30,7 +31,7 @@ class LiveViewerScreen extends ConsumerStatefulWidget {
 
 class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   _Stage _stage = _Stage.connecting;
-  String? _hostId, _hostName, _hostAvatar, _error;
+  String? _hostId, _hostName, _hostUsername, _hostAvatar, _error;
   lk.Room? _room;
   lk.EventsListener<lk.RoomEvent>? _events;
 
@@ -65,6 +66,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         _hostId = host;
         _hostName = UserProfile.nameToShow(
             profile?['username'] as String?, profile?['full_name'] as String?);
+        _hostUsername = profile?['username'] as String?;
         _hostAvatar = profile?['avatar_url'] as String?;
       });
       if (live?['is_live'] == false) _ended();
@@ -159,6 +161,14 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
 
   void _close() =>
       context.canPop() ? context.pop() : context.go(AppRoutes.feed);
+
+  /// Report or block the person who is live. Nothing of a live is kept, so the
+  /// report says that it was one.
+  void _hostMenu() => showUserOptionsSheet(context,
+      userId: _hostId!,
+      username: (_hostUsername ?? 'хэрэглэгч').replaceAll('@', ''),
+      reportNote: 'Live үзэж байхдаа мэдээлсэн (${widget.liveId})',
+      onBlocked: _close);
 
   @override
   Widget build(BuildContext context) {
@@ -285,6 +295,14 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                           style: const TextStyle(color: Colors.white)),
                       const SizedBox(width: 8),
                     ]),
+                  if (_hostId != null)
+                    GlassIconButton(
+                        key: const ValueKey('live-viewer-menu'),
+                        icon: AppIcons.more,
+                        iconSize: 24,
+                        onMedia: true,
+                        tooltip: 'Мэдээлэх, блоклох',
+                        onTap: _hostMenu),
                 ]),
               ),
             )),
