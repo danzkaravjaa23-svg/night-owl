@@ -7,8 +7,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Which key signs a release: key.properties in this folder, or the file that
+// the property signingProperties names. The upload key for Google Play is kept
+// outside the project (tools/deployment/android_upload_key.ps1).
+val signingProperties = project.findProperty("signingProperties") as String?
 val releaseProperties = Properties()
-val releasePropertiesFile = rootProject.file("key.properties")
+val releasePropertiesFile =
+    if (signingProperties != null) File(signingProperties) else rootProject.file("key.properties")
+require(signingProperties == null || releasePropertiesFile.exists()) {
+    "There is no signing file $signingProperties"
+}
 if (releasePropertiesFile.exists()) {
     releaseProperties.load(FileInputStream(releasePropertiesFile))
 }
