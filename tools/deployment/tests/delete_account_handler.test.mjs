@@ -1,7 +1,7 @@
 // Execute the real Edge handler with SDK doubles, never a server or real account.
 // Run: node --experimental-vm-modules --test tools/deployment/tests/delete_account_handler.test.mjs
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readdir,readFile} from 'node:fs/promises';
 import {stripTypeScriptTypes} from 'node:module';
 import {test} from 'node:test';
 import {createContext,SourceTextModule,SyntheticModule} from 'node:vm';
@@ -12,7 +12,9 @@ const appleSource=await readFile(new URL('../../../supabase/functions/delete-acc
 const caller='10000000-0000-0000-0000-000000000001';
 const other='10000000-0000-0000-0000-000000000002';
 const internalError='fixture-private-error-detail';
-const buckets=['avatars','posts','stories','venues'];
+// Every bucket with files of members. The function refuses to delete an account
+// that has a file anywhere else, so a new bucket belongs in both lists.
+const buckets=['avatars','posts','stories','venues','chat'];
 const file=name=>({id:'fixture-object',name});
 
 async function fixture(options={}) {
@@ -44,7 +46,7 @@ async function fixture(options={}) {
     return {
       rpc:async(_name,params)=>params.p_action==='completed'&&!authAbsent
         ?{data:null,error:{code:'22023',message:internalError}}
-        :({data:params.p_action==='storage_inventory'?{objects:[]}:{user_id:caller,state:params.p_action==='lookup'?null:params.p_action==='completed'?'completed':'running'},error:null}),
+        :({data:params.p_action==='storage_inventory'?{objects:(options.owned??[]).filter(o=>!removed.has(o.bucket_id+':'+o.name))}:{user_id:caller,state:params.p_action==='lookup'?null:params.p_action==='completed'?'completed':'running'},error:null}),
       auth:{admin:{deleteUser:async (userId,shouldSoftDelete)=>{
         assert.equal(shouldSoftDelete,false);
         events.push({kind:'auth_delete',userId});
@@ -184,6 +186,30 @@ test('empty media still deletes only the authenticated user',async()=>{
   assert.equal((await f.request()).status,200);
   assert.equal(f.events.filter(e=>e.kind==='remove').length,0);
   assert.deepEqual(f.events.at(-1),{kind:'auth_delete',userId:caller});
+});
+test('photos, videos, voice messages and files sent in chats go with the account',async()=>{
+  const sent=['photo.jpg','voice.m4a'];
+  const f=await fixture({entries:{['chat:'+caller]:sent.map(file)},
+    owned:sent.map(name=>({bucket_id:'chat',name:caller+'/'+name}))});
+  assert.equal((await f.request()).status,200);
+  assert.deepEqual(f.events.filter(e=>e.kind==='remove'),
+    [{kind:'remove',bucket:'chat',paths:sent.map(name=>caller+'/'+name)}]);
+  assert.deepEqual(f.events.at(-1),{kind:'auth_delete',userId:caller});
+});
+test('a file in a bucket that the function does not know stops the deletion',async()=>{
+  const f=await fixture({owned:[{bucket_id:'new-bucket',name:caller+'/photo.jpg'}]});
+  await genericFailure(await f.request());
+  assert.deepEqual(f.events,[]);
+});
+test('the function empties every bucket that a migration makes',async()=>{
+  const folder=new URL('../../../supabase/migrations/',import.meta.url);
+  const made=new Set();
+  for(const name of await readdir(folder)) {
+    const sql=await readFile(new URL(name,folder),'utf8');
+    for(const [,id] of sql.matchAll(/insert\s+into\s+storage\.buckets\s*\([^)]*\)\s*values\s*\(\s*'([^']+)'/gi))made.add(id);
+  }
+  assert.ok(made.has('chat'));
+  assert.deepEqual([...made].filter(id=>!buckets.includes(id)),[]);
 });
 test('listing failure keeps Auth account and hides internal errors',async()=>{
   const f=await fixture({listFailure:'avatars'});

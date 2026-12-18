@@ -1,7 +1,7 @@
 // Real Deno + pinned Supabase SDK, backed only by a loopback HTTP double.
 const owner = "10000000-0000-0000-0000-000000000001";
 const other = "10000000-0000-0000-0000-000000000002";
-const buckets = ["avatars", "posts", "stories", "venues"];
+const buckets = ["avatars", "posts", "stories", "venues", "chat"];
 
 function assert(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
@@ -138,9 +138,9 @@ Deno.test("delete-account: actual SDK HTTP contract without live data", async (t
       assert(response.status === 200 && result.ok === true && result.user_id === owner, "Wrong deletion result");
       assert(response.headers.get("Cache-Control") === "no-store", "Owner response must not be cached");
       const lists = calls.filter((call) => call.path.includes("/object/list/"));
-      assert(lists.length === 8, "Every bucket must be checked before and after cleanup");
+      assert(lists.length === 2 * buckets.length, "Every bucket must be checked before and after cleanup");
       assert(calls.slice(0, calls.findIndex((call) => call.method === "DELETE"))
-        .filter((call) => call.path.includes("/object/list/")).length === 4, "Cleanup began before enumeration completed");
+        .filter((call) => call.path.includes("/object/list/")).length === buckets.length, "Cleanup began before enumeration completed");
       assert(calls.filter((call) => !call.path.startsWith("/rest/v1/rpc/")).at(-1)?.path === `/auth/v1/admin/users/${owner}`, "Auth hard delete must be last destructive operation and caller-only");
     });
     await step("minimal real GoTrue acknowledgement requires authoritative Auth-row absence", async () => {

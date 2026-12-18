@@ -11,6 +11,9 @@ const cors = {
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {status, headers: {...cors, "Content-Type": "application/json", "Cache-Control": "no-store"}});
 }
+// Every bucket with files of members. A file of theirs in any other bucket
+// stops the deletion, so a new bucket has to be added here as well.
+const buckets = ["avatars", "posts", "stories", "venues", "chat"];
 const apple = new AppleRevoker();
 const boundedFetch: typeof fetch = (input, init) => fetch(input, {...init, signal: AbortSignal.timeout(15000)});
 const uuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -159,14 +162,14 @@ Deno.serve(async (req) => {
     if (!Array.isArray(owned.objects)) throw new Error("Invalid ownership inventory");
     const legacyPaths = new Map<string, Set<string>>();
     for (const entry of owned.objects) {
-      if (!entry || typeof entry !== "object" || !["avatars", "posts", "stories", "venues"].includes(entry.bucket_id) ||
+      if (!entry || typeof entry !== "object" || !buckets.includes(entry.bucket_id) ||
         typeof entry.name !== "string" || !entry.name || entry.name.includes("\\") || entry.name.split("/").some((part: string) => !part || part === "." || part === "..")) throw new Error("Unreviewed legacy Storage ownership");
       const paths = legacyPaths.get(entry.bucket_id) ?? new Set<string>();
       if (paths.size >= 20000 || paths.has(entry.name)) throw new Error("Invalid legacy Storage inventory");
       paths.add(entry.name);
       legacyPaths.set(entry.bucket_id, paths);
     }
-    for (const bucket of ["avatars", "posts", "stories", "venues"]) {
+    for (const bucket of buckets) {
       const paths: string[] = [];
       const visited = new Set<string>();
       async function collect(prefix: string, depth = 0): Promise<void> {
