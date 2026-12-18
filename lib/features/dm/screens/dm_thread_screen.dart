@@ -200,6 +200,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final previous = _reactions;
     final mine = previous[messageId]?[me];
     final next = emoji == mine ? null : emoji; // same emoji again removes it
+    // Felt under the finger, like a like in the feed.
+    HapticFeedback.lightImpact();
     setState(() {
       final copy = {
         for (final e in previous.entries) e.key: {...e.value}
