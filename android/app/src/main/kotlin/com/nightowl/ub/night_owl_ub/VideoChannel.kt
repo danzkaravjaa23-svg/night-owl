@@ -51,13 +51,16 @@ import kotlin.math.roundToInt
  *   lib/core/constants/photo_filters.dart) the colours are changed on the way.
  *   The original is then no substitute, so a failure is an error instead.
  * - poster {path}: a small JPEG of an early frame, so grids never download the
- *   video, or null.
+ *   video, or null. The path may be an https address.
  */
 @OptIn(UnstableApi::class)
 class VideoChannel(private val context: Context) {
     private val folder = File(context.cacheDir, "video")
     private val main = Handler(Looper.getMainLooper())
     private val reads = Executors.newSingleThreadExecutor()
+
+    /** Posters over the network: a slow one must not hold up an upload. */
+    private val downloads = Executors.newSingleThreadExecutor()
     private val running = HashSet<Transformer>()
 
     fun register(messenger: BinaryMessenger) {
@@ -65,7 +68,7 @@ class VideoChannel(private val context: Context) {
             val path = call.argument<String>("path")
             when {
                 path == null -> result.notImplemented()
-                call.method == "poster" -> reads.execute {
+                call.method == "poster" -> (if (remote(path)) downloads else reads).execute {
                     val jpeg = try {
                         poster(path)
                     } catch (_: Exception) {
@@ -90,6 +93,7 @@ class VideoChannel(private val context: Context) {
         running.toList().forEach { it.cancel() }
         running.clear()
         reads.shutdownNow()
+        downloads.shutdownNow()
     }
 
     // ── Smaller ──
@@ -306,11 +310,13 @@ class VideoChannel(private val context: Context) {
 
     // ── Poster ──
 
+    private fun remote(path: String) = path.startsWith("https://")
+
     private fun poster(path: String): ByteArray? {
         val reader = MediaMetadataRetriever()
         try {
             // An https address is read in parts, only as far as the frame.
-            if (path.startsWith("https://")) {
+            if (remote(path)) {
                 reader.setDataSource(path, HashMap<String, String>())
             } else {
                 reader.setDataSource(path)
