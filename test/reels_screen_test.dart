@@ -211,8 +211,8 @@ void main() {
       // Traverse actual keyboard focus until the More action owns it.
       for (var i = 0;
           i < 30 &&
-              !Focus.of(
-                      tester.element(find.byIcon(AppIcons.more).hitTestable()))
+              !Focus.of(tester
+                      .element(find.byIcon(AppIcons.more).hitTestable()))
                   .hasFocus;
           i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);

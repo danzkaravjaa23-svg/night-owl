@@ -168,7 +168,9 @@ void main() {
 
   Finder savedButton(String surface, bool saved) => surface == 'feed'
       ? find.byTooltip(saved ? 'Хадгалснаас хасах' : 'Хадгалах')
-      : find.byIcon(saved ? AppIcons.saveActive : AppIcons.save).hitTestable();
+      : find
+          .byIcon(saved ? AppIcons.saveActive : AppIcons.save)
+          .hitTestable();
 
   http.Response savedOtherResponse(http.Request r) {
     if (r.url.path.endsWith('/posts')) {
@@ -396,8 +398,8 @@ void main() {
     }
     // A request that still waits takes more messages once the server says so;
     // a blocked or closed chat never does.
-    SocialRelationship from(String state) =>
-        SocialRelationship.fromJson({'dm_state': state, 'can_message': true});
+    SocialRelationship from(String state) => SocialRelationship.fromJson(
+        {'dm_state': state, 'can_message': true});
     expect(from('requested').canSend, isTrue);
     for (final state in ['incoming', 'closed', 'blocked']) {
       expect(from(state).canSend, isFalse);

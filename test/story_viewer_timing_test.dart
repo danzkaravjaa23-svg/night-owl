@@ -184,9 +184,8 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(
           path: '/',
-          builder: (_, __) => StoryViewerScreen(rings: [
-                _ring([_story('one', 'Нэг')])
-              ])),
+          builder: (_, __) =>
+              StoryViewerScreen(rings: [_ring([_story('one', 'Нэг')])])),
       GoRoute(
           path: '/creator/:id',
           builder: (_, state) => Scaffold(
