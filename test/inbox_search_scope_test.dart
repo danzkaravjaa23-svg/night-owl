@@ -655,6 +655,69 @@ void main() {
   });
 
   testWidgets(
+      'Search: the new posts are built as they come near, open by name, and '
+      'a pull down asks for them again', (tester) async {
+    final semantics = tester.ensureSemantics();
+    bool newPosts(http.Request r) =>
+        r.url.path == '/rest/v1/posts' &&
+        r.url.queryParameters['select'] != 'caption';
+    intercept = (r) async => newPosts(r)
+        ? _reply(r, [
+            for (var i = 0; i < 30; i++)
+              {'id': 'post-$i', 'media_url': null, 'likes_count': 0}
+          ])
+        : null;
+    await mount(tester, const SearchScreen());
+    Finder tile(int i) =>
+        find.byKey(ValueKey('explore-post-post-$i'), skipOffstage: false);
+    expect(tile(0), findsOneWidget);
+    // Thirty tiles are ten rows: the last ones wait until they are near.
+    expect(tile(29), findsNothing);
+    expect(find.bySemanticsLabel('Пост нээх'), findsWidgets);
+
+    await tester.scrollUntilVisible(tile(29), 300,
+        scrollable: find.byType(Scrollable).last);
+    expect(tile(29), findsOneWidget);
+
+    expect(requests.where(newPosts), hasLength(1));
+    await tester.fling(
+        find.byType(CustomScrollView), const Offset(0, 3000), 3000);
+    await tester.pumpAndSettle();
+    await tester.fling(
+        find.byType(CustomScrollView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(requests.where(newPosts), hasLength(2));
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Search: dragging the results puts the keyboard away',
+      (tester) async {
+    intercept = (r) async => r.url.path == '/rest/v1/profiles' &&
+            r.url.queryParameters.containsKey('or')
+        ? _reply(r, [
+            _person('night_friend'),
+            for (var i = 0; i < 14; i++) {..._person('night_$i'), 'id': 'p-$i'}
+          ])
+        : null;
+    await mount(tester, const SearchScreen());
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'night');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text('@night_friend'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await tester.drag(find.text('@night_friend'), const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(find.text('@night_friend'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
       'Search preserves literal underscores and clearing rejects a late result',
       (tester) async {
     final pending = Completer<void>();

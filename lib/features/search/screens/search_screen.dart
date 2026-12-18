@@ -288,7 +288,17 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
   }
 
   // Trends and content share one scroll surface, including with the keyboard open.
-  Widget _discover() => CustomScrollView(slivers: [
+  Widget _discover() => RefreshIndicator(
+      color: AppColors.accentText,
+      backgroundColor: AppColors.bgElevated,
+      // The same two requests the page opens with.
+      onRefresh: () => Future.wait([_loadExplore(), _loadPopularTags()]),
+      child: CustomScrollView(
+          // Pulls even when the content is shorter than the page.
+          physics: const AlwaysScrollableScrollPhysics(),
+          // Looking through what is below puts the keyboard away.
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
         SliverToBoxAdapter(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -344,9 +354,9 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
           const SizedBox(height: 10),
           const SuggestedPeople(),
           _sectionLabel('Шинэ нийтлэлүүд'),
-          _exploreGrid(),
-        ]))
-      ]);
+        ])),
+        _exploreGrid(),
+      ]));
 
   void _openHashtag(String tag) =>
       context.push('/tag/${Uri.encodeComponent(tag)}');
@@ -401,7 +411,13 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 150),
       opacity: _loading ? 0.55 : 1,
-      child: ListView(controller: _resultsScroll, children: [
+      child: ListView(
+          controller: _resultsScroll,
+          // The keyboard covers half of the results: a drag puts it away,
+          // also when the few results there are would not scroll.
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
         Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 2),
             child: Text(
@@ -528,14 +544,18 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
         ),
       );
 
+  /// A sliver of the discover page. The posts are a real grid sliver: a
+  /// shrink-wrapped GridView built all thirty tiles (and started thirty
+  /// downloads) the moment the page opened.
   Widget _exploreGrid() {
     if (_exploreLoading && _explore.isEmpty) {
       // Skeleton grid — bare spinner-ээс илүү зөөлөн
-      return _SkeletonGrid();
+      return SliverToBoxAdapter(child: _SkeletonGrid());
     }
     if (_exploreError) {
-      return Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return SliverToBoxAdapter(
+          child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.wifi_off_rounded, size: 44, color: AppColors.textTertiary),
         const SizedBox(height: 10),
         Text('Алдаа гарлаа — дахин оролдоно уу',
@@ -549,19 +569,19 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
             size: GradientButtonSize.md,
             fullWidth: false,
             onPressed: _loadExplore),
-      ]));
+      ])));
     }
     if (_explore.isEmpty) {
       // Хоосон төлөв — апп даяарх нэгдсэн EmptyState (icon хувилбар)
-      return const EmptyState(
-          icon: Icons.photo_library_outlined,
-          title: 'Пост алга байна',
-          subtitle: 'Одоохондоо нээж үзэх контент алга.');
+      return const SliverToBoxAdapter(
+          child: EmptyState(
+              icon: Icons.photo_library_outlined,
+              title: 'Пост алга байна',
+              subtitle: 'Одоохондоо нээж үзэх контент алга.'));
     }
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+    return SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        sliver: SliverGrid.builder(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8),
       itemCount: _explore.length,
@@ -571,6 +591,8 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
         final isVideo = isVideoUrl(url);
         final likes = p['likes_count'] as int? ?? 0;
         return _Pressable(
+          key: ValueKey('explore-post-${p['id']}'),
+          label: 'Пост нээх',
           onTap: () => context.push('/post/${p['id']}'),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadii.md),
@@ -629,7 +651,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
           ),
         );
       },
-    );
+    ));
   }
 }
 
@@ -638,11 +660,15 @@ class _Pressable extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
   final double borderRadius;
+
+  /// For a child without words of its own (a picture).
+  final String? label;
   const _Pressable({
     super.key,
     required this.child,
     required this.onTap,
     this.borderRadius = 14,
+    this.label,
   });
   @override
   State<_Pressable> createState() => _PressableState();
@@ -654,6 +680,7 @@ class _PressableState extends State<_Pressable> {
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
+        label: widget.label,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
