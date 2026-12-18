@@ -10,6 +10,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/services/same_login.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
@@ -64,7 +65,7 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
       !_accountChanged &&
       _myId.isNotEmpty &&
       SupabaseService.currentUser?.id == _myId &&
-      identical(SupabaseService.client.auth.currentSession, _allowedSession);
+      isSameLogin(SupabaseService.client.auth.currentSession, _allowedSession);
 
   void _invalidateAccount() {
     if (!mounted || _accountChanged) return;
@@ -89,7 +90,9 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
     var firstEvent = true;
     _authSubscription =
         SupabaseService.client.auth.onAuthStateChange.listen((state) {
-      if (firstEvent && identical(state.session, widget.session)) {
+      // The stream first repeats its last event, which may carry an older
+      // copy of this same session: see [isSameLogin].
+      if (firstEvent && isSameLogin(state.session, widget.session)) {
         firstEvent = false;
         return;
       }

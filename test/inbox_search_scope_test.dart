@@ -840,6 +840,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Group sheet works in an app that was opened again',
+      (tester) async {
+    // The current session is then another object than the one in the last
+    // event of the library; the sheet took that for a changed account.
+    final auth = Supabase.instance.client.auth;
+    final before = auth.currentSession!;
+    await auth.recoverSession(jsonEncode(before.toJson()));
+    expect(identical(auth.currentSession, before), isFalse);
+    intercept = (r) async =>
+        _asksWhoIFollow(r) ? _reply(r, [_followed('candidate')]) : null;
+    await mount(tester, const DmListScreen());
+    await prepareGroup(tester);
+    expect(find.textContaining('Нэвтрэх бүртгэл өөрчлөгдсөн'), findsNothing);
+    // Another account is still noticed.
+    await signIn(_b);
+    await tester.pumpAndSettle();
+    expect(find.text('Групп үүсгэх (2)'), findsNothing);
+    expect(find.textContaining('Нэвтрэх бүртгэл өөрчлөгдсөн'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Group sheet opened by A cannot submit after switching to B',
       (tester) async {
     intercept = (r) async =>

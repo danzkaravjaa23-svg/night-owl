@@ -243,6 +243,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the first group chat after the app is opened again loads',
+      (tester) async {
+    // Opened again while the token is still good, the library reads the saved
+    // session twice and announces only the first copy: the current session
+    // is then another object than the one in its last event. The page took
+    // that for another login and stayed on its skeleton.
+    final auth = Supabase.instance.client.auth;
+    final before = auth.currentSession!;
+    await auth.recoverSession(jsonEncode(before.toJson()));
+    expect(identical(auth.currentSession, before), isFalse);
+    await mount(tester);
+    expect(find.textContaining('History $_a'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'kept draft');
+    // A renewal is still the same login, another one still is not.
+    await auth.refreshSession();
+    await tester.pumpAndSettle();
+    expect(find.text('kept draft'), findsOneWidget);
+    expect(find.textContaining('History $_a'), findsOneWidget);
+    await signIn(_b);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('History $_a'), findsNothing);
+    expect(find.textContaining('History $_b'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('fresh login to same owner clears draft, refresh retains it',
       (tester) async {
     await mount(tester);

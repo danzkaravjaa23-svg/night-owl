@@ -18,6 +18,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/services/same_login.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
@@ -61,7 +62,9 @@ class _GroupThreadScopeState extends State<GroupThreadScreen> {
     var first = true;
     _auth = SupabaseService.client.auth.onAuthStateChange.listen((state) {
       if (!mounted) return;
-      if (first && identical(state.session, initial)) {
+      // The stream first repeats its last event, which may carry an older
+      // copy of this same session: see [isSameLogin].
+      if (first && isSameLogin(state.session, initial)) {
         first = false;
         return;
       }
@@ -108,7 +111,7 @@ class _GroupThreadScopeState extends State<GroupThreadScreen> {
             generation == _generation &&
             group == widget.groupId &&
             owner == SupabaseService.currentUser?.id &&
-            identical(_session, SupabaseService.client.auth.currentSession));
+            isSameLogin(_session, SupabaseService.client.auth.currentSession));
   }
 }
 
