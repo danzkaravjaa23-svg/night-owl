@@ -804,7 +804,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           ]));
   Widget _pill(String label, bool selected, VoidCallback onTap,
           {IconData? icon}) =>
-      PressFeedback(
+      // A screen reader hears which filter is on, not only its name.
+      Semantics(
+          button: true,
+          selected: selected,
+          child: PressFeedback(
           child: AnimatedContainer(
               duration: AppMotion.duration(context, AppMotion.release),
               curve: Curves.easeOutCubic,
@@ -834,7 +838,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                     fontWeight: selected
                                         ? FontWeight.w600
                                         : FontWeight.w500)),
-                          ]))))));
+                          ])))))));
 
   /// Reviews of the chosen place: how many and the average, and a tap to
   /// read them or write one (with or without photos).
@@ -990,6 +994,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         },
         child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
+            // Scrolling through what the search found puts the keyboard
+            // away; it covered half of the list.
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
               Text('${venues.length} газар',
