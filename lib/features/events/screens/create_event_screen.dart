@@ -497,17 +497,24 @@ class _TapState extends State<_Tap> {
   Widget build(BuildContext context) => MouseRegion(
         cursor:
             widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: widget.onTap,
-          onTapDown:
-              widget.onTap == null ? null : (_) => setState(() => _down = true),
-          onTapUp: (_) => setState(() => _down = false),
-          onTapCancel: () => setState(() => _down = false),
-          child: AnimatedScale(
-            scale: _down ? 0.96 : 1.0,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
-            child: widget.child,
+        // A screen reader says "button" for the cover and the rows that
+        // open a choice, and "dimmed" while they cannot be used.
+        child: Semantics(
+          button: true,
+          enabled: widget.onTap != null,
+          child: GestureDetector(
+            onTap: widget.onTap,
+            onTapDown: widget.onTap == null
+                ? null
+                : (_) => setState(() => _down = true),
+            onTapUp: (_) => setState(() => _down = false),
+            onTapCancel: () => setState(() => _down = false),
+            child: AnimatedScale(
+              scale: _down ? 0.96 : 1.0,
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOut,
+              child: widget.child,
+            ),
           ),
         ),
       );

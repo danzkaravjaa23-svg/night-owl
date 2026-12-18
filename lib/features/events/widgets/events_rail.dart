@@ -1,6 +1,7 @@
 import '../../../core/widgets/content_review_notice.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -164,16 +165,22 @@ class _TapState extends State<_Tap> {
   Widget build(BuildContext context) => MouseRegion(
         cursor:
             widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: widget.onTap,
-          onTapDown: (_) => setState(() => _down = true),
-          onTapUp: (_) => setState(() => _down = false),
-          onTapCancel: () => setState(() => _down = false),
-          child: AnimatedScale(
-            scale: _down ? 0.96 : 1.0,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
-            child: widget.child,
+        // A screen reader says "button" for a poster or an answer that can
+        // be tapped, and "dimmed" for one that cannot yet.
+        child: Semantics(
+          button: true,
+          enabled: widget.onTap != null,
+          child: GestureDetector(
+            onTap: widget.onTap,
+            onTapDown: (_) => setState(() => _down = true),
+            onTapUp: (_) => setState(() => _down = false),
+            onTapCancel: () => setState(() => _down = false),
+            child: AnimatedScale(
+              scale: _down ? 0.96 : 1.0,
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOut,
+              child: widget.child,
+            ),
           ),
         ),
       );
@@ -452,6 +459,8 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
     final service = ref.read(eventServiceProvider);
     final session = service.captureSession();
     final ticket = ++_ticket;
+    // The same light tick as a vote in a poll.
+    HapticFeedback.selectionClick();
     setState(() {
       _busy = true;
       _error = null;
