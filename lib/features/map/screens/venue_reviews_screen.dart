@@ -1,6 +1,7 @@
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -990,9 +991,18 @@ class _VenueReviewsSheetState extends State<VenueReviewsSheet> {
                         // 44pt hit box per star; the 34pt star is unchanged.
                         Row(children: [
                           for (int i = 1; i <= 5; i++)
-                            _Tap(
+                            // Named and ticking, like the stars of the
+                            // newer review page.
+                            Semantics(
+                              button: true,
+                              label: '$i од',
+                              selected: i == _myRating,
+                              child: _Tap(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: () => setState(() => _myRating = i),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _myRating = i);
+                                },
                                 child: SizedBox(
                                     width: 44,
                                     height: 44,
@@ -1010,7 +1020,7 @@ class _VenueReviewsSheetState extends State<VenueReviewsSheet> {
                                                         .withValues(alpha: 0.5),
                                                     blurRadius: 10)
                                               ]
-                                            : null))))
+                                            : null)))))
                         ]),
                         const SizedBox(height: 10),
                         TextField(

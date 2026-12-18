@@ -857,23 +857,29 @@ class _RoundButton extends StatelessWidget {
       this.color,
       required this.onTap});
 
+  // One thing for a screen reader: a button named by the word under it
+  // (the round button alone had no name).
   @override
-  Widget build(BuildContext context) =>
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        Material(
-          color: color ?? Colors.white.withValues(alpha: 0.16),
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-                width: 64,
-                height: 64,
-                child: Icon(icon, color: Colors.white, size: 30)),
-          ),
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Material(
+              color: color ?? Colors.white.withValues(alpha: 0.16),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onTap,
+                child: SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: Icon(icon, color: Colors.white, size: 30)),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(label,
+                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          ]),
         ),
-        const SizedBox(height: 6),
-        Text(label,
-            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-      ]);
+      );
 }

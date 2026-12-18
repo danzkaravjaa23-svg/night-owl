@@ -3227,7 +3227,12 @@ class _Bubble extends StatelessWidget {
                       .copyWith(color: AppColors.textSecondary)),
             ),
           if (photo != null)
-            GestureDetector(
+            // Named for a screen reader, as the video below is.
+            Semantics(
+              button: true,
+              image: true,
+              label: 'Зураг томруулж харах',
+              child: GestureDetector(
               onTap: onPhotoTap,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadii.md),
@@ -3246,7 +3251,7 @@ class _Bubble extends StatelessWidget {
                               color: AppColors.textTertiary))),
                 ),
               ),
-            ),
+            )),
           if (video != null)
             ChatVideoTile(
                 videoUrl: video, maxWidth: maxW * .85, onTap: onPhotoTap),

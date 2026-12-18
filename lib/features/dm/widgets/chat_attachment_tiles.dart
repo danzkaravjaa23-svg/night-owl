@@ -28,23 +28,29 @@ class PhotoMessageTile extends StatelessWidget {
   const PhotoMessageTile(
       {super.key, required this.url, required this.maxWidth});
 
+  // Named for a screen reader, as the video beside it is.
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: () => showPhotoViewer(context, url),
-        child: ClipRRect(
-          borderRadius: AppRadii.mdR,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 320),
-            child: AuthorizedImage(
-                imageUrl: url,
-                fit: BoxFit.cover,
-                memCacheWidth: 900,
-                errorWidget: (_, __, ___) => Container(
-                    width: 160,
-                    height: 120,
-                    color: AppColors.bgSurface,
-                    child: Icon(Icons.broken_image_outlined,
-                        color: AppColors.textTertiary))),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        image: true,
+        label: 'Зураг томруулж харах',
+        child: GestureDetector(
+          onTap: () => showPhotoViewer(context, url),
+          child: ClipRRect(
+            borderRadius: AppRadii.mdR,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 320),
+              child: AuthorizedImage(
+                  imageUrl: url,
+                  fit: BoxFit.cover,
+                  memCacheWidth: 900,
+                  errorWidget: (_, __, ___) => Container(
+                      width: 160,
+                      height: 120,
+                      color: AppColors.bgSurface,
+                      child: Icon(Icons.broken_image_outlined,
+                          color: AppColors.textTertiary))),
+            ),
           ),
         ),
       );
