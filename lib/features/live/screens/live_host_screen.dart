@@ -310,7 +310,10 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   Widget build(BuildContext context) {
     final camera = _camera;
     final body = switch (_stage) {
-      _Stage.checking => const Center(child: CircularProgressIndicator()),
+      // White on the black page, as on the viewer's side: the theme's accent
+      // is the dark one in the light theme.
+      _Stage.checking =>
+        const Center(child: CircularProgressIndicator(color: Colors.white)),
       _Stage.notAllowed => _message(
           Icons.videocam_off_outlined,
           _error ?? 'Live хийхэд 100 дагагч хэрэгтэй',
