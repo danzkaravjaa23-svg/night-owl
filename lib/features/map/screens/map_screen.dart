@@ -12,6 +12,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -24,6 +25,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../models/venue.dart';
+import '../../../models/venue_story_activity.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../providers/venue_provider.dart';
@@ -34,6 +36,7 @@ import '../services/location_service.dart';
 import '../widgets/google_map_view.dart';
 import '../widgets/map_controller.dart';
 import '../widgets/venue_information_sheet.dart';
+import '../widgets/venue_rhythm_filter.dart';
 import '../widgets/venue_story_badge.dart';
 import '../services/place_reviews.dart';
 import '../widgets/place_reviews_sheet.dart';
@@ -74,6 +77,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   final _search = TextEditingController();
   String _query = '';
   String? _type;
+
+  /// Only the places whose rhythm is at this level (Галтай, Идэвхтэй, …).
+  VenueStoryLevel? _level;
+
+  // The page around the map keeps its scroll under a key, and every scroller
+  // below a keyed one shares that memory: a place card opened scrolled by as
+  // much as a row of chips had been. Nothing in here is kept instead.
+  final _scrollMemory = PageStorageBucket();
   String? _selectedId;
   String? _expandedVenueId;
   bool _dismissedSelection = false, _showList = false, _onlySaved = false;
@@ -157,6 +168,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     if (_selectedId == null &&
         _query.trim().isEmpty &&
         !_onlySaved &&
+        _level == null &&
         (venues.isEmpty || _nearbyCount(venues) > 0)) {
       _showNearby();
     }
@@ -184,13 +196,59 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     _searchFit?.cancel();
     _searchFit = Timer(const Duration(milliseconds: 450), () {
       if (!mounted) return;
-      if (_query.trim().isEmpty && !_onlySaved) {
+      if (_query.trim().isEmpty && !_onlySaved && _level == null) {
         _showNearby();
       } else {
         _map.fitVenues();
       }
     });
   }
+
+  /// The rhythm is known. The provider's own refresh (its timer, the app
+  /// coming back) keeps what it showed, so nothing blinks once a minute; a
+  /// reload for another account or a failed request hides it.
+  static bool _rhythmKnown(AsyncValue<Object?> state) =>
+      state.hasValue &&
+      !state.hasError &&
+      (!state.isLoading || state.isRefreshing);
+
+  /// Keeps the places at [level], which can be anywhere in the city: the
+  /// map moves to them, and back to what is near when the level is let go.
+  void _setLevel(VenueStoryLevel? level) {
+    setState(() {
+      _level = level;
+      _selectedId = null;
+      _expandedVenueId = null;
+      _dismissedSelection = false;
+    });
+    _fitSearchSoon();
+  }
+
+  String _noneAt(VenueStoryLevel level) =>
+      'Одоогоор «${level.label}» хэмнэлтэй газар алга.';
+
+  Widget _rhythmFilter(Map<VenueStoryLevel, int> counts,
+          VenueStoryLevel? level,
+          {required bool floating, bool onlyChosen = false}) =>
+      VenueRhythmFilter(
+          counts: counts,
+          selected: level,
+          onChanged: _setLevel,
+          onNone: (level) => _message(_noneAt(level)),
+          onInfo: _showStoryLevels,
+          floating: floating,
+          onlyChosen: onlyChosen,
+          // Over the map the row runs from the screen edge to the zoom
+          // buttons and keeps room for the chips' shadow.
+          padding: floating
+              ? const EdgeInsets.fromLTRB(12, 4, 8, 6)
+              : EdgeInsets.zero,
+          fill: floating ? _control : _quiet,
+          foreground: _foreground,
+          muted: _muted,
+          accent: _accent,
+          chosenFill: _violet,
+          onChosen: _light);
 
   bool _matchesType(Venue venue) =>
       _type == null ||
@@ -358,6 +416,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         _selectedId == null &&
         _query.trim().isEmpty &&
         !_onlySaved &&
+        _level == null &&
         _nearbyCount(venues) == 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _map.aroundShown != null) _map.fitVenues();
@@ -377,7 +436,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         _onlySaved && (bookmarkState.isLoading || bookmarkState.hasError);
     final all = state.valueOrNull ?? <Venue>[];
     final query = _query.trim().toLowerCase();
-    final filtered = all
+    // Everything the type, "saved" and the search leave, whatever its rhythm.
+    final matching = all
         .where((venue) =>
             _matchesType(venue) &&
             (!_onlySaved || bookmarks.contains(venue.id)) &&
@@ -386,22 +446,41 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     .toLowerCase()
                     .contains(query)))
         .toList();
-    final located = filtered.where((venue) => venue.hasLocation).toList();
-    // A refresh (especially after switching accounts) must not expose previous
-    // counts or turn a network error into a misleading sleeping/zero badge.
-    final storiesReady =
-        storyState.hasValue && !storyState.isLoading && !storyState.hasError;
+    // A reload after switching accounts must not expose previous counts, nor
+    // a network error turn into a misleading sleeping/zero badge.
+    final storiesReady = _rhythmKnown(storyState);
     final activities = storiesReady
         ? {
-            for (final venue in located)
+            for (final venue in matching)
               venue.id:
                   resolveVenueStoryActivity(venue, storyState.requireValue)
           }
         : null;
-    final activityCounts =
-        activities?.map((id, value) => MapEntry(id, value.count));
-    final activityPostCounts =
-        activities?.map((id, value) => MapEntry(id, value.postCount));
+    // While the rhythm is not known no level can be kept: every place shows.
+    final level = activities == null ? null : _level;
+    final filtered = level == null
+        ? matching
+        : matching
+            .where((venue) => activities![venue.id]!.level == level)
+            .toList();
+    final located = filtered.where((venue) => venue.hasLocation).toList();
+    final activityCounts = activities == null
+        ? null
+        : {for (final venue in located) venue.id: activities[venue.id]!.count};
+    final activityPostCounts = activities == null
+        ? null
+        : {
+            for (final venue in located)
+              venue.id: activities[venue.id]!.postCount
+          };
+    // The chips over the map count what the map can show.
+    final mapRhythm = activities == null
+        ? null
+        : countVenueRhythm(
+            matching.where((venue) => venue.hasLocation), activities);
+    final rhythmShown = (located.isNotEmpty || level != null) &&
+        !state.hasError &&
+        catalogStatus.notice == null;
     final selected = savedUnavailable ||
             state.hasError ||
             catalogStatus.notice != null
@@ -413,7 +492,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             (!_dismissedSelection && (query.isNotEmpty || located.length == 1)
                 ? located.firstOrNull
                 : null);
-    return Scaffold(
+    return PageStorage(
+        bucket: _scrollMemory,
+        child: Scaffold(
         backgroundColor: _background,
         body: SafeArea(
             bottom: !widget.embedded,
@@ -453,11 +534,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                   controller: _map,
                                   activityCounts: activityCounts,
                                   activityPostCounts: activityPostCounts,
-                                  topOverlayInset: located.isNotEmpty &&
-                                          !state.hasError &&
-                                          catalogStatus.notice == null
-                                      ? 56
-                                      : 0,
+                                  topOverlayInset: rhythmShown ? 56 : 0,
                                   selectedId: selected?.id,
                                   userLocation: _myLocation,
                                   bottomInset: selected == null
@@ -481,15 +558,29 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                       _select(venue, fromMap: true);
                                     }
                                   })),
-                          if (located.isNotEmpty &&
-                              !state.hasError &&
-                              catalogStatus.notice == null)
+                          if (rhythmShown && mapRhythm == null)
                             Positioned(
                                 left: 12,
                                 top: 10,
                                 child: _storyActivityControl(
                                     loading: storyState.isLoading,
                                     error: storyState.hasError)),
+                          // The rhythm, read straight off the map: how many
+                          // places are at each level, and a tap to find them.
+                          // It ends before the zoom buttons on the right.
+                          // While a place's card is open the row would lie on
+                          // that place's pin: only a chosen level stays, so
+                          // that it is seen and can be let go.
+                          if (rhythmShown &&
+                              mapRhythm != null &&
+                              (selected == null || level != null))
+                            Positioned(
+                                left: 0,
+                                right: 70,
+                                top: 6,
+                                child: _rhythmFilter(mapRhythm, level,
+                                    floating: true,
+                                    onlyChosen: selected != null)),
                           if (state.isLoading && !state.hasValue)
                             // On its own surface: bare text over the streets
                             // could not be read, least of all by day.
@@ -536,14 +627,19 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             Positioned(
                                 left: 16,
                                 right: 74,
-                                top: 16,
+                                // Under the rhythm chips when they are there.
+                                top: rhythmShown ? 68 : 16,
                                 child: _notice(
                                     filtered.isEmpty
-                                        ? 'Хайлтад тохирох газар алга.'
+                                        ? level != null
+                                            ? _noneAt(level)
+                                            : 'Хайлтад тохирох газар алга.'
                                         : 'Эдгээр газрын байршил хараахан бүртгэгдээгүй.',
                                     showList: filtered.isNotEmpty,
                                     maxHeight: math.max(
-                                        0, constraints.maxHeight - 32))),
+                                        0,
+                                        constraints.maxHeight -
+                                            (rhythmShown ? 84 : 32)))),
                           // Short maps (iPhone SE in the shell) would put
                           // this over the zoom/fit stack, which ends 168pt
                           // below the map top: keep its 48pt box below that.
@@ -581,7 +677,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   ),
                 ),
                 if (_showList && !savedUnavailable)
-                  _venueList(filtered, state, bookmarks),
+                  _venueList(filtered, state, bookmarks,
+                      activities: activities,
+                      rhythm: activities == null
+                          ? null
+                          : countVenueRhythm(matching, activities),
+                      level: level),
                 if (savedUnavailable)
                   ColoredBox(
                       color: _background,
@@ -598,7 +699,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                     ref.invalidate(venueBookmarksProvider)),
                       ))),
               ])),
-            ])));
+            ]))));
   }
 
   // DS-06: the same AppHeader.brand as Feed (one gutter, one logo position,
@@ -691,7 +792,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   Widget _venueStoryStatus(Venue venue) {
     final state = ref.watch(venueStoryActivityProvider);
-    final ready = state.hasValue && !state.isLoading && !state.hasError;
+    final ready = _rhythmKnown(state);
     final activity =
         ready ? resolveVenueStoryActivity(venue, state.requireValue) : null;
     final text = activity == null
@@ -967,7 +1068,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   }
 
   Widget _venueList(List<Venue> venues, AsyncValue<List<Venue>> state,
-      Set<String> bookmarks) {
+      Set<String> bookmarks,
+      {Map<String, VenueStoryActivity>? activities,
+      Map<VenueStoryLevel, int>? rhythm,
+      VenueStoryLevel? level}) {
     if (state.isLoading && !state.hasValue) {
       return Center(
           child: OwlLoading(
@@ -1002,6 +1106,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
+              // The same rhythm chips as over the map: a level chosen
+              // there is seen here, and can be changed here.
+              if (rhythm != null)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _rhythmFilter(rhythm, level, floating: false)),
               Text('${venues.length} газар',
                   style: AppTextStyles.h3.copyWith(color: _foreground)),
               if (located) ...[
@@ -1024,7 +1134,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               Text('Танд таалагдсан газраа хадгалаад, мэдээллийг нь нээгээрэй.',
                   style: AppTextStyles.bodyXs.copyWith(color: _muted)),
               const SizedBox(height: 16),
-              if (venues.isEmpty) _notice('Хайлтад тохирох газар алга.'),
+              if (venues.isEmpty)
+                _notice(level != null
+                    ? _noneAt(level)
+                    : 'Хайлтад тохирох газар алга.'),
               for (final venue in venues)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -1059,6 +1172,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                           ].join(' · '),
                                           style: AppTextStyles.bodySm
                                               .copyWith(color: _muted)),
+                                      // A place with something going on
+                                      // says so; a quiet one stays plain.
+                                      if ((activities?[venue.id]?.count ?? 0) >
+                                          0)
+                                        _listRhythm(activities![venue.id]!),
                                       if (venue.sourceLabel != null)
                                         Text(venue.sourceLabel!,
                                             style: AppTextStyles.bodyXs
@@ -1086,6 +1204,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 ),
             ]));
   }
+
+  Widget _listRhythm(VenueStoryActivity activity) => Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(children: [
+        VenueStoryBadge(level: activity.level, size: 20),
+        const SizedBox(width: AppSpacing.x1),
+        Expanded(
+            child: Text('${activity.level.label} · ${activity.breakdownLabel}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodyXs.copyWith(color: _foreground))),
+      ]));
 
   Widget _photo(Venue venue, double size) {
     final url = venue.coverUrl?.trim().isNotEmpty == true
