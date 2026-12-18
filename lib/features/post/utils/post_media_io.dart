@@ -100,10 +100,6 @@ Future<List<PickedMediaFile>> pickPostMedia(
   }
 }
 
-/// A copy that the gallery inside the app made ([DeviceGallery.file]).
-PickedMediaFile galleryMedia(String path, {required bool isVideo}) =>
-    PickedMediaFile(XFile(path), path, isVideo);
-
 /// Reels use the gallery's single-video picker rather than mixed media.
 Future<List<PickedMediaFile>> pickPostVideo({bool multiple = false}) async {
   final file = await ImagePicker().pickVideo(source: ImageSource.gallery);

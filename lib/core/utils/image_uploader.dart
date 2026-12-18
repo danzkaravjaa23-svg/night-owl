@@ -55,11 +55,14 @@ class ImageUploader {
     return recorded == null ? null : readVideo(recorded);
   }
 
-  /// One photo or video from the phone's own picker.
+  /// One photo or video from the phone's own picker. 1920 is the long side of
+  /// a 9:16 story, 1080 wide.
   static Future<({XFile file, bool isVideo})?> pickPhotoOrVideo(
-      {double maxWidth = 1080}) async {
+      {double maxSide = 1920}) async {
     final file = await _picker.pickMedia(
-        imageQuality: AppConstants.imageQuality, maxWidth: maxWidth);
+        imageQuality: AppConstants.imageQuality,
+        maxWidth: maxSide,
+        maxHeight: maxSide);
     if (file == null) return null;
     const videos = {'mp4', 'mov', 'm4v', 'webm', '3gp', 'mkv', 'avi'};
     final ext = file.name.split('.').last.toLowerCase();

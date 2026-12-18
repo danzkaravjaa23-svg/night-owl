@@ -13,7 +13,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
-import '../../../core/services/device_gallery.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -21,10 +20,10 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/camera_choice.dart';
-import '../../../core/widgets/gallery_picker.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/utils/image_uploader.dart';
+import '../../../core/utils/phone_app.dart';
 import '../../../core/constants/photo_filters.dart';
 import '../../../core/services/video_compress.dart';
 import '../../../core/widgets/video_filter_strip.dart';
@@ -145,7 +144,6 @@ Map<String, dynamic> storyMediaFields(
 class CreateStoryScreen extends ConsumerStatefulWidget {
   final ContentPublicationService? publicationService;
   final Future<Uint8List?> Function()? imagePicker;
-  final DeviceGallery gallery;
   final VenueCatalogLoader? venueLoader;
 
   /// A post shared to the story: its drawn picture and its id.
@@ -155,7 +153,6 @@ class CreateStoryScreen extends ConsumerStatefulWidget {
       {super.key,
       this.publicationService,
       this.imagePicker,
-      this.gallery = const DeviceGallery(),
       this.venueLoader,
       this.initialImage,
       this.sharedPostId});
@@ -201,10 +198,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   late final PublicationSession _session;
   bool _picking = false;
 
-  /// Whether the phone's photos can be shown inside the app; if not, there
-  /// are buttons for the phone's own picker (or the one passed in).
-  late bool _galleryHere =
-      widget.imagePicker == null && widget.gallery.possible;
+  /// On a phone one picker, the phone's own, has photos and videos together.
+  late final bool _onePicker = isPhoneApp && widget.imagePicker == null;
   bool _allowExit = false;
   Map<String, dynamic>? _pendingRow;
   // Message of a publish attempt for _pendingRow that got no answer: that
@@ -249,6 +244,11 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     if (widget.initialImage != null) {
       _bytes = widget.initialImage;
       _sharedPostId = widget.sharedPostId;
+    } else if (_onePicker) {
+      // It is the first step; backing out of it leaves the buttons.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickFromPhone();
+      });
     }
   }
 
@@ -327,6 +327,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   // ── Медиа сонгох ──
   static const _photoFailed = 'Зураг уншиж чадсангүй. Өөр зураг сонгоно уу.';
+  static const _mediaFailed =
+      'Сонгосон файлыг уншиж чадсангүй. Өөр зураг, видео сонгоно уу.';
   static const _videoFailed = 'Видео сонгоход алдаа гарлаа.';
 
   /// Runs one choice of media; [failed] is said when it did not work.
@@ -352,25 +354,21 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     }
   }
 
-  /// The photo or video tapped in the gallery inside the app. 1920 is the
-  /// long side of a 9:16 story, 1080 wide.
-  Future<void> _takeFromGallery(GalleryItem item) =>
-      _whilePicking(item.isVideo ? _videoFailed : _photoFailed, () async {
-        final file = XFile(await widget.gallery.file(item, maxSide: 1920));
-        await _acceptFile(file, isVideo: item.isVideo);
-      });
+  static const _videoTooLong = PublicationFailure(
+      'Видео тоглуулах боломжгүй эсвэл 60 секундээс урт байна. Богино видео сонгоно уу.');
 
-  /// The phone's own picker, with photos and videos together.
-  Future<void> _pickFromPhone() => _whilePicking(_photoFailed, () async {
+  /// The phone's own picker. It shows the newest photos and videos at once and
+  /// needs no permission: the app is given only what is chosen.
+  Future<void> _pickFromPhone() => _whilePicking(_mediaFailed, () async {
         final picked = await ImageUploader.pickPhotoOrVideo();
-        if (picked != null) {
-          await _acceptFile(picked.file, isVideo: picked.isVideo);
-        }
+        if (picked == null) return;
+        if (!picked.isVideo) return _acceptImage(await picked.file.readAsBytes());
+        // Asked before the video is made smaller, which takes a while for a
+        // long one.
+        final seconds = await videoFileDuration(picked.file.path);
+        if (seconds != null && seconds > 60) throw _videoTooLong;
+        await _acceptVideo(await ImageUploader.readVideo(picked.file));
       });
-
-  Future<void> _acceptFile(XFile file, {required bool isVideo}) async => isVideo
-      ? _acceptVideo(await ImageUploader.readVideo(file))
-      : _acceptImage(await file.readAsBytes());
 
   Future<void> _pickGallery() => _whilePicking(
       _photoFailed,
@@ -427,8 +425,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         !seconds.isFinite ||
         seconds <= 0 ||
         seconds > 60) {
-      throw const PublicationFailure(
-          'Видео тоглуулах боломжгүй эсвэл 60 секундээс урт байна. Богино видео сонгоно уу.');
+      throw _videoTooLong;
     }
     setState(() {
       _clearVideoPreview();
@@ -1583,61 +1580,46 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           title: Text('Шинэ story',
               style: AppTextStyles.title.copyWith(color: Colors.white)),
         ),
-        body: _galleryHere
-            ? Column(children: [
-                Expanded(
-                  child: GalleryPicker(
-                    gallery: widget.gallery,
-                    dark: true,
-                    tileRatio: 3 / 4,
-                    problem: (item) => item.videoProblem(
-                        maxLength: const Duration(seconds: 60),
-                        maxMb: canCompressVideo
-                            ? null
-                            : VideoTooLargeException.maxMb),
-                    onPicked: (items) => _takeFromGallery(items.single),
-                    onCamera: _openCamera,
-                    onSystemPicker: _pickFromPhone,
-                    onUnavailable: () => setState(() => _galleryHere = false),
-                    withoutPermission: _pickButtons(),
-                  ),
-                ),
-                if (_error != null) SafeArea(top: false, child: _pickError()),
-              ])
-            : Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.auto_awesome, color: Colors.white38, size: 64),
-                const SizedBox(height: AppSpacing.x5),
-                _pickButtons(),
-                const SizedBox(height: 14),
-                if (_picking)
-                  const CircularProgressIndicator(color: Colors.white),
-                const Padding(
-                    padding: AppSpacing.pageH,
-                    child: Text('Зураг 25MB · Видео 50MB / 60 секунд хүртэл',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white60))),
-                if (_error != null) _pickError(),
-              ])),
+        body: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.auto_awesome, color: Colors.white38, size: 64),
+          const SizedBox(height: AppSpacing.x5),
+          Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                if (_onePicker)
+                  _bigPick(Icons.photo_library_outlined, 'Зураг, видео',
+                      _pickFromPhone)
+                else
+                  _bigPick(Icons.photo_library_outlined, 'Зургийн сан',
+                      _pickGallery),
+                _bigPick(Icons.camera_alt_outlined, 'Камер', _openCamera),
+                if (!_onePicker)
+                  _bigPick(
+                      Icons.video_library_outlined, 'Видео сан', _pickVideo),
+              ]),
+          const SizedBox(height: 14),
+          if (_picking) const CircularProgressIndicator(color: Colors.white),
+          Padding(
+              padding: AppSpacing.pageH,
+              child: Text(
+                  canCompressVideo
+                      ? 'Видео 60 секунд хүртэл'
+                      : 'Зураг 25MB · Видео 50MB / 60 секунд хүртэл',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white60))),
+          if (_error != null)
+            Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                child: Text(_error!,
+                    textAlign: TextAlign.center,
+                    // Үргэлж харанхуй дэлгэц — danger-ийн Night утга
+                    style: AppTextStyles.bodyXs
+                        .copyWith(color: AppColors.dangerDark))),
+        ])),
       );
-
-  Widget _pickError() => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      child: Text(_error!,
-          textAlign: TextAlign.center,
-          // Үргэлж харанхуй дэлгэц — danger-ийн Night утга
-          style: AppTextStyles.bodyXs.copyWith(color: AppColors.dangerDark)));
-
-  /// The phone's own pickers: photos and videos are separate there.
-  Widget _pickButtons() => Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _bigPick(Icons.photo_library_outlined, 'Зургийн сан', _pickGallery),
-            _bigPick(Icons.camera_alt_outlined, 'Камер', _openCamera),
-            _bigPick(Icons.video_library_outlined, 'Видео сан', _pickVideo),
-          ]);
 
   Widget _bigPick(IconData icon, String label, VoidCallback onTap) =>
       _Pressable(

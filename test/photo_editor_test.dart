@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image/image.dart' as img;
 import 'package:night_owl_ub/core/constants/stickers.dart';
-import 'package:night_owl_ub/core/widgets/gallery_picker.dart';
 import 'package:night_owl_ub/core/widgets/photo_edit_screen.dart';
 import 'package:night_owl_ub/core/widgets/photo_editor.dart';
 import 'package:night_owl_ub/features/post/screens/create_post_screen.dart';
@@ -224,7 +223,6 @@ void main() {
                         : [PickedMediaFile(XFile(path), path, false)];
                   }))));
       await tester.pump();
-      expect(find.byType(GalleryPicker), findsNothing);
       // Backing out of the camera changes nothing.
       await tester.tap(find.byKey(const ValueKey('post-record-video')));
       await tester.pumpAndSettle();

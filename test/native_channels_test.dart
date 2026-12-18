@@ -61,6 +61,34 @@ void main() {
     }
   });
 
+  test('Android asks for nothing that Google Play keeps for few apps', () {
+    // Each of these needs a declaration that a social app does not get, or
+    // gets only after a long review.
+    final manifest = _read('android/app/src/main/AndroidManifest.xml');
+    final asked = RegExp(r'<uses-permission android:name="([\w.]+)"')
+        .allMatches(manifest)
+        .map((match) => match[1]!.split('.').last)
+        .toSet();
+    expect(asked, contains('CAMERA'), reason: 'the list was read');
+    expect(
+        asked.intersection({
+          'READ_MEDIA_IMAGES',
+          'READ_MEDIA_VIDEO',
+          'READ_MEDIA_VISUAL_USER_SELECTED',
+          'READ_EXTERNAL_STORAGE',
+          'WRITE_EXTERNAL_STORAGE',
+          'MANAGE_EXTERNAL_STORAGE',
+          'ACCESS_BACKGROUND_LOCATION',
+          'READ_CONTACTS',
+          'READ_CALL_LOG',
+          'READ_PHONE_STATE',
+          'QUERY_ALL_PACKAGES',
+          'REQUEST_INSTALL_PACKAGES',
+          'SYSTEM_ALERT_WINDOW',
+        }),
+        isEmpty);
+  });
+
   test('Android knows the type of every file a chat accepts', () {
     final files = _read('$_kotlin/FilesChannel.kt');
     for (final extension in chatFileTypes.keys) {

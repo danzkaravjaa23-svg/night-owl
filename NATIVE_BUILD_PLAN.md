@@ -55,8 +55,9 @@ Live-г түр нуух нь зүйтэй.
 
 ## Алхам 3 — Тохиргоо (аль хэдийн хийсэн)
 - ✅ iOS `Info.plist` — камер/микрофон/зураг/байршил usage strings нэмсэн.
-- ✅ Android `AndroidManifest.xml` — INTERNET/CAMERA/RECORD_AUDIO/LOCATION/
-  READ_MEDIA permissions нэмсэн.
+- ✅ Android `AndroidManifest.xml` — INTERNET/CAMERA/RECORD_AUDIO/LOCATION
+  permissions нэмсэн. READ_MEDIA байхгүй: зураг, видеог утасны өөрийн
+  сонгогчоор сонгоно (Google Play-ийн шаардлага).
 - Нэмж: `image_picker`-ийн iOS pod, Android Gradle min SDK 21+ шалгах.
 
 ---

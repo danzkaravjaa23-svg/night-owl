@@ -35,10 +35,6 @@ bool get canOpenPostCamera => false;
 Future<List<PickedMediaFile>> openPostCamera({required bool video}) async =>
     const [];
 
-/// Only phones have the gallery inside the app.
-PickedMediaFile galleryMedia(String path, {required bool isVideo}) =>
-    PickedMediaFile(null, path, isVideo);
-
 /// Preview object URL чөлөөлөх
 void revokePreviewUrl(String url) {}
 

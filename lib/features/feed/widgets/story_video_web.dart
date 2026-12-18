@@ -52,6 +52,9 @@ Future<double?> videoDurationOf(Uint8List bytes, String mime) async {
   }
 }
 
+/// Phones only: a browser hands over bytes, not a file.
+Future<double?> videoFileDuration(String path) async => null;
+
 /// Story/Reel видео — pause/mute notifier, duration/ended callback-тай
 /// бүрэн удирдлагатай HTML5 <video>.
 /// Browser дуутай autoplay-г блоклодог тул үргэлж muted эхэлж,

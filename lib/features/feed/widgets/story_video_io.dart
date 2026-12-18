@@ -79,12 +79,23 @@ void revokeBlobUrl(String url) {
 /// Видеоны үргэлжлэх хугацааг (сек) player-ээр хэмжинэ
 Future<double?> videoDurationOf(Uint8List bytes, String mime) async {
   String? path;
-  VideoPlayerController? c;
   try {
     path = _newTmpPath(mime);
     await File(path).writeAsBytes(bytes, flush: true);
-    c = VideoPlayerController.file(File(path),
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+    return await videoFileDuration(path);
+  } catch (_) {
+    return null;
+  } finally {
+    if (path != null) revokeBlobUrl(path);
+  }
+}
+
+/// The length in seconds of the video file at [path], or null when the phone
+/// cannot tell.
+Future<double?> videoFileDuration(String path) async {
+  final c = VideoPlayerController.file(File(path),
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+  try {
     await c.initialize().timeout(const Duration(seconds: 8));
     final d = c.value.duration;
     return d > Duration.zero
@@ -93,8 +104,7 @@ Future<double?> videoDurationOf(Uint8List bytes, String mime) async {
   } catch (_) {
     return null;
   } finally {
-    if (c != null) _quiet(c.dispose());
-    if (path != null) revokeBlobUrl(path);
+    _quiet(c.dispose());
   }
 }
 

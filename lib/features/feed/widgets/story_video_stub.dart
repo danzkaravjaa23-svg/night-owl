@@ -9,6 +9,7 @@ void revokeBlobUrl(String url) {}
 
 /// Веб бус — хугацаа хэмжих боломжгүй.
 Future<double?> videoDurationOf(Uint8List bytes, String mime) async => null;
+Future<double?> videoFileDuration(String path) async => null;
 
 /// Веб бус платформын fallback (апп зөвхөн веб дээр ажилладаг).
 class StoryVideoView extends StatelessWidget {
