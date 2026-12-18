@@ -1,0 +1,37 @@
+Build 29 - the phone's own photo picker, reporting inside a live, zoom in the feed
+
+New in this build
+A. Photos and videos come from the phone's own picker. "+" then "Нийтлэл", "Story" or "Богино видео" opens the picker by itself, with your newest photos and videos; Night Owl gets only what you choose and asks for no access to the whole library. Close the picker and the page stays, with its buttons for choosing again or for the camera. A story has one button, "Зураг, видео", for both.
+B. A live can be reported. "⋯" at the top of a live offers to block or report the person who runs it; hold a comment in a live to block or report the one who wrote it. A blocked person's comments go at once.
+
+From build 28
+1. Zoom in the feed. Put two fingers on a photo or a video of a post and spread them: it grows over the screen, up to four times, and goes back when you let go. A video keeps playing. One finger scrolls as before.
+2. The rhythm on the map. Over the map in "Газрууд" a row says how many places are "Галтай", "Идэвхтэй", "Сэрж байна" and "Нойрмог" right now. Tap a level to see only those places; tap it again to see all. It works together with Бар, Клуб and the search, and the list shows each place's rhythm.
+3. A group asks first. If you follow the person who makes the group, or you already chat with them, you are in it at once, as before. Anybody else gets an invitation: it stands at the top of "Мессеж" with "Нэгдэх" and a cross to decline, and a notification tells you. You join only when you tap "Нэгдэх".
+4. The one who made the group sees in the member list whom they still wait for ("Урилга илгээсэн").
+
+Fixed
+5. A group chat, and the sheet for a new group, could stay empty when the app had just been opened again. They open at once now.
+6. Profile: with pinned posts, the older posts now load when you scroll down.
+7. "Уншаагүй болгох" marks only the newest message, not the whole chat.
+8. A group chat opens at its newest message. "Гишүүн нэмэх" is shown only to the one who made the group.
+9. Leaving while a live is starting, or losing the connection, no longer leaves the live running. A live that did not open can be tried again.
+10. Calls, lives and notes show a person's own name in place of a random username.
+11. Somebody with a private profile is now told when a person asks to follow them.
+12. Liking again and again no longer sends a notification every time.
+
+Smoother
+13. Chats and the chat list scroll more lightly; a voice message keeps playing when somebody writes in the group.
+14. Comments, story viewers and a post that did not load say so and offer "Дахин оролдох" in place.
+15. Search and "Нээх" can be pulled down to refresh; scrolling puts the keyboard away.
+16. Small buttons are easier to hit, a fast double tap no longer opens a page twice, long names no longer run off the screen.
+
+Please check on a real phone
+- Make a post with several photos and a video from the picker, and a story with a video: did they come in right, and did the picker open only once?
+- Zoom a photo and a playing video in the feed: is it smooth, and does the feed stay where it was?
+- On the map, tap a rhythm level: do the right places stay?
+- Make a group with a friend who does not follow you: did they get the invitation and the notification, and did "Нэгдэх" open the group?
+
+Still worth trying
+17. "Өд": write who invited you, and enter the code at Sugar Lounge.
+18. Voice messages, files and polls between two phones.
