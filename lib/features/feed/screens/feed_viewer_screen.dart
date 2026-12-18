@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -103,9 +104,11 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
               onSwipeBack: () => Navigator.of(context).maybePop(),
             ),
           ),
+          // 2 px less on each side: the 40 px circle keeps its place inside
+          // a 44 px target.
           Positioned(
-            top: top + 6,
-            left: 8,
+            top: top + 4,
+            left: 6,
             child: _RoundButton(
               icon: Icons.close_rounded,
               label: 'Хаах',
@@ -113,8 +116,8 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
             ),
           ),
           Positioned(
-            top: top + 6,
-            right: 8,
+            top: top + 4,
+            right: 6,
             child: _RoundButton(
               icon: _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
               label: _muted ? 'Дуу асаах' : 'Дуу хаах',
@@ -160,6 +163,7 @@ class _ViewerPageState extends State<_ViewerPage> {
   late bool _liked = widget.post.isLikedByMe;
   late int _likes = widget.post.likesCount;
   bool _heart = false;
+  bool _liking = false;
 
   /// How far a finger has pulled right past the carousel's first photo.
   double _edgePull = 0;
@@ -187,6 +191,10 @@ class _ViewerPageState extends State<_ViewerPage> {
     final onLike = widget.onLike;
     if (onLike == null) return widget.onOpenPost();
     if (onlyLike && _liked) return _burst();
+    // One answer at a time: a like and its undo sent together could land in
+    // either order.
+    if (_liking) return;
+    _liking = true;
     final was = _liked;
     HapticFeedback.lightImpact();
     setState(() {
@@ -194,7 +202,12 @@ class _ViewerPageState extends State<_ViewerPage> {
       _likes += was ? -1 : 1;
     });
     if (!was) _burst();
-    final ok = await onLike(was);
+    final bool ok;
+    try {
+      ok = await onLike(was);
+    } finally {
+      _liking = false;
+    }
     if (!ok && mounted) {
       setState(() {
         _liked = was;
@@ -239,6 +252,10 @@ class _ViewerPageState extends State<_ViewerPage> {
                 width: double.infinity,
                 fit: BoxFit.contain,
                 memCacheWidth: 1440,
+                // Not a black page with nothing on it.
+                errorWidget: (_, __, ___) => const Center(
+                    child: Icon(AppIcons.imageBroken,
+                        size: 34, color: Colors.white54)),
               ),
             ),
           );
@@ -425,13 +442,20 @@ class _RoundButton extends StatelessWidget {
         label: label,
         child: GestureDetector(
           onTap: onTap,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.45),
-                shape: BoxShape.circle),
-            child: Icon(icon, color: Colors.white, size: 22),
+          behavior: HitTestBehavior.opaque,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    shape: BoxShape.circle),
+                child: Icon(icon, color: Colors.white, size: 22),
+              ),
+            ),
           ),
         ),
       );

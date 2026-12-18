@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -17,7 +19,8 @@ void main() {
           createdAt: DateTime.utc(2026, 12, 12)),
   ];
 
-  Future<void> open(WidgetTester tester, {List<Post>? showing}) async {
+  Future<void> open(WidgetTester tester,
+      {List<Post>? showing, Future<bool> Function(Post, bool)? onLike}) async {
     await tester.pumpWidget(MaterialApp(
         home: Builder(
             builder: (context) => Scaffold(
@@ -29,7 +32,8 @@ void main() {
                                     posts: showing ?? posts,
                                     initialIndex: 0,
                                     onOpenPost: (_) {},
-                                    onOpenAuthor: (_) {}))),
+                                    onOpenAuthor: (_) {},
+                                    onLike: onLike))),
                         child: const Text('feed')))))));
     await tester.tap(find.text('feed'));
     await tester.pumpAndSettle();
@@ -58,6 +62,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('post 1'), findsOneWidget);
     expect(find.text('feed'), findsNothing);
+  });
+
+  testWidgets('close and sound are 44 px targets with names', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    for (final name in ['Хаах', 'Дуу хаах']) {
+      expect(tester.getSize(find.bySemanticsLabel(name)), const Size(44, 44));
+    }
+    // The edge of the target, outside the 40 px circle, still closes.
+    final close = tester.getRect(find.bySemanticsLabel('Хаах'));
+    await tester.tapAt(close.topLeft + const Offset(1, 22));
+    await tester.pumpAndSettle();
+    expect(find.text('feed'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a second tap on the heart waits for the first answer',
+      (tester) async {
+    final asked = <bool>[];
+    final answer = Completer<bool>();
+    await open(tester, onLike: (_, wasLiked) {
+      asked.add(wasLiked);
+      return answer.future;
+    });
+    await tester.tap(find.text('Лайк'));
+    await tester.pump();
+    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.text('1'));
+    await tester.pump();
+    expect(asked, [false], reason: 'not a like and its undo at once');
+    expect(find.text('1'), findsOneWidget);
+
+    answer.complete(true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.pump();
+    expect(asked, [false, true]);
+    // The big heart of the first like takes itself away after 650 ms.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
   });
 
   testWidgets(
