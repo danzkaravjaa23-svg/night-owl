@@ -152,6 +152,35 @@ void main() {
     expect(find.text('@sr6rbkd4yk'), findsOneWidget);
   });
 
+  testWidgets('the posts and reels tabs have names and a 44 px target',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await render(tester);
+    final posts = find.bySemanticsLabel('Нийтлэл');
+    final reels = find.bySemanticsLabel('Бичлэг');
+    await tester.scrollUntilVisible(posts, 250,
+        scrollable: find.byType(Scrollable).first);
+    expect(tester.getSize(posts).height, greaterThanOrEqualTo(44));
+    expect(tester.getSize(reels).height, greaterThanOrEqualTo(44));
+    bool selected(Finder tab) =>
+        tester
+            .getSemantics(tab)
+            .getSemanticsData()
+            .flagsCollection
+            .isSelected
+            .toBoolOrNull() ??
+        false;
+    expect(selected(posts), isTrue);
+    expect(selected(reels), isFalse);
+
+    await tester.tap(reels);
+    await flush(tester);
+    expect(selected(reels), isTrue);
+    expect(selected(posts), isFalse);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
   testWidgets('creator private grid clears after logout on the same route',
       (tester) async {
     await render(tester);

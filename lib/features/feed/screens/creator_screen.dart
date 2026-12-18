@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../core/widgets/authorized_media.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -375,6 +376,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     }
     if (_followLoading) return;
     final was = _isFollowing;
+    HapticFeedback.lightImpact();
     setState(() => _followLoading = true);
     try {
       final result = await DiscoveryService()
@@ -764,6 +766,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                             children: [
                               _IconTab(
                                   icon: Icons.grid_on,
+                                  label: 'Нийтлэл',
                                   selected: _tab == 0,
                                   onTap: () => setState(() => _tab = 0)),
                               const SizedBox(width: 40),
@@ -772,6 +775,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                   icon: _tab == 1
                                       ? AppIcons.shortVideoActive
                                       : AppIcons.shortVideo,
+                                  label: 'Бичлэг',
                                   selected: _tab == 1,
                                   onTap: () => setState(() => _tab = 1)),
                             ],
@@ -784,13 +788,19 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
 
               // ── Posts grid — нягт 2px завсартай, cursor хуудаслалттай ──
               if (!_canView && !isMe)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                     child: Padding(
-                        padding: EdgeInsets.all(32),
+                        padding: const EdgeInsets.all(32),
                         child: Column(children: [
-                          Icon(Icons.lock_outline, size: 40),
-                          SizedBox(height: 12),
-                          Text('Хувийн профайл · Дагах хүсэлт илгээгээрэй')
+                          Icon(Icons.lock_outline,
+                              size: 40, color: AppColors.textTertiary),
+                          const SizedBox(height: 12),
+                          // Centred when it wraps on a narrow phone, in the
+                          // app's own text style.
+                          Text('Хувийн профайл · Дагах хүсэлт илгээгээрэй',
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.bodyMd
+                                  .copyWith(color: AppColors.textSecondary))
                         ]))),
               if (_canView || isMe) ..._gridSlivers(isMe),
             ])),
@@ -1112,18 +1122,32 @@ class _CreatorCover extends StatelessWidget {
 // (профайлын дэлгэцтэй ижил харагдац — creator mirror)
 class _IconTab extends StatelessWidget {
   final IconData icon;
+
+  /// What a screen reader says: the same words as the tabs of my own
+  /// profile.
+  final String label;
   final bool selected;
   final VoidCallback onTap;
   const _IconTab(
-      {required this.icon, required this.selected, required this.onTap});
+      {required this.icon,
+      required this.label,
+      required this.selected,
+      required this.onTap});
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
+  Widget build(BuildContext context) => Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
-          child: Padding(
+          child: Container(
+            // 44 px to touch (the icon and its line alone are 41).
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon,
@@ -1147,7 +1171,7 @@ class _IconTab extends StatelessWidget {
             ]),
           ),
         ),
-      );
+      ));
 }
 
 class _Stat extends StatelessWidget {
