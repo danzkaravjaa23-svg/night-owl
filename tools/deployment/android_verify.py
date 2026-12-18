@@ -5,8 +5,9 @@
 Fails when the app asks for a permission that is not on the list below (a
 plugin can add one by itself, and Google Play wants some of them declared),
 when a native library cannot be loaded on phones with 16 KB memory pages
-(Google Play refuses those), when code for a kind of phone is missing, or when
-the file is not signed with the given certificate.
+(Google Play refuses those), when one of them still carries its debugging data,
+when code for a kind of phone is missing, or when the file is not signed with
+the given certificate.
 """
 import argparse
 import hashlib
@@ -53,6 +54,25 @@ def load_alignment(library):
     return min(aligned) if aligned else None
 
 
+def debugging_data(library):
+    """Whether a library still holds what belongs in the symbols file."""
+    if library[:4] != b'\x7fELF':
+        return False
+    if library[4] == 2:
+        offset = struct.unpack_from('<Q', library, 40)[0]
+        size, count, names = struct.unpack_from('<HHH', library, 58)
+        at, layout = 24, '<QQ'
+    else:
+        offset = struct.unpack_from('<I', library, 32)[0]
+        size, count, names = struct.unpack_from('<HHH', library, 46)
+        at, layout = 16, '<II'
+    if not offset or names >= count:
+        return False
+    start, length = struct.unpack_from(layout, library, offset + names * size + at)
+    sections = library[start:start + length].split(b'\0')
+    return b'.debug_info' in sections or b'.symtab' in sections
+
+
 def signer(path):
     """SHA-256 of the certificate that signed a bundle, or None."""
     done = subprocess.run(['keytool', '-printcert', '-jarfile', path],
@@ -83,8 +103,11 @@ def main():
             if not match:
                 continue
             kinds.setdefault(match[1], set()).add(match[2])
+            library = archive.read(name)
+            if debugging_data(library):
+                problems.append(f'{name} still has its debugging data')
             if match[1] in ('arm64-v8a', 'x86_64'):
-                alignment = load_alignment(archive.read(name))
+                alignment = load_alignment(library)
                 if alignment is None or alignment < PAGE:
                     problems.append(f'{name} is aligned to {alignment}, not to {PAGE}')
         for kind, libraries in sorted(kinds.items()):
@@ -94,6 +117,9 @@ def main():
         for kind in needed:
             if not {'libapp.so', 'libflutter.so'} <= kinds.get(kind, set()):
                 problems.append(f'the app itself is missing for {kind}')
+            if bundle and not any(f'/{kind}/libflutter.so.' in name for name in names
+                                  if 'debugsymbols' in name):
+                problems.append(f'the symbols for crash reports are missing for {kind}')
 
         code = sum(archive.getinfo(name).file_size for name in names if name.endswith('.dex'))
         print(f'Java and Kotlin code: {code / 1e6:.1f} MB')

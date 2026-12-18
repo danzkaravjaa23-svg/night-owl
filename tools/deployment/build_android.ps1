@@ -84,6 +84,10 @@ if ($play) {
 } else {
     $arguments += '--target-platform', 'android-arm64', '--android-project-arg=nightowlTest=true'
 }
+$built = if ($play) { "$Copy\build\app\outputs\bundle\release\app-release.aab" }
+         else { "$Copy\build\app\outputs\flutter-apk\app-release.apk" }
+# Gone before the build, so what is there afterwards is of this build.
+if (Test-Path $built) { Remove-Item $built -Force }
 $log = Join-Path $Out 'build.log'
 $started = Get-Date
 Push-Location $Copy
@@ -96,10 +100,14 @@ try {
 } finally {
     Pop-Location
 }
-if ($code -ne 0) { Get-Content $log -Tail 40; exit $code }
-$built = if ($play) { "$Copy\build\app\outputs\bundle\release\app-release.aab" }
-         else { "$Copy\build\app\outputs\flutter-apk\app-release.apk" }
-if ((Get-Item $built).LastWriteTime -lt $started) { throw "$built is an old file" }
+# Flutter looks into a finished bundle with the Android command-line tools and
+# reports a failure when they are not installed. The check below looks for the
+# same thing, so the bundle is good if it passes that.
+$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
+$uninspected = $play -and -not (Test-Path "$sdk\cmdline-tools") -and
+    (Select-String -Path $log -SimpleMatch 'failed to strip debug symbols' -Quiet)
+if ($code -ne 0 -and -not $uninspected) { Get-Content $log -Tail 40; exit $code }
+if (-not (Test-Path $built)) { Get-Content $log -Tail 40; throw "The build made no $built" }
 
 # ── The check ──
 $check = @("$PSScriptRoot\android_verify.py", $built)
