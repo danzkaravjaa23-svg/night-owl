@@ -657,8 +657,12 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                   width: 1,
                                   height: 36,
                                   color: AppColors.hairline),
+                              // The two counts open the lists: said to a
+                              // screen reader as buttons.
                               Expanded(
-                                  child: MouseRegion(
+                                  child: Semantics(
+                                button: true,
+                                child: MouseRegion(
                                 cursor: SystemMouseCursors.click,
                                 child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
@@ -672,13 +676,15 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                         label: 'ДАГАГЧ',
                                         value: followers,
                                         gradient: true)),
-                              )),
+                              ))),
                               Container(
                                   width: 1,
                                   height: 36,
                                   color: AppColors.hairline),
                               Expanded(
-                                  child: MouseRegion(
+                                  child: Semantics(
+                                button: true,
+                                child: MouseRegion(
                                 cursor: SystemMouseCursors.click,
                                 child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
@@ -689,7 +695,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                     },
                                     child: _Stat(
                                         label: 'ДАГАЖ БУЙ', value: following)),
-                              )),
+                              ))),
                             ]),
                           ),
                           const SizedBox(height: 16),

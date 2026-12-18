@@ -428,6 +428,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           Expanded(
             child: CustomScrollView(
               controller: _scrollCtrl,
+              // Reading the comments above the input: a drag puts the
+              // keyboard away, as in the comments sheet.
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 // ── Post media (full-bleed) + sheet контент ──
                 SliverToBoxAdapter(

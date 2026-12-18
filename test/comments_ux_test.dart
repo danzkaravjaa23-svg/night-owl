@@ -302,6 +302,21 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('dragging the page puts the keyboard away', (tester) async {
+      await openPost(tester,
+          comments: commentsProvider('post-1').overrideWith((ref) =>
+              Stream.value([for (var i = 0; i < 12; i++) _comment('c$i')])));
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('comments that did not load offer a retry', (tester) async {
       var asked = 0;
       await openPost(tester,

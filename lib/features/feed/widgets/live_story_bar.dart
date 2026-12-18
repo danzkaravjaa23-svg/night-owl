@@ -94,6 +94,8 @@ class LiveStoryBar extends ConsumerWidget {
           }
           final ring = others[index - 1 - lives.length];
           return _RingItem(
+            // The rings change places as stories are seen: each keeps its own.
+            key: ValueKey('story-ring-${ring.userId}'),
             avatarUrl: ring.author.avatarUrl,
             label: UserProfile.labelOf(ring.author),
             unseen: ring.hasUnseenStories,
@@ -170,7 +172,8 @@ class _RingItem extends StatelessWidget {
   final bool unseen;
   final VoidCallback onTap;
   const _RingItem(
-      {required this.avatarUrl,
+      {super.key,
+      required this.avatarUrl,
       required this.label,
       required this.unseen,
       required this.onTap});
@@ -230,23 +233,28 @@ class _MyStoryItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Column(children: [
           Stack(clipBehavior: Clip.none, children: [
-            InkWell(
-              onTap: onTap,
-              customBorder: const CircleBorder(),
-              child: Container(
-                width: 64,
-                height: 64,
-                padding: const EdgeInsets.all(3.5),
-                decoration: BoxDecoration(
-                  color: AppColors.bgElevated,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                      color: hasStory
-                          ? AppColors.accentStart
-                          : AppColors.hairline2,
-                      width: 1.8),
+            // The picture alone said nothing to a screen reader.
+            Semantics(
+              button: true,
+              label: hasStory ? 'Таны story-г үзэх' : 'Story нэмэх',
+              child: InkWell(
+                onTap: onTap,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  padding: const EdgeInsets.all(3.5),
+                  decoration: BoxDecoration(
+                    color: AppColors.bgElevated,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: hasStory
+                            ? AppColors.accentStart
+                            : AppColors.hairline2,
+                        width: 1.8),
+                  ),
+                  child: AppAvatar(imageUrl: avatarUrl, size: 56),
                 ),
-                child: AppAvatar(imageUrl: avatarUrl, size: 56),
               ),
             ),
             Positioned(
