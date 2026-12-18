@@ -1,0 +1,29 @@
+Build 27 - groups ask first, and a tidier, smoother app
+
+New
+1. A group asks first. If you follow the person who makes the group, or you already chat with them, you are in it at once, as before. Anybody else gets an invitation: it stands at the top of "Мессеж" with "Нэгдэх" and a cross to decline, and a notification tells you. You join only when you tap "Нэгдэх".
+2. The one who made the group sees in the member list whom they still wait for ("Урилга илгээсэн").
+
+Fixed
+3. A group chat, and the sheet for a new group, could stay empty when the app had just been opened again. They open at once now.
+4. Profile: with pinned posts, the older posts now load when you scroll down.
+5. "Уншаагүй болгох" marks only the newest message, not the whole chat.
+6. A group chat opens at its newest message. "Гишүүн нэмэх" is shown only to the one who made the group.
+7. Leaving while a live is starting, or losing the connection, no longer leaves the live running. A live that did not open can be tried again.
+8. Calls, lives and notes show a person's own name in place of a random username.
+9. Somebody with a private profile is now told when a person asks to follow them.
+10. Liking again and again no longer sends a notification every time.
+
+Smoother
+11. Chats and the chat list scroll more lightly; a voice message keeps playing when somebody writes in the group.
+12. Comments, story viewers and a post that did not load say so and offer "Дахин оролдох" in place.
+13. Search and "Нээх" can be pulled down to refresh; scrolling puts the keyboard away.
+14. Small buttons are easier to hit, a fast double tap no longer opens a page twice, long names no longer run off the screen.
+
+Please check on a real phone
+- Make a group with a friend who does not follow you: did they get the invitation and the notification, and did "Нэгдэх" open the group?
+- Is anything slower, jumpy or cut off compared with build 26?
+
+Still worth trying
+15. "Өд": write who invited you, and enter the code at Sugar Lounge.
+16. Voice messages, files and polls between two phones.
