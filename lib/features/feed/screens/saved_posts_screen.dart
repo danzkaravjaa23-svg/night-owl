@@ -195,27 +195,36 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
 
   /// Masonry маягийн 2 багана — Pinterest/IG collections мэдрэмж.
   /// Индексийг тэгш/сондгойгоор хоёр баганад хувааж дараалал хадгална.
+  ///
+  /// Each column is a lazy list of its own, side by side: two plain Columns
+  /// built every saved post (up to a hundred pictures) at once.
   Widget _masonry() {
-    final left = <int>[];
-    final right = <int>[];
-    for (var i = 0; i < _posts.length; i++) {
-      (i.isEven ? left : right).add(i);
-    }
+    final count = _posts.length;
     // Цуглуулгууд дээр нь хэвтээ эгнээгээр, дараа нь бүх хадгалсан пост.
-    return ListView(
+    return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(top: AppSpacing.x1, bottom: 28),
-      children: [
-        const SavedCollectionsStrip(),
-        const _AllSavedHeading(),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-                child: Column(children: [for (final i in left) _tile(i)])),
-            const SizedBox(width: 14),
-            Expanded(
-                child: Column(children: [for (final i in right) _tile(i)])),
+      slivers: [
+        const SliverPadding(
+            padding: EdgeInsets.only(top: AppSpacing.x1),
+            sliver: SliverToBoxAdapter(child: SavedCollectionsStrip())),
+        const SliverToBoxAdapter(child: _AllSavedHeading()),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.page, 0, AppSpacing.page, 28),
+          sliver: SliverCrossAxisGroup(slivers: [
+            SliverCrossAxisExpanded(
+                flex: 1,
+                sliver: SliverList.builder(
+                    itemCount: (count + 1) ~/ 2,
+                    itemBuilder: (_, row) => _tile(row * 2))),
+            const SliverConstrainedCrossAxis(
+                maxExtent: 14,
+                sliver: SliverToBoxAdapter(child: SizedBox.shrink())),
+            SliverCrossAxisExpanded(
+                flex: 1,
+                sliver: SliverList.builder(
+                    itemCount: count ~/ 2,
+                    itemBuilder: (_, row) => _tile(row * 2 + 1))),
           ]),
         ),
       ],
@@ -227,8 +236,12 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
     final url = p['media_url'] as String?;
     final isVideo = isVideoUrl(url?.split('?').first);
     return Padding(
+      key: ValueKey('saved-post-${p['id']}'),
       padding: const EdgeInsets.only(bottom: 14),
-      child: MouseRegion(
+      child: Semantics(
+        button: true,
+        label: 'Пост нээх',
+        child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           onTap: () async {
@@ -275,6 +288,7 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

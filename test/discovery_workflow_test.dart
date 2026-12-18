@@ -168,9 +168,7 @@ void main() {
 
   Finder savedButton(String surface, bool saved) => surface == 'feed'
       ? find.byTooltip(saved ? 'Хадгалснаас хасах' : 'Хадгалах')
-      : find
-          .byIcon(saved ? AppIcons.saveActive : AppIcons.save)
-          .hitTestable();
+      : find.byIcon(saved ? AppIcons.saveActive : AppIcons.save).hitTestable();
 
   http.Response savedOtherResponse(http.Request r) {
     if (r.url.path.endsWith('/posts')) {
@@ -398,8 +396,8 @@ void main() {
     }
     // A request that still waits takes more messages once the server says so;
     // a blocked or closed chat never does.
-    SocialRelationship from(String state) => SocialRelationship.fromJson(
-        {'dm_state': state, 'can_message': true});
+    SocialRelationship from(String state) =>
+        SocialRelationship.fromJson({'dm_state': state, 'can_message': true});
     expect(from('requested').canSend, isTrue);
     for (final state in ['incoming', 'closed', 'blocked']) {
       expect(from(state).canSend, isFalse);
@@ -1219,6 +1217,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 пост'), findsNothing);
     expect(find.text('Хадгалсан пост алга'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'saved posts keep their two columns and build tiles as they come near',
+      (tester) async {
+    respond = (r) async => json(r, [
+          for (var i = 0; i < 40; i++)
+            r.url.path.endsWith('/saved_posts')
+                ? {'post_id': 'p$i'}
+                : {'id': 'p$i', 'media_url': null}
+        ]);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWithValue(me)],
+        child: const MaterialApp(home: SavedPostsScreen())));
+    await tester.pumpAndSettle();
+    expect(find.text('40 пост'), findsOneWidget);
+    // Also the tiles kept ready just outside the screen.
+    Finder tile(int i) =>
+        find.byKey(ValueKey('saved-post-p$i'), skipOffstage: false);
+    Rect box(int i) => tester.getRect(tile(i));
+
+    // Even posts on the left, odd ones on the right, each column in its
+    // own rhythm of heights with 14 px between tiles and columns.
+    final width =
+        (tester.getSize(find.byType(SavedPostsScreen)).width - 54) / 2;
+    expect(box(0).left, 20);
+    expect(box(0).width, moreOrLessEquals(width));
+    expect(box(1).left, moreOrLessEquals(20 + width + 14));
+    expect(box(1).width, moreOrLessEquals(width));
+    expect(box(1).top, box(0).top);
+    expect(box(0).height, 230 + 14);
+    expect(box(1).height, 300 + 14);
+    expect(box(2).topLeft, box(0).bottomLeft);
+    expect(box(3).topLeft, box(1).bottomLeft);
+
+    // The far end is not built until the list gets there.
+    expect(tile(39), findsNothing);
+    // The page's own scrollable: the strip of collections has one too.
+    await tester.scrollUntilVisible(tile(39), 600,
+        scrollable: find.byType(Scrollable).first);
+    expect(tile(39), findsOneWidget);
+    expect(tile(0), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
