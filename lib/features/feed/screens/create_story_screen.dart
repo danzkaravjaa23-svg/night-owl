@@ -1691,12 +1691,16 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 12))),
-            _Pressable(
-                onTap: _canEdit ? onClear : null,
-                child: const Padding(
-                    padding: EdgeInsets.all(12),
-                    child:
-                        Icon(AppIcons.close, color: Colors.white60, size: 14))),
+            Semantics(
+              button: true,
+              label: 'Хасах',
+              child: _Pressable(
+                  onTap: _canEdit ? onClear : null,
+                  child: const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Icon(AppIcons.close,
+                          color: Colors.white60, size: 14))),
+            ),
           ]));
 }
 

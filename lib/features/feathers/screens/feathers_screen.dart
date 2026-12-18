@@ -53,6 +53,9 @@ class FeathersScreen extends ConsumerWidget {
                 icon: Icons.hourglass_empty_rounded,
                 title: 'Өд удахгүй нээгдэнэ')
             : RefreshIndicator(
+                // The colours every other pull-to-refresh of the app has.
+                color: AppColors.accentText,
+                backgroundColor: AppColors.bgElevated,
                 onRefresh: () async {
                   ref.invalidate(feathersProvider);
                   try {

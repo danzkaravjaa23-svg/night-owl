@@ -523,6 +523,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       body: RefreshIndicator(
         onRefresh: () => _load(),
         color: AppColors.accentText,
+        backgroundColor: AppColors.bgElevated,
         // Pulling sideways goes between the posts and the videos.
         child: TabSwipe(
           index: _tab,

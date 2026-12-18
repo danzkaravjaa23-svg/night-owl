@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -129,8 +130,12 @@ class _HashtagPostsState extends ConsumerState<_HashtagPosts> {
                           memCacheWidth: 400,
                           placeholder: (_, __) =>
                               ColoredBox(color: AppColors.bgSurface),
-                          errorWidget: (_, __, ___) =>
-                              ColoredBox(color: AppColors.bgSurface))),
+                          // The mark the other grids show, not an empty
+                          // square that looks like it is still loading.
+                          errorWidget: (_, __, ___) => ColoredBox(
+                              color: AppColors.bgSurface,
+                              child: Icon(AppIcons.imageBroken,
+                                  color: AppColors.textTertiary)))),
         ),
       ),
     );

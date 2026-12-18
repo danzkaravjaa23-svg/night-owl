@@ -643,8 +643,8 @@ class _PostsGridState extends State<_PostsGrid> {
         if (!mounted) return;
         setState(() => _gridHidden =
             hidden ? {..._gridHidden, id} : ({..._gridHidden}..remove(id)));
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Хадгалж чадсангүй. Дахин оролдоно уу.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            _errorSnackBar('Хадгалж чадсангүй. Дахин оролдоно уу.'));
       }
       return;
     }
@@ -654,11 +654,16 @@ class _PostsGridState extends State<_PostsGrid> {
       if (mounted) await _refreshInPlace(notify: false);
     } on PostgrestException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.code == '54000'
+      ScaffoldMessenger.of(context).showSnackBar(_errorSnackBar(
+          e.code == '54000'
               ? 'Дээд тал нь 3 пост pin хийж болно.'
-              : 'Pin хийж чадсангүй. Дахин оролдоно уу.')));
-    } catch (_) {}
+              : 'Pin хийж чадсангүй. Дахин оролдоно уу.'));
+    } catch (_) {
+      // Not a refusal of the server (no network, say): still said aloud.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          _errorSnackBar('Pin хийж чадсангүй. Дахин оролдоно уу.'));
+    }
   }
 
   Future<void> _confirmDeleteTile(String id) async {
@@ -1325,35 +1330,40 @@ class _RepostsGridState extends State<_RepostsGrid> {
             delegate: SliverChildBuilderDelegate((context, i) {
               final url = rows[i]['media_url'] as String?;
               final video = isVideoUrl(url?.split('?').first);
-              return GestureDetector(
-                onTap: () => context.push('/post/${rows[i]['id']}'),
-                child: Stack(fit: StackFit.expand, children: [
-                  if (url == null)
-                    Container(color: AppColors.bgSurface)
-                  else if (video)
-                    PostGridThumbnail(
-                        url: url,
-                        fallback: NetworkVideo(
-                            url: url, posterOnly: true, showPosterIcon: false))
-                  else
-                    PostGridThumbnail(
-                        url: url,
-                        fallback: AuthorizedImage(
-                            imageUrl: url,
-                            fit: BoxFit.cover,
-                            memCacheWidth: 400)),
-                  const Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Icon(Icons.repeat_rounded,
-                        color: Colors.white,
-                        size: 16,
-                        shadows: [
-                          Shadow(color: Colors.black54, blurRadius: 6)
-                        ]),
-                  ),
-                ]),
-              );
+              return Semantics(
+                  button: true,
+                  label: 'Пост нээх',
+                  child: GestureDetector(
+                    onTap: () => context.push('/post/${rows[i]['id']}'),
+                    child: Stack(fit: StackFit.expand, children: [
+                      if (url == null)
+                        Container(color: AppColors.bgSurface)
+                      else if (video)
+                        PostGridThumbnail(
+                            url: url,
+                            fallback: NetworkVideo(
+                                url: url,
+                                posterOnly: true,
+                                showPosterIcon: false))
+                      else
+                        PostGridThumbnail(
+                            url: url,
+                            fallback: AuthorizedImage(
+                                imageUrl: url,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 400)),
+                      const Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Icon(Icons.repeat_rounded,
+                            color: Colors.white,
+                            size: 16,
+                            shadows: [
+                              Shadow(color: Colors.black54, blurRadius: 6)
+                            ]),
+                      ),
+                    ]),
+                  ));
             }, childCount: rows.length),
           );
         },

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
@@ -130,6 +131,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     if (me == null || id.isEmpty || id == me || _busy.contains(id)) return;
     final wasFollowing = _iFollow.contains(id);
     final wasRequested = _requested.contains(id);
+    HapticFeedback.lightImpact();
     // A refresh started before this mutation must not replace the new status.
     ++_reqToken;
     setState(() {
