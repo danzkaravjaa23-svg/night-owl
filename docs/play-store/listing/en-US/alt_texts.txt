@@ -1,0 +1,7 @@
+1-map: A map of Ulaanbaatar with the names of places and how lively each one is
+2-feed: Stories of friends and a post with a photo of the city at night
+3-story: A story with a disco ball, a song, the place and two friends
+4-chat: A group chat with a poll about where to meet, a photo and a voice message
+5-list: A list of places with their rhythm today and a button to save them
+6-events: An event coming up and short videos from places
+7-profile: A profile with an owl avatar, numbers and photos

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8">
+<!-- The wide picture at the top of the store listing (1024x500). make.py fills it in. -->
+<style>
+@font-face{font-family:M;src:url(../../assets/fonts/Montserrat-SemiBold.ttf);font-weight:600}
+@font-face{font-family:M;src:url(../../assets/fonts/Montserrat-ExtraBold.ttf);font-weight:800}
+html,body{margin:0;background:#000;overflow:hidden}
+#b{position:relative;width:1024px;height:500px;overflow:hidden;font-family:M;color:#fff;background:#0b0724}
+#city{position:absolute;right:0;top:0;width:1024px;height:500px;background:url(../../assets/images/tonight_city.png);background-size:1024px auto;background-position:0 58%;filter:saturate(1.25) brightness(1.28)}
+#tint{position:absolute;inset:0;background:linear-gradient(96deg,#5b2fe0 0%,rgba(88,42,214,.88) 26%,rgba(72,30,180,.42) 52%,rgba(60,20,150,0) 74%),radial-gradient(420px 320px at 84% 24%,rgba(255,170,245,.30),rgba(255,170,245,0) 70%)}
+#t{position:absolute;left:78px;top:0;height:500px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+#t img{width:124px;height:124px;margin:0 0 2px -10px;filter:drop-shadow(0 10px 26px rgba(10,0,50,.55))}
+h1{margin:0;font-weight:800;font-size:72px;letter-spacing:-2px;line-height:1;text-shadow:0 4px 26px rgba(20,0,70,.45)}
+p{margin:0;font-weight:600;font-size:30px;line-height:1.28;color:rgba(255,255,255,.94);text-shadow:0 2px 16px rgba(20,0,70,.5);white-space:pre-line}
+</style><div id="b"><div id="city"></div><div id="tint"></div><div id="t"><img src="../../assets/icons/night_owl_mark.png"><h1>Night Owl UB</h1><p></p></div></div>
+<script>document.querySelector('p').textContent=new URLSearchParams(location.search).get('line')</script>

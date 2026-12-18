@@ -57,6 +57,22 @@ artists would need a licence for in-app playback and sharing first.
   decoded with ffmpeg, Ogg Vorbis quality 4). Same source and rights; the
   same confirmation covers a Google Play release.
 
+## Pictures of the Google Play listing (2026-12-18)
+
+- `docs/play-store/listing/*/screenshots`: the app's own screens, drawn by its
+  own code (`tools/play_store/make.py`), under a title. The people, places and
+  messages in them are invented. Nobody's account, photo or message is shown.
+- `docs/play-store/sample-pictures`: the photos inside those screens. `disco`,
+  `cocktail`, `mic`, `vinyl`, `stage`, `stage-wide`, `neon` and the avatars cut
+  out of them were drawn for this by `tools/play_store/sample_3d.html` and
+  `sample_2d.html` (code only, no stock pictures, no generated images).
+  `city`, `skyline`, `person-moon` and the view behind `rooftop` are parts of
+  the app's own `assets/images/tonight_city.png`, made with the owner's
+  Higgsfield account, as is the banner (`feature-graphic.jpg`): the owner's
+  confirmation below covers them too.
+- The streets of the map are OpenStreetMap's, with the credit visible on the
+  picture as in the app.
+
 ## Remaining owner verification
 
 Confirm commercial/distribution rights for the owl logo, generated avatar/art assets and any included venue photographs. Keep generation or purchase receipts privately. Existing UGC must be covered by the published terms and report/moderation process; do not use users' private photos in Store screenshots without permission. Final marketing screenshots must come from the actual signed release candidate using approved, non-sensitive demonstration content.

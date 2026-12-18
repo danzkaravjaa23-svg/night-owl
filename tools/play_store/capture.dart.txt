@@ -1,0 +1,700 @@
+// Pictures of the app's own screens for Google Play (docs/play-store).
+//
+// Copied into test/ for one run by make.py. The people, places and messages
+// are invented, and the pictures in them were drawn for this
+// (docs/play-store/sample-pictures). Nothing is read from or sent to the
+// app's server. Only the streets of the map come from the network, as they do
+// in the app.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:file/local.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:night_owl_ub/core/constants/app_constants.dart';
+import 'package:night_owl_ub/core/theme/app_colors.dart';
+import 'package:night_owl_ub/core/theme/app_fonts.dart';
+import 'package:night_owl_ub/core/theme/app_theme.dart';
+import 'package:night_owl_ub/core/theme/theme_provider.dart';
+import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
+import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
+import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
+import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
+import 'package:night_owl_ub/features/dm/services/chat_media.dart';
+import 'package:night_owl_ub/features/events/providers/event_provider.dart';
+import 'package:night_owl_ub/features/events/providers/featured_events_provider.dart';
+import 'package:night_owl_ub/features/events/widgets/featured_events_section.dart';
+import 'package:night_owl_ub/features/feed/providers/feed_provider.dart';
+import 'package:night_owl_ub/features/feed/providers/reels_provider.dart';
+import 'package:night_owl_ub/features/feed/providers/saved_provider.dart';
+import 'package:night_owl_ub/features/feed/providers/stories_provider.dart';
+import 'package:night_owl_ub/features/feed/screens/feed_screen.dart';
+import 'package:night_owl_ub/features/feed/screens/story_viewer_screen.dart';
+import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
+import 'package:night_owl_ub/features/map/providers/venue_story_activity_provider.dart';
+import 'package:night_owl_ub/features/map/screens/explore_screen.dart';
+import 'package:night_owl_ub/features/notifications/providers/notification_provider.dart';
+import 'package:night_owl_ub/features/profile/widgets/suggested_people.dart';
+import 'package:night_owl_ub/features/profile/screens/profile_screen.dart';
+import 'package:night_owl_ub/features/shell/main_shell.dart';
+import 'package:night_owl_ub/models/post.dart';
+import 'package:night_owl_ub/models/story.dart';
+import 'package:night_owl_ub/models/user_profile.dart';
+import 'package:night_owl_ub/models/venue.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+const _only = String.fromEnvironment('SCENES');
+const _out = String.fromEnvironment('OUT', defaultValue: 'build/play-store');
+const _pictures = 'docs/play-store/sample-pictures';
+
+/// The screen inside the frame of a store picture: 412 wide, as on most
+/// phones, and as high as the frame leaves room for.
+const _screen = Size(412, 800);
+const _density = 3.0;
+
+String _photo(String name) => 'https://pictures.test/$name.jpg';
+String _ago(Duration ago) => DateTime.now().toUtc().subtract(ago).toIso8601String();
+
+// ── People ──
+const _me = '10000000-0000-4000-8000-000000000001';
+const _people = [
+  (id: _me, name: 'oyu', full: 'Оюу', avatar: 'nightowl://avatar/young-woman'),
+  (id: '10000000-0000-4000-8000-000000000002', name: 'anuka', full: 'Анужин', avatar: 'https://pictures.test/person-moon.jpg'),
+  (id: '10000000-0000-4000-8000-000000000003', name: 'temuulen', full: 'Тэмүүлэн', avatar: 'nightowl://avatar/young-man'),
+  (id: '10000000-0000-4000-8000-000000000004', name: 'saruul', full: 'Саруул', avatar: 'https://pictures.test/person-neon.jpg'),
+  (id: '10000000-0000-4000-8000-000000000005', name: 'nomio', full: 'Номин', avatar: 'https://pictures.test/person-record.jpg'),
+  (id: '10000000-0000-4000-8000-000000000006', name: 'bilguun', full: 'Билгүүн', avatar: 'https://pictures.test/person-mic.jpg'),
+  (id: '10000000-0000-4000-8000-000000000007', name: 'tselmeg', full: 'Цэлмэг', avatar: 'https://pictures.test/person-stage.jpg'),
+];
+UserProfile _person(int i, {bool verified = false}) => UserProfile(
+    id: _people[i].id,
+    username: _people[i].name,
+    name: _people[i].full,
+    avatarUrl: _people[i].avatar,
+    isVerified: verified);
+Map<String, dynamic> _profileRow(int i) => {
+      'id': _people[i].id,
+      'username': _people[i].name,
+      'full_name': _people[i].full,
+      'avatar_url': _people[i].avatar,
+      'is_verified': i == 1,
+      'moderation_status': 'approved',
+    };
+
+// ── Places ──
+const _places = [
+  (id: 'p0', name: 'Одон дээвэр', type: 'lounge', photo: 'rooftop', lat: 47.92028, lng: 106.91715, stories: 14, posts: 5),
+  (id: 'p1', name: 'Винил өрөө', type: 'bar', photo: 'vinyl', lat: 47.91598, lng: 106.91162, stories: 6, posts: 2),
+  (id: 'p2', name: 'Толин бөмбөлөг', type: 'nightclub', photo: 'disco', lat: 47.91485, lng: 106.91571, stories: 11, posts: 6),
+  (id: 'p3', name: 'Дууч шар шувуу', type: 'karaoke', photo: 'mic', lat: 47.92009, lng: 106.91149, stories: 2, posts: 0),
+  (id: 'p4', name: 'Хажуу өрөө', type: 'pub', photo: 'cocktail', lat: 47.91695, lng: 106.92120, stories: 5, posts: 1),
+  (id: 'p5', name: 'Дулаан аяга', type: 'cafe', photo: 'neon', lat: 47.92481, lng: 106.92890, stories: 0, posts: 0),
+  (id: 'p6', name: 'Хотын гэрэл', type: 'restaurant', photo: 'city', lat: 47.91081, lng: 106.90290, stories: 1, posts: 1),
+  (id: 'p7', name: 'Өглөө болтол', type: 'nightclub', photo: 'stage', lat: 47.90981, lng: 106.92990, stories: 0, posts: 0),
+];
+List<Venue> _venues() => [
+      for (final p in _places)
+        Venue(
+            id: p.id,
+            name: p.name,
+            type: p.type,
+            district: 'Сүхбаатар',
+            address: 'Сүхбаатар дүүрэг',
+            lat: p.lat,
+            lng: p.lng,
+            coverUrl: _photo(p.photo),
+            verified: p.id == 'p0',
+            createdAt: DateTime(2026)),
+    ];
+List<Map<String, dynamic>> _rhythm() => [
+      for (final p in _places)
+        if (p.stories + p.posts > 0)
+          {
+            'venue_ref': p.id,
+            'story_count': p.stories,
+            'post_count': p.posts,
+            'activity_day': DateTime.now().toIso8601String().substring(0, 10),
+            'next_expiry': '2099-01-01T00:00:00Z',
+          }
+    ];
+
+// ── The feed ──
+class _Feed extends FeedNotifier {
+  @override
+  Future<void> loadFeed({bool refresh = false}) async {
+    hasMore.value = false;
+    state = AsyncValue.data([
+      _post('a', 1, 'skyline', 'Дээврээс харахад хот огт өөр.', 'Одон дээвэр',
+          const Duration(minutes: 24), 128, 16),
+      _post('b', 4, 'vinyl', 'Өнөө орой хуучин дуунууд.', 'Винил өрөө',
+          const Duration(hours: 2), 64, 8),
+    ]);
+  }
+
+  Post _post(String id, int who, String photo, String words, String place,
+          Duration ago, int likes, int comments) =>
+      Post.fromJson({
+        'id': 'post-$id',
+        'user_id': _people[who].id,
+        'caption': words,
+        'media_url': _photo(photo),
+        'created_at': _ago(ago),
+        'likes_count': likes,
+        'comments_count': comments,
+        'is_liked_by_me': id == 'a',
+        'profiles': _profileRow(who),
+        'venue_ref': 'p0',
+        'venue_name': place,
+      });
+}
+
+Story _story(int who, String photo,
+        {String? caption, String? place, String? music, List<int> tagged = const []}) =>
+    Story(
+        id: 'story-$who-$photo',
+        userId: _people[who].id,
+        mediaUrl: _photo(photo),
+        caption: caption,
+        venueRef: place == null ? null : 'p0',
+        venueName: place,
+        musicTitle: music,
+        musicArtist: music == null ? null : 'Night Owl',
+        mentions: [for (final i in tagged) _people[i].id],
+        mentionNames: {for (final i in tagged) _people[i].id: _people[i].name},
+        viewCount: 41,
+        expiresAt: DateTime.now().add(const Duration(hours: 21)),
+        createdAt: DateTime.now().subtract(const Duration(minutes: 38)));
+
+List<StoryRing> _rings() => [
+      for (final (who, photo) in [
+        (1, 'rooftop'),
+        (2, 'stage'),
+        (3, 'neon'),
+        (4, 'vinyl'),
+        (5, 'mic'),
+        (6, 'disco')
+      ])
+        StoryRing(
+            userId: _people[who].id,
+            author: _person(who),
+            stories: [_story(who, photo)]),
+    ];
+
+// ── A group chat ──
+const _group = '20000000-0000-4000-8000-000000000001';
+const _poll = '40000000-0000-4000-8000-000000000001';
+List<Map<String, dynamic>> _messages() {
+  var n = 0;
+  Map<String, dynamic> message(int who, int minutes, String body,
+          [Map<String, dynamic> more = const {}]) =>
+      {
+        'id': '30000000-0000-4000-8000-0000000000${(10 + n++)}',
+        'group_id': _group,
+        'sender_id': _people[who].id,
+        'body': body,
+        'created_at': _ago(Duration(minutes: minutes)),
+        ...more
+      };
+  return [
+    message(2, 19, 'Өнөө орой хаана уулзах вэ?', {'poll_id': _poll}),
+    message(1, 14, chatPhotoLabel,
+        {'media_path': '${_people[1].id}/stage-wide.jpg'}),
+    message(_people.indexWhere((p) => p.name == 'saruul'), 9,
+        voiceBody(const Duration(seconds: 12)),
+        {'media_path': '${_people[3].id}/voice.m4a'}),
+    message(0, 3, 'Тэгвэл 8 цагт тэнд уулзъя'),
+  ];
+}
+
+// ── The server that is not there ──
+http.Response _json(http.Request r, Object? body) =>
+    http.Response(jsonEncode(body), 200,
+        request: r,
+        headers: {'content-type': 'application/json; charset=utf-8'});
+
+Future<http.Response> _server(http.Request r) async {
+  final path = r.url.path;
+  if (path == '/auth/v1/token') {
+    final payload = base64Url
+        .encode(utf8.encode(jsonEncode({
+          'sub': _me,
+          'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 7200
+        })))
+        .replaceAll('=', '');
+    return _json(r, {
+      'access_token': 'sample.$payload.sample',
+      'refresh_token': 'sample',
+      'token_type': 'bearer',
+      'expires_in': 7200,
+      'user': {'id': _me, 'aud': 'authenticated', 'created_at': _ago(const Duration(days: 90))}
+    });
+  }
+  if (path.contains('/object/sign/')) {
+    final name = path.split('/').last;
+    return _json(r, {'signedURL': '/object/sign/chat/$name?token=sample'});
+  }
+  if (path.endsWith('/group_messages')) return _json(r, _messages());
+  if (path.endsWith('/rpc/group_polls_state')) {
+    return _json(r, [
+      {
+        'id': _poll,
+        'question': 'Өнөө орой хаана уулзах вэ?',
+        'options': ['Одон дээвэр', 'Винил өрөө', 'Дууч шар шувуу'],
+        'counts': [4, 2, 1],
+        'mine': [0],
+        'voters': 7,
+        'multiple': false,
+        'closed': false,
+        'mine_to_close': false
+      }
+    ]);
+  }
+  if (path.endsWith('/group_chats')) {
+    return _json(r, {
+      'id': _group,
+      'name': 'Баасан гараг',
+      'created_by': _me,
+      'created_at': _ago(const Duration(days: 12))
+    });
+  }
+  if (path.endsWith('/group_members')) {
+    return _json(r, [
+      for (var i = 0; i < _people.length; i++)
+        {'user_id': _people[i].id, 'group_id': _group, 'profiles': _profileRow(i)}
+    ]);
+  }
+  if (path.endsWith('/profiles')) {
+    if (r.headers['accept']?.contains('pgrst.object') ?? false) return _json(r, _profileRow(0));
+    return _json(r, [for (var i = 0; i < _people.length; i++) _profileRow(i)]);
+  }
+  if (path.endsWith('/posts') && r.method == 'GET') {
+    const photos = ['rooftop', 'disco', 'vinyl', 'neon', 'city', 'cocktail', 'stage', 'mic', 'skyline'];
+    return _json(r, [
+      for (final (i, photo) in photos.indexed)
+        {
+          'id': 'mine-$i',
+          'user_id': _me,
+          'media_url': _photo(photo),
+          'likes_count': [96, 141, 58, 73, 120, 64, 88, 35, 102][i],
+          'created_at': _ago(Duration(days: 2 + i * 3)),
+        }
+    ]);
+  }
+  _unknown.add('${r.method} $path');
+  return _json(r, (r.headers['accept']?.contains('pgrst.object') ?? false) ? null : []);
+}
+
+final _unknown = <String>{};
+
+class _Silence implements WebSocketChannel {
+  static var _over = Completer<void>();
+  static void end() {
+    _over.complete();
+    _over = Completer<void>();
+  }
+
+  @override
+  final Future<void> ready = _over.future;
+  @override
+  Stream<dynamic> get stream => const Stream<dynamic>.empty();
+  @override
+  WebSocketSink get sink => _SilentSink();
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _SilentSink implements WebSocketSink {
+  @override
+  void add(dynamic data) {}
+  @override
+  Future<void> close([int? closeCode, String? closeReason]) async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+/// Pictures from the sample folder instead of the network.
+class _SamplePictures extends BaseCacheManager {
+  @override
+  Stream<FileResponse> getFileStream(String url,
+      {String? key, Map<String, String>? headers, bool withProgress = false}) async* {
+    var name = Uri.parse(url).pathSegments.last;
+    final clip = RegExp(r'_(\d)\.mp4\.thumb\.jpg$').firstMatch(name);
+    if (clip != null) {
+      name = '${const ['disco', 'cocktail', 'neon'][int.parse(clip[1]!)]}.jpg';
+    }
+    yield FileInfo(const LocalFileSystem().file('$_pictures/$name'),
+        FileSource.Cache, DateTime(2099), url);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+/// The streets: asked for by the map while the test's clock stands still,
+/// fetched in real time by [fetch].
+class _Streets extends HttpOverrides {
+  final _asked = <(Uri, Completer<List<int>>)>[];
+  final _known = <Uri, List<int>>{};
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _StreetClient(this);
+
+  Future<List<int>> ask(Uri url) {
+    final answer = Completer<List<int>>();
+    _asked.add((url, answer));
+    return answer.future;
+  }
+
+  Future<bool> fetch() async {
+    if (_asked.isEmpty) return false;
+    final now = [..._asked];
+    _asked.clear();
+    final client = super.createHttpClient(null)
+      ..userAgent = 'flutter_map (screenshot tool)';
+    for (final (url, answer) in now) {
+      var bytes = _known[url];
+      if (bytes == null && url.host == 'tile.openstreetmap.org') {
+        final response = await (await client.getUrl(url)).close();
+        final parts = <int>[];
+        await response.forEach(parts.addAll);
+        if (response.statusCode == 200) bytes = _known[url] = parts;
+      }
+      if (bytes != null) {
+        answer.complete(bytes);
+      } else {
+        stdout.writeln('not fetched: $url');
+      }
+    }
+    client.close();
+    return true;
+  }
+}
+
+class _StreetClient implements HttpClient {
+  final _Streets streets;
+  _StreetClient(this.streets);
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _StreetRequest(streets, url);
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) => openUrl('GET', url);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _StreetRequest implements HttpClientRequest {
+  final _Streets streets;
+  @override
+  final Uri uri;
+  _StreetRequest(this.streets, this.uri);
+  @override
+  final HttpHeaders headers = _Headers();
+  @override
+  Future<dynamic> addStream(Stream<List<int>> stream) => stream.drain<void>();
+  @override
+  Future<HttpClientResponse> close() async =>
+      _StreetResponse(await streets.ask(uri));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Headers implements HttpHeaders {
+  @override
+  void forEach(void Function(String name, List<String> values) action) {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _StreetResponse extends Stream<List<int>> implements HttpClientResponse {
+  final List<int> bytes;
+  _StreetResponse(this.bytes);
+  @override
+  int get statusCode => 200;
+  @override
+  int get contentLength => bytes.length;
+  @override
+  bool get isRedirect => false;
+  @override
+  bool get persistentConnection => false;
+  @override
+  String get reasonPhrase => 'OK';
+  @override
+  List<RedirectInfo> get redirects => const [];
+  @override
+  HttpHeaders get headers => _Headers();
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+  @override
+  StreamSubscription<List<int>> listen(void Function(List<int>)? onData,
+          {Function? onError, void Function()? onDone, bool? cancelOnError}) =>
+      Stream<List<int>>.value(bytes).listen(onData,
+          onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+/// Eight in the evening, some days from now.
+DateTime _evening(int days) {
+  final day = DateTime.now().add(Duration(days: days));
+  return DateTime(day.year, day.month, day.day, 20);
+}
+
+class _Scene {
+  final String path;
+  final Widget Function() screen;
+  final Future<void> Function(WidgetTester tester)? then;
+  const _Scene(this.path, this.screen, [this.then]);
+}
+
+class _App extends ConsumerWidget {
+  final GoRouter router;
+  final GlobalKey capture;
+  const _App(this.router, this.capture);
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => RepaintBoundary(
+      key: capture,
+      child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark.copyWith(
+              textTheme: AppTheme.dark.textTheme
+                  .apply(fontFamilyFallback: const ['Symbols'])),
+          themeMode: ref.watch(themeModeProvider),
+          routerConfig: router));
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final streets = _Streets();
+
+  setUpAll(() async {
+    for (final (family, files) in [
+      ('MaterialIcons', ['fonts/MaterialIcons-Regular.otf']),
+      (
+        'Montserrat',
+        [
+          for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold'])
+            'assets/fonts/Montserrat-$weight.ttf'
+        ]
+      ),
+    ]) {
+      final loader = FontLoader(family);
+      for (final file in files) {
+        loader.addFont(rootBundle.load(file));
+      }
+      await loader.load();
+    }
+    // A test draws no symbol that its fonts do not have; a phone would take
+    // it from its own emoji font.
+    final symbols = File('C:/Windows/Fonts/seguiemj.ttf');
+    if (symbols.existsSync()) {
+      final loader = FontLoader('Symbols')
+        ..addFont(symbols.readAsBytes().then((b) => ByteData.sublistView(b)));
+      await loader.load();
+    }
+  });
+
+  setUp(() async {
+    HttpOverrides.global = streets;
+    SharedPreferences.setMockInitialValues({'theme_mode': 'dark'});
+    AppFonts.configure();
+    CachedNetworkImageProvider.defaultCacheManager = _SamplePictures();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    final cache = Directory('$_out/cache')..createSync(recursive: true);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (_) async => cache.absolute.path);
+    await Supabase.initialize(
+        url: 'https://sample.example.test',
+        anonKey: 'sample-public-key',
+        debug: false,
+        authOptions: const FlutterAuthClientOptions(
+            autoRefreshToken: false,
+            detectSessionInUri: false,
+            localStorage: EmptyLocalStorage()),
+        // New messages would come over this; here nothing ever does.
+        realtimeClientOptions: RealtimeClientOptions(
+            transport: (_, __) => _Silence(), timeout: const Duration(hours: 1)),
+        httpClient: MockClient(_server));
+    await Supabase.instance.client.auth
+        .signInWithPassword(email: 'sample@example.test', password: 'sample');
+  });
+  tearDown(() async {
+    _Silence.end();
+    await Supabase.instance.dispose();
+    AppColors.isDarkMode = true;
+  });
+
+  List<Override> overrides() => [
+        currentProfileProvider.overrideWith((_) async => UserProfile(
+            id: _me,
+            username: 'oyu',
+            name: 'Оюу',
+            bio: 'Хөгжим, дээвэр, шөнийн хот',
+            avatarUrl: _people[0].avatar,
+            coverUrl: _photo('skyline'),
+            followersCount: 248,
+            followingCount: 186,
+            postsCount: 9)),
+        feedProvider.overrideWith((_) => _Feed()),
+        followingFeedProvider.overrideWith((_) => _Feed()),
+        feedFollowingIdsProvider.overrideWith((_) async => {for (final p in _people) p.id}),
+        storiesProvider.overrideWith((_) async => _rings()),
+        savedPostIdsProvider.overrideWith((_) async => {'post-b'}),
+        unreadNotifCountProvider.overrideWithValue(3),
+        upcomingEventsProvider.overrideWith((_) async => []),
+        featuredEventsProvider.overrideWith((_) async => [
+              for (final (i, (title, place, photo, going)) in const [
+                ('Амьд хөгжмийн үдэш', 'Өглөө болтол', 'stage', 86),
+                ('Винил сонсох орой', 'Винил өрөө', 'vinyl', 34),
+                ('Караоке тэмцээн', 'Дууч шар шувуу', 'mic', 52),
+              ].indexed)
+                EventItem(
+                    id: 'event-$i',
+                    title: title,
+                    venueName: place,
+                    startsAt: _evening(2 + i * 3),
+                    coverUrl: _photo(photo),
+                    attendeeCount: going),
+            ]),
+        reelsProvider.overrideWith((_) async => [
+              for (final (i, (who, words)) in const [
+                (2, 'Толин бөмбөлөг'),
+                (3, 'Хажуу өрөөнд'),
+                (4, 'Шөнө эхэллээ'),
+              ].indexed)
+                {
+                  'id': 'reel-$i',
+                  'user_id': _people[who].id,
+                  'caption': words,
+                  'media_url':
+                      '${AppConstants.backendUrl}/storage/v1/object/public/posts/'
+                      '${_people[who].id}/${_people[who].id}_$i.mp4',
+                  'media_type': 'video',
+                  'likes_count': 40 + i * 17,
+                  'comments_count': 6,
+                  'created_at': _ago(Duration(hours: 3 + i)),
+                  'profiles': _profileRow(who),
+                }
+            ]),
+        suggestedPeopleProvider.overrideWith((_) async => []),
+        venuesProvider.overrideWith((_) async => _venues()),
+        venueCatalogStatusProvider.overrideWith((_) => const VenueCatalogStatus()),
+        venueStoryActivityLoaderProvider.overrideWithValue(() async => _rhythm()),
+      ];
+
+  /// Lets requests, pictures and animations come to rest.
+  Future<void> settle(WidgetTester tester, GlobalKey capture) async {
+    for (var round = 0; round < 14; round++) {
+      await tester.runAsync(() async {
+        await streets.fetch();
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    for (var pass = 0; pass < 2; pass++) {
+      final images = [for (final image in tester.widgetList<Image>(find.byType(Image))) image.image];
+      await tester.runAsync(() async {
+        for (final image in images) {
+          await precacheImage(image, capture.currentContext!, onError: (_, __) {})
+              .timeout(const Duration(seconds: 4), onTimeout: () {});
+        }
+      });
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+  }
+
+  Future<void> tapTooltip(WidgetTester tester, String tip) async {
+    await tester.tap(find.byTooltip(tip).first);
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  final scenes = <String, _Scene>{
+    'map': _Scene('/explore', () => const MainShell(child: ExploreScreen()),
+        (tester) async {
+      for (var i = 0; i < 3; i++) {
+        await tapTooltip(tester, 'Томруулах');
+      }
+    }),
+    'list': _Scene('/explore', () => const MainShell(child: ExploreScreen()),
+        (tester) async => tapTooltip(tester, 'Бүх газрыг жагсаалтаар харах')),
+    'events': _Scene('/explore', () => const MainShell(child: ExploreScreen()),
+        (tester) async {
+      await Scrollable.ensureVisible(
+          tester.element(find.byType(FeaturedEventsSection)));
+      await tester.pump(const Duration(milliseconds: 600));
+    }),
+    'feed': _Scene('/feed', () => const MainShell(child: FeedScreen())),
+    'profile':
+        _Scene('/profile', () => const MainShell(child: ProfileScreen())),
+    'inbox': _Scene('/dm', () => const MainShell(child: DmListScreen())),
+    'chat': _Scene('/group',
+        () => const GroupThreadScreen(groupId: _group, groupName: 'Баасан гараг')),
+    'story': _Scene(
+        '/story',
+        () => StoryViewerScreen(rings: [
+              StoryRing(userId: _people[1].id, author: _person(1), stories: [
+                _story(1, 'disco',
+                    caption: 'Баасан гараг эхэллээ',
+                    place: 'Толин бөмбөлөг',
+                    music: 'Диско шар шувуу',
+                    tagged: [2, 3]),
+                _story(1, 'city'),
+              ])
+            ])),
+  };
+
+  for (final MapEntry(key: name, value: scene) in scenes.entries) {
+    if (_only.isNotEmpty && !_only.split(',').contains(name)) continue;
+    testWidgets(name, (tester) async {
+      tester.view.devicePixelRatio = _density;
+      tester.view.physicalSize = _screen * _density;
+      tester.view.padding = const FakeViewPadding(top: 14 * _density);
+      addTearDown(tester.view.reset);
+      final capture = GlobalKey();
+      final router = GoRouter(initialLocation: scene.path, routes: [
+        GoRoute(path: scene.path, builder: (_, __) => scene.screen()),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+          ProviderScope(overrides: overrides(), child: _App(router, capture)));
+      await settle(tester, capture);
+      if (scene.then != null) {
+        await scene.then!(tester);
+        await settle(tester, capture);
+      }
+      await tester.runAsync(() async {
+        final boundary =
+            capture.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: _density);
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        final file = File('$_out/$name.png')..createSync(recursive: true);
+        file.writeAsBytesSync(png!.buffer.asUint8List());
+        stdout.writeln('$name: ${image.width}x${image.height}');
+        image.dispose();
+      });
+      if (_unknown.isNotEmpty) stdout.writeln('asked for: ${_unknown.join(', ')}');
+      _unknown.clear();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+  }
+}

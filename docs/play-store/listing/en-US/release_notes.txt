@@ -1,0 +1,5 @@
+The first Android version of Night Owl UB.
+
+Please try: posting a photo, a video and a story, voice messages and files in a chat, voice and video calls, and the rhythm of places on the map.
+
+For now no notifications arrive while the app is closed. If something goes wrong, write to the address under Settings > Help.
