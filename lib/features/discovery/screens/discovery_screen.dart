@@ -40,6 +40,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     ]);
   }
 
+  /// Pulling a list down asks again for what the fields say now.
+  Future<void> _refresh() async {
+    setState(_reload);
+    try {
+      await _data;
+    } catch (_) {
+      // The page itself shows the error and its retry.
+    }
+  }
+
   @override
   void dispose() {
     _query.dispose();
@@ -119,7 +129,17 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                   ? const EmptyState(
                                       icon: Icons.person_search_outlined,
                                       title: 'Одоогоор илэрц алга')
-                                  : ListView(children: [
+                                  : RefreshIndicator(
+                                      onRefresh: _refresh,
+                                      child: ListView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      // Scrolling what was found puts the
+                                      // keyboard away.
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .onDrag,
+                                      children: [
                                       for (final row in snapshot.data![0])
                                         ListTile(
                                             contentPadding:
@@ -162,7 +182,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                             trailing:
                                                 const Icon(AppIcons.forward),
                                             onTap: () => context.push('/creator/${row['id']}'))
-                                    ]))
+                                    ])))
                         ]),
                         Column(children: [
                           SwitchListTile(
@@ -195,7 +215,15 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                                     _reload();
                                                   }))
                                           : null)
-                                  : ListView(children: [
+                                  : RefreshIndicator(
+                                      onRefresh: _refresh,
+                                      child: ListView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .onDrag,
+                                      children: [
                                       for (final row in snapshot.data![1])
                                         ListTile(
                                             contentPadding:
@@ -228,7 +256,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                                 const Icon(AppIcons.forward),
                                             onTap: () => context.push(
                                                 '/place/${Uri.encodeComponent(row['ref'] as String)}'))
-                                    ]))
+                                    ])))
                         ])
                       ]);
                     }))

@@ -2078,6 +2078,38 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('pulling the list of places down asks for it again',
+      (tester) async {
+    var asked = 0;
+    respond = (r) async {
+      if (r.url.path.endsWith('/venue_catalog')) {
+        asked++;
+        return json(r, [
+          {
+            'ref': 'osm:node:9',
+            'name': asked > 1 ? 'Шинэ газар' : 'Каталогийн газар'
+          }
+        ]);
+      }
+      return json(r, []);
+    };
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWithValue(me)],
+        child: const MaterialApp(home: DiscoveryScreen())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Газрууд'));
+    await tester.pumpAndSettle();
+    expect(find.text('Каталогийн газар'), findsOneWidget);
+    expect(asked, 1);
+
+    await tester.fling(
+        find.text('Каталогийн газар'), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+    expect(asked, 2);
+    expect(find.text('Шинэ газар'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the reviewed-places tab leads on to all places when empty',
       (tester) async {
     respond = (r) async {
