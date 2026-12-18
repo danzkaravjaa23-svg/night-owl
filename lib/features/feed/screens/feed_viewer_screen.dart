@@ -357,7 +357,9 @@ class _ViewerPageState extends State<_ViewerPage> {
         ),
       ),
       Positioned(
-        right: 10,
+        // The column is 72 wide for the word under the icon; 2 from the edge
+        // keeps the icons where they were.
+        right: 2,
         bottom: bottom + 24,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           _SideAction(
@@ -413,7 +415,8 @@ class _SideAction extends StatelessWidget {
           onLongPress: onLongPress,
           behavior: HitTestBehavior.opaque,
           child: SizedBox(
-            width: 56,
+            // Wide enough for "Сэтгэгдэл": at 56 it was cut to "Сэтгэгд…".
+            width: 72,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, color: color, size: 30, shadows: const [
                 Shadow(color: Color(0x99000000), blurRadius: 6)
