@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -182,4 +183,38 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  // An iPhone on iOS 26 opens its share sheet only when it is told a place
+  // that is on the screen and not empty; without one the link was copied.
+  testWidgets('Invite sheet: "Хуваалцах" tells the phone where it comes from',
+      (tester) async {
+    const plugin = MethodChannel('dev.fluttercommunity.plus/share');
+    final sent = <MethodCall>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(plugin, (call) async {
+      sent.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(plugin, null));
+    await render(tester, true,
+        opener('Урилга нээх', (context) => showInviteSheet(context)));
+    await tester.tap(find.text('Урилга нээх'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Хуваалцах'));
+    await tester.pumpAndSettle();
+    expect(sent.single.method, 'share');
+    final sentWith = sent.single.arguments as Map;
+    final origin = Rect.fromLTWH(
+        (sentWith['originX'] as num).toDouble(),
+        (sentWith['originY'] as num).toDouble(),
+        (sentWith['originWidth'] as num).toDouble(),
+        (sentWith['originHeight'] as num).toDouble());
+    expect(origin.isEmpty, isFalse);
+    const screen = Rect.fromLTWH(0, 0, 390, 1000);
+    expect(screen.intersect(origin), origin, reason: 'inside the screen');
+    expect(find.text('Найзаа урих'), findsNothing, reason: 'the sheet closed');
+    expect(find.byType(SnackBar), findsNothing, reason: 'nothing was copied');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 }

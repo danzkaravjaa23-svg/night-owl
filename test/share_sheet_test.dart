@@ -28,7 +28,9 @@ class _Calls {
   final windows = <String?>[];
   final channel = <MethodCall>[];
   final system = <ShareContent>[];
+  final origins = <Rect?>[];
   final copied = <String>[];
+  bool systemFails = false;
   bool launchResult = true;
   bool sendResult = true;
   bool clipboardFails = false;
@@ -62,7 +64,11 @@ AppShare _share(_Calls calls,
       calls.windows.add(window);
       return calls.launchResult;
     },
-    systemShare: (content) async => calls.system.add(content),
+    systemShare: (content, origin) async {
+      calls.system.add(content);
+      calls.origins.add(origin);
+      if (calls.systemFails) throw PlatformException(code: 'error');
+    },
     setClipboard: (text) async {
       if (calls.clipboardFails) throw PlatformException(code: 'copy_fail');
       calls.copied.add(text);
@@ -245,7 +251,10 @@ void main() {
 
   group('share sheet', () {
     Future<_Calls> open(WidgetTester tester,
-        {bool dark = true, double width = 390, double scale = 1}) async {
+        {bool dark = true,
+        double width = 390,
+        double scale = 1,
+        TargetPlatform platform = TargetPlatform.android}) async {
       AppColors.isDarkMode = dark;
       addTearDown(() => AppColors.isDarkMode = true);
       tester.view.physicalSize = Size(width, 800);
@@ -255,7 +264,9 @@ void main() {
       final calls = _Calls()
         ..installed = {'com.facebook.orca': _png, 'com.instagram.android': _png};
       await tester.pumpWidget(ProviderScope(
-        overrides: [appShareProvider.overrideWithValue(_share(calls))],
+        overrides: [
+          appShareProvider.overrideWithValue(_share(calls, platform: platform))
+        ],
         child: MaterialApp(
           theme: dark ? AppTheme.dark : AppTheme.light,
           builder: (context, child) => MediaQuery(
@@ -347,12 +358,43 @@ void main() {
       expect(find.text(shareCopiedText), findsOneWidget);
     });
 
-    testWidgets('"Бусад" opens the phone share sheet', (tester) async {
+    testWidgets('"Бусад" opens the phone share sheet, from its own button',
+        (tester) async {
       final calls = await open(tester);
+      final button =
+          tester.getRect(find.byKey(const ValueKey('share-system')));
       await tester.tap(find.byKey(const ValueKey('share-system')));
       await tester.pumpAndSettle();
       expect(calls.system.single, same(_content));
+      // An iPhone on iOS 26 opens nothing without a place on the screen: it
+      // answered with an error, and the link was copied instead.
+      expect(calls.origins.single, button);
+      expect(button.isEmpty, isFalse);
       expect(find.byType(SnackBar), findsNothing);
+      expect(calls.copied, isEmpty);
+    });
+
+    testWidgets('Instagram on an iPhone opens the phone share sheet too',
+        (tester) async {
+      final calls = await open(tester, platform: TargetPlatform.iOS);
+      final button =
+          tester.getRect(find.byKey(const ValueKey('share-instagram')));
+      await tester.tap(find.byKey(const ValueKey('share-instagram')));
+      await tester.pumpAndSettle();
+      expect(calls.system.single, same(_content));
+      expect(calls.origins.single, button);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(calls.copied, isEmpty);
+    });
+
+    testWidgets('only a phone share sheet that did not open copies the link',
+        (tester) async {
+      final calls = await open(tester);
+      calls.systemFails = true;
+      await tester.tap(find.byKey(const ValueKey('share-system')));
+      await tester.pumpAndSettle();
+      expect(calls.copied, [_content.url]);
+      expect(find.text(shareCopiedText), findsOneWidget);
     });
 
     for (final dark in [true, false]) {
@@ -364,5 +406,72 @@ void main() {
         expect(find.byKey(const ValueKey('share-copy')), findsOneWidget);
       });
     }
+  });
+
+  group('where the phone share sheet comes from', () {
+    const screen = Rect.fromLTWH(0, 0, 400, 800);
+
+    Future<BuildContext> boxAt(WidgetTester tester, Rect at) async {
+      tester.view.physicalSize = screen.size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      late BuildContext box;
+      await tester.pumpWidget(MaterialApp(
+          home: Stack(children: [
+        Positioned.fromRect(
+            rect: at,
+            child: Builder(builder: (context) {
+              box = context;
+              return const SizedBox.expand();
+            })),
+      ])));
+      return box;
+    }
+
+    testWidgets('a button on the screen gives its own box', (tester) async {
+      const at = Rect.fromLTWH(40, 600, 76, 90);
+      expect(shareOriginOf(await boxAt(tester, at)), at);
+    });
+
+    testWidgets('a button half off the screen gives the half that is on it',
+        (tester) async {
+      final box = await boxAt(tester, const Rect.fromLTWH(350, 100, 100, 60));
+      expect(shareOriginOf(box), const Rect.fromLTWH(350, 100, 50, 60));
+    });
+
+    testWidgets('a button off the screen gives the middle of the screen',
+        (tester) async {
+      final box = await boxAt(tester, const Rect.fromLTWH(500, 100, 100, 60));
+      final origin = shareOriginOf(box);
+      expect(origin.isEmpty, isFalse);
+      expect(origin.center, screen.center);
+      expect(screen.intersect(origin), origin, reason: 'inside the screen');
+    });
+
+    test('the phone is told the place with the text', () async {
+      const plugin = MethodChannel('dev.fluttercommunity.plus/share');
+      final sent = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(plugin, (call) async {
+        sent.add(call);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(plugin, null));
+      // No stand-in for the share sheet here: the plugin's own call.
+      final share = AppShare(web: false, platform: TargetPlatform.iOS);
+      expect(
+          await share.system(_content,
+              origin: const Rect.fromLTWH(158, 640, 76, 90)),
+          isTrue);
+      expect(sent.single.method, 'share');
+      final sentWith = sent.single.arguments as Map;
+      expect(sentWith['text'], _content.text);
+      expect(sentWith['originX'], 158);
+      expect(sentWith['originY'], 640);
+      expect(sentWith['originWidth'], 76);
+      expect(sentWith['originHeight'], 90);
+    });
   });
 }

@@ -12,6 +12,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -115,8 +116,25 @@ Future<bool> _launch(Uri uri, {String? window}) => launchUrl(uri,
     mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
     webOnlyWindowName: window);
 
-Future<void> _systemShare(ShareContent content) =>
-    Share.share(content.text, subject: content.title);
+Future<void> _systemShare(ShareContent content, Rect? origin) =>
+    Share.share(content.text,
+        subject: content.title, sharePositionOrigin: origin);
+
+/// Where on the screen the phone's share sheet comes from: the box of
+/// [context], the button that was tapped, cut to the screen. An iPad hangs
+/// the sheet there. Since iOS 26 an iPhone too refuses to open it without a
+/// place that is on the screen and not empty, and the link was copied
+/// instead, as if "Бусад" meant "copy". Read it before the sheet that holds
+/// the button closes.
+Rect shareOriginOf(BuildContext context) {
+  final screen = Offset.zero & MediaQuery.sizeOf(context);
+  final box = context.findRenderObject();
+  if (box is RenderBox && box.attached && box.hasSize) {
+    final seen = (box.localToGlobal(Offset.zero) & box.size).intersect(screen);
+    if (seen.width >= 1 && seen.height >= 1) return seen;
+  }
+  return Rect.fromCenter(center: screen.center, width: 1, height: 1);
+}
 
 Future<void> _setClipboard(String text) =>
     Clipboard.setData(ClipboardData(text: text));
@@ -127,7 +145,7 @@ class AppShare {
   AppShare({
     MethodChannel? channel,
     ShareUrlLauncher? launch,
-    Future<void> Function(ShareContent)? systemShare,
+    Future<void> Function(ShareContent content, Rect? origin)? systemShare,
     Future<void> Function(String)? setClipboard,
     bool? web,
     TargetPlatform? platform,
@@ -144,7 +162,7 @@ class AppShare {
 
   final MethodChannel _channel;
   final ShareUrlLauncher _launchUrl;
-  final Future<void> Function(ShareContent) _systemShareFn;
+  final Future<void> Function(ShareContent content, Rect? origin) _systemShareFn;
   final Future<void> Function(String) _setClipboardFn;
   final bool _web;
   final TargetPlatform? _platform;
@@ -243,8 +261,10 @@ class AppShare {
 
   /// Starts sharing [content] to [option] at once, with no await before the
   /// launch, so a browser keeps the tap that allows opening a window.
-  /// Completes with false when the app could not be opened.
-  Future<bool> send(ShareOption option, ShareContent content) {
+  /// Completes with false when the app could not be opened. [origin] is for
+  /// an app that goes through the phone's share sheet: see [shareOriginOf].
+  Future<bool> send(ShareOption option, ShareContent content,
+      {Rect? origin}) {
     final package = option.package;
     if (package != null && _android) {
       return _channel.invokeMethod<bool>('send', {
@@ -256,7 +276,7 @@ class AppShare {
     }
     if (option.app == ShareApp.instagram ||
         (_web && !option.app.hasHttpsLink && !_appLinksSafe)) {
-      return _systemShareFn(content)
+      return _systemShareFn(content, origin)
           .then((_) => true, onError: (Object _) => false);
     }
     final uri = shareLinkFor(option.app, content);
@@ -270,10 +290,11 @@ class AppShare {
     }
   }
 
-  /// Opens the phone's or browser's share sheet.
-  Future<bool> system(ShareContent content) {
+  /// Opens the phone's or browser's share sheet, at [origin] on the screen
+  /// (see [shareOriginOf]).
+  Future<bool> system(ShareContent content, {Rect? origin}) {
     try {
-      return _systemShareFn(content)
+      return _systemShareFn(content, origin)
           .then((_) => true, onError: (Object _) => false);
     } catch (_) {
       return Future.value(false);

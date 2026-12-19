@@ -9,6 +9,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/share/app_share.dart' show shareOriginOf;
 import '../../../core/utils/web_share.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
@@ -85,6 +86,9 @@ Future<void> showInviteSheet(BuildContext context) async {
               onPressed: () async {
                 // Tap дотор синхрон шалгана (web share-д шаардлагатай)
                 final supported = !kIsWeb || webShareSupported();
+                // Read before the sheet closes: the phone's share sheet has
+                // to be told where on the screen it comes from.
+                final origin = shareOriginOf(sheetCtx);
                 Navigator.of(sheetCtx).pop();
                 Future<void> copyLink() async {
                   try {
@@ -108,7 +112,8 @@ Future<void> showInviteSheet(BuildContext context) async {
                   return;
                 }
                 try {
-                  await Share.share('$msg\n$link', subject: 'Night Owl UB');
+                  await Share.share('$msg\n$link',
+                      subject: 'Night Owl UB', sharePositionOrigin: origin);
                 } catch (_) {
                   await copyLink();
                 }

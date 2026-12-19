@@ -116,22 +116,22 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
 
   // Each handler starts the launch before anything else is awaited, so a
   // browser still counts it as part of the tap; then the sheet closes.
-  void _send(ShareOption option) {
+  void _send(ShareOption option, Rect origin) {
     final share = _share;
     final content = widget.content;
     final messenger = widget.messenger;
-    final opened = share.send(option, content);
+    final opened = share.send(option, content, origin: origin);
     final copyToo = share.copiesToo(option);
     Navigator.of(context).pop();
     unawaited(
         _fallback(share, opened, content.url, messenger, copyToo: copyToo));
   }
 
-  void _system() {
+  void _system(Rect origin) {
     final share = _share;
     final content = widget.content;
     final messenger = widget.messenger;
-    final opened = share.system(content);
+    final opened = share.system(content, origin: origin);
     Navigator.of(context).pop();
     unawaited(_fallback(share, opened, content.url, messenger));
   }
@@ -167,12 +167,16 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
               const _TargetRow(loading: true, children: [])
             else if (options.isNotEmpty)
               _TargetRow(children: [
+                // The Builder gives each button its own place on the screen:
+                // the phone's share sheet has to be told where it comes from.
                 for (final option in options)
-                  _ShareTarget(
-                    key: ValueKey('share-${option.app.name}'),
-                    label: option.app.label,
-                    mark: _AppMark(option),
-                    onTap: () => _send(option),
+                  Builder(
+                    builder: (target) => _ShareTarget(
+                      key: ValueKey('share-${option.app.name}'),
+                      label: option.app.label,
+                      mark: _AppMark(option),
+                      onTap: () => _send(option, shareOriginOf(target)),
+                    ),
                   ),
               ]),
             _TargetRow(children: [
@@ -183,11 +187,13 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
                 onTap: _copy,
               ),
               if (_share.systemShareAvailable)
-                _ShareTarget(
-                  key: const ValueKey('share-system'),
-                  label: 'Бусад',
-                  mark: const _ActionMark(AppIcons.more),
-                  onTap: _system,
+                Builder(
+                  builder: (target) => _ShareTarget(
+                    key: const ValueKey('share-system'),
+                    label: 'Бусад',
+                    mark: const _ActionMark(AppIcons.more),
+                    onTap: () => _system(shareOriginOf(target)),
+                  ),
                 ),
               for (final action in widget.actions)
                 _ShareTarget(
