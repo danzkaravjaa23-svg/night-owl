@@ -24,6 +24,7 @@ import '../providers/notification_provider.dart';
 import '../../../models/story.dart';
 import '../../feed/providers/stories_provider.dart';
 import '../../feed/screens/story_viewer_screen.dart';
+import '../../live/services/media_service.dart' show mediaServiceProvider;
 import '../push_nudge.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart'
@@ -287,6 +288,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
         await context.push(AppRoutes.feathers);
       } else if (type == 'event') {
         context.go('/feed');
+      } else if (type == 'live' && actorId != null) {
+        await _openLive(actorId);
       } else if (actorId != null) {
         await context.push('/creator/$actorId');
       } else if (postId != null) {
@@ -320,6 +323,23 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
         transitionsBuilder: (_, animation, __, child) =>
             FadeTransition(opacity: animation, child: child)));
     if (mounted && _active) ref.invalidate(storiesProvider);
+  }
+
+  /// The host's live while it is on, else their profile: the notice names
+  /// no live, so a live that is over never opens.
+  Future<void> _openLive(String hostId) async {
+    final String? liveId;
+    try {
+      final lives =
+          await ref.read(mediaServiceProvider).activeLives(userId: hostId);
+      liveId = lives.firstOrNull?.id;
+    } catch (_) {
+      if (_active) _showError('Live-ийг нээж чадсангүй — дахин оролдоно уу');
+      return;
+    }
+    if (!mounted || !_active) return;
+    await context
+        .push(liveId == null ? '/creator/$hostId' : '/live/view/$liveId');
   }
 
   /// Мэдэгдлүүдийг цагаар нь бүлэглэнэ: ӨНӨӨДӨР / ЭНЭ 7 ХОНОГ / ӨМНӨХ.
@@ -540,6 +560,7 @@ class _NotifTile extends StatelessWidget {
       'group_invite' => Icons.groups_rounded,
       'call' => Icons.call_rounded,
       'feather' => Icons.redeem_rounded,
+      'live' => Icons.sensors_rounded,
       _ => AppIcons.notificationsActive,
     };
     // Төрлийн өнгө — like=pink, follow/message=cyan, comment=purple, event=lime
@@ -552,6 +573,7 @@ class _NotifTile extends StatelessWidget {
       'event' => AppColors.success,
       'call' => AppColors.success,
       'feather' => AppColors.accentStart,
+      'live' => AppColors.dangerFill,
       _ => AppColors.textSecondary,
     };
 
