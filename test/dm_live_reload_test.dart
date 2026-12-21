@@ -50,6 +50,7 @@ http.Response _reply(http.Request request, Object? body, [int status = 200]) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   var conversationRequests = 0;
+  var inboxRequests = 0;
   var hasGroup = false;
   Completer<void>? gate; // Holds the conversation response while set.
   late List<Map<String, dynamic>> conversations;
@@ -61,6 +62,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
     conversationRequests = 0;
+    inboxRequests = 0;
     hasGroup = false;
     gate = null;
     conversations = [_conversation('First message')];
@@ -156,7 +158,10 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
         overrides: [
-          instantInboxProvider.overrideWith((_) async => const []),
+          instantInboxProvider.overrideWith((_) async {
+            inboxRequests++;
+            return const [];
+          }),
           myInstantsProvider.overrideWith((_) async => null),
           incomingMessagesProvider.overrideWith((ref) {
             final controller = StreamController<_Rows>();
@@ -367,6 +372,25 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(conversationRequests, 4);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Showing the list again asks for the Яг Одоо photos again',
+      (tester) async {
+    final router = await pumpApp(tester);
+    expect(conversationRequests, 1);
+    expect(inboxRequests, 1);
+
+    // A page opened over the list, then closed.
+    router.push('/dm/$_partner');
+    await tester.pumpAndSettle();
+    expect(find.text('Thread'), findsOneWidget);
+    expect(inboxRequests, 1);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(conversationRequests, 2);
+    expect(inboxRequests, 2);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

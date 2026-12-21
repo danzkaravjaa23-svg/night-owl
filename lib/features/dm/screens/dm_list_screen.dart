@@ -198,9 +198,14 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     });
     // Notes мөрийг зэрэг сэргээнэ
     _notesKey.currentState?.reload();
-    // Group invitations with every reload. Not the first time: this runs
-    // inside initState, and the section reads them itself once it is built.
-    if (_loadedBefore) ref.invalidate(groupInvitesProvider);
+    // Group invitations and "Яг Одоо" photos with every reload. Not the
+    // first time: this runs inside initState, and their widgets read them
+    // once they are built.
+    if (_loadedBefore) {
+      ref.invalidate(groupInvitesProvider);
+      ref.invalidate(instantInboxProvider);
+      ref.invalidate(myInstantsProvider);
+    }
     _loadedBefore = true;
     try {
       final me = widget.ownerId;
@@ -708,11 +713,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
             child: RefreshIndicator(
           color: AppColors.accentText,
           backgroundColor: AppColors.bgElevated,
-          onRefresh: () {
-            ref.invalidate(instantInboxProvider);
-            ref.invalidate(myInstantsProvider);
-            return _load();
-          },
+          onRefresh: _load,
           // Every chat is a child of this list itself, so only the rows on
           // screen are built (and only their pictures asked for), however
           // many chats there are.

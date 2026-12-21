@@ -301,7 +301,7 @@ Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Камер нээгдсэнгүй'),
         content: const Text(
-            'Камерын зөвшөөрлөө iPhone-ий Тохиргооноос шалгана уу. Эсвэл зургийн цомгоос сонгож болно.'),
+            'Тохиргооноос камерын зөвшөөрлөө шалгана уу. Эсвэл зургийн цомгоос сонгож болно.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
