@@ -888,8 +888,18 @@ void main() {
       await joined(tester, me: me);
       expect(find.text('Дуугүй'), findsOneWidget);
       expect(find.textContaining('Микрофон асаж чадсангүй'), findsOneWidget);
-      // Allowed in the settings: back in the app it is tried again.
       me.allowed = true;
+      // Only covered, as by Android's own permission request: not asked
+      // again, or each request would bring on the next one.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('Дуугүй'), findsOneWidget);
+      // Allowed in the settings: back in the app it is tried again.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();

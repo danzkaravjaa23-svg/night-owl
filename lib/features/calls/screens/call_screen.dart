@@ -138,6 +138,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
 
   /// The microphone was turned off by hand (not because it was refused).
   bool _micOffByHand = false;
+
+  /// The app was in the background (not only covered) since it was in front.
+  bool _away = false;
   Timer? _ringTimer, _clock;
   DateTime? _connectedAt;
   bool _micOn = true, _cameraOn = true, _speaker = false, _front = true;
@@ -258,20 +261,27 @@ class _CallScreenState extends ConsumerState<CallScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _away = true;
+    }
+    if (state != AppLifecycleState.resumed) return;
+    final wasAway = _away;
+    _away = false;
     // Answered on the lock screen: the camera comes on once the app is seen.
-    if (state == AppLifecycleState.resumed &&
-        widget.args.video &&
+    if (widget.args.video &&
         !_cameraOn &&
         !_cameraOffByHand &&
         _room != null &&
         _stage == _Stage.connected) {
       _toggleCamera(byHand: false);
     }
-    // Refused before, maybe allowed in the settings since: tried again.
-    if (state == AppLifecycleState.resumed &&
-        !_micOn &&
-        !_micOffByHand &&
-        _room != null) {
+    // Refused before, maybe allowed in the settings since: tried again once
+    // the app was away. Android's permission request only covers the app
+    // (inactive, then resumed): a retry after it would ask again and again.
+    // shortcut: a microphone refused while the app was only covered waits
+    // for a tap, retry then too if iPhone testers see it after the call screen.
+    if (wasAway && !_micOn && !_micOffByHand && _room != null) {
       unawaited(_setMic(true));
     }
   }
