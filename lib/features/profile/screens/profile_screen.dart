@@ -369,7 +369,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
         context,
         ShareContent(
             url: profileLink(profile.id as String),
-            title: profileShareTitle(profile.username as String?)));
+            title: profileShareTitle(profile.username as String?)),
+        chatMessage: profileChatMessage(profile.id as String));
   }
 
   Future<void> _openFollows(String userId, String tab) async {

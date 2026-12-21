@@ -31,6 +31,10 @@ String postLink(String postId) => '${appOrigin()}/#/post/${Uri.encodeComponent(p
 /// share sheet): the chat shows the link, and tapping it opens the post.
 String postChatMessage(String postId) => 'Пост хуваалцлаа: ${postLink(postId)}';
 
+/// The same for a profile: tapping the link in the chat opens the profile.
+String profileChatMessage(String userId) =>
+    'Профайл хуваалцлаа: ${profileLink(userId)}';
+
 /// Газрын хуудасны холбоос (ref нь osm:node:123 зэрэг тул кодлоно).
 String placeLink(String venueRef) => '${appOrigin()}/#/place/${Uri.encodeComponent(venueRef)}';
 

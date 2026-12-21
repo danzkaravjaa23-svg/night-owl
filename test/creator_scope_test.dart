@@ -7,15 +7,33 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/core/share/app_share.dart';
+import 'package:night_owl_ub/core/share/share_chats.dart';
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/feed/screens/creator_screen.dart';
+import 'package:night_owl_ub/features/profile/utils/app_links.dart';
 
 const _owner = '10000000-0000-0000-0000-000000000001';
 const _creator = '10000000-0000-0000-0000-000000000002';
+const _friend = '10000000-0000-0000-0000-000000000003';
 const _post = '20000000-0000-4000-8000-000000000001';
 final _viewer = StateProvider<String?>((ref) => _owner);
+
+/// The share sheet's chats; keeps what was sent to whom.
+class _Chats extends ShareChats {
+  final sent = <String, String>{};
+
+  @override
+  Future<List<ShareChat>> recent() async =>
+      const [ShareChat(id: _friend, name: 'friend_fixture')];
+
+  @override
+  Future<void> send(String partnerId, String message) async {
+    sent[partnerId] = message;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +44,7 @@ void main() {
   Completer<http.Response>? oldPage;
   var capturePage = false;
   late ProviderContainer container;
+  late _Chats chats;
   http.Response response(Object data) => http.Response(jsonEncode(data), 200,
       headers: {'content-type': 'application/json'});
   setUpAll(() async {
@@ -118,8 +137,13 @@ void main() {
   }
 
   Future<void> render(WidgetTester tester, {bool settle = true}) async {
+    chats = _Chats();
     container = ProviderContainer(overrides: [
-      sessionUserIdProvider.overrideWith((ref) => ref.watch(_viewer))
+      sessionUserIdProvider.overrideWith((ref) => ref.watch(_viewer)),
+      shareChatsProvider.overrideWithValue(chats),
+      // No Android app lookup over a platform channel.
+      appShareProvider.overrideWithValue(
+          AppShare(web: false, platform: TargetPlatform.iOS)),
     ]);
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
@@ -150,6 +174,20 @@ void main() {
     expect(find.text('Пост алга байна'), findsOneWidget);
     expect(find.text('Creator').hitTestable(), findsOneWidget);
     expect(find.text('@sr6rbkd4yk'), findsOneWidget);
+  });
+
+  testWidgets('sharing a profile offers the chats and sends them its link',
+      (tester) async {
+    await render(tester);
+    await tester.tap(find.byTooltip('Хуваалцах'));
+    await flush(tester);
+    await tester.pump(const Duration(milliseconds: 300)); // the sheet is up
+    final chat = find.byKey(const ValueKey('share-chat-$_friend'));
+    expect(chat, findsOneWidget);
+    await tester.tap(chat);
+    await tester.pump();
+    expect(chats.sent, {_friend: profileChatMessage(_creator)});
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the posts and reels tabs have names and a 44 px target',

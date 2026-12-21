@@ -19,11 +19,13 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/screen_cache.dart';
+import '../../../core/share/share_sheet.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../auth/providers/auth_provider.dart'
     show currentProfileProvider, sessionUserIdProvider;
 import '../../post/services/content_publication.dart';
 import '../../profile/services/block_report_service.dart';
+import '../../profile/utils/app_links.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../providers/feed_provider.dart';
 import '../../discovery/services/discovery_service.dart';
@@ -550,6 +552,19 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                         child: AppHeader.media(
                           onBack: _goBack,
                           actions: [
+                            if (!isMe && !_isBlocked)
+                              GlassIconButton(
+                                icon: AppIcons.share,
+                                onMedia: true,
+                                tooltip: 'Хуваалцах',
+                                onTap: () => showShareSheet(
+                                    context,
+                                    ShareContent(
+                                        url: profileLink(widget.creatorId),
+                                        title: profileShareTitle(handle)),
+                                    chatMessage:
+                                        profileChatMessage(widget.creatorId)),
+                              ),
                             if (isMe)
                               GlassIconButton(
                                 icon: Icons.settings_outlined,
