@@ -931,6 +931,7 @@ void main() {
       room.events.streamCtrl
           .add(lk.ParticipantConnectedEvent(participant: _Peer()));
       await tester.pump();
+      await tester.pump();
       expect(sounds.log, ['ringback', 'stop']);
       expect(find.text('Дуудаж байна…'), findsNothing);
       await tester.pumpWidget(const SizedBox());
