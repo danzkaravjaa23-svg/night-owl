@@ -62,8 +62,12 @@ Deno.test("once an hour: starting again rings nobody twice", async () => {
   await start();
   assertEquals(await told(), ["fan", "posts"]);
   assertEquals((await db.query(`select is_live from public.live_streams where id = '${first.id}'`)).rows, [{ is_live: false }]);
+  // The host may rewrite their own lives (the old app did); the hour holds.
+  await db.exec("update public.live_streams set started_at = now() - interval '2 hours'");
+  await start();
+  assertEquals(await told(), ["fan", "posts"]);
   // An hour later they hear of the next one.
-  await db.exec("update public.live_streams set started_at = now() - interval '61 minutes'");
+  await db.exec("update public.notifications set created_at = now() - interval '61 minutes'");
   await start();
   assertEquals(await told(), ["fan", "fan", "posts", "posts"]);
 });
