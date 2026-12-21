@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/core/constants/app_constants.dart';
 import 'package:night_owl_ub/core/constants/stickers.dart';
+import 'package:night_owl_ub/core/widgets/authorized_media.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/story_viewer_screen.dart';
 import 'package:night_owl_ub/features/feed/widgets/story_sticker.dart';
@@ -220,6 +221,69 @@ void main() {
     expect(viewer, findsOneWidget);
     expect(progress(tester), closeTo(before, 0.2));
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a two-finger pinch keeps the story and its progress still',
+      (tester) async {
+    disableAnimations(tester);
+    await open(
+        tester,
+        _ring([
+          _story('first', 'Эхний түүх'),
+          _story('second', 'Дараагийн түүх'),
+        ]));
+    await tester.pump(const Duration(seconds: 1));
+    final before = progress(tester);
+    final picture = find.byType(AuthorizedImage);
+    final rest = tester.getRect(picture);
+    final first = await tester.startGesture(rest.center - const Offset(40, 0),
+        pointer: 1);
+    final second = await tester.startGesture(rest.center + const Offset(40, 0),
+        pointer: 2);
+    await first.moveBy(const Offset(-40, 0));
+    await second.moveBy(const Offset(40, 0));
+    await tester.pump();
+    // Twice the span between the fingers: twice the size.
+    expect(tester.getRect(picture).width, closeTo(rest.width * 2, 1));
+
+    // Longer than the story: it neither runs out nor moves on.
+    await tester.pump(const Duration(seconds: 6));
+    expect(progress(tester), before);
+    expect(find.text('Эхний түүх'), findsOneWidget);
+
+    await first.up();
+    await second.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getRect(picture), rest);
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress(tester), closeTo(before + 0.2, 0.03));
+    expect(find.text('Эхний түүх'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a story that ends under another page closes only itself',
+      (tester) async {
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWith((ref) => null)],
+        child: MaterialApp(
+            navigatorKey: nav,
+            home: const Scaffold(body: Text('fixture-home')))));
+    nav.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) =>
+            StoryViewerScreen(rings: [_ring([_story('only', 'Ганц')])])));
+    await tester.pump();
+    await tester.pump();
+    // Leaves the story running under it.
+    nav.currentState!.push(PageRouteBuilder<void>(
+        opaque: false, pageBuilder: (_, __, ___) => const Text('over')));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 1));
+    expect(viewer, findsNothing);
+    expect(find.text('over'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('single taps on a story act immediately (no double-tap wait)',

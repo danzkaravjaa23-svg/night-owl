@@ -125,6 +125,14 @@ void main() {
   final viewer = find.byType(StoryViewerScreen);
   Finder key(String name) => find.byKey(ValueKey(name));
 
+  // The story's bar, also while a profile covers the viewer.
+  double progress(WidgetTester tester) => tester
+      .widget<FractionallySizedBox>(find.descendant(
+          of: find.byType(StoryViewerScreen, skipOffstage: false),
+          matching: find.byType(FractionallySizedBox, skipOffstage: false),
+          skipOffstage: false))
+      .widthFactor!;
+
   Future<void> step(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -219,6 +227,42 @@ void main() {
     expect(find.text('1 хүн үзсэн'), findsOneWidget);
     expect(find.text('bolor'), findsOneWidget);
     expect(jsonDecode(sent.single.body), {'p_story': 'one'});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('who saw it: a name narrows the list, a row opens the profile '
+      'and the story waits for it', (tester) async {
+    answers['POST story_viewers'] = [
+      {'viewer_id': 'v1', 'username': 'bolor', 'avatar_url': null},
+      {'viewer_id': 'v2', 'username': 'saraa', 'avatar_url': null},
+    ];
+    await open(tester, [_story('one')]);
+    await tap(tester, key('story-viewers'));
+    final paused = progress(tester);
+
+    await tester.enterText(key('story-viewers-search'), 'SAR');
+    await step(tester);
+    expect(find.text('saraa'), findsOneWidget);
+    expect(find.text('bolor'), findsNothing);
+    // The count stays everyone who saw it.
+    expect(find.text('2 хүн үзсэн'), findsOneWidget);
+    await tester.enterText(key('story-viewers-search'), 'zz');
+    await step(tester);
+    expect(find.text('Олдсонгүй'), findsOneWidget);
+    await tester.enterText(key('story-viewers-search'), 'sar');
+    await step(tester);
+
+    await tap(tester, find.text('saraa'));
+    expect(find.text('profile-v2'), findsOneWidget);
+    // Longer than the story: it neither runs on nor takes the profile away.
+    await tester.pump(const Duration(seconds: 8));
+    expect(find.text('profile-v2'), findsOneWidget);
+    expect(progress(tester), paused);
+
+    await tester.pageBack();
+    await step(tester);
+    expect(viewer, findsOneWidget);
+    expect(progress(tester), greaterThan(paused));
     expect(tester.takeException(), isNull);
   });
 

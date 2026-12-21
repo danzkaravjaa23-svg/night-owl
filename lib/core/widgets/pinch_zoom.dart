@@ -19,7 +19,12 @@ class PinchZoom extends StatefulWidget {
   /// How far the picture can be pulled, as a multiple of its own size.
   final double maxScale;
 
-  const PinchZoom({super.key, required this.child, this.maxScale = 4});
+  /// True when the picture lifts, false once it is back in its place: a
+  /// story waits meanwhile.
+  final ValueChanged<bool>? onZoom;
+
+  const PinchZoom(
+      {super.key, required this.child, this.maxScale = 4, this.onZoom});
 
   @override
   State<PinchZoom> createState() => _PinchZoomState();
@@ -92,6 +97,7 @@ class _PinchZoomState extends State<PinchZoom>
     final entry = OverlayEntry(builder: _lift);
     setState(() => _entry = entry);
     overlay.insert(entry);
+    widget.onZoom?.call(true);
   }
 
   void _update(Offset a, Offset b) {
@@ -128,6 +134,7 @@ class _PinchZoomState extends State<PinchZoom>
       ..remove()
       ..dispose();
     _zoom.value = _Zoom.rest;
+    if (mounted) widget.onZoom?.call(false);
   }
 
   Widget _lift(BuildContext context) => IgnorePointer(

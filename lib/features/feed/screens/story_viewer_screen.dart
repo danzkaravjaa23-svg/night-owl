@@ -17,6 +17,8 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
+import '../../../core/widgets/pinch_zoom.dart';
+import '../../dm/widgets/search_field.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/story.dart';
 import '../providers/stories_provider.dart';
@@ -82,7 +84,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     if (_closed || !mounted) return;
     _closed = true;
     _progressCtrl.stop();
-    Navigator.of(context).pop();
+    // A page opened over the story (a profile) stays: only the viewer goes.
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      Navigator.of(context).removeRoute(route);
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   String get _myId => SupabaseService.currentUser?.id ?? '';
@@ -155,8 +163,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   // ── Түр зогсоох / үргэлжлүүлэх (progress + хөгжим + видео хамт) ──
-  /// Sheet listing the people who saw [storyId], newest first.
-  Future<void> _showViewers(String storyId) async {
+  /// Sheet listing the people who saw [storyId], newest first. Gives the id
+  /// of the one tapped, whose profile the caller opens.
+  Future<String?> _showViewers(String storyId) async {
     Future<List<Map<String, dynamic>>> load() {
       final rows = SupabaseService.client
           .rpc('story_viewers', params: {'p_story': storyId})
@@ -169,12 +178,15 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     }
 
     var future = load();
+    final search = TextEditingController();
     // Always-dark screen, so a dark sheet (DS-02); the theme draws the handle.
-    await showAppSheet<void>(
+    final picked = await showAppSheet<String>(
       context: context,
       dark: true,
       builder: (sheet) => SafeArea(
         top: false,
+        // Above the keyboard while a name is typed.
+        minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
         child: ConstrainedBox(
           constraints:
               BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .6),
@@ -189,6 +201,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     child: Center(child: CircularProgressIndicator()));
               }
               final rows = snap.data ?? const [];
+              final query = search.text.trim().toLowerCase();
+              final shown = [
+                for (final r in rows)
+                  if ((r['username'] as String? ?? '')
+                      .toLowerCase()
+                      .contains(query))
+                    r
+              ];
               return Column(mainAxisSize: MainAxisSize.min, children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -218,12 +238,24 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                           child: const Text('Дахин оролдох')),
                     ),
                   ),
+                if (rows.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: SearchField(
+                        key: const ValueKey('story-viewers-search'),
+                        controller: search,
+                        onChanged: (_) => setSheet(() {}),
+                        hint: 'Нэрээр хайх...'),
+                  ),
+                if (rows.isNotEmpty && shown.isEmpty)
+                  const Padding(
+                      padding: EdgeInsets.all(24), child: Text('Олдсонгүй')),
                 Flexible(
                   child: ListView.builder(
                     shrinkWrap: true,
-                    itemCount: rows.length,
+                    itemCount: shown.length,
                     itemBuilder: (_, i) {
-                      final r = rows[i];
+                      final r = shown[i];
                       final name = r['username'] as String? ?? '';
                       return ListTile(
                         leading: AppAvatar(
@@ -231,10 +263,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                             initial: name.isEmpty ? '?' : name[0].toUpperCase(),
                             size: 40),
                         title: Text(name),
-                        onTap: () {
-                          Navigator.pop(sheet);
-                          context.push('/creator/${r['viewer_id']}');
-                        },
+                        onTap: () =>
+                            Navigator.pop(sheet, r['viewer_id'] as String?),
                       );
                     },
                   ),
@@ -245,6 +275,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         ),
       ),
     );
+    search.dispose();
+    return picked;
   }
 
   /// What I can do with my own story: change it or take it away.
@@ -660,32 +692,40 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           },
           child: Stack(fit: StackFit.expand, children: [
             // ── Media (зураг эсвэл видео) ──
-            if (isVideo)
-              StoryVideoView(
-                  key: ValueKey('story-${story.id}'),
-                  url: story.mediaUrl,
-                  height: MediaQuery.of(context).size.height,
-                  loop: false,
-                  paused: _videoPaused,
-                  muted: _videoMuted,
-                  onDuration: _onVideoDuration,
-                  onEnded: _onVideoEnded)
-            else
-              AuthorizedImage(
-                imageUrl: story.mediaUrl,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => const _ShimmerBox(),
-                // Эвдэрсэн зураг — emoji биш icon (DS-09), харанхуй дээр цайвар
-                errorWidget: (_, __, ___) => Container(
-                  color: const Color(0xFF1a0a2e),
-                  child: const Center(
-                      child: Icon(AppIcons.imageBroken,
-                          color: AppColors.textTertiaryDark, size: 56)),
-                ),
-              ),
+            // Two fingers pull it larger; the story waits meanwhile.
+            PinchZoom(
+              onZoom: (on) => on ? _pause() : _resume(),
+              child: isVideo
+                  ? StoryVideoView(
+                      key: ValueKey('story-${story.id}'),
+                      url: story.mediaUrl,
+                      height: MediaQuery.of(context).size.height,
+                      loop: false,
+                      paused: _videoPaused,
+                      muted: _videoMuted,
+                      onDuration: _onVideoDuration,
+                      onEnded: _onVideoEnded)
+                  : AuthorizedImage(
+                      imageUrl: story.mediaUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (_, __) => const _ShimmerBox(),
+                      // Эвдэрсэн зураг — emoji биш icon (DS-09), харанхуй дээр цайвар
+                      errorWidget: (_, __, ___) => Container(
+                        color: const Color(0xFF1a0a2e),
+                        child: const Center(
+                            child: Icon(AppIcons.imageBroken,
+                                color: AppColors.textTertiaryDark, size: 56)),
+                      ),
+                    ),
+            ),
 
             // ── Скрим давхарга — олон зогсоолтой зөөлөн шилжилт (дээд + доод) ──
-            Container(
+            // Touches pass through to the picture, which two fingers zoom.
+            // Not on the web: no zoom there, and the video's platform view
+            // under it would win the taps.
+            IgnorePointer(
+                ignoring: !kIsWeb,
+                child: Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -698,8 +738,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   stops: [0.0, 0.5, 1.0],
                 ),
               ),
-            ),
-            Container(
+            )),
+            IgnorePointer(
+                ignoring: !kIsWeb,
+                child: Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
@@ -712,7 +754,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   stops: [0.0, 0.55, 1.0],
                 ),
               ),
-            ),
+            )),
 
             if (stickers.isNotEmpty)
               Positioned.fill(
@@ -1044,8 +1086,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                       foregroundColor: Colors.white),
                                   onPressed: () async {
                                     _pause();
-                                    await _showViewers(story.id);
-                                    if (mounted && !_closed) _resume();
+                                    final id = await _showViewers(story.id);
+                                    if (!mounted || _closed) return;
+                                    if (id == null) {
+                                      _resume();
+                                    } else {
+                                      await _openOver('/creator/$id');
+                                    }
                                   },
                                   icon: const Icon(Icons.visibility_outlined,
                                       size: 20),
