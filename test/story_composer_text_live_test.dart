@@ -1,0 +1,149 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:night_owl_ub/core/router/app_router.dart';
+import 'package:night_owl_ub/core/theme/app_fonts.dart';
+import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
+import 'package:night_owl_ub/features/post/services/content_publication.dart';
+
+class _Session extends PublicationSession {
+  @override
+  String get ownerId => '10000000-0000-0000-0000-000000000001';
+  @override
+  String get token => 'captured-token';
+  @override
+  bool get isCurrent => true;
+  @override
+  void close() {}
+}
+
+/// Records the uploaded picture and the story row; the save then fails so
+/// the composer stays open.
+class _Publisher extends ContentPublicationService {
+  final uploads = <Uint8List>[];
+  final rows = <Map<String, dynamic>>[];
+  @override
+  PublicationSession captureSession() => _Session();
+  @override
+  Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  @override
+  Future<String> uploadStory(PublicationSession session, Uint8List bytes,
+      {required String path, required String contentType}) async {
+    uploads.add(bytes);
+    return 'https://fixture.test/$path';
+  }
+
+  @override
+  Future<String?> publish(PublicationSession session, String table,
+      Map<String, dynamic> row) async {
+    rows.add(jsonDecode(jsonEncode(row)) as Map<String, dynamic>);
+    throw const PublicationFailure('fixture publish error');
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  AppFonts.configure();
+  late _Publisher publisher;
+  setUp(() => publisher = _Publisher());
+
+  /// Pictures are painted, encoded and read off the test clock.
+  Future<void> waitFor(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 500 && !done(); i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(done(), isTrue);
+  }
+
+  Uint8List background(WidgetTester tester) => (tester
+          .widget<Image>(find.descendant(
+              of: find.byType(InteractiveViewer),
+              matching: find.byType(Image)))
+          .image as MemoryImage)
+      .bytes;
+
+  Future<void> startTextStory(WidgetTester tester) async {
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            home: CreateStoryScreen(
+                publicationService: publisher,
+                imagePicker: () async => null))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Текст'));
+    // The words are asked for at once.
+    await waitFor(tester, () => find.byType(TextField).evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> share(WidgetTester tester) async {
+    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.pump();
+  }
+
+  testWidgets('"Текст" opens the editor and the words share as a picture',
+      (tester) async {
+    await startTextStory(tester);
+    await tester.enterText(find.byType(TextField), 'Өнөө орой уулзъя');
+    await tester.tap(find.text('Болсон'));
+    await tester.pumpAndSettle();
+    expect(find.text('Өнөө орой уулзъя'), findsOneWidget);
+
+    // A whole story picture: the PNG header holds its width and height.
+    final first = background(tester);
+    final header = ByteData.sublistView(first);
+    expect([header.getUint32(16), header.getUint32(20)], [1080, 1920]);
+    await tester.tap(find.byTooltip('Дэвсгэр солих'));
+    await waitFor(tester, () => !identical(background(tester), first));
+    await tester.pumpAndSettle();
+    expect(find.text('Өнөө орой уулзъя'), findsOneWidget);
+
+    await share(tester);
+    await waitFor(tester, () => publisher.rows.isNotEmpty);
+    await tester.pumpAndSettle();
+    final row = publisher.rows.single;
+    expect(row['media_type'], 'image');
+    // The words are drawn into the uploaded picture, not sent beside it.
+    expect(row['caption'], isNull);
+    expect(publisher.uploads.single, isNot(same(background(tester))));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a words-only story without words is not shared',
+      (tester) async {
+    await startTextStory(tester);
+    await tester.tap(find.text('Болих'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Дэвсгэр солих'), findsOneWidget);
+    await share(tester);
+    expect(find.text('Эхлээд текст бичнэ үү.'), findsOneWidget);
+    expect(publisher.uploads, isEmpty);
+    expect(publisher.rows, isEmpty);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"Live" opens the go-live screen', (tester) async {
+    final router = GoRouter(initialLocation: AppRoutes.createStory, routes: [
+      GoRoute(
+          path: AppRoutes.createStory,
+          builder: (_, __) => CreateStoryScreen(
+              publicationService: publisher, imagePicker: () async => null)),
+      GoRoute(
+          path: AppRoutes.goLive,
+          builder: (_, __) => const Scaffold(body: Text('go live fixture'))),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+        ProviderScope(child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Live'));
+    await tester.pumpAndSettle();
+    expect(find.text('go live fixture'), findsOneWidget);
+  });
+}

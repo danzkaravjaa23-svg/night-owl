@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -38,6 +39,9 @@ import '../providers/stories_provider.dart';
 import '../services/hashtags.dart';
 import '../widgets/mention_picker.dart';
 import '../../post/services/content_publication.dart';
+import '../../post/widgets/text_post_card.dart'
+    show paintTextCard, textCardBackgrounds;
+import '../services/post_story_card.dart' show postStoryCardSize;
 import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
 import '../widgets/tag_suggestions.dart';
@@ -141,6 +145,23 @@ Map<String, dynamic> storyMediaFields(
   };
 }
 
+/// The photo of a words-only story: a text-post background at story size,
+/// drawn without words because the editor puts them on as on any photo.
+Future<Uint8List> _textCardPhoto(int style) async {
+  final recorder = ui.PictureRecorder();
+  paintTextCard(Canvas(recorder), postStoryCardSize, '', style);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(
+      postStoryCardSize.width.round(), postStoryCardSize.height.round());
+  picture.dispose();
+  try {
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    return png!.buffer.asUint8List();
+  } finally {
+    image.dispose();
+  }
+}
+
 class CreateStoryScreen extends ConsumerStatefulWidget {
   final ContentPublicationService? publicationService;
   final Future<Uint8List?> Function()? imagePicker;
@@ -170,6 +191,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   // Текст overlay
   String _text = '';
   Offset? _textPos;
+
+  /// The text-post background of a words-only story; null for a photo or
+  /// video.
+  int? _textCard;
 
   /// Owl stickers and emoji, beside the words and as many as wanted. A photo
   /// has them drawn into it; a video story saves where they are.
@@ -283,7 +308,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     });
   }
 
-  Future<void> _acceptImage(Uint8List? bytes) async {
+  Future<void> _acceptImage(Uint8List? bytes, {int? textCard}) async {
     if (bytes == null || !mounted || !_session.isCurrent) return;
     if (bytes.isEmpty || bytes.length > 25 * 1024 * 1024) {
       throw const PublicationFailure('Зураг хоосон эсвэл 25MB-ээс том байна.');
@@ -295,6 +320,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     if (!mounted || !_session.isCurrent) return;
     setState(() {
       _bytes = bytes;
+      _textCard = textCard;
       _sharedPostId = null;
       _isVideo = false;
       _error = null;
@@ -408,6 +434,19 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
             ? await pickCameraPhoto()
             : await ImageUploader.pickBytesFromCamera());
       });
+
+  /// A words-only story starts on a text-post background and asks for the
+  /// words at once.
+  Future<void> _startTextStory() async {
+    // shortcut: the words reach the server only as pixels, so screen readers
+    // miss them; send them too once a story row can carry alt text.
+    await _setTextCard(0);
+    if (mounted && _textCard != null) await _editText();
+  }
+
+  Future<void> _setTextCard(int style) => _whilePicking(
+      'Дэвсгэр бэлдэж чадсангүй. Дахин оролдоно уу.',
+      () async => _acceptImage(await _textCardPhoto(style), textCard: style));
 
   Future<void> _acceptVideo(({Uint8List bytes, String ext})? video) async {
     if (video == null || !mounted || !_session.isCurrent) return;
@@ -780,6 +819,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           'Нэвтрэх хаяг өөрчлөгдсөн байна. Нооргийг өөр хаягаар нийтлэхгүй.');
       return;
     }
+    if (_textCard != null && _text.trim().isEmpty) {
+      return _toast('Эхлээд текст бичнэ үү.');
+    }
     final bytes = _bytes!;
     final video = _isVideo;
     // Builds that do not know `stickers` show the first owl of a video from
@@ -1013,8 +1055,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                               height: h,
                                               child: _filtered(
                                                   _filter,
+                                                  // A words-only story swaps
+                                                  // its background in place.
                                                   Image.memory(_bytes!,
-                                                      fit: BoxFit.cover)))))),
+                                                      fit: BoxFit.cover,
+                                                      gaplessPlayback:
+                                                          true)))))),
                               // Зурсан зураас
                               if (_strokes.isNotEmpty)
                                 Positioned.fill(
@@ -1206,6 +1252,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                             () => setState(() =>
                                 _color = (_color + 1) % _kTextColors.length)),
                       ],
+                      if (_textCard != null)
+                        Tooltip(
+                            message: 'Дэвсгэр солих',
+                            child: _toolBtn(
+                                Icons.palette_outlined,
+                                () => _setTextCard((_textCard! + 1) %
+                                    textCardBackgrounds.length))),
                       _toolBtn(Icons.emoji_emotions_outlined, _pickSticker),
                       if (!_isVideo)
                         Tooltip(
@@ -1599,6 +1652,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                 if (!_onePicker)
                   _bigPick(
                       Icons.video_library_outlined, 'Видео сан', _pickVideo),
+                _bigPick(Icons.text_fields_rounded, 'Текст', _startTextStory),
+                _bigPick(Icons.sensors_rounded, 'Live',
+                    () => context.push(AppRoutes.goLive)),
               ]),
           const SizedBox(height: 14),
           if (_picking) const CircularProgressIndicator(color: Colors.white),
