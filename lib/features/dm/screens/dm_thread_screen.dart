@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1125,6 +1126,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   bool _sending = false;
   SocialRelationship _relationship = const SocialRelationship();
   bool _relationshipError = false;
+  String _presenceShown = ''; // the presence label of the last build
   Future<void>? _relationshipRequest;
   bool _responding = false;
   Timer? _relationshipTimer;
@@ -1263,28 +1265,34 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       final relation = await DiscoveryService().relationship(widget.threadId);
       if (_isCurrent) {
         final wasBlocked = _relationship.blocked;
-        setState(() {
-          _partner = p == null ? null : UserProfile.withShownName(p);
-          _relationship = relation;
-          _relationshipError = false;
-          if (relation.blocked) {
-            _msgs = [];
-            _loading = false;
-            // Nor from memory the next time this chat is opened.
-            _seen.remove(_seenKey);
-          }
-        });
+        final partner = p == null ? null : UserProfile.withShownName(p);
+        // Asked every 15 s: the same answer must not rebuild the whole chat,
+        // unless the presence label aged meanwhile ("онлайн" → "2м өмнө").
+        if (_relationshipError ||
+            relation != _relationship ||
+            !mapEquals(partner, _partner) ||
+            _presenceLabel != _presenceShown) {
+          setState(() {
+            _partner = partner;
+            _relationship = relation;
+            _relationshipError = false;
+            if (relation.blocked) {
+              _msgs = [];
+              _loading = false;
+              // Nor from memory the next time this chat is opened.
+              _seen.remove(_seenKey);
+            }
+          });
+        }
         _syncCanSend();
         if (relation.dmState == 'accepted') _markRead();
         if (wasBlocked && !relation.blocked) _retrySubscribe();
       }
     } catch (_) {
-      if (_isCurrent) {
-        setState(() {
-          _relationshipError = true;
-          _relationship = const SocialRelationship();
-        });
-        _syncCanSend();
+      // The last answer stays, so a weak signal does not lock the composer;
+      // the server still checks every message.
+      if (_isCurrent && !_relationshipError) {
+        setState(() => _relationshipError = true);
       }
     }
   }
@@ -1613,7 +1621,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   Timer? _scrollDayCheck;
 
   double get _threadTop =>
-      MediaQuery.of(context).padding.top +
+      MediaQuery.paddingOf(context).top +
       chatToolbarHeight(context) +
       (_pinnedMessage == null ? 0 : _pinnedBarHeight);
 
@@ -1682,20 +1690,26 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       // independently typed text, and a newer programmatic draft is retained.
       if (fromComposer) clearSentText(_ctrl, text);
       if (_pendingNote == noteRef) setState(() => _pendingNote = null);
-      await _loadPartner(force: true);
     } catch (error) {
       // Илгээж чадаагүй үед ноорог болон note ишлэл хэвээр үлдэнэ
       if (mounted && _isCurrent) {
         // The composer and note were never cleared; failure cannot overwrite
         // text entered after this request began.
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(discoveryError(error),
+            content: Text(
+                // It may still have arrived: a blind resend would double it.
+                error is TimeoutException
+                    ? 'Илгээсэн эсэхийг баталж чадсангүй. Давтан илгээхээс өмнө яриагаа шалгаарай.'
+                    : discoveryError(error),
                 style: const TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
-        await _loadPartner(force: true);
       }
     }
-    if (_isCurrent) setState(() => _sending = false);
+    if (!_isCurrent) return;
+    setState(() => _sending = false);
+    // A first message or a waiting request can change what may be sent next;
+    // an accepted chat cannot. Not awaited, so the next message never waits.
+    if (_relationship.dmState != 'accepted') _loadPartner(force: true);
   }
 
   /// The emoji panel stands where the keyboard stands, never above it:
@@ -1748,6 +1762,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final initial = username.replaceAll('@', '').isNotEmpty
         ? username.replaceAll('@', '')[0].toUpperCase()
         : '?';
+    _presenceShown = _presenceLabel;
     // Өөрийн илгээсэн хамгийн сүүлийн мессеж (түүн дор "Үзсэн" харуулна)
     final items = _relationship.blocked ? _msgs : _timeline;
     final lastMineIdx = items.lastIndexWhere((m) => m['sender_id'] == _myId);
@@ -1818,7 +1833,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                             // keyboard up the space is short.
                             ? Padding(
                                 padding: EdgeInsets.only(
-                                    top: MediaQuery.of(context).padding.top +
+                                    top: MediaQuery.paddingOf(context).top +
                                         chatToolbarHeight(context)),
                                 child: Center(
                                 child: SingleChildScrollView(
@@ -1866,7 +1881,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                     // мессежүүд bar-ын АРААР шилжин орно
                                     padding: EdgeInsets.fromLTRB(
                                         20,
-                                        MediaQuery.of(context).padding.top +
+                                        MediaQuery.paddingOf(context).top +
                                             chatToolbarHeight(context) +
                                             (_pinnedMessage == null
                                                 ? 0
@@ -2127,7 +2142,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 !_streamError &&
                 !_relationship.blocked)
               Positioned(
-                  top: MediaQuery.of(context).padding.top +
+                  top: MediaQuery.paddingOf(context).top +
                       chatToolbarHeight(context),
                   left: 0,
                   right: 0,
@@ -2722,7 +2737,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top;
+    final topPad = MediaQuery.paddingOf(context).top;
     // Web perf — BackdropFilter-гүй glass (өндөр alpha-аар)
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadii.lg)),
@@ -2866,13 +2881,13 @@ class _ThreadSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
+    final w = MediaQuery.sizeOf(context).width;
     return SkeletonPulse(
       child: ListView(
         // Glass app bar-ын доороос эхэлнэ
         padding: EdgeInsets.fromLTRB(
             20,
-            MediaQuery.of(context).padding.top +
+            MediaQuery.paddingOf(context).top +
                 chatToolbarHeight(context) +
                 16,
             20,
@@ -3201,7 +3216,7 @@ class _Bubble extends StatelessWidget {
 
   // Мессежийн агуулга — төрлөөс (note/story/sticker/энгийн) хамаарна
   Widget _buildBody(BuildContext context) {
-    final maxW = MediaQuery.of(context).size.width * kBubbleMaxWidthFactor;
+    final maxW = MediaQuery.sizeOf(context).width * kBubbleMaxWidthFactor;
     final photo = photoUrl;
     final video = videoUrl;
     if (photo == null && video == null && replyText == null) {

@@ -500,7 +500,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                     ConstrainedBox(
                         constraints: BoxConstraints(
                             maxHeight:
-                                MediaQuery.of(context).size.height * 0.42),
+                                MediaQuery.sizeOf(context).height * 0.42),
                         child: FutureBuilder<List<Map<String, dynamic>>>(
                             future: waiting,
                             builder: (_, asked) =>
@@ -695,7 +695,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
                                   // Glass app bar-ын доороос эхэлж, гүйлгэхэд арын шилээр орно
                                   padding: EdgeInsets.fromLTRB(
                                       20,
-                                      MediaQuery.of(context).padding.top +
+                                      MediaQuery.paddingOf(context).top +
                                           chatToolbarHeight(context) +
                                           12,
                                       20,
@@ -1199,7 +1199,7 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top;
+    final topPad = MediaQuery.paddingOf(context).top;
     // Web perf — BackdropFilter-гүй glass (өндөр alpha-аар)
     return ClipRRect(
       borderRadius:
@@ -1350,13 +1350,13 @@ class _GroupSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
+    final w = MediaQuery.sizeOf(context).width;
     return SkeletonPulse(
       child: ListView(
         // Glass app bar-ын доороос эхэлнэ
         padding: EdgeInsets.fromLTRB(
             20,
-            MediaQuery.of(context).padding.top +
+            MediaQuery.paddingOf(context).top +
                 chatToolbarHeight(context) +
                 16,
             20,
@@ -1499,9 +1499,9 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
                             textAlign: TextAlign.center))))
             : Padding(
                 padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).viewInsets.bottom),
+                    bottom: MediaQuery.viewInsetsOf(context).bottom),
                 child: SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.72,
+                  height: MediaQuery.sizeOf(context).height * 0.72,
                   // The theme's drag handle (showDragHandle) is the grabber.
                   child: Column(children: [
                     const AppSheetHeader(title: 'Гишүүн нэмэх'),

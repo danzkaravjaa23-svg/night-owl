@@ -404,6 +404,9 @@ void main() {
     for (final state in ['incoming', 'closed', 'blocked']) {
       expect(from(state).canSend, isFalse);
     }
+    // The same answer twice is equal, so a repeated check rebuilds nothing.
+    expect(from('requested'), from('requested'));
+    expect(from('requested'), isNot(from('accepted')));
   });
 
   test('Following uses a separate server query and a composite cursor',
@@ -1300,7 +1303,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('DM approvals refresh while visible and fail closed offline',
+  testWidgets('DM approvals refresh while visible and stay usable offline',
       (tester) async {
     var state = 'requested';
     var offline = false;
@@ -1349,7 +1352,8 @@ void main() {
     offline = true;
     await tester.pump(const Duration(seconds: 16));
     await tester.pumpAndSettle();
-    expect(canSend(), isFalse);
+    // A failed check keeps the last answer: the server still checks sends.
+    expect(canSend(), isTrue);
     expect(find.text('Мессежийн эрхийг шалгаж чадсангүй'), findsOneWidget);
     router.push('/covered');
     await tester.pumpAndSettle();

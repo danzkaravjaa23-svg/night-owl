@@ -150,6 +150,40 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('an unanswered send frees the send button and keeps the text',
+      (tester) async {
+    final held = Completer<http.Response>();
+    http.Request? sending;
+    respond = (r) async {
+      if (r.url.path.endsWith('/send_direct_message')) {
+        sending = r;
+        return held.future;
+      }
+      return reply(r);
+    };
+    await render(tester, StateProvider<String>((ref) => _peer));
+    final field = find.byType(TextField).first;
+    final send = find.byWidgetPredicate((widget) =>
+        widget is Semantics && widget.properties.label == 'Мессеж илгээх');
+    bool canSend() => tester.widget<Semantics>(send).properties.enabled == true;
+    await tester.enterText(field, 'maybe delivered');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Мессеж илгээх'));
+    await tester.pump();
+    expect(sending, isNotNull);
+    expect(canSend(), isFalse);
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    expect(canSend(), isTrue);
+    expect(tester.widget<TextField>(field).controller!.text, 'maybe delivered');
+    expect(find.textContaining('Илгээсэн эсэхийг баталж чадсангүй.'),
+        findsOneWidget);
+    held.complete(json(sending!, null));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, 'maybe delivered');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('manual unread survives relationship polling', (tester) async {
     await render(tester, StateProvider<String>((ref) => _peer));
     await tester.tap(find.byTooltip('Бусад'));

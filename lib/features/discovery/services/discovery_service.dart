@@ -32,6 +32,19 @@ class SocialRelationship {
       dmState == 'new' ||
       dmState == 'accepted' ||
       (dmState == 'requested' && canMessage);
+  @override
+  bool operator ==(Object other) =>
+      other is SocialRelationship &&
+      other.following == following &&
+      other.requested == requested &&
+      other.isPrivate == isPrivate &&
+      other.canView == canView &&
+      other.blocked == blocked &&
+      other.dmState == dmState &&
+      other.canMessage == canMessage;
+  @override
+  int get hashCode => Object.hash(
+      following, requested, isPrivate, canView, blocked, dmState, canMessage);
 }
 
 String discoveryError(Object error) {
@@ -79,7 +92,7 @@ class DiscoveryService {
         'p_note': note,
         'p_story': story,
         'p_venue': venue
-      });
+      }).timeout(const Duration(seconds: 15));
   Future<List<JsonRow>> creators({String? interest, String query = ''}) async =>
       _rows(await client.rpc('discover_creators',
           params: {'p_interest': interest, 'p_query': query, 'p_limit': 20}));
