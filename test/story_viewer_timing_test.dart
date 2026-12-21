@@ -50,10 +50,15 @@ void main() {
   late List<http.Request> likeWrites;
   // When set, a like's answer waits for it.
   Completer<void>? likeGate;
+  late List<http.Request> replies;
+  // When set, a story reply's answer waits for it; else it is refused.
+  Completer<void>? replyGate;
 
   setUp(() async {
     likeWrites = [];
     likeGate = null;
+    replies = [];
+    replyGate = null;
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'https://example.test',
@@ -92,6 +97,10 @@ void main() {
           }
           return http.Response('[]', 200,
               headers: {'content-type': 'application/json'}, request: request);
+        }
+        if (path == '/rest/v1/rpc/send_direct_message') {
+          replies.add(request);
+          await replyGate?.future;
         }
         return http.Response(
             '{"statusCode":"400","error":"fixture","message":"offline fixture"}',
@@ -355,6 +364,45 @@ void main() {
       await tester.pump();
     }
     expect(likeWrites.map((r) => r.method), ['POST', 'DELETE']);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('a refused story reply comes back, an unanswered one does not',
+      (tester) async {
+    await tester.runAsync(() => Supabase.instance.client.auth
+        .signInWithPassword(
+            email: 'viewer@example.test', password: 'fixture-password'));
+    await open(tester, _ring([_story('first', 'Эхний түүх')]));
+    final field = find.byType(TextField);
+    String draft() => tester.widget<TextField>(field).controller!.text;
+    // While the push runs, the home route below shows each snackbar too.
+    Finder toast(Finder text) => find.descendant(of: viewer, matching: text);
+    Future<void> reply(String text) async {
+      await tester.enterText(field, text);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+    }
+
+    // Refused: it surely did not arrive, so the words come back.
+    await reply('татгалзав');
+    await tester.pump();
+    expect(draft(), 'татгалзав');
+    expect(toast(find.text('Илгээж чадсангүй')), findsOneWidget);
+    ScaffoldMessenger.of(tester.element(field)).removeCurrentSnackBar();
+
+    // No answer in 15 s: it may have arrived, and once the story goes on
+    // the field faces the next one.
+    replyGate = Completer<void>();
+    await reply('хариугүй');
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    expect(replies, hasLength(2));
+    expect(draft(), isEmpty);
+    expect(toast(find.textContaining('Илгээсэн эсэхийг баталж чадсангүй.')),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());

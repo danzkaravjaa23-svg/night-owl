@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/widgets/content_review_notice.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -405,13 +407,19 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             duration: Duration(seconds: 1),
             behavior: SnackBarBehavior.floating));
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        _replyCtrl.text = text;
+        // A timeout may still have delivered it, and the field outlives this
+        // story: putting it back invites a double or misdirected resend.
+        final unsure = error is TimeoutException;
+        if (!unsure) _replyCtrl.text = text;
         // dangerFill дээр цагаан текст (Day-ийн SnackBar текст бараан тул).
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Илгээж чадсангүй',
-                style: TextStyle(color: Colors.white)),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                unsure
+                    ? 'Илгээсэн эсэхийг баталж чадсангүй. Давтан илгээхээс өмнө яриагаа шалгаарай.'
+                    : 'Илгээж чадсангүй',
+                style: const TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
       }
     }
