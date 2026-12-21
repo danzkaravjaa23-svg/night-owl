@@ -1370,6 +1370,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(canSend(), isTrue);
+    expect(find.text('Мессежийн эрхийг шалгаж чадсангүй'), findsNothing);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).controller?.text,
         'Unsent fixture draft');

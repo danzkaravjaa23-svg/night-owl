@@ -1044,8 +1044,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                       color: Colors.black,
                                       child: InteractiveViewer(
                                           transformationController: _photoFrame,
-                                          panEnabled: _canEdit && !_drawMode,
-                                          scaleEnabled: _canEdit && !_drawMode,
+                                          // A words-only card fills the frame: moving it only adds black edges.
+                                          panEnabled: _canEdit &&
+                                              !_drawMode &&
+                                              _textCard == null,
+                                          scaleEnabled: _canEdit &&
+                                              !_drawMode &&
+                                              _textCard == null,
                                           minScale: 0.4,
                                           maxScale: 5,
                                           boundaryMargin: const EdgeInsets.all(

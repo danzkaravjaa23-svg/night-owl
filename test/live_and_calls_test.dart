@@ -159,7 +159,7 @@ class _Room extends Fake implements lk.Room {
 }
 
 /// The own side of a call room. The microphone comes on only when the phone
-/// allows it, and an error never says so (as in LiveKit).
+/// allows it; a refusal throws, as in LiveKit.
 class _Me extends Fake implements lk.LocalParticipant {
   bool allowed, on;
   _Me({this.allowed = true}) : on = allowed;
@@ -168,7 +168,8 @@ class _Me extends Fake implements lk.LocalParticipant {
   @override
   Future<lk.LocalTrackPublication?> setMicrophoneEnabled(bool enabled,
       {lk.AudioCaptureOptions? audioCaptureOptions}) async {
-    on = enabled && allowed;
+    if (enabled && !allowed) throw StateError('microphone refused');
+    on = enabled;
     return null;
   }
 }

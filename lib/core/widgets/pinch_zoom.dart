@@ -163,8 +163,12 @@ class _PinchZoomState extends State<PinchZoom>
   @override
   void didUpdateWidget(covariant PinchZoom oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The lifted copy is built by the overlay, from this widget's child.
-    _entry?.markNeedsBuild();
+    // The lifted copy is built by the overlay, from this widget's child;
+    // the overlay is outside this subtree, so not during this build.
+    if (_entry != null) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _entry?.markNeedsBuild());
+    }
   }
 
   @override

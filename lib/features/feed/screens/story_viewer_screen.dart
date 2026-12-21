@@ -77,6 +77,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // Доош чирж хаах
   double _dragY = 0, _dragX = 0;
   bool _dragging = false;
+  // A pinch resumes only a story that was running when it began.
+  bool _zoomResumes = false;
 
   // Viewer-ийг root navigator дээр pageless route-оор push хийдэг тул
   // GoRouter-ийн context.pop() биш яг энэ navigator-оос хаана.
@@ -695,7 +697,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             // ── Media (зураг эсвэл видео) ──
             // Two fingers pull it larger; the story waits meanwhile.
             PinchZoom(
-              onZoom: (on) => on ? _pause() : _resume(),
+              onZoom: (on) {
+                if (on) {
+                  _zoomResumes = _progressCtrl.isAnimating;
+                  _pause();
+                } else if (_zoomResumes) {
+                  _resume();
+                }
+              },
               child: isVideo
                   ? StoryVideoView(
                       key: ValueKey('story-${story.id}'),

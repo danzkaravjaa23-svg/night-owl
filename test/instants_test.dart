@@ -38,8 +38,14 @@ class _FakeService implements InstantsService {
     return photos[id];
   }
 
+  List<InstantSender> inboxNow = const [];
+  Object? inboxError;
+
   @override
-  Future<List<InstantSender>> inbox() async => const [];
+  Future<List<InstantSender>> inbox() async {
+    if (inboxError != null) throw inboxError!;
+    return inboxNow;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -68,6 +74,27 @@ Widget _app(_FakeService service, List<InstantSender> senders,
     );
 
 void main() {
+  test('a reload that fails keeps the instants already shown', () async {
+    final service = _FakeService()
+      ..inboxNow = [
+        InstantSender(
+            userId: 'bat', username: 'bat', instants: [_preview('1', 'bat', 2)])
+      ];
+    final container = ProviderContainer(overrides: [
+      instantsServiceProvider.overrideWithValue(service),
+      sessionUserIdProvider.overrideWith((ref) => 'me'),
+    ]);
+    addTearDown(container.dispose);
+    container.listen(instantInboxProvider, (_, __) {});
+    await container.read(instantInboxProvider.future);
+    service.inboxError = Exception('offline');
+    container.invalidate(instantInboxProvider);
+    await expectLater(
+        container.read(instantInboxProvider.future), throwsException);
+    expect(container.read(instantInboxProvider).valueOrNull?.single.userId,
+        'bat');
+  });
+
   testWidgets('shows the camera bubble and one bubble per sender with a count',
       (tester) async {
     final service = _FakeService();

@@ -177,28 +177,22 @@ class InstantsService {
 final instantsServiceProvider =
     Provider<InstantsService>((ref) => InstantsService(SupabaseService.client));
 
-/// Unopened instants for the signed-in account. Empty when signed out or when
-/// the backend does not offer instants yet.
+/// Unopened instants for the signed-in account. Empty when signed out. A
+/// failed fetch is an error that keeps the last answer (readers use
+/// valueOrNull), so a reload on a weak signal does not empty the row; with
+/// no answer yet, as when the backend has no instants, the row is empty.
 final instantInboxProvider =
     FutureProvider.autoDispose<List<InstantSender>>((ref) async {
   final me = ref.watch(sessionUserIdProvider);
   if (me == null) return const [];
-  try {
-    return await ref.read(instantsServiceProvider).inbox();
-  } catch (_) {
-    return const [];
-  }
+  return ref.read(instantsServiceProvider).inbox();
 });
 
-/// My own instants. Null when signed out, offline, or when the server does
-/// not know them yet: then nothing about them is shown.
+/// My own instants. Null when signed out; a failed fetch keeps the last
+/// answer, as above, and with none nothing about them is shown.
 final myInstantsProvider = FutureProvider.autoDispose<MyInstants?>((ref) async {
   if (ref.watch(sessionUserIdProvider) == null) return null;
-  try {
-    return await ref.read(instantsServiceProvider).mine();
-  } catch (_) {
-    return null;
-  }
+  return ref.read(instantsServiceProvider).mine();
 });
 
 /// The picture of one of my own instants, fetched once.

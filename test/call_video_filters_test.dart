@@ -68,7 +68,7 @@ void main() {
         isFalse);
   });
 
-  testWidgets('a camera switch waits for the first picture of the other camera',
+  testWidgets('nextFrame asks the phone, and waits 400 ms where it cannot tell',
       (tester) async {
     final filters = CallVideoFilters(onPhone: () => true);
     var done = false;

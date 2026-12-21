@@ -1670,6 +1670,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       return;
     }
     final noteRef = _pendingNote; // эхний мессежид л note ишлэлийг хавсаргана
+    var refused = false;
     setState(() {
       _sending = true;
     });
@@ -1691,6 +1692,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       if (fromComposer) clearSentText(_ctrl, text);
       if (_pendingNote == noteRef) setState(() => _pendingNote = null);
     } catch (error) {
+      refused = error is! TimeoutException;
       // Илгээж чадаагүй үед ноорог болон note ишлэл хэвээр үлдэнэ
       if (mounted && _isCurrent) {
         // The composer and note were never cleared; failure cannot overwrite
@@ -1707,9 +1709,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
     if (!_isCurrent) return;
     setState(() => _sending = false);
-    // A first message or a waiting request can change what may be sent next;
-    // an accepted chat cannot. Not awaited, so the next message never waits.
-    if (_relationship.dmState != 'accepted') _loadPartner(force: true);
+    // A first message, a waiting request or a refused send (say, a block just
+    // now) can change what may be sent next. Not awaited, so the next message
+    // never waits.
+    if (refused || _relationship.dmState != 'accepted') {
+      _loadPartner(force: true);
+    }
   }
 
   /// The emoji panel stands where the keyboard stands, never above it:

@@ -67,6 +67,12 @@ class _SearchFieldState extends State<SearchField> {
     _focusNode.requestFocus();
   }
 
+  // A dark sheet keeps its dark look in the Day theme, while the adaptive
+  // colours follow the app mode.
+  Color _tone(Color c) => Theme.of(context).brightness == Brightness.dark
+      ? AppColors.toDark(c)!
+      : c;
+
   @override
   Widget build(BuildContext context) => AnimatedContainer(
         duration: MediaQuery.disableAnimationsOf(context)
@@ -74,12 +80,12 @@ class _SearchFieldState extends State<SearchField> {
             : const Duration(milliseconds: 160),
         constraints: const BoxConstraints(minHeight: 48),
         decoration: BoxDecoration(
-          color: AppColors.bgSurface,
+          color: _tone(AppColors.bgSurface),
           borderRadius: AppRadii.pillR,
           // Same width in both states, so the text never shifts on focus.
           border: Border.all(
             color: _focusNode.hasFocus
-                ? AppColors.neonCyan.withValues(alpha: .65)
+                ? _tone(AppColors.neonCyan).withValues(alpha: .65)
                 : Colors.transparent,
             width: 1.5,
           ),
@@ -89,8 +95,8 @@ class _SearchFieldState extends State<SearchField> {
           Icon(widget.icon,
               size: 21,
               color: _focusNode.hasFocus
-                  ? AppColors.neonCyan
-                  : AppColors.textSecondary),
+                  ? _tone(AppColors.neonCyan)
+                  : _tone(AppColors.textSecondary)),
           const SizedBox(width: 12),
           Expanded(
             child: TextField(
@@ -99,12 +105,13 @@ class _SearchFieldState extends State<SearchField> {
               onChanged: widget.onChanged,
               autofocus: widget.autofocus,
               textInputAction: TextInputAction.search,
-              style: AppTextStyles.bodyMd.copyWith(fontSize: 15),
-              cursorColor: AppColors.neonCyan,
+              style: AppTextStyles.bodyMd.copyWith(
+                  fontSize: 15, color: _tone(AppColors.textPrimary)),
+              cursorColor: _tone(AppColors.neonCyan),
               decoration: InputDecoration(
                 hintText: widget.hint,
                 hintStyle: AppTextStyles.bodyMd
-                    .copyWith(color: AppColors.textTertiary),
+                    .copyWith(color: _tone(AppColors.textTertiary)),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
@@ -126,7 +133,7 @@ class _SearchFieldState extends State<SearchField> {
               ),
               onPressed: _clear,
               icon: Icon(Icons.cancel_rounded,
-                  size: 20, color: AppColors.textSecondary),
+                  size: 20, color: _tone(AppColors.textSecondary)),
             )
           else
             const SizedBox(width: 16),

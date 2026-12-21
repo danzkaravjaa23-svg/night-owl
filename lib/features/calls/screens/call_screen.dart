@@ -544,8 +544,10 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _readMic(tell: tell);
   }
 
-  /// Shows the microphone as it really is: a refused permission leaves it
-  /// off without an error. [tell] says so when it was asked to come on.
+  /// Shows the microphone as it really is: the error of a refused permission
+  /// is swallowed where the microphone is turned on (also when the call
+  /// joins), so the state is read back. [tell] says so when it was asked to
+  /// come on.
   void _readMic({required bool tell}) {
     final on = _room?.localParticipant?.isMicrophoneEnabled();
     if (!mounted || on == null) return;
