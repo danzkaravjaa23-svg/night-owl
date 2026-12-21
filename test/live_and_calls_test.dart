@@ -926,9 +926,23 @@ void main() {
       await tester.pump();
       expect(fill(), Colors.white);
       expect(awake.log.last, 'proximity false');
+      // Back from the background, the service is asked for again: Android
+      // refuses it while the app is not seen.
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      expect(awake.log.last, 'inCall true');
       await tester.tap(find.byKey(const ValueKey('call-end')));
       await tester.pump();
-      expect(awake.log.skip(3), ['inCall false', 'proximity false']);
+      expect(awake.log.skip(4), ['inCall false', 'proximity false']);
       await tester.pump(const Duration(seconds: 2));
     });
 

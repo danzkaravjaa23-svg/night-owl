@@ -79,6 +79,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   bool _dragging = false;
   // A pinch resumes only a story that was running when it began.
   bool _zoomResumes = false;
+  bool _zooming = false;
 
   // Viewer-ийг root navigator дээр pageless route-оор push хийдэг тул
   // GoRouter-ийн context.pop() биш яг энэ navigator-оос хаана.
@@ -458,8 +459,21 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             backgroundColor: AppColors.dangerFill));
       }
     }
-    // үргэлжлүүлэх (дуустал нь status listener шилжүүлнэ)
-    if (mounted) _resume();
+    // үргэлжлүүлэх (дуустал нь status listener шилжүүлнэ), unless something
+    // else holds the story now: a profile or sheet resumes it when it closes,
+    // a pinch when it is let go, and a second reply being typed must not see
+    // the story move on to the next person.
+    if (!mounted ||
+        _closed ||
+        _replyFocus.hasFocus ||
+        !(ModalRoute.of(context)?.isCurrent ?? false)) {
+      return;
+    }
+    if (_zooming) {
+      _zoomResumes = true;
+    } else {
+      _resume();
+    }
   }
 
   void _startProgress() {
@@ -698,6 +712,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             // Two fingers pull it larger; the story waits meanwhile.
             PinchZoom(
               onZoom: (on) {
+                _zooming = on;
                 if (on) {
                   _zoomResumes = _progressCtrl.isAnimating;
                   _pause();

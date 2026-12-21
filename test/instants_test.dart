@@ -216,6 +216,15 @@ void main() {
     await tester.tap(find.byTooltip('Хаах'));
     await tester.pumpAndSettle();
     expect(service.opened, ['a'], reason: 'b stays unopened for later');
+    // The reload after it still lists "a" here, as a failed one would: the
+    // row leaves it out, and the next tap opens only "b".
+    expect(find.text('2'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('instant-from-bat')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Хаах'));
+    await tester.pumpAndSettle();
+    expect(service.opened, ['a', 'b']);
+    expect(find.byKey(const ValueKey('instant-from-bat')), findsNothing);
   });
 
   testWidgets('the first time it says who sees the photo, and where',

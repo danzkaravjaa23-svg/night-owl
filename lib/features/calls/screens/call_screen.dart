@@ -284,6 +284,10 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (wasAway && !_micOn && !_micOffByHand && _room != null) {
       unawaited(_setMic(true));
     }
+    // Android refuses the call's service to an app that is not seen (say, the
+    // power button pressed while the call joined): asked again from the front.
+    // Nothing changes when it already runs.
+    if (_micOn && _room != null) _awake.inCall(true);
   }
 
   void _onCall(CallInfo call) {

@@ -28,8 +28,20 @@ class InstantsRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final senders =
-        ref.watch(instantInboxProvider).valueOrNull ?? const <InstantSender>[];
+    final opened = ref.watch(openedInstantIdsProvider);
+    final senders = [
+      for (final s in ref.watch(instantInboxProvider).valueOrNull ??
+          const <InstantSender>[])
+        if (s.instants.any((i) => !opened.contains(i.id)))
+          InstantSender(
+              userId: s.userId,
+              username: s.username,
+              avatarUrl: s.avatarUrl,
+              instants: [
+                for (final i in s.instants)
+                  if (!opened.contains(i.id)) i
+              ]),
+    ];
     final mine = ref.watch(myInstantsProvider).valueOrNull;
     // Grows with the user's text size so the names never clip.
     final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
@@ -414,6 +426,9 @@ Future<void> openInstantsFrom(
     }
     if (!context.mounted) return;
     if (photo == null) continue; // already opened or expired
+    ref
+        .read(openedInstantIdsProvider.notifier)
+        .update((ids) => {...ids, preview.id});
     final next = await Navigator.of(context, rootNavigator: true).push<bool>(
       PageRouteBuilder<bool>(
         opaque: true,

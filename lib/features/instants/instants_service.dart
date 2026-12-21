@@ -188,6 +188,14 @@ final instantInboxProvider =
   return ref.read(instantsServiceProvider).inbox();
 });
 
+/// Instants opened on this phone: left out of the row at once, whatever the
+/// inbox reload after them gives (a failed one keeps the last answer).
+/// Emptied for another account, as every receiver has the same instant id.
+final openedInstantIdsProvider = StateProvider<Set<String>>((ref) {
+  ref.watch(sessionUserIdProvider);
+  return const {};
+});
+
 /// My own instants. Null when signed out; a failed fetch keeps the last
 /// answer, as above, and with none nothing about them is shown.
 final myInstantsProvider = FutureProvider.autoDispose<MyInstants?>((ref) async {

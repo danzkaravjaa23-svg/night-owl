@@ -239,20 +239,26 @@ class _ChatRowState extends ConsumerState<_ChatRow> {
     if (_sending.contains(chat.id) || _sent.contains(chat.id)) return;
     setState(() => _sending.add(chat.id));
     var ok = true;
+    var failed = shareChatFailedText;
     try {
       await _chats.send(chat.id, widget.message);
-    } catch (_) {
+    } catch (error) {
       ok = false;
+      // It may still have arrived: a blind second tap would send it twice.
+      if (error is TimeoutException) {
+        failed = 'Илгээсэн эсэхийг баталж чадсангүй. '
+            'Давтан илгээхээс өмнө яриагаа шалгаарай.';
+      }
     }
     if (!mounted) {
-      if (!ok) _ShareSheetState._snack(widget.messenger, shareChatFailedText);
+      if (!ok) _ShareSheetState._snack(widget.messenger, failed);
       return;
     }
     setState(() {
       _sending.remove(chat.id);
       if (ok) _sent.add(chat.id);
     });
-    if (!ok) _ShareSheetState._snack(widget.messenger, shareChatFailedText);
+    if (!ok) _ShareSheetState._snack(widget.messenger, failed);
   }
 
   @override

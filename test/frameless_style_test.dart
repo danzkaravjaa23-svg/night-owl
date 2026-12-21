@@ -12,6 +12,7 @@ import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_radii.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/core/widgets/glass_icon_button.dart';
+import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/dm/widgets/search_field.dart';
 import 'package:night_owl_ub/features/instants/instants_row.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
@@ -99,6 +100,7 @@ void main() {
         overrides: [
           instantInboxProvider
               .overrideWith((ref) async => const <InstantSender>[]),
+          sessionUserIdProvider.overrideWith((ref) => 'me'),
         ],
         child: MaterialApp(
             theme: AppTheme.light,
