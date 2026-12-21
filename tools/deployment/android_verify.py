@@ -24,6 +24,7 @@ ALLOWED = {
     'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION',
     'ACCESS_NETWORK_STATE', 'WAKE_LOCK', 'MODIFY_AUDIO_SETTINGS',
     'BLUETOOTH',  # calls with a headset, up to Android 11
+    'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE',  # a call's microphone with the screen off
     'USE_BIOMETRIC', 'USE_FINGERPRINT',  # flutter_secure_storage
     'DUMP',  # not asked for: what others need to start profileinstaller
 }

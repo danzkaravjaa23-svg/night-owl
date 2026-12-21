@@ -65,6 +65,7 @@ Play Console → **Create app**:
 | Government, Financial features, Health, News | No / None |
 | Child safety standards | `https://nightowl-ub.netlify.app/child-safety.html`, холбоо барих: өөрийн нэр, `osokhe@gmail.com`. Чагтлахаасаа өмнө хуудсыг уншаарай: зөрчлийг цагдаад мэдээлнэ гэж та амлаж байгаа |
 | Location permissions (гарч ирвэл) | Precise, зөвхөн апп нээлттэй үед. Шалтгаан нь [APP_CONTENT.md](APP_CONTENT.md)-д |
+| Foreground service permissions | Microphone: апп доторх дуут болон видео дуудлага. Дэлгэц унтарсан ч үргэлжилж буй дуудлагын богино видеоны холбоос хэрэгтэй. Тайлбар нь [APP_CONTENT.md](APP_CONTENT.md)-д |
 
 **Grow users → Store presence**:
 

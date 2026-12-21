@@ -146,6 +146,9 @@ class _Room extends Fake implements lk.Room {
   @override
   UnmodifiableMapView<String, lk.RemoteParticipant> get remoteParticipants =>
       UnmodifiableMapView(const {});
+  lk.LocalParticipant? me;
+  @override
+  lk.LocalParticipant? get localParticipant => me;
   @override
   Future<void> disconnect() async => log.add('disconnect');
   @override
@@ -153,6 +156,27 @@ class _Room extends Fake implements lk.Room {
     log.add('dispose');
     return true;
   }
+}
+
+/// The own side of a call room. The microphone comes on only when the phone
+/// allows it, and an error never says so (as in LiveKit).
+class _Me extends Fake implements lk.LocalParticipant {
+  bool allowed, on;
+  _Me({this.allowed = true}) : on = allowed;
+  @override
+  bool isMicrophoneEnabled() => on;
+  @override
+  Future<lk.LocalTrackPublication?> setMicrophoneEnabled(bool enabled,
+      {lk.AudioCaptureOptions? audioCaptureOptions}) async {
+    on = enabled && allowed;
+    return null;
+  }
+}
+
+/// The other person in a call room.
+class _Peer extends Fake implements lk.RemoteParticipant {
+  @override
+  String identity = _peer;
 }
 
 class _CallKit extends CallKitChannel {
@@ -195,6 +219,10 @@ class _Awake extends ScreenAwake {
   void hold() => log.add('hold');
   @override
   void release() => log.add('release');
+  @override
+  void inCall(bool on) => log.add('inCall $on');
+  @override
+  void proximity(bool on) => log.add('proximity $on');
 }
 
 class _Push extends PushChannel {
@@ -824,6 +852,111 @@ void main() {
       await tester.pump();
       expect(media.calls, ['answer $_call false']);
       await tester.pump(const Duration(seconds: 2));
+    });
+
+    /// A voice call whose room is joined at once; [me] is the own side of it.
+    Future<_Room> joined(WidgetTester tester,
+        {bool outgoing = true,
+        required _Me me,
+        List<Override> overrides = const []}) async {
+      // No WebRTC in tests: its channel answers nothing.
+      const webrtc = MethodChannel('FlutterWebRTC.Method');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+          webrtc,
+          (call) async => call.method == 'getSources'
+              ? {'sources': const <Object>[]}
+              : null);
+      addTearDown(() => messenger.setMockMethodCallHandler(webrtc, null));
+      final room = _Room()..me = me;
+      media.grantHold = Completer()
+        ..complete(const MediaGrant(url: 'wss://example.test', token: 't'));
+      await pump(tester, CallScreen(args: args(outgoing: outgoing)),
+          overrides: [
+            roomConnectorProvider.overrideWithValue(
+                (grant, {required camera, microphone = true}) async => room),
+            ...overrides,
+          ]);
+      await tester.pump();
+      return room;
+    }
+
+    testWidgets('a microphone that did not come on shows as off, and says why',
+        (tester) async {
+      final me = _Me(allowed: false);
+      await joined(tester, me: me);
+      expect(find.text('Дуугүй'), findsOneWidget);
+      expect(find.textContaining('Микрофон асаж чадсангүй'), findsOneWidget);
+      // Allowed in the settings: back in the app it is tried again.
+      me.allowed = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('Дуу'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets(
+        'a voice call is on the earpiece until the loudspeaker is switched on, '
+        'and keeps its microphone until it ends', (tester) async {
+      final awake = _Awake();
+      await joined(tester,
+          me: _Me(), overrides: [screenAwakeProvider.overrideWithValue(awake)]);
+      expect(awake.log, ['proximity true', 'inCall true']);
+      final speaker = find.byKey(const ValueKey('call-speaker'));
+      Color? fill() => tester
+          .widget<Material>(
+              find.descendant(of: speaker, matching: find.byType(Material)))
+          .color;
+      expect(find.text('Чанга яригч'), findsOneWidget);
+      expect(fill(), isNot(Colors.white));
+      await tester.tap(speaker);
+      await tester.pump();
+      expect(fill(), Colors.white);
+      expect(awake.log.last, 'proximity false');
+      await tester.tap(find.byKey(const ValueKey('call-end')));
+      await tester.pump();
+      expect(awake.log.skip(3), ['inCall false', 'proximity false']);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('the caller is connected once the other person is in the room',
+        (tester) async {
+      final sounds = _Sounds();
+      final room = await joined(tester,
+          me: _Me(), overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      expect(sounds.log, ['ringback']);
+      // The server's "accepted" did not arrive.
+      room.events.streamCtrl
+          .add(lk.ParticipantConnectedEvent(participant: _Peer()));
+      await tester.pump();
+      expect(sounds.log, ['ringback', 'stop']);
+      expect(find.text('Дуудаж байна…'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets(
+        'a late system ring for a call answered here goes away, '
+        'and declining it does not end the call', (tester) async {
+      final callKit = _CallKit();
+      await joined(tester,
+          outgoing: false,
+          me: _Me(),
+          overrides: [callKitProvider.overrideWithValue(callKit)]);
+      await tester.tap(find.byKey(const ValueKey('call-accept')));
+      await tester.pump();
+      await tester.pump();
+      expect(media.calls, ['answer $_call true', 'grant call $_call']);
+      callKit.add(const CallKitIncoming(_call,
+          caller: 'night_owl', callerId: _peer, video: false));
+      await tester.pump();
+      expect(callKit.ended, ['$_call answeredElsewhere']);
+      callKit.add(const CallKitEnded(_call, answered: false));
+      await tester.pump();
+      expect(media.calls, ['answer $_call true', 'grant call $_call']);
+      expect(find.byKey(const ValueKey('call-end')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('calling from a chat rings and opens the call screen',

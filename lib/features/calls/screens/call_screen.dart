@@ -135,6 +135,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
 
   /// The camera was turned off by hand (not because the app was away).
   bool _cameraOffByHand = false;
+
+  /// The microphone was turned off by hand (not because it was refused).
+  bool _micOffByHand = false;
   Timer? _ringTimer, _clock;
   DateTime? _connectedAt;
   bool _micOn = true, _cameraOn = true, _speaker = false, _front = true;
@@ -177,6 +180,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _media; // all read now, while ref is usable (dispose needs them)
     _callKit;
     _sounds;
+    _awake;
     _layer;
     // A call covers the app: a keyboard left open would sit on top of it.
     closeKeyboard();
@@ -234,20 +238,21 @@ class _CallScreenState extends ConsumerState<CallScreen>
     switch (event) {
       case CallKitAnswered():
         if (_stage == _Stage.ringingIn) _accept(viaCallKit: true);
-      case CallKitEnded():
+      case CallKitEnded(:final answered):
         if (_stage == _Stage.ringingIn) {
           _decline();
-        } else {
+        } else if (answered) {
           _finish('Дуудлага дууслаа');
         }
+        // Otherwise a late system ring for the call taken here was
+        // declined: the call goes on.
       case CallKitMuted(:final muted):
         if (_micOn == muted) _toggleMic();
       case CallKitIncoming():
-        // Rang here first: this screen answers, the system one goes away.
-        if (_stage == _Stage.ringingIn) {
-          unawaited(
-              _callKit.end(widget.args.callId, reason: 'answeredElsewhere'));
-        }
+        // This screen has the call (ringing, or answered here before a late
+        // push rang): the system one goes away.
+        unawaited(
+            _callKit.end(widget.args.callId, reason: 'answeredElsewhere'));
     }
   }
 
@@ -262,16 +267,20 @@ class _CallScreenState extends ConsumerState<CallScreen>
         _stage == _Stage.connected) {
       _toggleCamera(byHand: false);
     }
+    // Refused before, maybe allowed in the settings since: tried again.
+    if (state == AppLifecycleState.resumed &&
+        !_micOn &&
+        !_micOffByHand &&
+        _room != null) {
+      unawaited(_setMic(true));
+    }
   }
 
   void _onCall(CallInfo call) {
     if (!mounted || _stage == _Stage.ended) return;
     switch (call.status) {
       case 'accepted':
-        if (widget.args.outgoing && _stage == _Stage.ringingOut) {
-          _ringTimer?.cancel();
-          _markConnected();
-        }
+        _answered();
       case 'declined':
         _close(widget.args.outgoing
             ? 'Дуудлагаас татгалзлаа'
@@ -283,6 +292,16 @@ class _CallScreenState extends ConsumerState<CallScreen>
       case 'ended':
         _close('Дуудлага дууслаа');
     }
+  }
+
+  /// The other person answered: the server says so, or the call room shows
+  /// them (when the server's update does not arrive).
+  void _answered() {
+    if (!mounted || !widget.args.outgoing || _stage != _Stage.ringingOut) {
+      return;
+    }
+    _ringTimer?.cancel();
+    _markConnected();
   }
 
   void _markConnected() {
@@ -312,6 +331,12 @@ class _CallScreenState extends ConsumerState<CallScreen>
       _room = room;
       room.addListener(_onRoom);
       _events = room.createListener()
+        ..on<lk.ParticipantConnectedEvent>((event) {
+          if (event.participant.identity == widget.args.partnerId) _answered();
+        })
+        ..on<lk.TrackSubscribedEvent>((event) {
+          if (event.participant.identity == widget.args.partnerId) _answered();
+        })
         ..on<lk.ParticipantDisconnectedEvent>((event) {
           if (event.participant.identity == widget.args.partnerId &&
               _stage == _Stage.connected) {
@@ -322,7 +347,13 @@ class _CallScreenState extends ConsumerState<CallScreen>
           if (_stage != _Stage.ended) _close('Холболт тасарлаа');
         });
       await lk.Hardware.instance.setSpeakerphoneOn(_speaker);
+      if (_room != room) return; // The call ended meanwhile.
+      // The screen goes dark at the ear while a voice call is on the earpiece.
+      if (!widget.args.video) _awake.proximity(!_speaker);
       if (!widget.args.outgoing) _markConnected();
+      // Already in the room before its events were listened to.
+      if (_partner != null) _answered();
+      _readMic(tell: true);
       _syncSound();
       if (mounted) setState(() {});
     } catch (error) {
@@ -431,6 +462,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (room != null) {
       room.removeListener(_onRoom);
       unawaited(room.disconnect().then((_) => room.dispose()));
+      _awake.inCall(false);
+      _awake.proximity(false);
     }
   }
 
@@ -489,11 +522,31 @@ class _CallScreenState extends ConsumerState<CallScreen>
 
   Future<void> _toggleMic() async {
     final on = !_micOn;
+    _micOffByHand = !on;
     setState(() => _micOn = on);
+    await _setMic(on, tell: on);
+  }
+
+  Future<void> _setMic(bool on, {bool tell = false}) async {
     try {
       await _room?.localParticipant?.setMicrophoneEnabled(on);
-    } catch (_) {
-      if (mounted) setState(() => _micOn = false);
+    } catch (_) {}
+    _readMic(tell: tell);
+  }
+
+  /// Shows the microphone as it really is: a refused permission leaves it
+  /// off without an error. [tell] says so when it was asked to come on.
+  void _readMic({required bool tell}) {
+    final on = _room?.localParticipant?.isMicrophoneEnabled();
+    if (!mounted || on == null) return;
+    setState(() => _micOn = on);
+    // Started once the microphone works: Android 14 refuses the call's
+    // service without the microphone permission.
+    if (on) _awake.inCall(true);
+    if (!on && tell) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
+              'зөвшөөрлийг шалгана уу.')));
     }
   }
 
@@ -509,30 +562,36 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (mounted) _syncFilter();
   }
 
-  /// The own picture is blurred until the other camera delivers, and turns
-  /// (the front camera is shown like a mirror) while it cannot be made out:
+  /// The own picture is blurred until the other camera's first picture is
+  /// there, and only then turns (the front camera is shown like a mirror):
   /// the last picture of the old camera must not be seen the wrong way round.
   Future<void> _flip() async {
     final track = _video(_room?.localParticipant);
     if (track is! lk.LocalVideoTrack || _flipping) return;
     final front = !_front;
     setState(() => _flipping = true);
+    var turned = false;
     try {
       await switchCameraTo(track, front: front);
-      _front = front;
+      turned = true;
     } catch (_) {
       // The call goes on with the camera it has.
     }
     if (!mounted) return;
     _syncFilter();
-    setState(() {});
-    await Future<void>.delayed(const Duration(milliseconds: 180));
-    if (mounted) setState(() => _flipping = false);
+    final camera = _cameraTrackId;
+    if (camera != null) await _filters.nextFrame(camera);
+    if (!mounted) return;
+    setState(() {
+      if (turned) _front = front;
+      _flipping = false;
+    });
   }
 
   Future<void> _toggleSpeaker() async {
     final on = !_speaker;
     setState(() => _speaker = on);
+    if (!widget.args.video && _room != null) _awake.proximity(!on);
     await lk.Hardware.instance.setSpeakerphoneOn(on);
   }
 
@@ -763,10 +822,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
                           onTap: _toggleMic),
                       _RoundButton(
                           key: const ValueKey('call-speaker'),
-                          icon: _speaker
-                              ? Icons.volume_up_rounded
-                              : Icons.hearing_rounded,
-                          label: _speaker ? 'Чанга' : 'Чихэвч',
+                          icon: Icons.volume_up_rounded,
+                          label: 'Чанга яригч',
+                          on: _speaker,
                           onTap: _toggleSpeaker),
                       if (widget.args.video) ...[
                         _RoundButton(
@@ -849,12 +907,16 @@ class _RoundButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color? color;
+
+  /// Set for a switch: filled white while it is on.
+  final bool? on;
   final VoidCallback onTap;
   const _RoundButton(
       {super.key,
       required this.icon,
       required this.label,
       this.color,
+      this.on,
       required this.onTap});
 
   // One thing for a screen reader: a button named by the word under it
@@ -863,9 +925,13 @@ class _RoundButton extends StatelessWidget {
   Widget build(BuildContext context) => MergeSemantics(
         child: Semantics(
           button: true,
+          toggled: on,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Material(
-              color: color ?? Colors.white.withValues(alpha: 0.16),
+              color: color ??
+                  (on == true
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.16)),
               shape: const CircleBorder(),
               child: InkWell(
                 customBorder: const CircleBorder(),
@@ -873,7 +939,9 @@ class _RoundButton extends StatelessWidget {
                 child: SizedBox(
                     width: 64,
                     height: 64,
-                    child: Icon(icon, color: Colors.white, size: 30)),
+                    child: Icon(icon,
+                        color: on == true ? Colors.black : Colors.white,
+                        size: 30)),
               ),
             ),
             const SizedBox(height: 6),

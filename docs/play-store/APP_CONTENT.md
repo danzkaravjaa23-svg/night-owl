@@ -18,6 +18,7 @@ Package `com.nightowl.ub.night_owl_ub` (permanent after the first upload). Categ
 | Child safety standards | see below | `web/child-safety.html` |
 | Location permission (form from December 2026, required from 2027-01-27) | Precise location, only while the app is open, when the person taps it | see below |
 | Photo and video permissions | Not asked for | posts, stories and chats use the phone's own photo picker; the build check refuses `READ_MEDIA_*` |
+| Foreground service permissions | Microphone, for the voice and video calls between people inside the app. Needs a link to a short video of a call that goes on with the screen off | `CallService.kt` (`FOREGROUND_SERVICE_MICROPHONE`) runs only while a call is on and stops when it ends; without it Android silences the microphone when the screen turns off or another app is opened |
 
 Text for **App access** (with the address and password in their own fields):
 

@@ -48,6 +48,23 @@ class CallVideoFilters {
       return false; // The call goes on with the plain picture.
     }
   }
+
+  /// Waits for the next picture of the camera track [trackId]: after a
+  /// camera switch, the first one of the other camera (the phone gives up
+  /// after 1 s).
+  Future<void> nextFrame(String trackId) async {
+    var waited = false;
+    if (supported) {
+      try {
+        waited = await channel
+                .invokeMethod<bool>('nextFrame', {'trackId': trackId}) ??
+            false;
+      } catch (_) {}
+    }
+    // shortcut: a fixed wait that covers most camera restarts where the phone
+    // cannot tell; the iPhone, until NightOwlVideoFilter.m answers "nextFrame".
+    if (!waited) await Future<void>.delayed(const Duration(milliseconds: 400));
+  }
 }
 
 final callVideoFiltersProvider =

@@ -4,6 +4,7 @@ import android.graphics.Matrix
 import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.util.Log
 import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
 import com.cloudwebrtc.webrtc.utils.EglUtils
@@ -32,20 +33,49 @@ import kotlin.math.roundToInt
  *
  * - set {trackId, filter}: puts a filter on the camera track, or takes it off
  *   when the name is empty or not known. False when the track is not there.
+ * - nextFrame {trackId}: true once the camera track delivers its next frame
+ *   (after a camera switch, the other camera's first), or after 1 s without
+ *   one. False when the track is not there.
  */
 class CallVideoFilter {
     /** The filter of each camera track, by track id. Main thread only. */
     private val painters = HashMap<String, FramePainter>()
+    private val main = Handler(Looper.getMainLooper())
 
     fun register(messenger: BinaryMessenger) {
         MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
             val trackId = call.argument<String>("trackId")
-            if (call.method != "set" || trackId.isNullOrEmpty()) {
+            if (trackId.isNullOrEmpty()) {
                 result.notImplemented()
-            } else {
-                result.success(set(trackId, call.argument<String>("filter").orEmpty()))
+            } else when (call.method) {
+                "set" -> result.success(set(trackId, call.argument<String>("filter").orEmpty()))
+                "nextFrame" -> nextFrame(trackId, result)
+                else -> result.notImplemented()
             }
         }
+    }
+
+    private fun nextFrame(trackId: String, result: MethodChannel.Result) {
+        val track = track(trackId) ?: return result.success(false)
+        val watcher = object : LocalVideoTrack.ExternalVideoFrameProcessing, Runnable {
+            var answered = false
+
+            // On the camera's thread, which goes through the list of processors
+            // while it calls them: this one is taken off on the main thread.
+            override fun onFrame(frame: VideoFrame): VideoFrame {
+                main.post(this)
+                return frame
+            }
+
+            override fun run() {
+                if (answered) return
+                answered = true
+                track.removeProcessor(this)
+                result.success(true)
+            }
+        }
+        track.addProcessor(watcher)
+        main.postDelayed(watcher, 1_000)
     }
 
     fun close() {

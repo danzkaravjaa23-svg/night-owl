@@ -183,6 +183,40 @@ void main() {
       }
       expect(calls, [true, false]);
     });
+
+    test('Android keeps a call\'s microphone with the screen off', () async {
+      final asked = <String>[];
+      messenger.setMockMethodCallHandler(ScreenAwake.channel, (call) async {
+        asked.add('${call.method} ${call.arguments}');
+        return null;
+      });
+      ScreenAwake(hasNativeSide: () => true)
+        ..inCall(true)
+        ..proximity(true)
+        ..proximity(false)
+        ..inCall(false);
+      await null;
+      expect(asked, [
+        'inCall true',
+        'proximity true',
+        'proximity false',
+        'inCall false',
+      ]);
+      // Android 11+ hands a call silence once the app is not seen, unless a
+      // foreground service of type microphone runs.
+      final manifest =
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      expect(manifest, contains('android:name=".CallService"'));
+      expect(manifest, contains('android:foregroundServiceType="microphone"'));
+      expect(manifest,
+          contains('android.permission.FOREGROUND_SERVICE_MICROPHONE'));
+      final kotlin = File(_mainActivityKt).readAsStringSync();
+      expect(kotlin, contains('"inCall" ->'));
+      expect(kotlin, contains('"proximity" ->'));
+      // The check of a built app lets both permissions through.
+      expect(File('tools/deployment/android_verify.py').readAsStringSync(),
+          contains("'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE'"));
+    });
   });
 }
 

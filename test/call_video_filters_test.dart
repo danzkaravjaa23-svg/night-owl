@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -65,6 +66,32 @@ void main() {
         (_) async => throw PlatformException(code: 'boom'));
     expect(await CallVideoFilters(onPhone: () => true).apply('track-1', 'glam'),
         isFalse);
+  });
+
+  testWidgets('a camera switch waits for the first picture of the other camera',
+      (tester) async {
+    final filters = CallVideoFilters(onPhone: () => true);
+    var done = false;
+    unawaited(filters.nextFrame('track-1').then((_) => done = true));
+    await tester.pump();
+    expect(calls.map((c) => '${c.method} ${c.arguments}'),
+        ['nextFrame {trackId: track-1}']);
+    expect(done, isTrue, reason: 'the phone said the picture is there');
+
+    // Where the phone cannot tell (the iPhone so far), a fixed moment.
+    messenger.setMockMethodCallHandler(
+        CallVideoFilters.channel, (_) async => throw MissingPluginException());
+    done = false;
+    unawaited(filters.nextFrame('track-1').then((_) => done = true));
+    await tester.pump(const Duration(milliseconds: 399));
+    expect(done, isFalse);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(done, isTrue);
+
+    final android = File('android/app/src/main/kotlin/com/nightowl/ub/'
+            'night_owl_ub/CallVideoFilter.kt')
+        .readAsStringSync();
+    expect(android, contains('"nextFrame" -> nextFrame(trackId, result)'));
   });
 
   test('the looks offered are exactly the ones Android can draw', () {

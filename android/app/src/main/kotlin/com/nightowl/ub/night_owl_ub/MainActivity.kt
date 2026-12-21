@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.PowerManager
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -20,7 +21,8 @@ import java.io.ByteArrayOutputStream
  *
  * Also the Android side of the other channels, most of them made for iOS first
  * (ios/Runner): "night_owl/screen" here, which keeps the screen on while a
- * video call or a live is open, and in their own files the sounds of a call
+ * video call or a live is open (in a call also CallService.kt and the
+ * proximity sensor), and in their own files the sounds of a call
  * (CallSound.kt), sign in with Google (GoogleSignInChannel.kt), smaller and
  * filtered videos (VideoChannel.kt), voice messages (VoiceChannel.kt), files in
  * chats (FilesChannel.kt) and filters in a video call (CallVideoFilter.kt).
@@ -31,6 +33,7 @@ class MainActivity : FlutterActivity() {
     private var voice: VoiceChannel? = null
     private var files: FilesChannel? = null
     private var callFilter: CallVideoFilter? = null
+    private var proximity: PowerManager.WakeLock? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -43,15 +46,26 @@ class MainActivity : FlutterActivity() {
         callFilter = CallVideoFilter().also { it.register(messenger) }
         MethodChannel(messenger, "night_owl/screen").setMethodCallHandler { call, result ->
             val on = call.arguments as? Boolean
-            if (call.method != "keepAwake" || on == null) {
+            if (on == null) {
                 result.notImplemented()
-            } else {
-                if (on) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else when (call.method) {
+                "keepAwake" -> {
+                    if (on) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(null)
                 }
-                result.success(null)
+                "inCall" -> {
+                    if (on) CallService.start(this) else CallService.stop(this)
+                    result.success(null)
+                }
+                "proximity" -> {
+                    setProximity(on)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
         }
         MethodChannel(messenger, "night_owl/share")
@@ -95,7 +109,27 @@ class MainActivity : FlutterActivity() {
         files = null
         callFilter?.close()
         callFilter = null
+        // The call went with the engine: nothing may keep running for it.
+        setProximity(false)
+        CallService.stop(this)
         super.onDestroy()
+    }
+
+    /** Darkens the screen at the ear while a voice call is on the earpiece. */
+    private fun setProximity(on: Boolean) {
+        if (!on) {
+            proximity?.let { if (it.isHeld) it.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) }
+            proximity = null
+            return
+        }
+        val power = getSystemService(POWER_SERVICE) as? PowerManager ?: return
+        val level = PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK
+        if (proximity != null || !power.isWakeLockLevelSupported(level)) return
+        // No time limit: let go when the call ends or goes to the loudspeaker.
+        // shortcut: also held while another app is in front during the call,
+        // where a hand over the sensor darkens that app; let go in onStop if
+        // testers notice.
+        proximity = power.newWakeLock(level, "NightOwl:call").apply { acquire() }
     }
 
     override fun onRequestPermissionsResult(

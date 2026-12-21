@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- A call keeps its microphone with the screen off (CallService.kt) and
+         darkens the screen at the ear (MainActivity.kt). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- No permission for photos and videos: they are chosen in the system photo
          picker. Google Play allows READ_MEDIA_IMAGES and READ_MEDIA_VIDEO only
          to apps that cannot work with it, such as galleries. -->
@@ -65,6 +70,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/chat_files"/>
         </provider>
+        <!-- Only while a call is on: Android silences the microphone of an app
+             that is not seen. Declared in the Play Console (APP_CONTENT.md). -->
+        <service
+            android:name=".CallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"/>
         <!-- geolocator's service for following a person in the background. The
              app reads the place once, when asked, and must not declare more. -->
         <service

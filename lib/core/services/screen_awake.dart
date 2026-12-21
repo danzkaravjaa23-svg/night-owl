@@ -20,18 +20,26 @@ class ScreenAwake {
       : _hasNativeSide = hasNativeSide ?? _iosOrAndroid;
 
   void hold() {
-    if (++_holders == 1) _set(true);
+    if (++_holders == 1) _set('keepAwake', true);
   }
 
   void release() {
     if (_holders == 0) return;
-    if (--_holders == 0) _set(false);
+    if (--_holders == 0) _set('keepAwake', false);
   }
 
-  Future<void> _set(bool on) async {
+  /// Android: a call's ongoing notification (CallService.kt), without which
+  /// the microphone goes silent when the screen is off or the app is away.
+  void inCall(bool on) => _set('inCall', on);
+
+  /// Android: the screen goes dark at the ear while a call is on the
+  /// earpiece. The iPhone does not answer this one or [inCall] yet.
+  void proximity(bool on) => _set('proximity', on);
+
+  Future<void> _set(String method, bool on) async {
     if (!_hasNativeSide()) return;
     try {
-      await channel.invokeMethod<void>('keepAwake', on);
+      await channel.invokeMethod<void>(method, on);
     } catch (_) {
       // Never worth breaking a call for.
     }
