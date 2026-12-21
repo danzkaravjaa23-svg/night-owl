@@ -54,6 +54,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   int _storyIndex = 0;
   late AnimationController _progressCtrl;
   final _replyCtrl = TextEditingController();
+  // Owned here: the viewers sheet still builds its field while it slides away.
+  final _viewersSearch = TextEditingController();
   final _replyFocus = FocusNode();
   final WebAudio _musicPlayer = WebAudio();
   String? _playingMusicUrl;
@@ -123,6 +125,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   void dispose() {
     _progressCtrl.dispose();
     _replyCtrl.dispose();
+    _viewersSearch.dispose();
     _replyFocus.dispose();
     _musicPlayer.dispose();
     _videoPaused.dispose();
@@ -178,9 +181,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     }
 
     var future = load();
-    final search = TextEditingController();
+    final search = _viewersSearch..clear();
     // Always-dark screen, so a dark sheet (DS-02); the theme draws the handle.
-    final picked = await showAppSheet<String>(
+    return showAppSheet<String>(
       context: context,
       dark: true,
       builder: (sheet) => SafeArea(
@@ -275,8 +278,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         ),
       ),
     );
-    search.dispose();
-    return picked;
   }
 
   /// What I can do with my own story: change it or take it away.
