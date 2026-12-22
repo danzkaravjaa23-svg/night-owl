@@ -40,7 +40,7 @@ class MobileFrame extends StatelessWidget {
     return Material(
       // Хажуугийн зай — аппын дэвсгэрээс бага зэрэг гүн, ингэснээр
       // голын багана "төхөөрөмж" мэт тодорхой хүрээтэй харагдана.
-      color: isDark ? const Color(0xFF080A12) : const Color(0xFFEDEBF5),
+      color: isDark ? const Color(0xFF080A12) : const Color(0xFFEDEDF2),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

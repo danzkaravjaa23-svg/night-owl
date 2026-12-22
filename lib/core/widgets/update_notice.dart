@@ -96,7 +96,7 @@ class _UpdateNoticeState extends ConsumerState<UpdateNotice>
     }
     final bar = _bar(release);
     return Column(children: [
-      // White text on the accent colour in both themes: the clock and the
+      // White text on a dark bar in both themes: the clock and the
       // battery above it are white as well. Not on the web, where this
       // would change the page's theme colour.
       if (kIsWeb)
@@ -113,7 +113,7 @@ class _UpdateNoticeState extends ConsumerState<UpdateNotice>
   }
 
   Widget _bar(AppRelease release) => Material(
-        color: AppColors.accentPurple,
+        color: AppColors.bgSurfaceDark,
         child: SafeArea(
           bottom: false,
           child: Padding(
