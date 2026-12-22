@@ -172,6 +172,21 @@ class _Me extends Fake implements lk.LocalParticipant {
     on = enabled;
     return null;
   }
+
+  /// What the phone answers when the camera is asked for.
+  bool cameraAllowed = false;
+  final cameraAsked = <bool>[];
+  @override
+  Future<lk.LocalTrackPublication?> setCameraEnabled(bool enabled,
+      {lk.CameraCaptureOptions? cameraCaptureOptions}) async {
+    cameraAsked.add(enabled);
+    if (enabled && !cameraAllowed) throw StateError('camera refused');
+    return null;
+  }
+
+  @override
+  List<lk.LocalTrackPublication<lk.LocalVideoTrack>>
+      get videoTrackPublications => const [];
 }
 
 /// The other person in a call room.
@@ -944,6 +959,33 @@ void main() {
       await tester.pump();
       expect(awake.log.skip(4), ['inCall false', 'proximity false']);
       await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets(
+        'a voice call can turn the camera on once it is answered, and stays a '
+        'voice call when the camera is refused', (tester) async {
+      final awake = _Awake();
+      final me = _Me();
+      final room = await joined(tester,
+          me: me, overrides: [screenAwakeProvider.overrideWithValue(awake)]);
+      final camera = find.byKey(const ValueKey('call-camera'));
+      // Still ringing: nobody is shown to a phone that was not picked up.
+      expect(camera, findsNothing);
+      room.events.streamCtrl
+          .add(lk.ParticipantConnectedEvent(participant: _Peer()));
+      await tester.pump();
+      await tester.pump();
+      expect(camera, findsOneWidget);
+      expect(find.byKey(const ValueKey('call-filter')), findsNothing);
+      await tester.tap(camera);
+      await tester.pump();
+      await tester.pump();
+      expect(me.cameraAsked, [true]);
+      expect(find.textContaining('Камер асаж чадсангүй'), findsOneWidget);
+      // Still at the ear: no loudspeaker, no screen kept on, no filters.
+      expect(awake.log, ['proximity true', 'inCall true']);
+      expect(find.byKey(const ValueKey('call-filter')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('the caller is connected once the other person is in the room',

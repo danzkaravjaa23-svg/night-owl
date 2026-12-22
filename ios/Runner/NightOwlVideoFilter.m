@@ -143,6 +143,29 @@ static CIImage *Glam(CIImage *image) {
 
 @end
 
+/// Tells once that a camera track has given a picture. Changes nothing in it.
+@interface NightOwlFrameWaiter : NSObject <ExternalVideoProcessingDelegate>
+/// Called on the main thread, once: whether a picture came.
+@property(nonatomic, copy) void (^done)(BOOL came);
+@end
+
+@implementation NightOwlFrameWaiter
+
+- (void)finish:(BOOL)came {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    void (^done)(BOOL) = self.done;
+    self.done = nil;
+    if (done) done(came);
+  });
+}
+
+- (RTC_OBJC_TYPE(RTCVideoFrame) *)onFrame:(RTC_OBJC_TYPE(RTCVideoFrame) *)frame {
+  [self finish:YES];
+  return frame;
+}
+
+@end
+
 @implementation NightOwlVideoFilter {
   /// The filter of each camera track, by track id. Main thread only.
   NSMutableDictionary<NSString *, NightOwlFilterProcessor *> *_processors;
@@ -165,7 +188,8 @@ static CIImage *Glam(CIImage *image) {
   NSDictionary *args = [call.arguments isKindOfClass:[NSDictionary class]] ? call.arguments : nil;
   NSString *trackId = [args[@"trackId"] isKindOfClass:[NSString class]] ? args[@"trackId"] : nil;
   NSString *filter = [args[@"filter"] isKindOfClass:[NSString class]] ? args[@"filter"] : @"";
-  if (![call.method isEqualToString:@"set"] || trackId.length == 0) {
+  BOOL wait = [call.method isEqualToString:@"nextFrame"];
+  if (!(wait || [call.method isEqualToString:@"set"]) || trackId.length == 0) {
     result(FlutterMethodNotImplemented);
     return;
   }
@@ -182,6 +206,22 @@ static CIImage *Glam(CIImage *image) {
     return;
   }
   LocalVideoTrack *track = (LocalVideoTrack *)found;
+  if (wait) {
+    NightOwlFrameWaiter *waiter = [[NightOwlFrameWaiter alloc] init];
+    __weak NightOwlFrameWaiter *weakWaiter = waiter;
+    waiter.done = ^(BOOL came) {
+      // On the main thread: the capture thread is going through the list of
+      // processors while it calls them.
+      if (weakWaiter) [track removeProcessing:weakWaiter];
+      result(@YES);
+    };
+    [track addProcessing:waiter];
+    // The camera may give no picture (another app took it): 1 s at most.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+      [waiter finish:NO];
+    });
+    return;
+  }
   NightOwlFilterProcessor *processor = _processors[trackId];
   BOOL known = [NightOwlFilterProcessor.names containsObject:filter];
   if (!known) {

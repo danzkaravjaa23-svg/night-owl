@@ -5,6 +5,7 @@ import Flutter
 import PushKit
 import UIKit
 import UserNotifications
+import livekit_client
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -268,6 +269,11 @@ final class NightOwlCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate 
   private var ringTimers: [UUID: Timer] = [:]
   /// An answered call waits for CallKit's audio session before Dart joins.
   private var answerWaitingForAudio: UUID?
+  /// CallKit has turned its audio session on for the answered call.
+  private var audioActive = false
+  /// Starting or stopping the call's audio engine takes a moment: off the main
+  /// thread, one after the other.
+  private let audioQueue = DispatchQueue(label: "night_owl.call_audio")
 
   private override init() {
     let config = CXProviderConfiguration()
@@ -423,6 +429,34 @@ final class NightOwlCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate 
     ringTimers[uuid]?.invalidate()
     ringTimers[uuid] = nil
     if answerWaitingForAudio == uuid { answerWaitingForAudio = nil }
+    // No system call is left: calls made in the app start their own audio.
+    if calls.isEmpty { openAudio(true) }
+  }
+
+  // MARK: Call audio
+
+  /// Lets the call's audio engine run or holds it back. An engine that starts
+  /// before CallKit has turned the audio session on stays silent for the whole
+  /// call: nobody is heard.
+  private func openAudio(_ open: Bool) {
+    audioQueue.async {
+      LiveKitPlugin.setEngineAvailability(isInputAvailable: open, isOutputAvailable: open)
+    }
+  }
+
+  /// Before an answer is given to CallKit: the engine waits, and the session
+  /// CallKit is about to turn on is one for talking. Never waited for on the
+  /// main thread: stopping a running engine (a live being watched) may need it.
+  private func holdAudio(then answer: @escaping () -> Void) {
+    audioActive = false
+    audioQueue.async {
+      LiveKitPlugin.setEngineAvailability(isInputAvailable: false, isOutputAvailable: false)
+      DispatchQueue.main.async {
+        try? AVAudioSession.sharedInstance().setCategory(
+          .playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP])
+        answer()
+      }
+    }
   }
 
   // MARK: CallKit
@@ -442,18 +476,29 @@ final class NightOwlCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate 
     ringTimers[uuid]?.invalidate()
     ringTimers[uuid] = nil
     answerWaitingForAudio = uuid
-    action.fulfill()
+    holdAudio { action.fulfill() }
     // Join once CallKit's audio session is active, or after 1.5 s anyway.
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
       self?.releaseAnswer(uuid)
     }
+    // CallKit never said so: better to try than a call without any sound.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+      guard let self = self, self.calls[uuid] != nil, !self.audioActive else { return }
+      self.openAudio(true)
+    }
   }
 
   func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
+    audioActive = true
+    openAudio(true)
     if let uuid = answerWaitingForAudio { releaseAnswer(uuid) }
   }
 
-  func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {}
+  func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
+    audioActive = false
+    // Comes after the call has ended too: then the app's own calls may run.
+    openAudio(calls.isEmpty)
+  }
 
   private func releaseAnswer(_ uuid: UUID) {
     guard answerWaitingForAudio == uuid else { return }
@@ -642,11 +687,20 @@ final class NightOwlScreen: NSObject, FlutterPlugin {
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "keepAwake", let on = call.arguments as? Bool else {
+    guard let on = call.arguments as? Bool else {
       result(FlutterMethodNotImplemented)
       return
     }
-    UIApplication.shared.isIdleTimerDisabled = on
+    switch call.method {
+    case "keepAwake":
+      UIApplication.shared.isIdleTimerDisabled = on
+    case "proximity":
+      // The screen goes dark at the ear while a voice call is on the earpiece.
+      UIDevice.current.isProximityMonitoringEnabled = on
+    default:
+      result(FlutterMethodNotImplemented)
+      return
+    }
     result(nil)
   }
 }

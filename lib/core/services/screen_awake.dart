@@ -32,8 +32,8 @@ class ScreenAwake {
   /// the microphone goes silent when the screen is off or the app is away.
   void inCall(bool on) => _set('inCall', on);
 
-  /// Android: the screen goes dark at the ear while a call is on the
-  /// earpiece. The iPhone does not answer this one or [inCall] yet.
+  /// The screen goes dark at the ear while a call is on the earpiece. The
+  /// iPhone answers this one, not [inCall].
   void proximity(bool on) => _set('proximity', on);
 
   Future<void> _set(String method, bool on) async {

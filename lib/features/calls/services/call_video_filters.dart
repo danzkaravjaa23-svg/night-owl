@@ -61,8 +61,8 @@ class CallVideoFilters {
             false;
       } catch (_) {}
     }
-    // shortcut: a fixed wait that covers most camera restarts where the phone
-    // cannot tell; the iPhone, until NightOwlVideoFilter.m answers "nextFrame".
+    // A fixed wait that covers most camera restarts where the phone cannot
+    // tell.
     if (!waited) await Future<void>.delayed(const Duration(milliseconds: 400));
   }
 }

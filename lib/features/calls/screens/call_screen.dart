@@ -133,6 +133,10 @@ class _CallScreenState extends ConsumerState<CallScreen>
   StreamSubscription<CallInfo>? _watch;
   StreamSubscription<CallKitEvent>? _callKitEvents;
 
+  /// A video call, or a voice call in which somebody turned a camera on. It
+  /// stays one until the end, so the layout does not jump.
+  late bool _video = widget.args.video;
+
   /// The camera was turned off by hand (not because the app was away).
   bool _cameraOffByHand = false;
 
@@ -188,7 +192,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     // A call covers the app: a keyboard left open would sit on top of it.
     closeKeyboard();
     // Nobody touches the screen during a video call: it must not lock.
-    if (widget.args.video) _awake.hold();
+    if (_video) _awake.hold();
     _speaker = widget.args.video;
     _cameraOn = widget.args.video;
     _watch = _media
@@ -269,7 +273,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     final wasAway = _away;
     _away = false;
     // Answered on the lock screen: the camera comes on once the app is seen.
-    if (widget.args.video &&
+    if (_video &&
         !_cameraOn &&
         !_cameraOffByHand &&
         _room != null &&
@@ -363,7 +367,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
       await lk.Hardware.instance.setSpeakerphoneOn(_speaker);
       if (_room != room) return; // The call ended meanwhile.
       // The screen goes dark at the ear while a voice call is on the earpiece.
-      if (!widget.args.video) _awake.proximity(!_speaker);
+      if (!_video) _awake.proximity(!_speaker);
       if (!widget.args.outgoing) _markConnected();
       // Already in the room before its events were listened to.
       if (_partner != null) _answered();
@@ -378,12 +382,28 @@ class _CallScreenState extends ConsumerState<CallScreen>
 
   void _onRoom() {
     if (!mounted) return;
+    if (_pictureOf(_partner) != null) _becomeVideo();
     _syncFilter();
     setState(() {});
   }
 
+  /// A camera came on in a voice call: from here on it is held in front, not
+  /// at the ear, so it is loud and the screen stays on.
+  void _becomeVideo() {
+    if (_video) return;
+    _video = true;
+    // Mine stays off until I turn it on myself.
+    _cameraOffByHand = !_cameraOn;
+    _awake.hold();
+    _awake.proximity(false);
+    if (!_speaker) {
+      _speaker = true;
+      unawaited(lk.Hardware.instance.setSpeakerphoneOn(true));
+    }
+  }
+
   String? get _cameraTrackId =>
-      _video(_room?.localParticipant)?.mediaStreamTrack.id;
+      _pictureOf(_room?.localParticipant)?.mediaStreamTrack.id;
 
   /// Keeps the chosen filter on the camera: turning the camera off and on,
   /// or flipping it, makes a new track, and a new track starts plain.
@@ -490,7 +510,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _callKitEvents?.cancel();
     unawaited(_callKit.end(widget.args.callId));
     if (_sound != null) unawaited(_sounds.stop());
-    if (widget.args.video) _awake.release();
+    if (_video) _awake.release();
     _ringTimer?.cancel();
     _clock?.cancel();
     _watch?.cancel();
@@ -501,7 +521,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     super.dispose();
   }
 
-  lk.VideoTrack? _video(lk.Participant? participant) {
+  lk.VideoTrack? _pictureOf(lk.Participant? participant) {
     if (participant == null) return null;
     for (final publication in participant.videoTrackPublications) {
       final track = publication.track;
@@ -575,14 +595,27 @@ class _CallScreenState extends ConsumerState<CallScreen>
     } catch (_) {
       if (mounted) setState(() => _cameraOn = false);
     }
-    if (mounted) _syncFilter();
+    if (!mounted) return;
+    // Only once it really runs: a voice call stays one when the camera is
+    // refused.
+    if (on && !_video && _room != null) {
+      if (_cameraTrackId != null) {
+        setState(_becomeVideo);
+      } else {
+        setState(() => _cameraOn = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Камер асаж чадсангүй. Тохиргоонд камерын '
+                'зөвшөөрлийг шалгана уу.')));
+      }
+    }
+    _syncFilter();
   }
 
   /// The own picture is blurred until the other camera's first picture is
   /// there, and only then turns (the front camera is shown like a mirror):
   /// the last picture of the old camera must not be seen the wrong way round.
   Future<void> _flip() async {
-    final track = _video(_room?.localParticipant);
+    final track = _pictureOf(_room?.localParticipant);
     if (track is! lk.LocalVideoTrack || _flipping) return;
     final front = !_front;
     setState(() => _flipping = true);
@@ -607,7 +640,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
   Future<void> _toggleSpeaker() async {
     final on = !_speaker;
     setState(() => _speaker = on);
-    if (!widget.args.video && _room != null) _awake.proximity(!on);
+    if (!_video && _room != null) _awake.proximity(!on);
     await lk.Hardware.instance.setSpeakerphoneOn(on);
   }
 
@@ -703,11 +736,11 @@ class _CallScreenState extends ConsumerState<CallScreen>
     // Only a call shown by CallLayer can be made small.
     final shown = ref.watch(callLayerProvider);
     final inLayer = shown != null && shown.args.callId == widget.args.callId;
-    final remote = _video(_partner);
-    final local = _cameraOn ? _video(_room?.localParticipant) : null;
-    final showVideo = widget.args.video && remote != null;
+    final remote = _pictureOf(_partner);
+    final local = _cameraOn ? _pictureOf(_room?.localParticipant) : null;
+    final showVideo = remote != null;
     if (inLayer && shown.small) {
-      return _buildSmall(context, widget.args.video ? remote : null);
+      return _buildSmall(context, remote);
     }
     return PopScope(
       canPop: _stage == _Stage.ended,
@@ -722,7 +755,10 @@ class _CallScreenState extends ConsumerState<CallScreen>
                     gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0xFF2C1758), Color(0xFF0B0A12)]))),
+                        colors: [
+                      AppColors.bgSurfaceDark,
+                      AppColors.bgBaseDark
+                    ]))),
           SafeArea(
             child: Column(children: [
               const SizedBox(height: 24),
@@ -767,7 +803,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
               ),
               const Spacer(),
               if (_showFilters &&
-                  widget.args.video &&
+                  _video &&
                   _stage != _Stage.ringingIn &&
                   _stage != _Stage.ended) ...[
                 SizedBox(
@@ -842,7 +878,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
                           label: 'Чанга яригч',
                           on: _speaker,
                           onTap: _toggleSpeaker),
-                      if (widget.args.video) ...[
+                      // In a voice call once it is answered: nobody is shown
+                      // to a phone that is still ringing.
+                      if (_video || _stage == _Stage.connected)
                         _RoundButton(
                             key: const ValueKey('call-camera'),
                             icon: _cameraOn
@@ -850,6 +888,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
                                 : Icons.videocam_off_rounded,
                             label: 'Камер',
                             onTap: _toggleCamera),
+                      if (_video) ...[
                         _RoundButton(
                             key: const ValueKey('call-flip'),
                             icon: Icons.cameraswitch_rounded,
