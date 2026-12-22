@@ -10,6 +10,7 @@ import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/settings_rows.dart';
 import '../services/discovery_service.dart';
 import 'discovery_screen.dart';
+import '../../profile/screens/close_friends_screen.dart';
 import '../../profile/screens/safety_list_screen.dart';
 
 class PrivacyScreen extends ConsumerStatefulWidget {
@@ -183,6 +184,14 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                   const SizedBox(height: 28),
                   // Muted, story-hidden and blocked accounts, each undoable.
                   SettingsCard(children: [
+                    SettingsRow(
+                        key: const ValueKey('privacy-close-friends'),
+                        icon: Icons.stars_rounded,
+                        title: 'Ойрын найзууд',
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const CloseFriendsScreen()))),
+                    const SettingsDivider(),
                     for (final list in SafetyList.values) ...[
                       if (list != SafetyList.values.first)
                         const SettingsDivider(),

@@ -31,6 +31,7 @@ import '../providers/feed_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../models/user_profile.dart';
+import '../widgets/highlights_row.dart';
 import '../../../core/widgets/tab_swipe.dart';
 
 class CreatorScreen extends ConsumerStatefulWidget {
@@ -781,6 +782,11 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                               onPressed: () => context
                                   .push('/collections/${widget.creatorId}')),
                           const SizedBox(height: 20),
+                          if (_canView || isMe)
+                            HighlightsRow(
+                                person: UserProfile.fromJson(
+                                    {..._profile!, 'id': widget.creatorId}),
+                                mine: isMe),
 
                           // ── Icon-only таб (grid / reels) — профайлтай ижил underline ──
                           Row(

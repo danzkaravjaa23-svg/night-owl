@@ -257,6 +257,7 @@ void main() {
     final before = requests.where((r) => r.url.path == '/rest/v1/posts').length;
     failed = false;
     await tester.ensureVisible(find.text('Дахин оролдох'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Дахин оролдох'));
     await tester.pumpAndSettle();
     expect(requests.where((r) => r.url.path == '/rest/v1/posts').length,

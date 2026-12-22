@@ -45,7 +45,12 @@ import '../services/post_story_card.dart' show postStoryCardSize;
 import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
 import '../widgets/tag_suggestions.dart';
+import '../services/close_friends.dart';
+import '../services/story_drafts.dart';
+import '../../calls/screens/call_screen.dart' show callLayerProvider;
+import '../../profile/screens/close_friends_screen.dart';
 import 'story_camera.dart';
+import 'story_camera_view.dart';
 
 const _kStoryEmojis = [
   '😀',
@@ -89,7 +94,30 @@ class _Stroke {
   final double width;
   final List<Offset> points;
   _Stroke(this.color, this.width) : points = [];
+
+  Map<String, dynamic> toJson() => {
+        'c': color.toARGB32(),
+        'w': width,
+        'p': [
+          for (final point in points) ...[point.dx, point.dy]
+        ],
+      };
+
+  factory _Stroke.fromJson(Map<String, dynamic> json) {
+    final at = (json['p'] as List).cast<num>();
+    return _Stroke(Color(json['c'] as int), (json['w'] as num).toDouble())
+      ..points.addAll([
+        for (var i = 0; i + 1 < at.length; i += 2)
+          Offset(at[i].toDouble(), at[i + 1].toDouble())
+      ]);
+  }
 }
+
+List<double>? _offsetJson(Offset? at) => at == null ? null : [at.dx, at.dy];
+
+Offset? _offsetFrom(Object? json) => json is List && json.length == 2
+    ? Offset((json[0] as num).toDouble(), (json[1] as num).toDouble())
+    : null;
 
 class _DrawPainter extends CustomPainter {
   final List<_Stroke> strokes;
@@ -219,6 +247,14 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   /// The tagged people: their names by id.
   final _mentions = <String, String>{};
+
+  /// Only my close friends will see it.
+  bool _closeFriends = false;
+
+  /// The drafts of this phone, and the one being edited.
+  late final StoryDrafts _drafts = ref.read(storyDraftsProvider);
+  List<StoryDraft> _saved = const [];
+  String? _draftId;
   late final ContentPublicationService _publisher;
   late final PublicationSession _session;
   bool _picking = false;
@@ -269,17 +305,310 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     if (widget.initialImage != null) {
       _bytes = widget.initialImage;
       _sharedPostId = widget.sharedPostId;
-    } else if (_onePicker) {
-      // It is the first step; backing out of it leaves the buttons.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _pickFromPhone();
-      });
+    }
+    _loadDrafts();
+  }
+
+  String get _owner => _session.ownerId ?? '';
+
+  Future<void> _loadDrafts() async {
+    if (!_drafts.supported || _owner.isEmpty) return;
+    final saved = await _drafts
+        .all(_owner)
+        .catchError((_) => const <StoryDraft>[]);
+    if (mounted) setState(() => _saved = saved);
+  }
+
+  /// Everything the editor shows but the photo or video itself. Places are in
+  /// points of this phone's screen, and the draft stays on this phone.
+  Map<String, dynamic> _draftState() => {
+        'v': 1,
+        'video': _isVideo,
+        if (_isVideo) 'ext': _videoExt,
+        'text': _text,
+        'textPos': _offsetJson(_textPos),
+        'textCard': _textCard,
+        'stickers': [for (final sticker in _stickers) sticker.toJson()],
+        'font': _font,
+        'color': _color,
+        'filter': _filter,
+        'venueId': _venueId,
+        'venueRef': _venueRef,
+        'venueName': _venueName,
+        'sharedPostId': _sharedPostId,
+        'mentions': _mentions,
+        'closeFriends': _closeFriends,
+        'songTitle': _songTitle,
+        'songArtist': _songArtist,
+        'songUrl': _songUrl,
+        'songPos': _offsetJson(_songPos),
+        'strokes': [for (final stroke in _strokes) stroke.toJson()],
+        'frame': _photoFrame.value.storage,
+      };
+
+  /// A small picture of the draft for the list.
+  Future<Uint8List?> _draftCover() async {
+    if (_isVideo) {
+      final path = _videoPreviewUrl;
+      return path == null ? null : videoPosterJpeg(path);
+    }
+    final boundary = _boundaryKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary) return null;
+    final image = await boundary
+        .toImage(pixelRatio: 0.5)
+        .timeout(const Duration(seconds: 8));
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      return data?.buffer.asUint8List();
+    } finally {
+      image.dispose();
     }
   }
 
+  /// True when the draft is on the phone.
+  Future<bool> _saveDraft() async {
+    if (_draftId == null && _saved.length >= StoryDrafts.most) {
+      _toast('Ноорог дүүрсэн (${StoryDrafts.most}). Хуучнаасаа устгаарай.');
+      return false;
+    }
+    setState(() {
+      _busy = true;
+      _stickerPicked = null;
+      _drawMode = false;
+      _progressLabel = 'Ноорогт хадгалж байна…';
+    });
+    try {
+      final cover = await _draftCover().catchError((_) => null);
+      final id = _draftId ?? ContentPublicationService.newId();
+      await _drafts.save(_owner, id,
+          media: _bytes!, state: _draftState(), cover: cover);
+      _draftId = id;
+      return true;
+    } catch (_) {
+      if (mounted) _toast('Ноорогт хадгалж чадсангүй. Дахин оролдоно уу.');
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openDraft(StoryDraft draft) => _whilePicking(
+          'Ноорогийг нээж чадсангүй.', () async {
+        final media = await _drafts.media(_owner, draft.id);
+        final state = draft.state;
+        if (state['video'] == true) {
+          await _acceptVideo((bytes: media, ext: '${state['ext']}'));
+        } else {
+          await _acceptImage(media, textCard: state['textCard'] as int?);
+        }
+        if (!mounted || _bytes == null) return;
+        setState(() {
+          _draftId = draft.id;
+          _text = '${state['text'] ?? ''}';
+          _textPos = _offsetFrom(state['textPos']);
+          _stickers
+            ..clear()
+            ..addAll(StorySticker.listFrom(state['stickers']));
+          _font = (state['font'] as int? ?? 0).clamp(0, 3);
+          _color = (state['color'] as int? ?? 0)
+              .clamp(0, _kTextColors.length - 1);
+          _filter = (state['filter'] as int? ?? 0)
+              .clamp(0, kPhotoFilters.length - 1);
+          _venueId = state['venueId'] as String?;
+          _venueRef = state['venueRef'] as String?;
+          _venueName = state['venueName'] as String?;
+          _sharedPostId = state['sharedPostId'] as String?;
+          _mentions
+            ..clear()
+            ..addAll((state['mentions'] as Map? ?? const {})
+                .cast<String, String>());
+          _closeFriends = state['closeFriends'] == true;
+          _songTitle = state['songTitle'] as String?;
+          _songArtist = state['songArtist'] as String?;
+          _songUrl = state['songUrl'] as String?;
+          _songPos = _offsetFrom(state['songPos']);
+          _strokes
+            ..clear()
+            ..addAll([
+              for (final stroke in state['strokes'] as List? ?? const [])
+                _Stroke.fromJson((stroke as Map).cast<String, dynamic>())
+            ]);
+          if (state['frame'] case final List frame when frame.length == 16) {
+            _photoFrame.value = Matrix4.fromList(
+                [for (final part in frame) (part as num).toDouble()]);
+          }
+        });
+      });
+
+  Future<void> _draftsSheet() async {
+    if (!_canEdit) return;
+    final draft = await showAppSheet<StoryDraft>(
+      context: context,
+      dark: true,
+      builder: (sheet) => StatefulBuilder(
+          builder: (_, setSheet) => SafeArea(
+                top: false,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const AppSheetHeader(
+                      title: 'Ноорог',
+                      subtitle: 'Зөвхөн энэ утсан дээр хадгалагдана.'),
+                  Flexible(
+                      child: ListView(shrinkWrap: true, children: [
+                    for (final draft in _saved)
+                      ListTile(
+                        key: ValueKey('story-draft-${draft.id}'),
+                        leading: ClipRRect(
+                            borderRadius: AppRadii.smR,
+                            child: SizedBox(
+                                width: 40,
+                                height: 56,
+                                child: draft.cover == null
+                                    ? const ColoredBox(
+                                        color: AppColors.bgSurfaceDark,
+                                        child: Icon(Icons.movie_outlined,
+                                            size: 20))
+                                    : Image.memory(draft.cover!,
+                                        fit: BoxFit.cover))),
+                        title: Text(
+                            draft.state['video'] == true ? 'Видео' : 'Зураг'),
+                        subtitle: Text(_savedAt(draft.savedAt)),
+                        trailing: IconButton(
+                            key: ValueKey('story-draft-delete-${draft.id}'),
+                            tooltip: 'Ноорог устгах',
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            onPressed: () async {
+                              await _drafts.delete(_owner, draft.id);
+                              await _loadDrafts();
+                              if (!sheet.mounted) return;
+                              _saved.isEmpty
+                                  ? Navigator.pop(sheet)
+                                  : setSheet(() {});
+                            }),
+                        onTap: () => Navigator.pop(sheet, draft),
+                      ),
+                  ])),
+                ]),
+              )),
+    );
+    if (draft != null && mounted) await _openDraft(draft);
+  }
+
+  static String _savedAt(DateTime at) {
+    String two(int n) => '$n'.padLeft(2, '0');
+    return '${at.month}/${at.day} ${two(at.hour)}:${two(at.minute)}';
+  }
+
+  /// A photo or video from the story camera, with the filter it was seen with.
+  Future<void> _takeShot(XFile file,
+          {required bool video, required int filter}) =>
+      _whilePicking(video ? _videoFailed : _photoFailed, () async {
+        try {
+          if (video) {
+            await _acceptVideo(await ImageUploader.readVideo(file));
+          } else {
+            await _acceptImage(await file.readAsBytes());
+          }
+        } finally {
+          // Its bytes are here; the camera's own file would stay for good.
+          await _drafts.discardFile(file.path);
+        }
+        if (mounted && _bytes != null) setState(() => _filter = filter);
+      });
+
+  /// Who will see the story.
+  Future<void> _pickAudience() async {
+    if (!_canEdit) return;
+    final friends = await showAppSheet<bool>(
+      context: context,
+      dark: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Consumer(builder: (_, ref, __) {
+          final count = ref.watch(closeFriendsProvider).valueOrNull?.length;
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            const AppSheetHeader(title: 'Хэнд харагдах вэ?'),
+            ListTile(
+                key: const ValueKey('story-audience-all'),
+                leading: const Icon(Icons.public_rounded),
+                title: const Text('Бүгд'),
+                trailing:
+                    _closeFriends ? null : const Icon(Icons.check_rounded),
+                onTap: () => Navigator.pop(sheet, false)),
+            ListTile(
+                key: const ValueKey('story-audience-close'),
+                leading: const Icon(Icons.stars_rounded),
+                title: const Text('Ойрын найзууд'),
+                subtitle: Text(count == null
+                    ? 'Зөвхөн таны сонгосон хүмүүс'
+                    : count == 0
+                        ? 'Хүн сонгоогүй байна'
+                        : '$count хүн'),
+                trailing:
+                    _closeFriends ? const Icon(Icons.check_rounded) : null,
+                onTap: () async {
+                  // An empty list would show the story to nobody.
+                  if (count == 0) await _editCloseFriends(sheet);
+                  if (sheet.mounted) Navigator.pop(sheet, true);
+                }),
+            ListTile(
+                key: const ValueKey('story-audience-edit'),
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Ойрын найзуудаа сонгох'),
+                onTap: () => _editCloseFriends(sheet)),
+          ]);
+        }),
+      ),
+    );
+    if (friends == null || !mounted) return;
+    if (friends) {
+      final list = await ref
+          .read(closeFriendsServiceProvider)
+          .all()
+          .catchError((_) => const <PersonRow>[]);
+      if (!mounted) return;
+      if (list.isEmpty) return _toast('Эхлээд ойрын найзуудаа сонгоорой.');
+    }
+    if (_canEdit) setState(() => _closeFriends = friends);
+  }
+
+  Future<void> _editCloseFriends(BuildContext over) =>
+      Navigator.of(over, rootNavigator: true).push(MaterialPageRoute<void>(
+          builder: (_) => const CloseFriendsScreen()));
+
   Future<void> _requestClose() async {
     if (_busy || _picking) return;
-    if (_bytes != null) {
+    if (_bytes != null &&
+        _drafts.supported &&
+        _owner.isNotEmpty &&
+        _pendingRow == null) {
+      final keep = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+                title: const Text('Ноорогт хадгалах уу?'),
+                content: const Text(
+                    'Ноорог зөвхөн энэ утсан дээр үлдэнэ. Дараа нь story '
+                    'нэмэх хэсгээс үргэлжлүүлж болно.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog),
+                      child: const Text('Болих')),
+                  TextButton(
+                      key: const ValueKey('story-discard'),
+                      style: TextButton.styleFrom(
+                          foregroundColor: AppColors.danger),
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: const Text('Хаях')),
+                  FilledButton(
+                      key: const ValueKey('story-save-draft'),
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: const Text('Хадгалах')),
+                ],
+              ));
+      if (!mounted || keep == null) return;
+      if (keep && !await _saveDraft()) return;
+      if (!mounted) return;
+      if (keep) _toast('Ноорогт хадгаллаа');
+    } else if (_bytes != null) {
       final discard = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -846,6 +1175,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         'stickers': [for (final sticker in _stickers) sticker.toJson()],
       if (_mentions.isNotEmpty)
         'mentions': _mentions.keys.toList(growable: false),
+      if (_closeFriends) 'close_friends': true,
     };
     setState(() {
       _drawMode = false;
@@ -930,6 +1260,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           await _publisher.publish(_session, 'stories', _pendingRow!);
       if (!mounted || !_session.isCurrent) return;
       showPublicationFeedback(context, SavedContentKind.story, status);
+      if (_draftId case final draft?) {
+        unawaited(
+            _drafts.delete(_owner, draft).catchError((Object _) {}));
+      }
       _previewPlayer.stop();
       ref.invalidate(storiesProvider);
       ref.invalidate(venueStoryActivityProvider);
@@ -981,7 +1315,19 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       },
       child: AbsorbPointer(
           absorbing: _busy || _picking,
-          child: _bytes == null ? _pickerScreen() : _editorScreen()),
+          child: _bytes != null
+              ? _editorScreen()
+              // A call has the camera and the microphone.
+              : _onePicker && ref.watch(callLayerProvider) == null
+                  ? StoryCameraView(
+                      onShot: _takeShot,
+                      onClose: _requestClose,
+                      onGallery: _pickFromPhone,
+                      onText: _startTextStory,
+                      onLive: () async => context.push(AppRoutes.goLive),
+                      onDrafts: _saved.isEmpty ? null : _draftsSheet,
+                      fallback: _pickerScreen)
+                  : _pickerScreen()),
     );
   }
 
@@ -1579,6 +1925,27 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                           Icons.alternate_email_rounded,
                                           size: 20),
                                       label: const Text('Хүн тэмдэглэх')),
+                                  TextButton.icon(
+                                      key: const ValueKey('story-audience'),
+                                      onPressed:
+                                          _canEdit ? _pickAudience : null,
+                                      style: TextButton.styleFrom(
+                                          foregroundColor: Colors.white,
+                                          disabledForegroundColor:
+                                              Colors.white54,
+                                          backgroundColor: _closeFriends
+                                              ? AppColors.closeFriends
+                                              : Colors.black54,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 10)),
+                                      icon: Icon(
+                                          _closeFriends
+                                              ? Icons.stars_rounded
+                                              : Icons.public_rounded,
+                                          size: 20),
+                                      label: Text(_closeFriends
+                                          ? 'Ойрын найзууд'
+                                          : 'Бүгдэд')),
                                   for (final person in _mentions.entries)
                                     _selChip(
                                         Icons.alternate_email_rounded,
@@ -1625,7 +1992,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     }
   }
 
-  Widget _pickerScreen() => Scaffold(
+  /// The first step without the story camera. [why] tells what is wrong with
+  /// the camera.
+  Widget _pickerScreen([String? why]) => Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(
           backgroundColor: Colors.black, elevation: 0,
@@ -1660,6 +2029,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                 _bigPick(Icons.text_fields_rounded, 'Текст', _startTextStory),
                 _bigPick(Icons.sensors_rounded, 'Live',
                     () => context.push(AppRoutes.goLive)),
+                if (_saved.isNotEmpty)
+                  _bigPick(
+                      Icons.inventory_2_outlined, 'Ноорог', _draftsSheet),
               ]),
           const SizedBox(height: 14),
           if (_picking) const CircularProgressIndicator(color: Colors.white),
@@ -1671,10 +2043,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       : 'Зураг 25MB · Видео 50MB / 60 секунд хүртэл',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white60))),
-          if (_error != null)
+          if (_error ?? why case final problem?)
             Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                child: Text(_error!,
+                child: Text(problem,
                     textAlign: TextAlign.center,
                     // Үргэлж харанхуй дэлгэц — danger-ийн Night утга
                     style: AppTextStyles.bodyXs

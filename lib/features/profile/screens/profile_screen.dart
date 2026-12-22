@@ -31,6 +31,7 @@ import '../../feed/screens/feed_viewer_screen.dart';
 import '../../../models/post.dart';
 import '../../feed/providers/stories_provider.dart';
 import '../../feathers/screens/feathers_screen.dart' show FeatherCard;
+import '../../feed/widgets/highlights_row.dart';
 import '../../feathers/services/feather_service.dart' show feathersProvider;
 import '../../feed/screens/story_viewer_screen.dart';
 import '../../../core/router/app_router.dart';
@@ -310,6 +311,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                                         child: _ChooseNameCard(
                                             username: profile.username!,
                                             onPressed: _openEditProfile))),
+                              SliverToBoxAdapter(
+                                  child: HighlightsRow(
+                                      person: profile, mine: true)),
                               const SliverToBoxAdapter(
                                   child: FeatherCard(
                                       padding: EdgeInsets.fromLTRB(

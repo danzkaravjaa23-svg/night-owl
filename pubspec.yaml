@@ -67,6 +67,8 @@ dependencies:
   # Phone-frame preview (debug орчинд утсан дээр шиг харуулна)
   device_preview: ^1.2.0
   livekit_client: ^2.15.0
+  camera: ^0.12.2
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:

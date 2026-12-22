@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import '../../../core/widgets/content_review_notice.dart';
+import '../../profile/services/safety_controls.dart';
 import '../../profile/widgets/block_report_sheet.dart';
+import '../../profile/widgets/mute_sheet.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +24,7 @@ import '../../dm/widgets/search_field.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/story.dart';
 import '../providers/stories_provider.dart';
+import '../widgets/highlights_row.dart' show addToHighlight;
 import '../widgets/mention_picker.dart' show maxStoryMentions;
 import '../widgets/story_edit_sheet.dart';
 import '../widgets/story_sticker.dart';
@@ -36,10 +39,15 @@ class StoryViewerScreen extends StatefulWidget {
   final List<StoryRing> rings;
   final int initialRingIndex;
 
+  /// The name of the highlight these stories are kept in. Their 24 hours are
+  /// over: nothing is counted as seen or liked, and the date is shown.
+  final String? highlight;
+
   const StoryViewerScreen({
     super.key,
     required this.rings,
     this.initialRingIndex = 0,
+    this.highlight,
   });
 
   @override
@@ -85,7 +93,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // GoRouter-ийн context.pop() биш яг энэ navigator-оос хаана.
   // Давхар дуудагдвал (чирэлт + progress дуусах) доорх хуудсыг pop хийхгүй.
   bool _closed = false;
-  void _close() {
+
+  /// [result] true: the author wants to change this highlight.
+  void _close([bool? result]) {
     if (_closed || !mounted) return;
     _closed = true;
     _progressCtrl.stop();
@@ -94,7 +104,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     if (route != null && !route.isCurrent) {
       Navigator.of(context).removeRoute(route);
     } else {
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(result);
     }
   }
 
@@ -269,6 +279,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                             initial: name.isEmpty ? '?' : name[0].toUpperCase(),
                             size: 40),
                         title: Text(name),
+                        // The quickest way to keep somebody from my stories.
+                        trailing: IconButton(
+                            key: ValueKey('story-hide-${r['viewer_id']}'),
+                            tooltip: 'Story-гоо нуух',
+                            icon: const Icon(Icons.visibility_off_outlined),
+                            onPressed: () => _hideMineFrom(
+                                sheet, '${r['viewer_id']}', name)),
                         onTap: () =>
                             Navigator.pop(sheet, r['viewer_id'] as String?),
                       );
@@ -295,6 +312,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
+              key: const ValueKey('story-highlight'),
+              leading: const Icon(Icons.bookmark_add_outlined),
+              title: const Text('Highlight-д нэмэх'),
+              subtitle: const Text('24 цагийн дараа ч профайлд үлдэнэ'),
+              onTap: () => Navigator.pop(sheet, 'highlight')),
+          ListTile(
               key: const ValueKey('story-edit'),
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Засах'),
@@ -311,9 +334,104 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       ),
     );
     if (!mounted || _closed) return;
+    if (choice == 'highlight') await addToHighlight(context, story);
+    if (!mounted || _closed) return;
     if (choice == 'edit') await _editStory(story);
     if (choice == 'delete' && await _deleteStory(story)) return;
     if (mounted && !_closed) _resume();
+  }
+
+  /// Hides my stories from one of the people who saw this one, once sure.
+  Future<void> _hideMineFrom(BuildContext sheet, String id, String name) async {
+    final sure = await showDialog<bool>(
+      context: sheet,
+      builder: (dialog) => AlertDialog(
+        title: Text('Story-гоо @$name-с нуух уу?'),
+        content: const Text('Таны бүх story түүнд харагдахгүй. Тэр мэдэхгүй. '
+            'Тохиргоо › Нууцлал дотроос буцааж болно.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Болих')),
+          FilledButton(
+              key: const ValueKey('story-hide-confirm'),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Нуух')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await setStoryHiddenFrom(context, userId: id, username: name, hidden: true);
+  }
+
+  /// What I can do with somebody else's story.
+  Future<void> _otherStoryMenu() async {
+    final story = _currentStory;
+    final name = _currentRing.author.username ?? '';
+    _unlockSound();
+    _pause();
+    final choice = await showAppSheet<String>(
+      context: context,
+      dark: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+              key: const ValueKey('story-mute'),
+              leading: const Icon(Icons.volume_off_outlined),
+              title: Text('@$name-ийн story-г нуух'),
+              subtitle: const Text('Мөрөнд дахин гарахгүй. Тэр мэдэхгүй.'),
+              onTap: () => Navigator.pop(sheet, 'mute')),
+          ListTile(
+              key: const ValueKey('story-hide-mine'),
+              leading: const Icon(Icons.visibility_off_outlined),
+              title: Text('Story-гоо @$name-с нуух'),
+              subtitle: const Text('Таны story түүнд харагдахгүй'),
+              onTap: () => Navigator.pop(sheet, 'hide')),
+          ListTile(
+              key: const ValueKey('story-report'),
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Мэдээлэх'),
+              iconColor: AppColors.dangerDark,
+              textColor: AppColors.dangerDark,
+              onTap: () => Navigator.pop(sheet, 'report')),
+        ]),
+      ),
+    );
+    if (!mounted || _closed) return;
+    switch (choice) {
+      case 'mute':
+        if (await _muteStories(story.userId, name)) return;
+      case 'hide':
+        await setStoryHiddenFrom(context,
+            userId: story.userId, username: name, hidden: true);
+      case 'report':
+        await showReportSheet(context,
+            targetType: 'story',
+            targetId: story.id,
+            authorId: story.userId,
+            authorName: name);
+    }
+    if (mounted && !_closed) _resume();
+  }
+
+  /// Takes this person's stories out of my row and goes on to the next
+  /// person. False when that did not work.
+  Future<bool> _muteStories(String userId, String name) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      final before = await container.read(mutesProvider.future);
+      await container.read(safetyControlsProvider).setMute(userId,
+          posts: before[userId]?.posts ?? false, stories: true);
+      refreshAfterMute(container.invalidate);
+    } catch (_) {
+      _say('Хадгалж чадсангүй. Дахин оролдоно уу.', failed: true);
+      return false;
+    }
+    if (!mounted) return true;
+    _say('@$name-ийн story мөрөнд харагдахгүй боллоо');
+    _nextRing();
+    return true;
   }
 
   Future<void> _editStory(Story story) async {
@@ -488,6 +606,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     _progressCtrl.duration = Duration(seconds: secs.toInt());
     _progressCtrl.forward();
     _syncMusic();
+    if (widget.highlight != null) return;
     StoryService.markViewed(_currentStory.id);
     _loadLiked(_currentStory.id);
   }
@@ -736,7 +855,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       placeholder: (_, __) => const _ShimmerBox(),
                       // Эвдэрсэн зураг — emoji биш icon (DS-09), харанхуй дээр цайвар
                       errorWidget: (_, __, ___) => Container(
-                        color: const Color(0xFF1a0a2e),
+                        color: AppColors.bgElevatedDark,
                         child: const Center(
                             child: Icon(AppIcons.imageBroken,
                                 color: AppColors.textTertiaryDark, size: 56)),
@@ -880,7 +999,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                             ContentReviewNotice(
                                 status: story.moderationStatus, onDark: true),
                           // Micro цагийн шошго
-                          Text(_timeAgo(story.createdAt),
+                          Text(
+                              widget.highlight == null
+                                  ? _timeAgo(story.createdAt)
+                                  : '${widget.highlight} · ${_day(story.createdAt)}',
+                              key: const ValueKey('story-time'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                   color: Colors.white60,
                                   fontSize: 10,
@@ -891,26 +1016,38 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     ]),
                   ),
                 )),
+                if (story.closeFriends)
+                  Semantics(
+                    label: 'Ойрын найзуудын story',
+                    child: Container(
+                        key: const ValueKey('story-close-friends'),
+                        padding: const EdgeInsets.all(5),
+                        decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.closeFriends),
+                        child: const Icon(Icons.star_rounded,
+                            color: Colors.white, size: 16)),
+                  ),
                 if (story.userId == _myId)
                   IconButton(
                       key: const ValueKey('story-menu'),
-                      tooltip: 'Засах, устгах',
-                      icon: const Icon(AppIcons.more, color: Colors.white),
-                      onPressed: _ownStoryMenu)
+                      tooltip: widget.highlight == null
+                          ? 'Засах, устгах'
+                          : 'Highlight засах',
+                      icon: Icon(
+                          widget.highlight == null
+                              ? AppIcons.more
+                              : Icons.edit_outlined,
+                          color: Colors.white),
+                      onPressed: widget.highlight == null
+                          ? _ownStoryMenu
+                          : () => _close(true))
                 else
                   IconButton(
-                      tooltip: 'Story-г мэдээлэх',
-                      icon:
-                          const Icon(Icons.flag_outlined, color: Colors.white),
-                      onPressed: () async {
-                        _pause();
-                        await showReportSheet(context,
-                            targetType: 'story',
-                            targetId: story.id,
-                            authorId: story.userId,
-                            authorName: _currentRing.author.username);
-                        if (mounted && !_closed) _resume();
-                      }),
+                      key: const ValueKey('story-other-menu'),
+                      tooltip: 'Нуух, мэдээлэх',
+                      icon: const Icon(AppIcons.more, color: Colors.white),
+                      onPressed: _otherStoryMenu),
                 // Sound on/off: a video's own sound or a photo's music.
                 if (isVideo || _hasMusic)
                   ValueListenableBuilder<bool>(
@@ -1225,9 +1362,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                         InputBorder.none,
                                                   )),
                                             ))),
-                                const SizedBox(width: 8),
+                                if (widget.highlight == null)
+                                  const SizedBox(width: 8),
                                 // Зүрх — шилэн дугуй товч, дарахад pop анимац.
                                 // Double-tap лайк хасагдсан тул лайкийн цорын ганц зам.
+                                if (widget.highlight == null)
                                 Semantics(
                                   button: true,
                                   toggled: _likedMap[story.id] ?? false,
@@ -1312,6 +1451,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     fontSize: 12,
                     fontWeight: FontWeight.w600))),
       ]));
+
+  static String _day(DateTime dt) {
+    final day = dt.toLocal();
+    return '${day.year}.${day.month}.${day.day}';
+  }
 
   String _timeAgo(DateTime dt) {
     final diff = DateTime.now().difference(dt);

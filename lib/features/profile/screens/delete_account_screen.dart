@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../feed/services/story_drafts.dart';
 import '../../auth/services/apple_auth_service.dart';
 import '../../auth/services/apple_web_sdk.dart';
 import 'package:flutter/material.dart';
@@ -219,6 +221,11 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     try {
       await service.deleteOwnAccount(_owner!,
           appleReauthorize: (challenge) => _authorizeApple(challenge, epoch));
+      // The drafts of stories are only on this phone.
+      unawaited(ref
+          .read(storyDraftsProvider)
+          .clear(_owner!)
+          .catchError((Object _) {}));
       if (!_active(epoch)) return;
       setState(() {
         _deleted = true;

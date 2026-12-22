@@ -90,6 +90,9 @@ abstract class AppColors {
   static const Color successLight = Color(0xFF17734F); // цайвар дэвсгэр дээр AA
   static Color get success => isDarkMode ? successDark : successLight;
 
+  /// Ойрын найзуудын story: ногоон цагираг, шошго (цагаан тексттэй, 4.5:1+).
+  static const Color closeFriends = Color(0xFF1B7F4B);
+
   /// Хуучин нэр (Night-ийн [danger]-тай ижил) — хуучин кодыг эвдэхгүйн тулд
   /// үлдээв. Шинэ код [danger] (текст/icon) эсвэл [dangerFill]-ийг хэрэглэнэ.
   static const Color error = Color(0xFFFF4566);
@@ -125,9 +128,9 @@ abstract class AppColors {
   static const Color savedOnMedia = neonCyanDark;
 
   // ─── Light theme ───
-  static const Color bgBaseLight = Color(0xFFF5F4FA);
+  static const Color bgBaseLight = Color(0xFFF6F6F9);
   static const Color bgElevatedLight = Color(0xFFFFFFFF);
-  static const Color bgSurfaceLight = Color(0xFFEDEBF5);
+  static const Color bgSurfaceLight = Color(0xFFEDEDF2);
 
   static const Color hairlineLight = Color(0x0F1A0B2E);
   static const Color hairline2Light = Color(0x1A1A0B2E);

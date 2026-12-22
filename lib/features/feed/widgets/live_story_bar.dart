@@ -99,6 +99,7 @@ class LiveStoryBar extends ConsumerWidget {
             avatarUrl: ring.author.avatarUrl,
             label: UserProfile.labelOf(ring.author),
             unseen: ring.hasUnseenStories,
+            closeFriends: ring.closeFriends,
             onTap: () => openStory(ring.userId),
           );
         },
@@ -169,13 +170,14 @@ class _LiveRingItem extends StatelessWidget {
 class _RingItem extends StatelessWidget {
   final String? avatarUrl;
   final String label;
-  final bool unseen;
+  final bool unseen, closeFriends;
   final VoidCallback onTap;
   const _RingItem(
       {super.key,
       required this.avatarUrl,
       required this.label,
       required this.unseen,
+      required this.closeFriends,
       required this.onTap});
 
   @override
@@ -192,18 +194,13 @@ class _RingItem extends StatelessWidget {
               padding: const EdgeInsets.all(3.5),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: unseen ? AppColors.purpleGradient : null,
-                boxShadow: unseen
-                    ? [
-                        BoxShadow(
-                            color: AppColors.accentStart.withValues(alpha: .25),
-                            blurRadius: 14,
-                            spreadRadius: -2)
-                      ]
-                    : [],
                 border: Border.all(
-                    color: unseen ? AppColors.accentStart : AppColors.hairline2,
-                    width: 1.8),
+                    color: !unseen
+                        ? AppColors.hairline2
+                        : closeFriends
+                            ? AppColors.closeFriends
+                            : AppColors.accentStart,
+                    width: unseen ? 2.4 : 1.8),
               ),
               child: AppAvatar(
                   imageUrl: avatarUrl,

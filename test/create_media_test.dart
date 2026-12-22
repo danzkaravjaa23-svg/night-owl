@@ -113,6 +113,10 @@ void main() {
     folder = Directory.systemTemp.createTempSync('nightowl-create-test-');
     ImagePickerPlatform.instance = picker = _Picker();
     VideoPlayerPlatform.instance = player = _Player();
+    // This phone has no camera.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/camera'), (_) async => []);
   });
   tearDown(() {
     try {
@@ -145,12 +149,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Reading a file and checking a picture are real work.
-  Future<void> work(WidgetTester tester) async {
-    for (var i = 0; i < 10; i++) {
+  /// Reading a file and checking a picture are real work, and slower while the
+  /// other tests run: with [until] it is waited for, 6 s at most.
+  Future<void> work(WidgetTester tester, {Finder? until}) async {
+    for (var i = 0; i < (until == null ? 10 : 200); i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 30)));
       await tester.pump();
+      if (until != null && until.evaluate().isNotEmpty) return;
     }
   }
 
@@ -204,16 +210,16 @@ void main() {
 
   testWidgets('a story starts with photos and videos together',
       (tester) async {
-    // First the person backs out: the same picker and the camera are offered.
+    // No camera on this device: the picker and the rest are offered.
     await open(tester, CreateStoryScreen(publicationService: _Publisher()));
-    expect(picker.calls, ['media one']);
+    expect(picker.calls, isEmpty);
     expect(find.text('Камер'), findsOneWidget);
     expect(find.text('Видео сан'), findsNothing);
 
     picker.answers.add([file('a.jpg')]);
     await tester.tap(find.text('Зураг, видео'));
-    await work(tester);
-    expect(picker.calls, ['media one', 'media one']);
+    await work(tester, until: find.text('Story-д хуваалцах'));
+    expect(picker.calls, ['media one']);
     expect(find.text('Story-д хуваалцах'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
@@ -233,7 +239,8 @@ void main() {
     player.length = const Duration(seconds: 61);
     picker.answers.add([file('long.mp4')]);
     await open(tester, CreateStoryScreen(publicationService: _Publisher()));
-    await work(tester);
+    await tester.tap(find.text('Зураг, видео'));
+    await work(tester, until: find.textContaining('60 секундээс урт'));
     expect(find.textContaining('60 секундээс урт'), findsOneWidget);
     expect(find.text('Story-д хуваалцах'), findsNothing);
     expect(made, 0);
@@ -241,7 +248,7 @@ void main() {
     player.length = const Duration(seconds: 12);
     picker.answers.add([file('short.mp4')]);
     await tester.tap(find.text('Зураг, видео'));
-    await work(tester);
+    await work(tester, until: find.text('Story-д хуваалцах'));
     expect(find.text('Story-д хуваалцах'), findsOneWidget);
     expect(made, 1);
     await tester.pumpWidget(const SizedBox());

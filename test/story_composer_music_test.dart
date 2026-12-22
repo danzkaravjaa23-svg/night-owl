@@ -323,6 +323,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Community газар'));
       await tester.pumpAndSettle();
+      // The tools scroll on a phone this short.
+      await tester.ensureVisible(find.byIcon(Icons.auto_awesome_rounded));
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.auto_awesome_rounded));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

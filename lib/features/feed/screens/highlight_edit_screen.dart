@@ -1,0 +1,267 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/gradient_button.dart';
+import '../../../models/story.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../services/highlights.dart';
+import '../widgets/highlights_row.dart' show HighlightCover;
+
+/// Opens my [highlight] to change it, or a new one with the stories [chosen].
+/// True when something was saved.
+Future<bool> editHighlight(BuildContext context, StoryHighlight? highlight,
+        {Set<String> chosen = const {}}) async =>
+    await Navigator.of(context, rootNavigator: true).push<bool>(
+        MaterialPageRoute(
+            builder: (_) =>
+                HighlightEditScreen(highlight: highlight, chosen: chosen))) ??
+    false;
+
+/// The name of a highlight and which of my past stories are in it.
+class HighlightEditScreen extends ConsumerStatefulWidget {
+  final StoryHighlight? highlight;
+  final Set<String> chosen;
+  const HighlightEditScreen(
+      {super.key, this.highlight, this.chosen = const {}});
+  @override
+  ConsumerState<HighlightEditScreen> createState() =>
+      _HighlightEditScreenState();
+}
+
+class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
+  late final _title = TextEditingController(text: widget.highlight?.title);
+  late final _chosen = {...widget.chosen, ...?widget.highlight?.storyIds};
+  late Future<List<Story>> _stories = _load();
+  bool _busy = false;
+  String? _error;
+
+  Future<List<Story>> _load() {
+    final me = ref.read(sessionUserIdProvider);
+    return me == null
+        ? Future.value(const [])
+        : ref.read(highlightsServiceProvider).mine(me);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  void _toggle(String id) => setState(() {
+        if (_chosen.remove(id)) return;
+        if (_chosen.length < HighlightsService.maxStories) _chosen.add(id);
+      });
+
+  Future<void> _run(Future<void> Function(HighlightsService service) change,
+      String failed) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await change(ref.read(highlightsServiceProvider));
+      if (!mounted) return;
+      final me = ref.read(sessionUserIdProvider);
+      if (me != null) ref.invalidate(highlightsProvider(me));
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error is PostgrestException && error.code == '23514'
+            ? 'Энэ нэрийг хэрэглэх боломжгүй. Холбоос, утасны дугаар, '
+                'зохисгүй үггүй нэр өгөөрэй.'
+            : failed;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final title = _title.text.trim();
+    if (title.isEmpty || _chosen.isEmpty) {
+      return setState(() => _error = title.isEmpty
+          ? 'Highlight-даа нэр өгөөрэй.'
+          : 'Ядаж нэг story сонгоорой.');
+    }
+    await _run(
+        (service) => service.save(
+            id: widget.highlight?.id, title: title, stories: _chosen.toList()),
+        'Хадгалж чадсангүй. Дахин оролдоно уу.');
+  }
+
+  Future<void> _delete() async {
+    final sure = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: const Text('Highlight-ийг устгах уу?'),
+              content: const Text(
+                  'Профайлаас алга болно. Story-нууд нь таны архивт үлдэнэ.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('Болих')),
+                FilledButton(
+                    key: const ValueKey('highlight-delete-confirm'),
+                    style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.dangerFill,
+                        foregroundColor: Colors.white),
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: const Text('Устгах')),
+              ],
+            ));
+    if (sure != true || !mounted) return;
+    await _run((service) => service.delete(widget.highlight!.id),
+        'Устгаж чадсангүй. Дахин оролдоно уу.');
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: AppColors.bgBase,
+        appBar: AppHeader.title(
+            title:
+                widget.highlight == null ? 'Шинэ highlight' : 'Highlight засах',
+            actions: [
+              if (widget.highlight != null)
+                IconButton(
+                    key: const ValueKey('highlight-delete'),
+                    tooltip: 'Устгах',
+                    onPressed: _busy ? null : _delete,
+                    icon: Icon(Icons.delete_outline_rounded,
+                        color: AppColors.danger)),
+            ]),
+        body: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.x2,
+                  AppSpacing.page, AppSpacing.x3),
+              child: TextField(
+                key: const ValueKey('highlight-title'),
+                controller: _title,
+                maxLength: HighlightsService.maxTitle,
+                textInputAction: TextInputAction.done,
+                style: AppTextStyles.bodyMd,
+                decoration: const InputDecoration(
+                    labelText: 'Нэр', hintText: 'Жишээ нь: Зун, Найзууд'),
+              ),
+            ),
+            Padding(
+                padding: AppSpacing.pageH,
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                        'Story-гоо сонгоорой · ${_chosen.length} сонгосон. '
+                        'Хугацаа нь дууссан story ч энд байна.',
+                        style: AppTextStyles.bodySm
+                            .copyWith(color: AppColors.textSecondary)))),
+            const SizedBox(height: AppSpacing.x3),
+            Expanded(
+              child: FutureBuilder<List<Story>>(
+                future: _stories,
+                builder: (_, snap) {
+                  if (snap.connectionState != ConnectionState.done) {
+                    return const Center(
+                        child: CircularProgressIndicator(strokeWidth: 2));
+                  }
+                  if (snap.hasError) {
+                    return Center(
+                        child: TextButton(
+                            onPressed: () => setState(() {
+                                  _stories = _load();
+                                }),
+                            child:
+                                const Text('Ачаалж чадсангүй. Дахин оролдох')));
+                  }
+                  final stories = snap.data ?? const [];
+                  if (stories.isEmpty) {
+                    return Center(
+                        child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.x8),
+                            child: Text(
+                                'Танд story алга. Story оруулсны дараа эндээс '
+                                'сонгож профайл дээрээ хадгалаарай.',
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodyMd.copyWith(
+                                    color: AppColors.textSecondary))));
+                  }
+                  return GridView.builder(
+                      padding: AppSpacing.pageH,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              crossAxisSpacing: AppSpacing.x2,
+                              mainAxisSpacing: AppSpacing.x2,
+                              childAspectRatio: 9 / 16),
+                      itemCount: stories.length,
+                      itemBuilder: (_, i) => _tile(stories[i]));
+                },
+              ),
+            ),
+            if (_error != null)
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page, AppSpacing.x2, AppSpacing.page, 0),
+                  child: Text(_error!,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.danger))),
+            Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.page,
+                    AppSpacing.x3, AppSpacing.page, AppSpacing.x3),
+                child: GradientButton(
+                    label: 'Хадгалах', busy: _busy, onPressed: _save)),
+          ]),
+        ),
+      );
+
+  Widget _tile(Story story) {
+    final chosen = _chosen.contains(story.id);
+    final day = story.createdAt.toLocal();
+    return Semantics(
+      button: true,
+      selected: chosen,
+      label: 'Story ${day.month}/${day.day}',
+      child: GestureDetector(
+        key: ValueKey('highlight-story-${story.id}'),
+        onTap: _busy ? null : () => _toggle(story.id),
+        child: ClipRRect(
+          borderRadius: AppRadii.smR,
+          child: ColoredBox(
+            color: AppColors.bgSurface,
+            child: Stack(fit: StackFit.expand, children: [
+              HighlightCover(
+                  story.mediaType == 'video' ? null : story.mediaUrl),
+              if (chosen)
+                ColoredBox(color: AppColors.accentStart.withValues(alpha: .35)),
+              Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Container(
+                      margin: const EdgeInsets.all(AppSpacing.x1),
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: AppSpacing.x2),
+                      decoration: BoxDecoration(
+                          color: Colors.black54, borderRadius: AppRadii.pillR),
+                      child: Text('${day.month}/${day.day}',
+                          style: AppTextStyles.labelSm
+                              .copyWith(color: Colors.white)))),
+              if (chosen)
+                const Align(
+                    alignment: Alignment.topRight,
+                    child: Padding(
+                        padding: EdgeInsets.all(AppSpacing.x1),
+                        child: Icon(AppIcons.selected, color: Colors.white))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

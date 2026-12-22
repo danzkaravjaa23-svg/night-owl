@@ -29,6 +29,9 @@ class Story {
   /// `stories.stickers` of a video story, as saved (StorySticker.listFrom).
   final List<Object?> stickers;
 
+  /// Only the people on the author's list of close friends see it.
+  final bool closeFriends;
+
   const Story({
     required this.id,
     this.moderationStatus = 'approved',
@@ -51,6 +54,7 @@ class Story {
     this.musicArtist,
     this.sharedPostId,
     this.stickers = const [],
+    this.closeFriends = false,
   });
 
   bool get isExpired => DateTime.now().isAfter(expiresAt);
@@ -86,6 +90,7 @@ class Story {
         sharedPostId: json['shared_post_id'] as String?,
         stickers:
             json['stickers'] is List ? json['stickers'] as List : const [],
+        closeFriends: json['close_friends'] == true,
       );
 
   /// This story after its author changed it. [people] are the tagged ones
@@ -119,7 +124,8 @@ class Story {
           musicTitle: musicTitle,
           musicArtist: musicArtist,
           sharedPostId: sharedPostId,
-          stickers: stickers);
+          stickers: stickers,
+          closeFriends: closeFriends);
 
   static UserProfile? _parseProfile(dynamic p) {
     if (p == null) return null;
@@ -146,6 +152,9 @@ class StoryRing {
   });
 
   Story get latest => stories.last;
+
+  /// One of them is for close friends only: the ring is green.
+  bool get closeFriends => stories.any((story) => story.closeFriends);
 }
 
 /// [rings] without the stories whose 24 hours are over.

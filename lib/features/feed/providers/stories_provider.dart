@@ -6,12 +6,13 @@ import '../../profile/services/safety_controls.dart';
 import '../../../models/story.dart';
 import '../../../models/user_profile.dart';
 
-const _storyColumns =
+/// What a story is read with, wherever it is shown.
+const storyColumns =
     '*, profiles!user_id (id, username, full_name, avatar_url, is_verified), venues!venue_id (name), venue_catalog!venue_ref(name)';
 
 /// [rows] of `stories` with the names of the people tagged in them, in one
 /// request for all. Without an answer the stories still show.
-Future<List<Map<String, dynamic>>> _withMentionNames(List<dynamic> rows) async {
+Future<List<Map<String, dynamic>>> withMentionNames(List<dynamic> rows) async {
   final stories = rows.cast<Map<String, dynamic>>();
   List<String> tagged(Map<String, dynamic> story) =>
       [...?(story['mentions'] as List?)?.map((id) => '$id')];
@@ -85,7 +86,7 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
   Future<List<dynamic>> latest(List<String> authors) async {
     var query = SupabaseService.client
         .from('stories')
-        .select(_storyColumns)
+        .select(storyColumns)
         // Хугацаа дууссан story-г сервер талд шүүнэ (200 мөрийн limit үрэхгүй)
         .gt('expires_at', DateTime.now().toUtc().toIso8601String());
     if (authors.isNotEmpty) query = query.inFilter('user_id', authors);
@@ -100,7 +101,7 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
         '${b['created_at']}'.compareTo('${a['created_at']}')); // newest first
   }
 
-  final stories = (await _withMentionNames(data.take(200).toList()))
+  final stories = (await withMentionNames(data.take(200).toList()))
       .map((j) => Story.fromJson(j))
       .where((s) => !s.isExpired)
       .toList();
@@ -196,12 +197,12 @@ class StoryService {
   static Future<StoryRing?> ring(String id) async {
     final rows = await SupabaseService.client
         .from('stories')
-        .select(_storyColumns)
+        .select(storyColumns)
         .eq('id', id)
         .gt('expires_at', DateTime.now().toUtc().toIso8601String())
         .limit(1)
         .timeout(const Duration(seconds: 10));
-    final found = await _withMentionNames(rows as List);
+    final found = await withMentionNames(rows as List);
     if (found.isEmpty) return null;
     final story = Story.fromJson(found.first);
     return StoryRing(
