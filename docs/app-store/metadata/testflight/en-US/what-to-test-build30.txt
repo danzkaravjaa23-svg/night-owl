@@ -1,0 +1,35 @@
+Build 30 - a story camera with filters, drafts, close friends, highlights, and the camera in a voice call
+
+Stories
+1. "Story" opens the camera at once. Tap for a photo, hold (or choose "Бичлэг") for a video up to a minute. "Filter" shows the colours before you take it. Turn the camera with the button or a double tap, zoom with two fingers. The gallery ("Сан"), a story of words ("Текст") and "Live" are on the same screen.
+2. Drafts. Close a story you have not shared and choose "Хадгалах": it stays on this phone under "Ноорог" in the camera.
+3. Close friends. Choose your people in Тохиргоо > Нууцлал > "Ойрын найзууд". Before sharing a story tap "Бүгдэд" and pick "Ойрын найзууд": only they see it, with a green ring. Nobody is told who is on the list.
+4. Highlights. On your profile tap "Highlight" with the plus, give it a name and pick from your past stories, also those older than 24 hours. Or open your own story, "⋯", "Highlight-д нэмэх".
+5. "⋯" on somebody's story: stop seeing their stories, or hide yours from them. In "Хэн үзсэн" you can search a name and hide your stories from that person.
+6. Zoom a story with two fingers.
+7. A story of words only, with stickers.
+8. Your followers are told when you go live.
+
+Calls
+9. A voice call has a camera button once it is answered; turn it on and off as you like.
+10. The voice: a call answered on the lock screen could stay silent. The sound is now started when the iPhone is ready for it. The microphone button shows the truth, and "Чанга яригч" is a switch.
+11. The screen goes dark at your ear in a voice call.
+12. Turning the camera in a video call no longer shows the picture the wrong way round.
+
+Also new
+13. Share somebody else's profile, also into a chat.
+14. "Бусад" in a share sheet opens the phone's own sharing again.
+15. A message that hangs no longer blocks writing in the chat.
+16. New "Яг Одоо" photos show in "Мессеж" without pulling.
+17. Less purple, calmer colours.
+
+Please check on a real phone
+- Take a photo and a video with a filter in the story camera, front and back. Is the picture the right way round, does the video have sound, did the filter stay?
+- Call each other: answer once in the app and once on the lock screen. Do you both hear each other at once?
+- In a voice call turn the camera on, then off. Does the other person see you?
+- Share a story to close friends: does a friend on the list see it, and somebody else not?
+- Make a highlight and look at it from another phone.
+- Go live: did your followers get the notification?
+
+Good to know
+To silence one chat: hold it in "Мессеж" and choose "Мэдэгдлийг хаах".
