@@ -54,6 +54,7 @@ void main() {
       ('night_owl/files', 'FilesChannel', 'NightOwlChatMedia.swift'),
       ('night_owl/video', 'VideoChannel', 'AppDelegate.swift'),
       ('night_owl/video_filter', 'CallVideoFilter', 'NightOwlVideoFilter.m'),
+      ('night_owl/system_sound', 'SystemSound', 'AppDelegate.swift'),
     ]) {
       expect(_read('$_kotlin/$android.kt'), contains('"$channel"'));
       expect(activity, contains('$android('), reason: 'made in MainActivity');

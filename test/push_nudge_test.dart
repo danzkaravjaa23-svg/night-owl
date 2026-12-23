@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,7 +133,7 @@ void main() {
         visible: false
       ),
       (
-        name: 'push unsupported on this platform',
+        name: 'no push on a computer',
         prefs: {},
         supported: false,
         user: _me,
@@ -189,6 +190,10 @@ void main() {
     ]) {
       testWidgets('${c.visible ? 'shown' : 'hidden'}: ${c.name}',
           (tester) async {
+        // Android, which has none either, says so: below.
+        if (!c.supported) {
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        }
         await _pump(tester,
             prefs: c.prefs,
             push: _FakePush(isSupported: c.supported),
@@ -205,8 +210,19 @@ void main() {
           expect(tester.getSize(find.byType(PushNudgeCard)), Size.zero);
         }
         expect(tester.takeException(), isNull);
+        debugDefaultTargetPlatformOverride = null;
       });
     }
+
+    testWidgets('Android says what does not come, with nothing to turn on',
+        (tester) async {
+      await _pump(tester, push: _FakePush(isSupported: false), known: null);
+      expect(find.text(pushMissingHint), findsOneWidget);
+      expect(find.text('Асаах'), findsNothing);
+      await tester.tap(find.byTooltip('Хаах'));
+      await tester.pumpAndSettle();
+      expect(_card, findsNothing);
+    });
 
     testWidgets('fits a narrow phone at a large text size and is labelled',
         (tester) async {

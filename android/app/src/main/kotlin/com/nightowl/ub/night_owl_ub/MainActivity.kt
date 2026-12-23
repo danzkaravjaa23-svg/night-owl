@@ -23,12 +23,14 @@ import java.io.ByteArrayOutputStream
  * (ios/Runner): "night_owl/screen" here, which keeps the screen on while a
  * video call or a live is open (in a call also CallService.kt and the
  * proximity sensor), and in their own files the sounds of a call
- * (CallSound.kt), sign in with Google (GoogleSignInChannel.kt), smaller and
- * filtered videos (VideoChannel.kt), voice messages (VoiceChannel.kt), files in
- * chats (FilesChannel.kt) and filters in a video call (CallVideoFilter.kt).
+ * (CallSound.kt) and of a new message or notice (SystemSound.kt), sign in with
+ * Google (GoogleSignInChannel.kt), smaller and filtered videos
+ * (VideoChannel.kt), voice messages (VoiceChannel.kt), files in chats
+ * (FilesChannel.kt) and filters in a video call (CallVideoFilter.kt).
  */
 class MainActivity : FlutterActivity() {
     private var callSound: CallSound? = null
+    private var systemSound: SystemSound? = null
     private var video: VideoChannel? = null
     private var voice: VoiceChannel? = null
     private var files: FilesChannel? = null
@@ -39,6 +41,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         callSound = CallSound(applicationContext).also { it.register(messenger) }
+        systemSound = SystemSound(applicationContext).also { it.register(messenger) }
         GoogleSignInChannel(this).register(messenger)
         video = VideoChannel(applicationContext).also { it.register(messenger) }
         voice = VoiceChannel(this).also { it.register(messenger) }
@@ -101,6 +104,8 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         callSound?.stop()
         callSound = null
+        systemSound?.stop()
+        systemSound = null
         video?.close()
         video = null
         voice?.close()

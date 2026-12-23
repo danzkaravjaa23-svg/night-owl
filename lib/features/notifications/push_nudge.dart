@@ -7,6 +7,7 @@ import '../../core/services/push_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/phone_app.dart';
 import '../auth/providers/auth_provider.dart';
 
 /// Last known iOS notification permission ('authorized' | 'denied' |
@@ -28,6 +29,10 @@ final pushSyncRequestProvider = StateProvider<int>((_) => 0);
 
 const pushDeniedHint =
     'iPhone-ий Тохиргоо → Night Owl UB → Мэдэгдэл хэсгээс зөвшөөрнө үү';
+
+/// Android has no push yet: said here and in Settings.
+const pushMissingHint =
+    'Android утсанд апп хаалттай үед мэдэгдэл, дуудлага одоогоор ирэхгүй.';
 
 /// "Turn push on" for the nudge card and Settings: iOS is asked while it can
 /// still be asked; once denied only iOS Settings can change it. Returns the
@@ -66,8 +71,9 @@ final pushNudgeFactsProvider =
 });
 
 /// One-line reminder that closed-app notifications cannot arrive: iOS
-/// permission is denied, or the permission sheet was answered "not now".
-/// Renders nothing in every other case.
+/// permission is denied, or the permission sheet was answered "not now". On
+/// Android they never do yet, and there is nothing to turn on. Renders nothing
+/// in every other case.
 class PushNudgeCard extends ConsumerWidget {
   static const hideFor = Duration(days: 7);
 
@@ -88,27 +94,26 @@ class PushNudgeCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(pushChannelProvider).supported) {
-      return const SizedBox.shrink();
-    }
+    final supported = ref.watch(pushChannelProvider).supported;
+    if (!supported && !isPhoneApp) return const SizedBox.shrink();
     final me = ref.watch(sessionUserIdProvider);
     final settings = ref.watch(userSettingsProvider);
     final status = ref.watch(pushPermissionStatusProvider);
     if (me == null ||
         !settings.loaded ||
         !settings.push ||
-        (status != 'denied' && status != 'notDetermined')) {
+        (supported && status != 'denied' && status != 'notDetermined')) {
       return const SizedBox.shrink();
     }
     final facts = ref.watch(pushNudgeFactsProvider(me)).valueOrNull;
     if (facts == null ||
-        (status == 'notDetermined' && facts.asks < 1) ||
+        (supported && status == 'notDetermined' && facts.asks < 1) ||
         facts.hiddenUntil > now().millisecondsSinceEpoch) {
       return const SizedBox.shrink();
     }
     return Semantics(
       container: true,
-      label: 'Push мэдэгдэл унтраалттай',
+      label: supported ? 'Push мэдэгдэл унтраалттай' : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
         child: Material(
@@ -125,23 +130,27 @@ class PushNudgeCard extends ConsumerWidget {
                       size: 20, color: AppColors.warning)),
               const SizedBox(width: 10),
               Expanded(
-                  child: Text('Апп хаалттай үед мэдэгдэл ирэхгүй байна',
+                  child: Text(
+                      supported
+                          ? 'Апп хаалттай үед мэдэгдэл ирэхгүй байна'
+                          : pushMissingHint,
                       style: AppTextStyles.bodySm.copyWith(
                           color: AppColors.textPrimary, height: 1.35))),
               const SizedBox(width: 4),
-              TextButton(
-                  onPressed: () {
-                    final messenger = ScaffoldMessenger.maybeOf(context);
-                    turnPushOn(ref,
-                        toast: (message) => messenger?.showSnackBar(SnackBar(
-                            content: Text(message),
-                            duration: const Duration(seconds: 2))));
-                  },
-                  style: TextButton.styleFrom(
-                      foregroundColor: AppColors.accentStart,
-                      minimumSize: const Size(48, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 10)),
-                  child: const Text('Асаах')),
+              if (supported)
+                TextButton(
+                    onPressed: () {
+                      final messenger = ScaffoldMessenger.maybeOf(context);
+                      turnPushOn(ref,
+                          toast: (message) => messenger?.showSnackBar(SnackBar(
+                              content: Text(message),
+                              duration: const Duration(seconds: 2))));
+                    },
+                    style: TextButton.styleFrom(
+                        foregroundColor: AppColors.accentStart,
+                        minimumSize: const Size(48, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    child: const Text('Асаах')),
               IconButton(
                   tooltip: 'Хаах',
                   style: IconButton.styleFrom(minimumSize: const Size(44, 44)),

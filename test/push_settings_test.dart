@@ -20,12 +20,12 @@ const _failed = 'Бүртгэж чадсангүй. Дарж дахин орол
 const _unavailable = 'Одоогоор шалгах боломжгүй байна.';
 
 class _FakePush extends PushChannel {
-  _FakePush(this.status$) : super.forTesting();
+  _FakePush(this.status$, {this.supported = true}) : super.forTesting();
   String status$;
   final calls = <String>[];
 
   @override
-  bool get supported => true;
+  final bool supported;
   @override
   Future<String?> status() async => status$;
   @override
@@ -86,6 +86,7 @@ void main() {
           })>
       render(WidgetTester tester,
           {String status = 'authorized',
+          bool supported = true,
           Map<String, Object> prefs = const {}}) async {
     SharedPreferences.setMockInitialValues({'theme_mode': 'dark', ...prefs});
     // Tall enough to lay out every row without scrolling.
@@ -94,7 +95,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(() => AppColors.isDarkMode = true);
-    final push = _FakePush(status);
+    final push = _FakePush(status, supported: supported);
     final registration = _FakeRegistration();
     const user = User(
         id: _me,
@@ -148,6 +149,14 @@ void main() {
   }
 
   Finder toast(String message) => find.widgetWithText(SnackBar, message);
+
+  testWidgets('without push, Android says that nothing comes when closed',
+      (tester) async {
+    await render(tester, supported: false);
+    expect(find.text(_pushRow), findsOneWidget);
+    expect(find.text(pushMissingHint), findsOneWidget);
+    expect(find.text(_testRow), findsNothing);
+  });
 
   group('registration status line', () {
     testWidgets('says nothing while unknown, then registered', (tester) async {

@@ -1,14 +1,16 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../utils/phone_app.dart';
 
 /// Night Owl's short in-app chime (two soft crystal notes, see
 /// scripts/generate_notification_chime.py) for activity that arrives while
 /// the app is open. A chat message gets a shorter, softer single note
 /// (scripts/generate_call_sounds.py).
 ///
-/// On iOS it plays through System Sound Services (ios/Runner/AppDelegate.swift),
-/// so the ringer switch and ringer volume decide whether it is heard and Reels
+/// It plays as a sound of the phone (ios/Runner/AppDelegate.swift, System Sound
+/// Services; android/.../SystemSound.kt, a notification sound), so the ringer
+/// switch or silent mode and that volume decide whether it is heard, and Reels
 /// or video audio is never interrupted. Elsewhere only the light haptic runs.
 class NotificationSound {
   static const asset = 'assets/sounds/night_owl_chime.wav';
@@ -19,13 +21,12 @@ class NotificationSound {
   static const minimumGap = Duration(seconds: 2);
 
   final DateTime Function() _now;
-  final bool Function() _isIOS;
+  final bool Function() _onPhone;
   DateTime? _lastChime;
 
-  NotificationSound({DateTime Function()? now, bool Function()? isIOS})
+  NotificationSound({DateTime Function()? now, bool Function()? onPhone})
       : _now = now ?? DateTime.now,
-        _isIOS = isIOS ??
-            (() => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
+        _onPhone = onPhone ?? (() => isPhoneApp);
 
   /// Returns whether a chime was started (false when throttled). [message]
   /// plays the chat message note instead.
@@ -34,7 +35,7 @@ class NotificationSound {
     final last = _lastChime;
     if (last != null && now.difference(last) < minimumGap) return false;
     _lastChime = now;
-    if (_isIOS()) {
+    if (_onPhone()) {
       try {
         await channel.invokeMethod<bool>(
             'play', message ? messageAsset : asset);

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,9 +99,9 @@ void main() {
         .instance.defaultBinaryMessenger
         .setMockMethodCallHandler(NotificationSound.channel, null));
 
-    test('plays the bundled chime on iOS and throttles bursts', () async {
+    test('plays the bundled chime on a phone and throttles bursts', () async {
       var now = DateTime.utc(2026, 11, 30, 12);
-      final sound = NotificationSound(now: () => now, isIOS: () => true);
+      final sound = NotificationSound(now: () => now, onPhone: () => true);
       expect(await sound.chime(), isTrue);
       now = now.add(const Duration(milliseconds: 500));
       expect(await sound.chime(), isFalse);
@@ -111,26 +112,37 @@ void main() {
     });
 
     test('a chat message plays its own softer note', () async {
-      final sound = NotificationSound(isIOS: () => true);
+      final sound = NotificationSound(onPhone: () => true);
       expect(await sound.chime(message: true), isTrue);
       expect(calls.single.arguments, NotificationSound.messageAsset);
     });
 
-    test('other platforms never call the iOS channel', () async {
-      final sound = NotificationSound(isIOS: () => false);
-      expect(await sound.chime(), isTrue);
-      expect(calls, isEmpty);
+    test('both phones play it, a computer never calls the channel', () async {
+      for (final (platform, plays) in [
+        (TargetPlatform.iOS, true),
+        (TargetPlatform.android, true),
+        (TargetPlatform.windows, false),
+      ]) {
+        calls.clear();
+        debugDefaultTargetPlatformOverride = platform;
+        try {
+          expect(await NotificationSound().chime(), isTrue);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+        expect(calls, plays ? hasLength(1) : isEmpty, reason: platform.name);
+      }
     });
 
     test('a failing channel does not throw', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(NotificationSound.channel,
               (_) async => throw PlatformException(code: 'boom'));
-      final sound = NotificationSound(isIOS: () => true);
+      final sound = NotificationSound(onPhone: () => true);
       expect(await sound.chime(), isTrue);
     });
 
-    test('the asset is bundled and the iOS allow-list names it', () async {
+    test('both sounds are bundled, and both phones know them', () async {
       final data = await rootBundle.load(NotificationSound.asset);
       final header = String.fromCharCodes(data.buffer.asUint8List(0, 12));
       expect(header.substring(0, 4), 'RIFF');
@@ -143,6 +155,13 @@ void main() {
       expect(String.fromCharCodes(pop.buffer.asUint8List(0, 4)), 'RIFF');
       expect(pop.lengthInBytes, lessThan(60 * 1024));
       expect(swift, contains('"${NotificationSound.messageAsset}"'));
+      final kotlin = File('android/app/src/main/kotlin/com/nightowl/ub/'
+              'night_owl_ub/SystemSound.kt')
+          .readAsStringSync();
+      expect(kotlin, contains('"${NotificationSound.asset}"'));
+      expect(kotlin, contains('"${NotificationSound.messageAsset}"'));
+      // The sound of a notification: silent mode mutes it.
+      expect(kotlin, contains('USAGE_NOTIFICATION_EVENT'));
     });
   });
 

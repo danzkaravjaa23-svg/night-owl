@@ -11,6 +11,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/utils/auth_return.dart';
+import '../../../core/utils/phone_app.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/feather_icon.dart';
@@ -364,6 +365,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           strokeWidth: 2))
                                   : null),
                         ],
+                        const SettingsDivider(),
+                      ] else if (isPhoneApp) ...[
+                        const SettingsRow(
+                            icon: Icons.notifications_off_outlined,
+                            title: 'Push мэдэгдэл',
+                            subtitle: pushMissingHint),
                         const SettingsDivider(),
                       ],
                       SettingsRow(
