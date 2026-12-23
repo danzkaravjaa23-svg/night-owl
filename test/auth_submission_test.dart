@@ -256,6 +256,24 @@ void main() {
     });
   }
 
+  testWidgets('signing in and signing up swap, and Back leads to the start',
+      (tester) async {
+    await render(tester, '/auth');
+    await tap(tester, find.text('Шинээр бүртгүүлэх'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    await tap(tester, find.text('Нэвтрэх'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    await tap(tester, find.text('Бүртгүүлэх'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthLandingScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the confirmation mail can be sent again from both pages',
       (tester) async {
     final again = find.byKey(const ValueKey('resend-confirmation'));

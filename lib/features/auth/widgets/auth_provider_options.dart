@@ -68,17 +68,22 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
           // take the full width or the centred text hugs the left edge.
           return Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: SizedBox(
-                  width: double.infinity,
-                  child: Semantics(
-                      liveRegion: true,
-                      child: Text('Нэвтрэх нэмэлт аргуудыг шалгаж байна…',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              color: Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondaryLight)))));
+              // As high as the buttons that come: nothing may move under a
+              // finger when they are there.
+              child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      minWidth: double.infinity,
+                      minHeight: AppleSignInButton.isAvailable ? 116 : 52),
+                  child: Center(
+                      child: Semantics(
+                          liveRegion: true,
+                          child: Text('Нэвтрэх нэмэлт аргуудыг шалгаж байна…',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? AppColors.textSecondaryDark
+                                      : AppColors.textSecondaryLight))))));
         }
         if (snapshot.hasError || !snapshot.hasData) {
           return Padding(

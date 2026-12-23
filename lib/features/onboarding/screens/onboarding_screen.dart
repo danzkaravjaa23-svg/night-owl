@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,7 +34,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
   static const _texts = [
     'Улаанбаатарын бар, клуб, амьд хөгжмийн газруудыг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.',
-    'Зураг, бичлэг, story нийтэлж, найзуудтайгаа чатлаж, дуудлагаар яриарай.',
+    'Зураг, бичлэг, story нийтэлж, найзуудтайгаа чатлаж, дуут болон видео дуудлагаар ойр байгаарай.',
     'Эдгээр зөвшөөрлийг зөвхөн хэрэг болсон үед хүснэ. Үгүй гэсэн ч аппаа үргэлжлүүлэн ашиглаж болно.',
   ];
 
@@ -45,7 +46,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void didUpdateWidget(OnboardingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.slide != widget.slide) _pages.jumpToPage(_index(widget.slide));
+    final page = _index(widget.slide);
+    if (oldWidget.slide != widget.slide && page != _page) _pages.jumpToPage(page);
   }
 
   @override
@@ -61,6 +63,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _pages.animateToPage(page,
           duration: const Duration(milliseconds: 520),
           curve: Curves.easeInOutCubic);
+    }
+  }
+
+  void _turned(int page) {
+    setState(() => _page = page);
+    // The browser's own Back goes by the address.
+    if (kIsWeb && page != _index(widget.slide)) {
+      context.go('${AppRoutes.onboarding}?slide=${page + 1}');
     }
   }
 
@@ -97,7 +107,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 return Stack(children: [
                   Positioned.fill(
                     child: NightCity(
-                      pan: page / _titles.length,
+                      pan: page / (_titles.length - 1),
                       dim: page.clamp(0.0, 1.0),
                       pins: const [
                         CityPin(Offset(716, 417), 140, Icons.local_bar_rounded,
@@ -131,7 +141,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               },
               child: PageView(
                 controller: _pages,
-                onPageChanged: (page) => setState(() => _page = page),
+                onPageChanged: _turned,
                 children: [
                   for (final (i, (art, room)) in const <(Widget, double)>[
                     (SizedBox(), 170),
@@ -167,6 +177,7 @@ class _TopBar extends StatelessWidget {
             AppSpacing.page, AppSpacing.x3, AppSpacing.x3, 0),
         child: Column(children: [
           Semantics(
+            liveRegion: true,
             label: 'Танилцуулга, $count-ын ${page.round() + 1}',
             excludeSemantics: true,
             child: Padding(
@@ -194,12 +205,19 @@ class _TopBar extends StatelessWidget {
                 child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: NightOwlBrand(size: 24, onDark: true))),
-            TextButton(
-              onPressed: onSkip,
-              style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textPrimaryDark),
-              child: const Text('Алгасах'),
+                    child: NightOwlBrand(size: 28, onDark: true))),
+            // Nothing is left to skip on the last page.
+            Opacity(
+              opacity: (count - 1 - page).clamp(0.0, 1.0),
+              child: IgnorePointer(
+                ignoring: page > count - 1.5,
+                child: TextButton(
+                  onPressed: onSkip,
+                  style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textPrimaryDark),
+                  child: const Text('Алгасах'),
+                ),
+              ),
             ),
           ]),
         ]),
@@ -231,10 +249,17 @@ class _Slide extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Stack(children: [
-                      SizedBox(width: double.infinity, height: room),
+                      SizedBox(
+                          width: double.infinity,
+                          // A little more for large text, or it gets smaller.
+                          height: room *
+                              (MediaQuery.textScalerOf(context).scale(16) / 16)
+                                  .clamp(1.0, 1.15)),
                       Positioned.fill(
                         child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.x4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.page,
+                              vertical: AppSpacing.x4),
                           child: FittedBox(child: art),
                         ),
                       ),
@@ -242,8 +267,7 @@ class _Slide extends StatelessWidget {
                   ),
                   NightCityWords(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.x6 + AppSpacing.x1),
+                      padding: AppSpacing.pageH,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -286,7 +310,7 @@ class _FriendsArt extends StatelessWidget {
                 top: 26,
                 child: Transform.rotate(angle: -.075, child: const _Photo())),
             const Positioned(right: 74, top: 6, child: _Story(1, 78)),
-            const Positioned(right: 4, top: 58, child: _Story(2, 62)),
+            const Positioned(right: 4, top: 58, child: _Story(0, 62)),
             const Positioned(right: 82, top: 104, child: _Story(3, 54)),
             const Positioned(
                 right: 34, top: 196, child: _Bubble('Өнөө орой хаашаа вэ?')),
@@ -318,10 +342,15 @@ class _Photo extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadii.lg - 5),
           child: Stack(fit: StackFit.expand, children: [
-            const Image(
-                image: NightCity.image,
-                fit: BoxFit.cover,
-                alignment: Alignment(.92, 0)),
+            // The lit temple between the towers, close up.
+            Transform.scale(
+              scale: 2.6,
+              alignment: const Alignment(1, .5),
+              child: const Image(
+                  image: NightCity.image,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.centerRight),
+            ),
             const DecoratedBox(
                 decoration: BoxDecoration(
                     gradient: LinearGradient(

@@ -58,14 +58,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  // Нэвтрэх рүү — pop боломжгүй бол login руу шууд очно
   void _toLogin() {
-    if (_authBusy) return;
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRoutes.login);
-    }
+    if (!_authBusy) swapAuthPage(context, AppRoutes.login);
   }
 
   Future<void> _register() async {

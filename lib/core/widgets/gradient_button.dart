@@ -126,6 +126,12 @@ class GradientButton extends StatelessWidget {
     };
     // busy үед gradient хэвээр (ажиллаж буй мэдрэмж), зөвхөн disabled үед бүдгэрнэ
     final disabled = onPressed == null && !busy;
+    // Also on a page that is dark in the day theme (sign-in, intro).
+    final dark = AppColors.isDarkMode ||
+        Theme.of(context).brightness == Brightness.dark;
+    final faint =
+        dark ? AppColors.textTertiaryDark : AppColors.textTertiaryLight;
+    final surface = dark ? AppColors.bgSurfaceDark : AppColors.bgSurfaceLight;
     final effective = (busy || disabled) ? null : onPressed;
     final Widget button = PressFeedback(
       enabled: effective != null,
@@ -141,10 +147,7 @@ class GradientButton extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: !disabled
                     ? AppGradients.primary
-                    : LinearGradient(colors: [
-                        AppColors.dynBgSurface,
-                        AppColors.dynBgSurface
-                      ]),
+                    : LinearGradient(colors: [surface, surface]),
                 borderRadius: _pillRadius,
                 // Шилэн ирмэг — зөвхөн идэвхтэй үед дээд гэрлийн нарийн
                 // зураас; идэвхгүй товч хүрээгүй намуун дэвсгэр.
@@ -242,9 +245,7 @@ class GradientButton extends StatelessWidget {
                               // surface, so it dims with the label.
                               _dimensionalButtonIcon(icon!,
                                   primary: !disabled,
-                                  color: disabled
-                                      ? AppColors.dynTextTertiary
-                                      : null),
+                                  color: disabled ? faint : null),
                               SizedBox(width: compact ? 6 : 8)
                             ],
                             Flexible(
@@ -255,8 +256,7 @@ class GradientButton extends StatelessWidget {
                                     style: !disabled
                                         ? labelStyle
                                         // Идэвхгүй товч бүдэг label-тай — disabled гэдэг нь илт
-                                        : labelStyle.copyWith(
-                                            color: AppColors.dynTextTertiary))),
+                                        : labelStyle.copyWith(color: faint))),
                             if (trailing != null) ...[
                               SizedBox(width: compact ? 6 : 8),
                               trailing!

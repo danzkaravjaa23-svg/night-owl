@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
@@ -65,6 +66,12 @@ Future<void> signInWithGoogle(
   );
   if (!opened) throw StateError('Unable to open Google sign-in');
 }
+
+/// Between signing in and signing up: Back from either leads to the page both
+/// were opened from.
+void swapAuthPage(BuildContext context, String route) => context.canPop()
+    ? context.pushReplacement(route)
+    : context.go(route);
 
 /// The iPhone shows Google's page as a sheet of the app and leaves it there
 /// when the answer has come. Does nothing when there is no sheet.
@@ -315,7 +322,7 @@ class AuthAura extends StatelessWidget {
     width: size, height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      gradient: RadialGradient(colors: [color, Colors.transparent]),
+      gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
     ),
   );
 }
@@ -381,7 +388,6 @@ class _AppleSignInButtonState extends State<AppleSignInButton> {
       style: OutlinedButton.styleFrom(
         foregroundColor: widget.onDark ? Colors.white : AppColors.textPrimary,
         minimumSize: const Size.fromHeight(52),
-        side: BorderSide(color: widget.onDark ? AppColors.hairline2Dark : AppColors.hairline2),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius))),
       icon: const Icon(Icons.apple),

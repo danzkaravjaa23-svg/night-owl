@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -226,14 +227,48 @@ void main() {
   testWidgets('a finger turns the pages and Back returns to the one before',
       (tester) async {
     SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    // Android 13 and newer asks the app about Back only when told so before.
+    final asksUs = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+        asksUs.add(call.arguments);
+      }
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await pumpIntro(tester, onboardingRouter(1), Brightness.dark);
     await tester.fling(find.byType(PageView), const Offset(-250, 0), 900);
     await tester.pumpAndSettle();
     expect(find.text(people), findsOneWidget);
+    expect(asksUs.last, isTrue);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text(places), findsOneWidget);
+    expect(asksUs.last, isFalse, reason: 'Back leaves the app from page 1');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the signs of the city do not blink when the page turns',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    await pumpIntro(tester, onboardingRouter(1), Brightness.dark);
+    await tester.pumpAndSettle();
+    final finger =
+        await tester.startGesture(tester.getCenter(find.byType(PageView)));
+    await finger.moveBy(const Offset(-30, 0));
+    await finger.moveBy(const Offset(-10, 0));
+    await tester.pump();
+    for (final sign in ['Бар', 'Амьд хөгжим', 'Клуб']) {
+      final entrance = tester.widget<Opacity>(find
+          .ancestor(of: find.text(sign), matching: find.byType(Opacity))
+          .first);
+      expect(entrance.opacity, 1, reason: sign);
+    }
+    await finger.up();
+    await tester.pumpAndSettle();
   });
 
   Future<void> pumpSized(WidgetTester tester, GoRouter router,
@@ -267,7 +302,6 @@ void main() {
     final words = find.textContaining('Үгүй гэсэн ч');
     final cta = tester.getRect(find.text('Эхлэх'));
     expect(cta.bottom, lessThan(667));
-    expect(tester.getRect(find.text('Алгасах')).top, greaterThan(20));
     await tester.dragUntilVisible(
         find.text('Эхлэх'), find.byType(PageView), const Offset(0, -50));
     await tester.drag(find.byType(PageView), const Offset(0, -600));

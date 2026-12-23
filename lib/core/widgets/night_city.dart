@@ -101,11 +101,10 @@ class _NightCityState extends State<NightCity>
                 Positioned.fill(
                     child: RepaintBoundary(
                         child: CustomPaint(painter: _SkyPainter(_sky)))),
-                if (widget.dim > 0)
-                  Positioned.fill(
-                      child: ColoredBox(
-                          color: AppColors.bgBaseDark
-                              .withValues(alpha: .55 * widget.dim))),
+                Positioned.fill(
+                    child: ColoredBox(
+                        color: AppColors.bgBaseDark
+                            .withValues(alpha: .55 * widget.dim))),
                 if (widget.pinOpacity > 0)
                   for (final (i, pin) in widget.pins.indexed)
                     Positioned(

@@ -74,7 +74,7 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
           child: Scaffold(
             backgroundColor: AppColors.bgBaseDark,
             body: Stack(children: [
-              const Positioned.fill(child: NightCity(share: .6)),
+              const Positioned.fill(child: NightCity()),
               SafeArea(
                 child: LayoutBuilder(
                   builder: (context, box) => SingleChildScrollView(
@@ -86,16 +86,15 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
                         children: [
                           Padding(
                             // Never less city than this over the words.
-                            padding: EdgeInsets.fromLTRB(AppSpacing.x6,
-                                AppSpacing.x4, AppSpacing.x6, box.maxHeight * .24),
+                            padding: EdgeInsets.fromLTRB(AppSpacing.page,
+                                AppSpacing.x6, AppSpacing.page, box.maxHeight * .24),
                             child: const Align(
                                 alignment: Alignment.centerLeft,
                                 child: NightOwlBrand(size: 28, onDark: true)),
                           ),
                           NightCityWords(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.x6),
+                              padding: AppSpacing.pageH,
                               child: _welcome(context),
                             ),
                           ),
@@ -135,8 +134,7 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
                   onPressed: _authBusy ? null : _googleSignIn,
                   style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.textPrimaryDark,
-                      minimumSize: const Size.fromHeight(52),
-                      side: const BorderSide(color: AppColors.hairline2Dark)),
+                      minimumSize: const Size.fromHeight(52)),
                   child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
