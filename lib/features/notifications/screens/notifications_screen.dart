@@ -330,6 +330,9 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       } else if (type == 'feather') {
         ref.invalidate(feathersProvider);
         await context.push(AppRoutes.feathers);
+      } else if (type == 'report') {
+        // Only the people who run the app get these.
+        await context.push(AppRoutes.adminReports);
       } else if (type == 'event') {
         context.go('/feed');
       } else if (type == 'live' && actorId != null) {
@@ -645,6 +648,7 @@ class _NotifTile extends StatelessWidget {
       'call' => Icons.call_rounded,
       'feather' => Icons.redeem_rounded,
       'live' => Icons.sensors_rounded,
+      'report' => Icons.flag_rounded,
       _ => AppIcons.notificationsActive,
     };
     // Төрлийн өнгө — like=pink, follow/message=cyan, comment=purple, event=lime
@@ -657,7 +661,7 @@ class _NotifTile extends StatelessWidget {
       'event' => AppColors.success,
       'call' => AppColors.success,
       'feather' => AppColors.accentStart,
-      'live' => AppColors.dangerFill,
+      'live' || 'report' => AppColors.dangerFill,
       _ => AppColors.textSecondary,
     };
 

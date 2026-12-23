@@ -24,6 +24,8 @@ import '../../../core/providers/user_settings_provider.dart';
 import '../widgets/chat_tokens.dart';
 import '../widgets/chat_emoji_panel.dart';
 import '../services/chat_typing.dart';
+import '../services/chat_pages.dart';
+import '../widgets/chat_search.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -65,6 +67,11 @@ class DmThreadScreen extends ConsumerStatefulWidget {
     _DmThreadScreenState._seen.remove(key);
     keepChatDraft(key, '');
   }
+
+  /// Who a chat is with, as the list knows it: the first look at the chat has
+  /// their name and picture, not "User", while the server is asked.
+  static void introduce(String me, String partner, Map<String, dynamic> who) =>
+      _DmThreadScreenState._people.put(ScreenCache.key(me, partner), who);
 
   @override
   ConsumerState<DmThreadScreen> createState() => _DmThreadScopeState();
@@ -125,7 +132,55 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   /// зөвхөн энэ notifier дээр сонсогч (send FAB) дахин зурагдана.
   final _canSend = ValueNotifier<bool>(false);
 
+  /// What is shown of [_pages]: without what I took back or deleted.
   List<Map<String, dynamic>> _msgs = [];
+  final _pages = ChatPages();
+  bool _lookingBack = false; // older messages are on their way
+
+  String get _conversation => ([_myId, widget.threadId]..sort()).join('_');
+
+  List<Map<String, dynamic>> _shownOf(List<Map<String, dynamic>> rows) =>
+      _relationship.blocked
+          ? []
+          : rows
+              .where((m) => !_unsent.contains(m['id']))
+              .where((m) => !_hiddenForMe.contains(m['id']))
+              .where(_visibleAfterHide)
+              .toList();
+
+  /// Brings the messages from before the oldest one here.
+  Future<void> _loadOlder({int count = ChatPages.size}) async {
+    if (_lookingBack || _pages.complete || _pages.rows.isEmpty) return;
+    final oldest = ChatPages.at(_pages.rows.first);
+    // From before I deleted the chat: nothing older is mine to see.
+    if (_hiddenAt?.isAfter(oldest) ?? false) {
+      setState(() {
+        _pages.complete = true;
+        _msgs = List.of(_msgs); // the calls from before come too
+      });
+      return;
+    }
+    _lookingBack = true;
+    try {
+      final data = await SupabaseService.client
+          .from('messages')
+          .select()
+          .eq('conversation_id', _conversation)
+          .lt('created_at', oldest.toUtc().toIso8601String())
+          .order('created_at')
+          .limit(count)
+          .timeout(const Duration(seconds: 15));
+      if (!_isCurrent) return;
+      setState(() {
+        _pages.older(data, asked: count);
+        _msgs = _shownOf(_pages.rows);
+      });
+    } catch (_) {
+      // Asked again as soon as the list moves.
+    } finally {
+      _lookingBack = false;
+    }
+  }
 
   /// Calls with this person, shown among the messages (newest 50).
   List<CallInfo> _calls = [];
@@ -138,7 +193,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// Messages and calls in time order; a call is a row with a '_call' key.
   List<Map<String, dynamic>> get _timeline {
-    if (_calls.isEmpty) return _msgs;
+    // Calls from before the messages that are here would stand among the
+    // wrong ones: they come with the older messages.
+    final from = _pages.complete || _msgs.isEmpty
+        ? null
+        : ChatPages.at(_msgs.first);
+    final calls = from == null
+        ? _calls
+        : [for (final c in _calls) if (!c.createdAt.isBefore(from)) c];
+    if (calls.isEmpty) return _msgs;
     final merged = _timelineRows;
     if (merged != null &&
         identical(_timelineOfMsgs, _msgs) &&
@@ -152,7 +215,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             DateTime.fromMillisecondsSinceEpoch(0);
     final rows = [
       ..._msgs,
-      for (final call in _calls)
+      for (final call in calls)
         {
           'id': 'call:${call.id}',
           'sender_id': '__call__',
@@ -241,6 +304,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         'p_message': messageId,
         'p_emoji': next
       }).timeout(const Duration(seconds: 10));
+      _typing?.reacted();
     } catch (_) {
       if (mounted) setState(() => _reactions = previous);
     } finally {
@@ -681,44 +745,61 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
-  /// Scrolls to the pinned message and flashes it. Rows far from the screen
-  /// are not built, so step toward it one screen at a time until it is.
   Future<void> _showPinnedMessage() async {
     final id = _pinnedMessage?['id'] as String?;
-    final target = _msgs.indexWhere((m) => m['id'] == id);
-    if (id == null || target < 0 || !_scroll.hasClients) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr('Pin хийсэн мессеж энэ чатад харагдахгүй байна'))));
-      return;
+    if (id == null) return;
+    final shown = await _showMessage(id);
+    if (!mounted || shown) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('Pin хийсэн мессеж энэ чатад харагдахгүй байна'))));
+  }
+
+  /// Goes to a message, however old, and flashes it. False when it is gone.
+  Future<bool> _showMessage(String id) async {
+    int place() => _timeline.indexWhere((m) => m['id'] == id);
+    // 200 at a time, five thousand at most.
+    for (var i = 0; i < 25 && place() < 0 && !_pages.complete; i++) {
+      final before = _pages.rows.length;
+      await _loadOlder(count: 200);
+      if (!mounted) return true;
+      if (_pages.rows.length == before && !_pages.complete) break; // no network
     }
-    for (var step = 0;
-        step < 60 && _messageKeys[id]?.currentContext == null;
-        step++) {
-      final built = [
-        for (var i = 0; i < _msgs.length; i++)
-          if (_messageKeys[_msgs[i]['id']]?.currentContext != null) i
-      ];
-      if (built.isEmpty) break;
-      // Reverse list: older messages (smaller index) are at larger offsets.
-      final older = target < built.first;
-      final position = _scroll.position;
-      final next = (position.pixels +
-              (older ? 1 : -1) * position.viewportDimension * 0.8)
-          .clamp(position.minScrollExtent, position.maxScrollExtent);
-      if (next == position.pixels) break;
-      _scroll.jumpTo(next);
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
-    }
-    final found = _messageKeys[id]?.currentContext;
-    if (found == null || !found.mounted) return;
-    await Scrollable.ensureVisible(found,
-        alignment: 0.5, duration: const Duration(milliseconds: 250));
-    if (!mounted) return;
+    if (place() < 0) return false;
+    await WidgetsBinding.instance.endOfFrame;
+    final shown = await showChatRow(_scroll,
+        ago: _timeline.length - 1 - place(),
+        count: _timeline.length,
+        contextOf: () => _messageKeys[id]?.currentContext,
+        // Smaller places are older, further up.
+        isOlder: () => _timeline
+            .take(place())
+            .every((m) => _messageKeys[m['id']]?.currentContext == null));
+    if (!mounted || !shown) return shown;
     setState(() => _flashId = id);
     Future<void>.delayed(const Duration(milliseconds: 1400), () {
       if (mounted && _flashId == id) setState(() => _flashId = null);
     });
+    return true;
+  }
+
+  Future<void> _searchChat() async {
+    final found = await showChatSearch(context,
+        nameOf: (m) => m['sender_id'] == _myId
+            ? tr('Та')
+            : (_partner?['username'] as String? ?? '').replaceAll('@', ''),
+        search: (words) async => [
+              for (final m in _shownOf(await SupabaseService.client
+                  .from('messages')
+                  .select('id, sender_id, body, created_at')
+                  .eq('conversation_id', _conversation)
+                  .ilike('body', likeWords(words))
+                  .order('created_at')
+                  .limit(100)
+                  .timeout(const Duration(seconds: 15))))
+                // A shared post is a link nobody typed.
+                if (!_postLink.hasMatch(m['body'] as String? ?? '')) m
+            ]);
+    if (found != null && mounted) await _showMessage(found['id'] as String);
   }
 
   Widget _pinnedBar() {
@@ -1109,6 +1190,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   bool _reading = false; // the messages were asked for and have not come yet
   String? _pendingNote; // note-д хариулж байгаа эсэх
   ChatTyping? _typing; // once we may write to each other
+  int _checks = 0; // every 15 s
 
   String get _myId => widget.accountId;
   bool get _isCurrent =>
@@ -1152,7 +1234,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           ModalRoute.of(context)?.isCurrent == true) {
         _loadPartner();
         _loadPinnedMessage();
-        _loadReactions();
+        // The other phone tells of a reaction at once; this is for one that
+        // could not (an older build, a lost signal).
+        if (++_checks % 4 == 0) _loadReactions();
         if (!_chatStateKnown) _loadChatState();
       }
     });
@@ -1162,13 +1246,18 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   /// last messages at once (no loading page) while the live copy arrives.
   static final _seen = ScreenCache<_ThreadSeen>(capacity: 20);
   static const _seenMessages = 80;
+  static final _people = ScreenCache<Map<String, dynamic>>(capacity: 60);
 
   String? get _seenKey => ScreenCache.key(_myId, widget.threadId);
 
   void _restoreSeen() {
     final seen = _seen.get(_seenKey);
-    if (seen == null) return;
+    if (seen == null) {
+      _partner = _people.get(_seenKey);
+      return;
+    }
     _msgs = seen.messages;
+    _pages.rows = seen.messages;
     _partner = seen.partner;
     _relationship = seen.relationship;
     _relationshipKnown = true;
@@ -1232,8 +1321,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       _typing = null;
     } else {
       _typing ??= ChatTyping(
-          conversation: ([_myId, widget.threadId]..sort()).join('_'),
-          me: _myId);
+          conversation: _conversation,
+          me: _myId,
+          onReaction: _loadReactions);
     }
   }
 
@@ -1331,27 +1421,19 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _unsubscribe();
     if (!_isCurrent) return;
     _reading = true;
+    _pages.joined();
     final me = _myId;
-    // conversation_id-р scope — бүх messages хүснэгтийг sub хийхгүй
-    final cid = ([me, widget.threadId]..sort()).join('_');
     _sub = SupabaseService.client
         .from('messages')
         .stream(primaryKey: ['id'])
-        .eq('conversation_id', cid)
+        .eq('conversation_id', _conversation)
         .order('created_at')
+        .limit(ChatPages.size)
         .listen((data) {
           _reading = false;
           if (!_isCurrent) return;
-          final msgs = (_relationship.blocked
-              ? <Map<String, dynamic>>[]
-              : (data as List)
-                  .cast<Map<String, dynamic>>()
-                  .where((m) => !_unsent.contains(m['id']))
-                  .where((m) => !_hiddenForMe.contains(m['id']))
-                  .where(_visibleAfterHide)
-                  .toList())
-            ..sort((a, b) => (a['created_at'] as String? ?? '')
-                .compareTo(b['created_at'] as String? ?? ''));
+          _pages.live(data);
+          final msgs = _shownOf(_pages.rows);
           final prevLen = _msgs.length;
           // The list is built anew after loading or an error, at the top.
           final rebuilt = _loading || _streamError;
@@ -1457,6 +1539,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// Offline үед "сүүлд идэвхтэй Xм өмнө" гэх мэт бичвэр
   String get _presenceLabel {
+    if (_partner == null && !_relationshipKnown) return '';
     final iso = _partner?['last_seen_at'] as String?;
     if (iso == null) return tr('офлайн');
     final t = DateTime.tryParse(iso);
@@ -1555,6 +1638,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       context.push('/creator/${widget.threadId}');
+                    }),
+                ListTile(
+                    key: const ValueKey('thread-search'),
+                    leading: SculptedIcon(AppIcons.search,
+                        color: AppColors.textSecondary, size: 22),
+                    title: Text(tr('Чатаас хайх'),
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.textPrimary)),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _searchChat();
                     }),
                 ListTile(
                     key: const ValueKey('thread-pin'),
@@ -1681,6 +1775,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   /// once after the last movement (a timer, so never during a frame).
   void _onScroll() {
     if (!mounted || _msgs.isEmpty) return;
+    if (_scroll.position.extentAfter < 800) _loadOlder();
     _scrollDayCheck ??= Timer(const Duration(milliseconds: 120), () {
       _scrollDayCheck = null;
       _updateScrollDay();
@@ -1807,7 +1902,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   @override
   Widget build(BuildContext context) {
-    final username = _partner?['username'] as String? ?? 'User';
+    // Nobody is named before it is known who it is.
+    final username = _partner?['username'] as String? ??
+        (_relationshipKnown ? 'User' : '');
     final avatarUrl = _partner?['avatar_url'] as String?;
     final initial = username.replaceAll('@', '').isNotEmpty
         ? username.replaceAll('@', '')[0].toUpperCase()
@@ -1947,8 +2044,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                             12,
                                         20,
                                         12),
-                                    itemCount: items.length,
+                                    itemCount: items.length +
+                                        (_pages.complete ? 0 : 1),
                                     itemBuilder: (_, index) {
+                                      if (index == items.length) {
+                                        return const OlderMessagesComing();
+                                      }
                                       final i = items.length - 1 - index;
                                       final m = items[i];
                                       final isMe = m['sender_id'] == _myId;
@@ -2098,7 +2199,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                 videoUrl: isVideo ? mediaUrl : null,
                                                                 onPhotoTap: mediaUrl == null ? null : () => isVideo ? showChatVideo(context, mediaUrl) : showPhotoViewer(context, mediaUrl),
                                                                 edited: m['edited_at'] != null,
-                                                                replyText: m['reply_to'] == null ? null : shownBody(_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? tr('Мессеж устсан')),
+                                                                replyText: m['reply_to'] == null ? null : shownBody(_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? (_pages.complete ? tr('Мессеж устсан') : tr('Өмнөх мессеж'))),
+                                                                onReplyTap: m['reply_to'] == null ? null : () => _showMessage(m['reply_to'] as String),
                                                                 isMe: isMe,
                                                                 time: _timeStr(time),
                                                                 storyMediaUrl: m['story_media_url'] as String?,
@@ -2732,7 +2834,8 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       child: Container(
         padding: EdgeInsets.fromLTRB(12, topPad + 6, 10, 8),
         decoration: BoxDecoration(
-          color: AppColors.bgElevated.withValues(alpha: 0.92),
+          // Solid: messages scrolled under it showed through the clock.
+          color: AppColors.bgElevated,
           border: Border(bottom: BorderSide(color: AppColors.hairline2)),
         ),
         child: Row(children: [
@@ -2988,6 +3091,9 @@ class _Bubble extends StatelessWidget {
   final bool edited;
   final VoidCallback? onPhotoTap;
   final String? replyText;
+
+  /// Goes to the message that was answered.
+  final VoidCallback? onReplyTap;
   final String text, time;
   final bool isMe;
   final String? storyMediaUrl;
@@ -3005,6 +3111,7 @@ class _Bubble extends StatelessWidget {
       this.edited = false,
       this.onPhotoTap,
       this.replyText,
+      this.onReplyTap,
       required this.text,
       required this.isMe,
       required this.time,
@@ -3112,7 +3219,9 @@ class _Bubble extends StatelessWidget {
             isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
           if (replyText != null)
-            Container(
+            GestureDetector(
+              onTap: onReplyTap,
+              child: Container(
               constraints: BoxConstraints(maxWidth: maxW),
               margin: const EdgeInsets.only(bottom: 3),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -3126,7 +3235,7 @@ class _Bubble extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodyXs
                       .copyWith(color: AppColors.textSecondary)),
-            ),
+            )),
           if (photo != null)
             // Named for a screen reader, as the video below is.
             Semantics(

@@ -845,6 +845,10 @@ class _ConvoTileState extends State<_ConvoTile> {
     // screen, so it may be gone by the time the chat closes; the list is
     // reloaded all the same (it looks at the account itself).
     final reload = onChanged;
+    if (convo['partner'] case final Map who when who['username'] is String) {
+      DmThreadScreen.introduce(
+          ownerId, partnerId, {...who.cast<String, dynamic>(), 'id': partnerId});
+    }
     await context.push('/dm/$partnerId');
     _opening = false;
     if (SupabaseService.currentUser?.id != ownerId) return;

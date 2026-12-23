@@ -38,7 +38,10 @@ GoRouter _router() => GoRouter(initialLocation: '/a', routes: [
                     child: const Text('tab b')),
               ])),
           navigatorContainerBuilder: (context, shell, children) =>
-              TabStack(index: shell.currentIndex, children: children),
+              TabStack(
+                  index: shell.currentIndex,
+                  onSwipe: shell.goBranch,
+                  children: children),
           branches: [
             StatefulShellBranch(routes: [
               GoRoute(path: '/a', builder: (_, __) => const _Page('a')),
@@ -100,5 +103,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('b taps=0 shown=1'), findsOneWidget,
         reason: 'back from a page opened over the tab');
+  });
+
+  testWidgets('a finger pulls the next tab in, or lets it go', (tester) async {
+    final router = _router();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('tab b'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('tab a'));
+    await tester.pumpAndSettle();
+    final a = find.textContaining('a taps'), b = find.textContaining('b taps');
+
+    // Both are there while it is pulled; the other one is not yet shown.
+    final finger = await tester.startGesture(const Offset(600, 300));
+    await finger.moveBy(const Offset(-40, 0));
+    await finger.moveBy(const Offset(-160, 0));
+    await tester.pump();
+    expect(a, findsOneWidget);
+    expect(b, findsOneWidget);
+    expect(tester.getCenter(b).dx - tester.getCenter(a).dx, closeTo(800, 1));
+    expect(find.text('b taps=0 shown=0'), findsOneWidget);
+    // Not far, and slow: it goes back.
+    await tester.pump(const Duration(milliseconds: 400));
+    await finger.moveBy(const Offset(1, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(b, findsNothing);
+    expect(tester.getCenter(a).dx, closeTo(400, 1));
+
+    await tester.flingFrom(const Offset(600, 300), const Offset(-300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(a, findsNothing);
+    expect(find.text('b taps=0 shown=1'), findsOneWidget);
+    expect(tester.getCenter(b).dx, closeTo(400, 1));
+    // Nothing lies beyond the last tab.
+    await tester.flingFrom(const Offset(600, 300), const Offset(-300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(b).dx, closeTo(400, 1));
+    await tester.flingFrom(const Offset(200, 300), const Offset(300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('a taps=0 shown=2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

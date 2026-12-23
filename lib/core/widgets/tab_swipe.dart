@@ -8,12 +8,16 @@ class TabSwipe extends StatefulWidget {
   final int index;
   final int count;
   final ValueChanged<int> onChanged;
+
+  /// Pulled back from the first one.
+  final VoidCallback? onBefore;
   final Widget child;
   const TabSwipe(
       {super.key,
       required this.index,
       required this.count,
       required this.onChanged,
+      this.onBefore,
       required this.child});
 
   /// A slow pull has to go this far; a flick only needs its speed.
@@ -37,7 +41,8 @@ class _TabSwipeState extends State<TabSwipe> {
             : 0;
     if (direction == 0 || direction != _pulled.sign) return;
     final next = widget.index - direction.toInt();
-    if (next < 0 || next >= widget.count) return;
+    if (next < 0) return widget.onBefore?.call();
+    if (next >= widget.count) return;
     HapticFeedback.selectionClick();
     widget.onChanged(next);
   }

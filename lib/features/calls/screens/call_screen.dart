@@ -947,10 +947,13 @@ class _CallScreenState extends ConsumerState<CallScreen>
                         onTap: _accept),
                   ])
             else if (_stage != _Stage.ended)
-              Wrap(
+              // Three in a row on every phone.
+              ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 300),
+                  child: Wrap(
                   alignment: WrapAlignment.center,
-                  spacing: 18,
-                  runSpacing: 14,
+                  spacing: AppSpacing.x2,
+                  runSpacing: AppSpacing.x4,
                   children: [
                     _RoundButton(
                         key: const ValueKey('call-mic'),
@@ -995,7 +998,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
                         color: AppColors.error,
                         label: tr('Таслах'),
                         onTap: () => _finish(tr('Дуудлага дууслаа'))),
-                  ]),
+                  ])),
             const SizedBox(height: 36),
           ]),
         ),
@@ -1067,7 +1070,10 @@ class _RoundButton extends StatelessWidget {
         child: Semantics(
           button: true,
           toggled: on,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // As wide as the longest word: the buttons stand in columns.
+          child: SizedBox(
+              width: 84,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
             Material(
               color: color ??
                   (on == true
@@ -1087,8 +1093,9 @@ class _RoundButton extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(label,
+                textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 12)),
-          ]),
+          ])),
         ),
       );
 }

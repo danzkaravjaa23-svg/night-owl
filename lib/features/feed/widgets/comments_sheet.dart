@@ -20,6 +20,7 @@ import '../providers/feed_provider.dart' show syncFeedComments;
 import '../../../core/widgets/app_sheet.dart';
 import 'likers_sheet.dart';
 import 'tag_suggestions.dart';
+import 'quick_emoji.dart';
 import 'tagged_text.dart';
 import '../../../core/l10n/tr.dart';
 
@@ -392,10 +393,13 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               maxLength: 500,
               padding: const EdgeInsets.fromLTRB(
                   AppSpacing.x3, AppSpacing.x2, AppSpacing.x3, 0)),
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x2),
+              child: QuickEmoji(controller: _ctrl)),
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+              padding: const EdgeInsets.fromLTRB(12, 0, 8, 8),
               child: Row(children: [
                 Expanded(
                   child: TextField(

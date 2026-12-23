@@ -640,7 +640,10 @@ void main() {
     reactions = [
       {'message_id': _fresh, 'user_id': _peer, 'emoji': '❤️'}
     ];
-    await tester.pump(const Duration(seconds: 16));
+    // Told at once by a phone that can; otherwise asked once a minute.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(seconds: 15));
+    }
     await tester.pumpAndSettle();
     expect(heart, findsOneWidget);
     await tester.pumpWidget(const SizedBox());

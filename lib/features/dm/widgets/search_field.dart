@@ -105,6 +105,9 @@ class _SearchFieldState extends State<SearchField> {
               focusNode: _focusNode,
               onChanged: widget.onChanged,
               autofocus: widget.autofocus,
+              // Names, places and Mongolian in Latin letters: the keyboard
+              // "corrected" them into English words.
+              autocorrect: false,
               textInputAction: TextInputAction.search,
               style: AppTextStyles.bodyMd.copyWith(
                   fontSize: 15, color: _tone(AppColors.textPrimary)),

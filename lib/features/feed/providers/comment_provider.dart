@@ -18,8 +18,12 @@ final commentsProvider =
       .from('comments')
       .stream(primaryKey: ['id'])
       .eq('post_id', postId)
-      .order('created_at', ascending: true)
-      .asyncMap((rows) async {
+      // shortcut: the newest 200, read oldest first; pages once a post has
+      // more. Without a limit the server gave the oldest 1,000.
+      .order('created_at')
+      .limit(200)
+      .asyncMap((newest) async {
+        final rows = newest.reversed;
         final comments = rows
             .cast<Map<String, dynamic>>()
             .map((r) => Comment.fromJson(r))

@@ -1605,7 +1605,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                     ? Icons.volume_off_rounded
                                     : Icons.volume_up_rounded,
                                 _togglePreviewSound)),
-                      _toolBtn(Icons.text_fields_rounded, _editText),
+                      Tooltip(
+                          message: tr('Текст'),
+                          child: _toolBtn(
+                              Icons.text_fields_rounded, _editText)),
                       if (hasText && !_isVideo) ...[
                         _toolBtnChild(
                             Text('Aa',
@@ -1630,33 +1633,36 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                 Icons.palette_outlined,
                                 () => _setTextCard((_textCard! + 1) %
                                     textCardBackgrounds.length))),
-                      _toolBtn(Icons.emoji_emotions_outlined, _pickSticker),
+                      Tooltip(
+                          message: tr('Стикер'),
+                          child: _toolBtn(
+                              Icons.emoji_emotions_outlined, _pickSticker)),
                       if (!_isVideo)
                         Tooltip(
                             message: tr('Хөгжим'),
                             child: _toolBtn(
                                 Icons.music_note_rounded, _musicSheet,
                                 active: _songTitle != null)),
-                      _toolBtn(Icons.alternate_email_rounded, _pickMentions),
+                      Tooltip(
+                          message: tr('Хүн тэмдэглэх'),
+                          child: KeyedSubtree(
+                              key: const ValueKey('story-tag-people'),
+                              child: _toolBtn(
+                                  Icons.alternate_email_rounded, _pickMentions,
+                                  active: _mentions.isNotEmpty))),
                       if (!_isVideo ||
                           (canFilterVideo && _videoPreviewUrl != null))
-                        _toolBtn(Icons.auto_awesome_rounded,
-                            () => setState(() => _filterBar = !_filterBar),
-                            active: _filterBar || _filter != 0),
+                        Tooltip(
+                            message: 'Filter',
+                            child: _toolBtn(Icons.auto_awesome_rounded,
+                                () => setState(() => _filterBar = !_filterBar),
+                                active: _filterBar || _filter != 0)),
                       if (!_isVideo)
-                        _toolBtn(Icons.brush_rounded,
-                            () => setState(() => _drawMode = !_drawMode),
-                            active: _drawMode),
-                      Tooltip(
-                          message: _venueRef == null
-                              ? tr('Байршил нэмэх')
-                              : tr('Байршил солих'),
-                          child: _toolBtn(
-                              _venueRef == null
-                                  ? AppIcons.venue
-                                  : AppIcons.venueActive,
-                              _pickVenue,
-                              active: _venueRef != null)),
+                        Tooltip(
+                            message: tr('Зурах'),
+                            child: _toolBtn(Icons.brush_rounded,
+                                () => setState(() => _drawMode = !_drawMode),
+                                active: _drawMode)),
                     ])),
                   ),
                 ),
@@ -1879,43 +1885,30 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                                     }),
                                             icon: const Icon(AppIcons.close,
                                                 color: Colors.white)),
-                                      // Music is photo-only. At most half the row, so the
-                                      // location button keeps its share on narrow phones.
-                                      if (!_isVideo) ...[
-                                        const SizedBox(width: 8),
-                                        ConstrainedBox(
-                                            constraints: BoxConstraints(
-                                                maxWidth: math.max(
-                                                    0.0, row.maxWidth / 2 - 4)),
-                                            child: TextButton.icon(
-                                                key: const ValueKey(
-                                                    'story-music-picker'),
-                                                onPressed: _canEdit
-                                                    ? _musicSheet
-                                                    : null,
-                                                style: TextButton.styleFrom(
-                                                    foregroundColor:
-                                                        Colors.white,
-                                                    disabledForegroundColor:
-                                                        Colors.white54,
-                                                    backgroundColor:
-                                                        Colors.black54,
-                                                    alignment:
-                                                        Alignment.centerLeft,
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                            vertical: 10)),
-                                                icon:
-                                                    Icon(_songTitle == null ? Icons.music_note_outlined : Icons.music_note_rounded,
-                                                        size: 20),
-                                                label: Text(
-                                                    _songTitle == null
-                                                        ? tr('Хөгжим нэмэх')
-                                                        : tr(_songTitle!),
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis))),
-                                      ],
+                                      const SizedBox(width: 8),
+                                      TextButton.icon(
+                                          key: const ValueKey('story-audience'),
+                                          onPressed:
+                                              _canEdit ? _pickAudience : null,
+                                          style: TextButton.styleFrom(
+                                              foregroundColor: Colors.white,
+                                              disabledForegroundColor:
+                                                  Colors.white54,
+                                              backgroundColor: _closeFriends
+                                                  ? AppColors.closeFriends
+                                                  : Colors.black54,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 10)),
+                                          icon: Icon(
+                                              _closeFriends
+                                                  ? Icons.stars_rounded
+                                                  : Icons.public_rounded,
+                                              size: 20),
+                                          label: Text(_closeFriends
+                                              ? tr('Ойрын найзууд')
+                                              : tr('Бүгдэд'))),
                                     ]))),
                         if (_venueRef != null)
                           Padding(
@@ -1925,49 +1918,35 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                       color: Colors.white70, fontSize: 11))),
-                        Padding(
+                        if (_songTitle != null || _mentions.isNotEmpty)
+                          Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Wrap(
                                 spacing: 6,
                                 runSpacing: 6,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  TextButton.icon(
-                                      key: const ValueKey('story-tag-people'),
-                                      onPressed:
-                                          _canEdit ? _pickMentions : null,
-                                      style: TextButton.styleFrom(
-                                          foregroundColor: Colors.white,
-                                          disabledForegroundColor:
-                                              Colors.white54,
-                                          backgroundColor: Colors.black54,
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 10)),
-                                      icon: const Icon(
-                                          Icons.alternate_email_rounded,
-                                          size: 20),
-                                      label: Text(tr('Хүн тэмдэглэх'))),
-                                  TextButton.icon(
-                                      key: const ValueKey('story-audience'),
-                                      onPressed:
-                                          _canEdit ? _pickAudience : null,
-                                      style: TextButton.styleFrom(
-                                          foregroundColor: Colors.white,
-                                          disabledForegroundColor:
-                                              Colors.white54,
-                                          backgroundColor: _closeFriends
-                                              ? AppColors.closeFriends
-                                              : Colors.black54,
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 10)),
-                                      icon: Icon(
-                                          _closeFriends
-                                              ? Icons.stars_rounded
-                                              : Icons.public_rounded,
-                                          size: 20),
-                                      label: Text(_closeFriends
-                                          ? tr('Ойрын найзууд')
-                                          : tr('Бүгдэд'))),
+                                  // Added with the tools at the side; here
+                                  // is what was chosen.
+                                  if (_songTitle != null)
+                                    TextButton.icon(
+                                        key: const ValueKey(
+                                            'story-music-picker'),
+                                        onPressed:
+                                            _canEdit ? _musicSheet : null,
+                                        style: TextButton.styleFrom(
+                                            foregroundColor: Colors.white,
+                                            disabledForegroundColor:
+                                                Colors.white54,
+                                            backgroundColor: Colors.black54,
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 10)),
+                                        icon: const Icon(
+                                            Icons.music_note_rounded,
+                                            size: 20),
+                                        label: Text(tr(_songTitle!),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis)),
                                   for (final person in _mentions.entries)
                                     _selChip(
                                         Icons.alternate_email_rounded,

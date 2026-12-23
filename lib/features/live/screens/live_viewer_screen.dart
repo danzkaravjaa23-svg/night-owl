@@ -280,7 +280,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
         if (_stage == _Stage.watching)
           Positioned(
               left: 14,
-              right: 80,
+              right: 14,
               bottom: MediaQuery.paddingOf(context).bottom + 12,
               child: LiveComments(liveId: widget.liveId)),
         Positioned(

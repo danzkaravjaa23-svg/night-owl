@@ -369,7 +369,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute(
         builder: (ctx, state, shell) => MainShell(child: shell),
         navigatorContainerBuilder: (ctx, shell, children) =>
-            TabStack(index: shell.currentIndex, children: children),
+            TabStack(
+                index: shell.currentIndex,
+                // Short videos lie on the feed's tab and are pulled up and
+                // down, not aside.
+                onSwipe: GoRouterState.of(ctx).uri.path == AppRoutes.reels
+                    ? null
+                    : shell.goBranch,
+                children: children),
         branches: [
           StatefulShellBranch(observers: [
             KeyboardDismissObserver()

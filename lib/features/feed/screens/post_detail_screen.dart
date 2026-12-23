@@ -478,7 +478,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               : _PostHeader(
                                   post: _post!,
                                   // Header тоолуур realtime сэтгэгдлийн урсгалаас
-                                  commentCount: commentsAsync.isLoading
+                                  // (the newest 200: a longer list is counted
+                                  // by the post itself).
+                                  commentCount: commentsAsync.isLoading ||
+                                          (commentsAsync.valueOrNull?.length ??
+                                                  0) >=
+                                              200
                                       ? null
                                       : commentsAsync.valueOrNull?.length,
                                   onLike: _toggleLike,

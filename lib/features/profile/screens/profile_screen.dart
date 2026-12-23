@@ -276,6 +276,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                           index: _tab,
                           count: 4,
                           onChanged: (tab) => setState(() => _tab = tab),
+                          // On to the tab beside this one, as between the
+                          // others.
+                          onBefore: () => context.go(AppRoutes.dmList),
                           child: CustomScrollView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             slivers: [

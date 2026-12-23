@@ -227,11 +227,14 @@ const _kStickers = [
 ];
 
 // Зөвхөн эмодзиос бүрдсэн богино мессежийг том (sticker) хэлбэрээр харуулна.
-// Any Unicode letter or digit (Cyrillic 'За', 'Тийм' included) makes it text.
-final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
+// "??" and "_!_" are words, not pictures: every sign has to be an emoji.
+final _emojiSigns = RegExp(
+    // ignore: valid_regexps, the check does not know unicode: true
+    r'^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}'
+    r'|[\u200d\ufe0f\s])+$',
+    unicode: true);
 
 bool isEmojiOnly(String s) {
   final t = s.trim();
-  if (t.isEmpty || t.runes.length > 8) return false;
-  return !_letterOrDigit.hasMatch(t);
+  return t.isNotEmpty && t.runes.length <= 8 && _emojiSigns.hasMatch(t);
 }

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../models/user_profile.dart';
 import '../../profile/services/block_report_service.dart';
@@ -170,7 +171,8 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
               child: ListView(
                 reverse: true,
                 shrinkWrap: true,
-                padding: EdgeInsets.zero,
+                // The words leave a part of the picture free.
+                padding: const EdgeInsets.only(right: 66),
                 children: [
                   for (final row in _rows.reversed)
                     if (!blocked.contains(row['user_id'])) _comment(row),
@@ -191,15 +193,14 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
               hintText: tr('Сэтгэгдэл бичих…'),
               hintStyle: const TextStyle(color: Colors.white60),
               filled: true,
-              fillColor: Colors.black.withValues(alpha: 0.35),
+              // Seen on a dark picture and on a bright one.
+              fillColor:
+                  AppColors.toDark(AppColors.bgSurface)!.withValues(alpha: 0.8),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.pill),
-                  borderSide: const BorderSide(color: Colors.white38)),
-              enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  borderSide: const BorderSide(color: Colors.white38)),
+                  borderSide: BorderSide.none),
               suffixIcon: IconButton(
                   tooltip: tr('Илгээх'),
                   onPressed: _sending ? null : _send,

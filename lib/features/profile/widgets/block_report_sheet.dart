@@ -624,8 +624,7 @@ Future<String?> _editCaptionDialog(BuildContext context, String initial) {
         maxLength: 300,
         autofocus: true,
         style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
-        decoration: InputDecoration(
-            hintText: tr('Тайлбар...'), border: const OutlineInputBorder()),
+        decoration: InputDecoration(hintText: tr('Тайлбар...')),
       ),
       actions: [
         TextButton(

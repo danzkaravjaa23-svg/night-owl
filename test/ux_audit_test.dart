@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
+import 'package:night_owl_ub/features/feed/widgets/quick_emoji.dart';
 import 'package:night_owl_ub/features/map/widgets/venue_information_sheet.dart';
 import 'package:night_owl_ub/features/notifications/screens/notifications_screen.dart';
 
@@ -36,6 +37,16 @@ void main() {
     expect(openHoursInWords('Mo-Fr 10:00-22:00; Sa,Su 12:00-02:00; PH off'),
         'Да–Ба 10:00–22:00\nБя,Ня 12:00–02:00\nБаярын өдөр амарна');
     expect(openHoursInWords('sunset-sunrise'), 'sunset–sunrise');
+  });
+
+  testWidgets('an emoji goes behind the words of a comment', (tester) async {
+    final words = TextEditingController(text: 'Гоё ');
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: QuickEmoji(controller: words))));
+    await tester.tap(find.text('🔥'));
+    await tester.tap(find.text('🍻'));
+    expect(words.text, 'Гоё 🔥🍻');
+    expect(words.selection.baseOffset, words.text.length);
   });
 
   for (final theme in [AppTheme.light, AppTheme.dark]) {

@@ -233,6 +233,7 @@ const en = <String, String>{
       '{0} report needs a decision|{0} reports need a decision',
   '{0} нийтлэг': '{0} mutual friend|{0} mutual friends',
   '{0} нь баталгаажихыг хүлээж байна': '{0} pending',
+  '{0} нэмэх': 'Add {0}',
   '{0} нэртэй хүн олдсонгүй.': 'Couldn\'t find {0}.',
   '{0} од': '{0} star|{0} stars',
   '{0} ойролцоох газар': '{0} nearby place|{0} nearby places',
@@ -380,7 +381,6 @@ const en = <String, String>{
   'Байршил нэмэгдээгүй': 'No location yet',
   'Байршил нэмэх': 'Add location',
   'Байршил нэмэх (сонголтоор)': 'Add a location (optional)',
-  'Байршил солих': 'Change location',
   'Байршил сонгогдсон · өөрчлөх': 'Location set · change',
   'Байршил сонгох': 'Choose location',
   'Байршилтай видео газрын хэмнэлд 7 хоног тооцогдоно. Видео болон байршил хэвээр үлдэнэ.':
@@ -1118,6 +1118,7 @@ const en = <String, String>{
   'Мессеж ачаалж чадсангүй': 'Couldn\'t load messages',
   'Мессеж бичих...': 'Message...',
   'Мессеж бичих…': 'Message…',
+  'Мессеж доторх үгээр хайна.': 'Finds words inside messages.',
   'Мессеж засаж байна': 'Editing message',
   'Мессеж илгээх': 'Send message',
   'Мессеж илгээх...': 'Send a message...',
@@ -1613,6 +1614,7 @@ const en = <String, String>{
   'Сонирхож байна': 'Interested',
   'Сонирхол': 'Interest',
   'Сонсох': 'Play',
+  'Стикер': 'Sticker',
   'Сэргээх мэдээллийг ачаалж чадсангүй.':
       'Couldn\'t check for an earlier request.',
   'Сэргээх холбоос хүчингүй эсвэл хугацаа нь дууссан байна. Нууц үг сэргээхийг дахин хүсээрэй.':
@@ -2086,7 +2088,6 @@ const en = <String, String>{
   'Хүүхдэд хамаатай бэлгийн агуулга эсвэл аюул':
       'Sexual content involving a child, or a child in danger',
   'Хөгжим': 'Music',
-  'Хөгжим нэмэх': 'Add music',
   'Хөгжмийн сан бэлтгэгдэж байна. Одоогоор зураг эсвэл өөрийн дуу оруулсан видеогоор story хуваалцаарай.':
       'The music library is coming soon. For now, share a photo, or a video with your own sound.',
   'Хөндлөнгийн бизнесийн лавлах': 'Independent business directory',
@@ -2121,6 +2122,7 @@ const en = <String, String>{
   'Цэвэрлэх': 'Clear',
   'Чанга яригч': 'Speaker',
   'Чат нээх': 'Open chat',
+  'Чатаас хайх': 'Search in chat',
   'Чатыг архиваас гаргалаа': 'Chat unarchived',
   'Чатыг архивлалаа': 'Chat archived',
   'Чатыг архивлалаа. Жагсаалтын "Архивласан чат"-аас олно.':
@@ -2345,6 +2347,7 @@ const en = <String, String>{
       'You\'ll be notified about their messages again',
   'Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.':
       'This only deletes the chat from your list. It comes back if they message you again.',
+  'Энэ чатаас хайх': 'Search this chat',
   'Энэ чатын мэдэгдлийг нээлээ': 'Notifications are on for this chat',
   'Энэ чатын мэдэгдлийг хаалаа': 'Notifications are off for this chat',
   'Энэ чатын мэдэгдлийг хаалаа. Мессеж нь ирсээр байна.':
@@ -2409,6 +2412,7 @@ const en = <String, String>{
   'бичиж байна…': 'typing…',
   'бичлэг': 'video',
   'болон бусад {0} хүн ': 'and {0} other |and {0} others ',
+  'гомдол илгээлээ': 'sent a report',
   'дэлгэрэнгүй': 'more',
   'дөнгөж сая': 'Just now',
   'идэвхтэй боллоо. Танд {0} өд нэмэгдлээ':
@@ -2518,6 +2522,8 @@ const en = <String, String>{
   'Өдөр бүр, 24 цаг': 'Every day, 24 hours',
   'Өмнө сонгосон эвент': 'Event picked earlier',
   'Өмнөх': 'Earlier',
+  'Өмнөх мессеж': 'Earlier message',
+  'Өмнөх мессежүүд': 'Earlier messages',
   'Өмнөх сонголтууд': 'Earlier picks',
   'Өмнөх устгалын төлөвийг шалгах': 'Check account deletion status',
   'Өмнөх устгах хүсэлт боловсруулагдаж байна. Түр хүлээгээд төлөвийг дахин шалгаарай.':

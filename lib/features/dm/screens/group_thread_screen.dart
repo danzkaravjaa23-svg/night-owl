@@ -28,6 +28,7 @@ import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
+import '../services/chat_pages.dart';
 import '../services/group_invites.dart';
 import '../services/group_polls.dart';
 import '../widgets/chat_attach_sheet.dart';
@@ -37,6 +38,7 @@ import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_emoji_panel.dart';
 import '../widgets/chat_media_preview.dart';
+import '../widgets/chat_search.dart';
 import '../widgets/chat_video.dart';
 import '../widgets/group_poll.dart';
 import '../widgets/message_text.dart';
@@ -139,7 +141,87 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   /// Илгээх товчны идэвх — товчлуур бүрт мессежийн жагсаалтыг дахин зурахгүйн
   /// тулд зөвхөн send FAB энэ notifier-ийг сонсоно.
   final _canSend = ValueNotifier<bool>(false);
-  List<Map<String, dynamic>> _msgs = [];
+  final _pages = ChatPages();
+  List<Map<String, dynamic>> get _msgs => _pages.rows;
+  bool _lookingBack = false; // older messages are on their way
+  final _messageKeys = <String, GlobalKey>{};
+  String? _flashId;
+
+  /// Brings the messages from before the oldest one here.
+  Future<void> _loadOlder({int count = ChatPages.size}) async {
+    if (_lookingBack || _pages.complete || _msgs.isEmpty) return;
+    _lookingBack = true;
+    try {
+      final data = await SupabaseService.client
+          .from('group_messages')
+          .select()
+          .eq('group_id', widget.groupId)
+          .lt('created_at',
+              ChatPages.at(_msgs.first).toUtc().toIso8601String())
+          .order('created_at')
+          .limit(count)
+          .timeout(const Duration(seconds: 15));
+      if (!_isCurrent) return;
+      setState(() => _pages.older(data, asked: count));
+      _loadPolls();
+      _loadSenders();
+    } catch (_) {
+      // Asked again as soon as the list moves.
+    } finally {
+      _lookingBack = false;
+    }
+  }
+
+  void _onScroll() {
+    if (mounted && _msgs.isNotEmpty && _scroll.position.extentAfter < 800) {
+      _loadOlder();
+    }
+  }
+
+  String _senderName(Object? id) => id == _myId
+      ? tr('Та')
+      : ((_profiles[id] ?? _others[id])?['username'] as String? ?? '…')
+          .replaceAll('@', '');
+
+  Future<void> _searchChat() async {
+    final found = await showChatSearch(context,
+        nameOf: (m) => _senderName(m['sender_id']),
+        search: (words) => SupabaseService.client
+            .from('group_messages')
+            .select('id, sender_id, body, created_at')
+            .eq('group_id', widget.groupId)
+            .ilike('body', likeWords(words))
+            .order('created_at')
+            .limit(100)
+            .timeout(const Duration(seconds: 15)));
+    if (found != null && mounted) await _showMessage(found['id'] as String);
+  }
+
+  /// Goes to a message, however old, and flashes it.
+  Future<void> _showMessage(String id) async {
+    int place() => _msgs.indexWhere((m) => m['id'] == id);
+    for (var i = 0; i < 25 && place() < 0 && !_pages.complete; i++) {
+      final before = _msgs.length;
+      await _loadOlder(count: 200);
+      if (!mounted) return;
+      if (_msgs.length == before && !_pages.complete) break; // no network
+    }
+    if (place() < 0) return;
+    await WidgetsBinding.instance.endOfFrame;
+    final shown = await showChatRow(_scroll,
+        ago: _msgs.length - 1 - place(),
+        count: _msgs.length,
+        contextOf: () => _messageKeys[id]?.currentContext,
+        isOlder: () => _msgs
+            .take(place())
+            .every((m) => _messageKeys[m['id']]?.currentContext == null));
+    if (!mounted || !shown) return;
+    setState(() => _flashId = id);
+    Future<void>.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted && _flashId == id) setState(() => _flashId = null);
+    });
+  }
+
   Map<String, Map<String, dynamic>> _profiles = {}; // sender_id → profile
   // Who wrote here but is not in [_profiles], and whose name was asked for.
   final _others = <String, Map<String, dynamic>>{};
@@ -173,6 +255,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     _name = widget.groupName;
     _loadAbout();
     _ctrl.addListener(_syncCanSend);
+    _scroll.addListener(_onScroll);
     _syncCanSend();
     _subscribe();
   }
@@ -281,29 +364,29 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     if (!_isCurrent) return;
     if (_profiles.isEmpty) _loadMembers();
     _reading = true;
+    _pages.joined();
     final version = _subscriptionVersion;
     _sub = SupabaseService.client
         .from('group_messages')
         .stream(primaryKey: ['id'])
         .eq('group_id', widget.groupId)
         .order('created_at')
+        .limit(ChatPages.size)
         .listen((data) {
           if (!_isCurrent || version != _subscriptionVersion) return;
           _reading = false;
-          final msgs = data.cast<Map<String, dynamic>>().toList()
-            ..sort((a, b) => (a['created_at'] as String? ?? '')
-                .compareTo(b['created_at'] as String? ?? ''));
-          final grew = msgs.length > _msgs.length;
+          final had = _msgs.length;
+          _pages.live(data);
+          final grew = _msgs.length > had;
           // Sent before the group was left and opened again: it has arrived.
           if (grew &&
               !_sending &&
-              msgs.last['sender_id'] == _myId &&
-              msgs.last['body'] == _ctrl.text.trim()) {
+              _msgs.last['sender_id'] == _myId &&
+              _msgs.last['body'] == _ctrl.text.trim()) {
             _ctrl.clear();
           }
           final wasNearBottom = _isNearBottom();
           setState(() {
-            _msgs = msgs;
             _loading = false;
             _streamError = false;
           });
@@ -867,6 +950,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         memberCount: _profiles.length,
         onBack: _back,
         onTapHeader: _showMembers,
+        onSearch: _searchChat,
       ),
       body: Stack(children: [
         // ── Aurora glow backdrop ──
@@ -895,9 +979,13 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                           12,
                                       20,
                                       12),
-                                  itemCount: _msgs.length,
+                                  itemCount: _msgs.length +
+                                      (_pages.complete ? 0 : 1),
                                   findChildIndexCallback: _rowOfKey,
                                   itemBuilder: (_, fromNewest) {
+                                    if (fromNewest == _msgs.length) {
+                                      return const OlderMessagesComing();
+                                    }
                                     final i = _msgs.length - 1 - fromNewest;
                                     final m = _msgs[i];
                                     final id = m['id'] as String;
@@ -943,7 +1031,19 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                     child: _DateChip(
                                                         label: chatDayLabelOf(
                                                             time)))),
-                                          Tooltip(
+                                          AnimatedContainer(
+                                              key: _messageKeys.putIfAbsent(
+                                                  id, GlobalKey.new),
+                                              duration: const Duration(
+                                                  milliseconds: 300),
+                                              decoration: BoxDecoration(
+                                                  borderRadius: AppRadii.mdR,
+                                                  color: _flashId == id
+                                                      ? AppColors.accentPurple
+                                                          .withValues(
+                                                              alpha: 0.22)
+                                                      : Colors.transparent),
+                                              child: Tooltip(
                                               message: isMe
                                                   ? ''
                                                   : tr('Удаан дараад хуулах эсвэл мэдээлэх'),
@@ -996,7 +1096,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                         isLastInGroup:
                                                             !nextSame,
                                                         time: _timeStr(time),
-                                                      )))),
+                                                      ))))),
                                         ]);
                                   }))),
 
@@ -1432,12 +1532,14 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int memberCount;
   final VoidCallback onBack;
   final VoidCallback onTapHeader;
+  final VoidCallback onSearch;
   const _GroupGlassAppBar(
       {required this.height,
       required this.name,
       required this.memberCount,
       required this.onBack,
-      required this.onTapHeader});
+      required this.onTapHeader,
+      required this.onSearch});
 
   @override
   Size get preferredSize => Size.fromHeight(height);
@@ -1452,7 +1554,7 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       child: Container(
           padding: EdgeInsets.fromLTRB(12, topPad + 6, 10, 8),
           decoration: BoxDecoration(
-              color: AppColors.bgElevated.withValues(alpha: 0.92),
+              color: AppColors.bgElevated,
               border: Border(bottom: BorderSide(color: AppColors.hairline2))),
           child: Row(children: [
             // Буцах — апп даяар нэг л хэлбэр (GlassIconButton)
@@ -1503,6 +1605,12 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                           ])),
                     ]))),
             const SizedBox(width: 4),
+            GlassIconButton(
+                key: const ValueKey('group-search'),
+                icon: AppIcons.search,
+                iconSize: 20,
+                tooltip: tr('Чатаас хайх'),
+                onTap: onSearch),
             GlassIconButton(
                 icon: Icons.people_alt_outlined,
                 iconSize: 19,

@@ -217,9 +217,9 @@ void main() {
     }
 
     Future<void> pickTrack(WidgetTester tester, String title) async {
-      await tester.tap(find.byKey(musicPicker));
+      await tester.tap(find.byTooltip('Хөгжим'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(title));
+      await tester.tap(find.text(title).last);
       await tester.pumpAndSettle();
     }
 
@@ -234,12 +234,10 @@ void main() {
     testWidgets('a picked bundled track is saved by title and artist',
         (tester) async {
       await openPhotoEditor(tester);
-      expect(onMusicPicker('Хөгжим нэмэх'), findsOneWidget);
-      expect(find.byTooltip('Хөгжим'), findsOneWidget);
+      expect(find.byKey(musicPicker), findsNothing);
 
       await pickTrack(tester, song.title);
       expect(onMusicPicker(song.title), findsOneWidget);
-      expect(onMusicPicker('Хөгжим нэмэх'), findsNothing);
       // The preview plays the copy bundled with the app.
       expect(player.assets, [song.url.substring(kBundledAudioPrefix.length)]);
 
@@ -315,7 +313,7 @@ void main() {
       await openPhotoEditor(tester);
       await pickTrack(tester, song.title);
       await pickTrack(tester, 'Хасах');
-      expect(onMusicPicker('Хөгжим нэмэх'), findsOneWidget);
+      expect(find.byKey(musicPicker), findsNothing);
 
       await share(tester);
       final row = publisher.rows.single;
@@ -357,7 +355,12 @@ void main() {
       expect(location.left, greaterThanOrEqualTo(14));
       expect(location.width, greaterThan(48));
       expect(remove.left, greaterThanOrEqualTo(location.right));
-      expect(music.left, greaterThanOrEqualTo(remove.right));
+      // Who sees it stands beside the place; the chosen track is under them.
+      final audience =
+          tester.getRect(find.byKey(const ValueKey('story-audience')));
+      expect(audience.left, greaterThanOrEqualTo(remove.right));
+      expect(audience.right, lessThanOrEqualTo(320 - 14));
+      expect(music.top, greaterThanOrEqualTo(location.bottom));
       expect(music.right, lessThanOrEqualTo(320 - 14));
       expect(tester.getRect(find.text('Story-д хуваалцах')).bottom,
           lessThanOrEqualTo(568));
