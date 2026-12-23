@@ -1,12 +1,13 @@
 // Comments, in the sheet over the feed and on the post page: what a failed or
-// held send says and where, asking again after a failed load, and targets a
-// finger can hit.
+// held send says and where, asking again after a failed load, targets a
+// finger can hit, deleting, reporting and answering.
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -17,6 +18,7 @@ import 'package:night_owl_ub/features/feed/providers/comment_provider.dart';
 import 'package:night_owl_ub/features/feed/providers/feed_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/post_detail_screen.dart';
 import 'package:night_owl_ub/features/feed/widgets/comments_sheet.dart';
+import 'package:night_owl_ub/features/profile/services/report_submission_service.dart';
 import 'package:night_owl_ub/models/comment.dart';
 import 'package:night_owl_ub/models/post.dart';
 import 'package:night_owl_ub/models/user_profile.dart';
@@ -37,14 +39,23 @@ class _FixtureFeed extends FeedNotifier {
   }
 }
 
-Comment _comment(String id, {String name = 'bolor', int likes = 0}) => Comment(
-    id: id,
-    postId: 'post-1',
-    userId: other,
-    body: 'body of $id',
-    likesCount: likes,
-    createdAt: DateTime.utc(2026, 12, 12),
-    author: UserProfile(id: other, username: name));
+Comment _comment(String id,
+        {String name = 'bolor',
+        String? ownName,
+        String user = other,
+        String? parent,
+        String status = 'approved',
+        int likes = 0}) =>
+    Comment(
+        id: id,
+        moderationStatus: status,
+        postId: 'post-1',
+        userId: user,
+        parentId: parent,
+        body: 'body of $id',
+        likesCount: likes,
+        createdAt: DateTime.utc(2026, 12, 12),
+        author: UserProfile(id: user, username: name, name: ownName));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -94,7 +105,8 @@ void main() {
   tearDown(() async => Supabase.instance.dispose());
 
   Future<void> openSheet(WidgetTester tester,
-      {required List<Override> overrides}) async {
+      {required List<Override> overrides,
+      void Function(int by)? onCount}) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -106,11 +118,21 @@ void main() {
             home: Scaffold(
                 body: Builder(
                     builder: (context) => TextButton(
-                        onPressed: () => showCommentsSheet(context, 'post-1'),
+                        onPressed: () => showCommentsSheet(context, 'post-1',
+                            onCount: onCount),
                         child: const Text('open')))))));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
+
+  /// The post as the feed holds it, with three comments counted.
+  Post inFeed() => Post(
+      id: 'post-1',
+      userId: other,
+      commentsCount: 3,
+      createdAt: DateTime.utc(2026, 10, 16));
+  int onCard(ProviderContainer container) =>
+      container.read(feedProvider).value!.single.commentsCount;
 
   Finder inSheet(Finder what) =>
       find.descendant(of: find.byType(CommentsSheet), matching: what);
@@ -198,25 +220,130 @@ void main() {
               .text,
           '@bolor ');
     });
+
+    testWidgets('writing and deleting here change the number on the card',
+        (tester) async {
+      var rows = [_comment('c1', user: me)];
+      var status = 'approved';
+      respond = (r) async {
+        if (r.method == 'DELETE') rows = [];
+        return r.method == 'POST'
+            ? json(r, {'moderation_status': status}, 201)
+            : json(r, []);
+      };
+      final counted = <int>[];
+      await openSheet(tester, onCount: counted.add, overrides: [
+        commentsProvider.overrideWith((_, __) => Stream.value(rows)),
+        feedProvider.overrideWith((ref) => _FixtureFeed(inFeed())),
+      ]);
+      final container = ProviderScope.containerOf(
+          tester.element(find.byType(CommentsSheet)),
+          listen: false);
+      expect(onCard(container), 3);
+      Future<void> send() async {
+        await tester.enterText(
+            find.byKey(const ValueKey('comment-sheet-input')), 'Nice place');
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('comment-sheet-send')));
+        await tester.pumpAndSettle();
+      }
+
+      await send();
+      expect(onCard(container), 4);
+      status = 'pending';
+      await send();
+      expect(onCard(container), 4, reason: 'the server counts no held one');
+
+      await tester.tap(inSheet(find.text('Устгах')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Устгах'));
+      await tester.pumpAndSettle();
+      expect(find.text('body of c1'), findsNothing);
+      expect(onCard(container), 3);
+      expect(counted, [1, -1], reason: 'what the full screen adds up');
+    });
+
+    testWidgets('a report about a comment is answered inside the sheet',
+        (tester) async {
+      final reported = <Object?>[];
+      await openSheet(tester, overrides: [
+        commentsProvider
+            .overrideWith((_, __) => Stream.value([_comment('c1')])),
+        reportSubmissionServiceProvider.overrideWithValue(
+            ReportSubmissionService(httpClient: MockClient((r) async {
+          reported.add(jsonDecode(r.body)['p_target_id']);
+          return json(r, 'report-1');
+        }))),
+      ]);
+      await tester.tap(inSheet(find.text('Мэдээлэх')));
+      await tester.pumpAndSettle();
+      final reason = find.byKey(const ValueKey('report-reason-spam'));
+      await tester.ensureVisible(reason);
+      await tester.tap(reason);
+      await tester.pump();
+      await tester.ensureVisible(find.text('Модераторт илгээх'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Модераторт илгээх'));
+      await tester.pumpAndSettle();
+      expect(reported, ['c1']);
+      expect(inSheet(find.text('Мэдээлэл хүлээн авлаа. Модератор шалгана.')),
+          findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets(
+        'somebody without a username goes by their own name, which opens them',
+        (tester) async {
+      final router = GoRouter(routes: [
+        GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+                body: TextButton(
+                    onPressed: () => showCommentsSheet(context, 'post-1'),
+                    child: const Text('open')))),
+        GoRoute(
+            path: '/creator/:id',
+            builder: (_, state) =>
+                Scaffold(body: Text('profile ${state.pathParameters['id']}'))),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(ProviderScope(
+          overrides: [
+            sessionUserIdProvider.overrideWithValue(me),
+            commentsProvider.overrideWith((_, __) => Stream.value(
+                [_comment('c1', name: 'sr6rbkd4yk', ownName: 'Bold')])),
+          ],
+          child: MaterialApp.router(
+              theme: ThemeData(brightness: Brightness.dark),
+              routerConfig: router)));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('sr6rbkd4yk'), findsNothing);
+      await tester.tap(find.textContaining('Bold  '));
+      await tester.pumpAndSettle();
+      expect(find.text('profile $other'), findsOneWidget);
+      expect(find.byType(CommentsSheet), findsNothing);
+    });
   });
 
   group('post page', () {
-    Future<void> openPost(WidgetTester tester,
-        {required Override comments}) async {
+    Future<ProviderContainer> openPost(WidgetTester tester,
+        {required Override comments,
+        String? viewer = me,
+        Object post = const {
+          'id': 'post-1',
+          'user_id': other,
+          'caption': 'Caption',
+          'created_at': '2026-10-16T00:00:00Z',
+        },
+        List<Override> overrides = const []}) async {
       tester.view.physicalSize = const Size(320, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final next = respond;
       respond = (r) async {
-        if (r.url.path.endsWith('/posts')) {
-          return json(r, {
-            'id': 'post-1',
-            'user_id': other,
-            'caption': 'Caption',
-            'created_at': '2026-10-16T00:00:00Z',
-          });
-        }
+        if (r.url.path.endsWith('/posts')) return json(r, post);
         if (r.url.path.endsWith('/profiles')) {
           return json(r, {'id': me, 'username': 'fixture_me'});
         }
@@ -227,18 +354,22 @@ void main() {
         return next(r);
       };
       final container = ProviderContainer(overrides: [
-        sessionUserIdProvider.overrideWithValue(me),
-        feedProvider.overrideWith((ref) => _FixtureFeed(Post(
-            id: 'post-1',
-            userId: other,
-            createdAt: DateTime.utc(2026, 10, 16)))),
+        sessionUserIdProvider.overrideWithValue(viewer),
+        feedProvider.overrideWith((ref) => _FixtureFeed(inFeed())),
         comments,
+        ...overrides,
       ]);
       addTearDown(container.dispose);
+      final navigator = GlobalKey<NavigatorState>();
       await tester.pumpWidget(UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(home: PostDetailScreen(postId: 'post-1'))));
+          child: MaterialApp(
+              navigatorKey: navigator,
+              home: const Scaffold(body: Text('feed')))));
+      navigator.currentState!.push(MaterialPageRoute<void>(
+          builder: (_) => const PostDetailScreen(postId: 'post-1')));
       await tester.pumpAndSettle();
+      return container;
     }
 
     testWidgets(
@@ -333,6 +464,65 @@ void main() {
       expect(find.textContaining('body of c1', findRichText: true),
           findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a deleted comment leaves the page and the number in the feed',
+        (tester) async {
+      var rows = [
+        _comment('c1', user: me),
+        _comment('r1', parent: 'c1'),
+        _comment('held', parent: 'c1', status: 'pending'),
+        _comment('c2'),
+      ];
+      respond = (r) async {
+        if (r.method == 'DELETE') rows = [rows.last];
+        return json(r, []);
+      };
+      final container = await openPost(tester,
+          comments: commentsProvider('post-1')
+              .overrideWith((ref) => Stream.value(rows)));
+      await tester.ensureVisible(find.text('Устгах'));
+      await tester.tap(find.text('Устгах'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Устгах'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('body of c1', findRichText: true),
+          findsNothing);
+      expect(find.textContaining('body of c2', findRichText: true),
+          findsOneWidget);
+      // Its answer went with it; the held one was never counted.
+      expect(onCard(container), 1);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('an answer begins with the name and keeps the words typed',
+        (tester) async {
+      await openPost(tester,
+          comments: commentsProvider('post-1').overrideWith((ref) =>
+              Stream.value([_comment('c1'), _comment('c2', name: 'sara')])));
+      String typed() => tester
+          .widget<TextField>(find.byType(TextField))
+          .controller!
+          .text;
+      Future<void> answer(String id) async {
+        final word = find.descendant(
+            of: find.byKey(ValueKey('comment-$id')),
+            matching: find.text('Хариулах'));
+        await tester.ensureVisible(word);
+        await tester.tap(word);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.enterText(find.byType(TextField), 'so true');
+      await answer('c1');
+      expect(typed(), '@bolor so true');
+      await answer('c2');
+      expect(typed(), '@sara so true');
+      await tester.tap(find.byKey(const ValueKey('comment-cancel-reply')));
+      await tester.pumpAndSettle();
+      expect(typed(), 'so true');
       await tester.pumpWidget(const SizedBox());
     });
   });

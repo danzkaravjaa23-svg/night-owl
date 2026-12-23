@@ -10,8 +10,13 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/content_review_notice.dart';
+import '../../../core/widgets/gradient_button.dart';
 import '../../../models/comment.dart';
+import '../../../models/user_profile.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../profile/widgets/block_report_sheet.dart';
 import '../providers/comment_provider.dart';
+import '../providers/feed_provider.dart' show syncFeedComments;
 import '../../../core/widgets/app_sheet.dart';
 import 'likers_sheet.dart';
 import 'tag_suggestions.dart';
@@ -20,23 +25,71 @@ import 'tagged_text.dart';
 /// Instagram-style comments sheet: the list and the input in one place.
 /// It opens for reading: the keyboard comes up only when the person taps the
 /// input or "Хариулах" (testers found it rising on every tap in the feed).
+/// [onCount]: how many comments more, or fewer, the post has from now on.
 Future<void> showCommentsSheet(BuildContext context, String postId,
-    {bool focusInput = false}) {
+    {bool focusInput = false, void Function(int by)? onCount}) {
   return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: AppColors.bgElevated,
     showDragHandle: true,
-    builder: (_) => CommentsSheet(postId: postId, focusInput: focusInput),
+    builder: (_) => CommentsSheet(
+        postId: postId, focusInput: focusInput, onCount: onCount),
   );
+}
+
+/// Asks before my [comment] is deleted, here and on the post page.
+Future<bool> confirmDeleteComment(
+    BuildContext context, Comment comment) async {
+  final body = comment.body;
+  // Дэвсгэр, булан, ганц бариулыг theme өгнө.
+  final confirmed = await showAppSheet<bool>(
+    context: context,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        AppSheetHeader(
+          title: 'Сэтгэгдэл устгах уу?',
+          subtitle:
+              '"${body.length > 60 ? '${body.substring(0, 60)}…' : body}"',
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Row(children: [
+            Expanded(
+              child: OutlineButton(
+                label: 'Болих',
+                onPressed: () => Navigator.of(sheetContext).pop(),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.x3),
+            Expanded(
+              // Устгах баталгаажуулалт: dangerFill дээр цагаан бичиг,
+              // хажуугийн OutlineButton-той ижил 52px өндөр.
+              child: FilledButton(
+                onPressed: () => Navigator.of(sheetContext).pop(true),
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.dangerFill,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(52)),
+                child: const Text('Устгах'),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    ),
+  );
+  return confirmed == true;
 }
 
 class CommentsSheet extends ConsumerStatefulWidget {
   final String postId;
   final bool focusInput;
+  final void Function(int by)? onCount;
   const CommentsSheet(
-      {super.key, required this.postId, this.focusInput = false});
+      {super.key, required this.postId, this.focusInput = false, this.onCount});
 
   @override
   ConsumerState<CommentsSheet> createState() => _CommentsSheetState();
@@ -107,8 +160,16 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     });
     final parentId =
         _replyTo == null ? null : (_replyTo!.parentId ?? _replyTo!.id);
+    // The numbers change also when this is closed before the answer.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final postId = widget.postId;
+    final onCount = widget.onCount;
     final result = await CommentService.addComment(
-        postId: widget.postId, body: text, parentId: parentId);
+        postId: postId, body: text, parentId: parentId);
+    if (result.status == 'approved') {
+      syncFeedComments(container, postId, 1);
+      onCount?.call(1);
+    }
     if (!mounted) return;
     setState(() => _sending = false);
     if (result.error != null) {
@@ -137,13 +198,30 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     if (err != null && mounted) setState(() => _likedOverride[c.id] = was);
   }
 
-  /// Who liked [c]. A chosen person's profile opens in place of this sheet.
+  /// Who liked [c].
   Future<void> _openLikers(Comment c) async {
-    final router = GoRouter.maybeOf(context);
     final person = await showLikersSheet(context, LikeTarget.comment, c.id);
-    if (person == null || !mounted || router == null) return;
+    if (person != null && mounted) _openPerson(person);
+  }
+
+  /// A person's profile opens in place of this sheet.
+  void _openPerson(String id) {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
     Navigator.of(context).pop();
-    router.push('/creator/$person');
+    router.push('/creator/$id');
+  }
+
+  Future<void> _delete(Comment c) async {
+    if (!await confirmDeleteComment(context, c) || !mounted) return;
+    final onCount = widget.onCount;
+    final (:error, :gone) = await deleteMyComment(
+        ProviderScope.containerOf(context, listen: false), c);
+    if (error == null) {
+      onCount?.call(-gone);
+    } else if (mounted) {
+      _say(error, failed: true);
+    }
   }
 
   void _reply(Comment c) {
@@ -173,13 +251,20 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
   @override
   Widget build(BuildContext context) {
     final comments = ref.watch(commentsProvider(widget.postId));
+    final me = ref.watch(sessionUserIdProvider);
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final height = MediaQuery.sizeOf(context).height;
     return Padding(
       padding: EdgeInsets.only(bottom: inset),
       child: SizedBox(
         height: (height * .72).clamp(320.0, height),
-        child: Column(children: [
+        // Its own messenger: the answer to a report is a SnackBar, and the
+        // page's would be painted under this sheet.
+        child: ScaffoldMessenger(
+            child: Scaffold(
+                backgroundColor: Colors.transparent,
+                resizeToAvoidBottomInset: false,
+                body: Column(children: [
           Text('Сэтгэгдэл', style: AppTextStyles.labelLg),
           const SizedBox(height: 8),
           Divider(height: 1, color: AppColors.hairline),
@@ -221,7 +306,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: list.length,
-                  itemBuilder: (_, i) {
+                  itemBuilder: (context, i) {
                     final c = list[i];
                     final liked = _likedOverride[c.id] ?? c.isLikedByMe;
                     final likes = c.likesCount +
@@ -229,11 +314,19 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                     return _CommentTile(
                       comment: c,
                       isReply: c.parentId != null,
+                      isOwn: c.userId == me,
                       liked: liked,
                       likes: likes < 0 ? 0 : likes,
+                      onPerson: () => _openPerson(c.userId),
                       onLike: () => _toggleLike(c),
                       onLikers: () => _openLikers(c),
                       onReply: () => _reply(c),
+                      onReport: () => showReportSheet(context,
+                          targetType: 'comment',
+                          targetId: c.id,
+                          authorId: c.userId,
+                          authorName: c.author?.username),
+                      onDelete: () => _delete(c),
                     );
                   },
                 );
@@ -247,7 +340,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               child: Row(children: [
                 Expanded(
                   child: Text(
-                      '${_replyTo!.author?.username ?? ''}-д хариулж байна',
+                      '${UserProfile.labelOf(_replyTo!.author)}-д хариулж байна',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.bodySm
@@ -343,7 +436,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               ]),
             ),
           ),
-        ]),
+        ]))),
       ),
     );
   }
@@ -351,66 +444,88 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
 
 class _CommentTile extends StatelessWidget {
   final Comment comment;
-  final bool isReply, liked;
+  final bool isReply, isOwn, liked;
   final int likes;
-  final VoidCallback onLike, onLikers, onReply;
+  final VoidCallback onPerson, onLike, onLikers, onReply, onReport, onDelete;
   const _CommentTile({
     required this.comment,
     required this.isReply,
+    required this.isOwn,
     required this.liked,
     required this.likes,
+    required this.onPerson,
     required this.onLike,
     required this.onLikers,
     required this.onReply,
+    required this.onReport,
+    required this.onDelete,
   });
+
+  /// The gaps around the word are part of what can be tapped: the word alone
+  /// was a 14 px strip.
+  Widget _action(String word, VoidCallback onTap) => Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+                0, AppSpacing.x1, AppSpacing.x8, AppSpacing.x2),
+            child: Text(word,
+                style: AppTextStyles.bodyXs.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600)),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final a = comment.author;
-    final name = a?.username ?? '';
+    final name = UserProfile.labelOf(a);
     return Padding(
       // The bottom 8 is inside the "Хариулах" target below.
       padding: EdgeInsets.fromLTRB(isReply ? 56 : 16, 8, 4, 0),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppAvatar(
-            imageUrl: a?.avatarUrl,
-            initial: name.isEmpty ? '?' : name[0].toUpperCase(),
-            size: isReply ? 26 : 34),
+        GestureDetector(
+          excludeFromSemantics: true, // the name beside it is the button
+          onTap: onPerson,
+          child: AppAvatar(
+              imageUrl: a?.avatarUrl,
+              initial: name[0].toUpperCase(),
+              size: isReply ? 26 : 34),
+        ),
         const SizedBox(width: 10),
         Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                    text: '$name  ',
-                    style: AppTextStyles.bodySm
-                        .copyWith(fontWeight: FontWeight.w700)),
-                TextSpan(
-                    text: comment.timeAgo,
-                    style: AppTextStyles.bodyXs
-                        .copyWith(color: AppColors.textTertiary)),
-              ]),
-            ),
-            const SizedBox(height: 2),
-            TaggedText(comment.body, style: AppTextStyles.bodyMd),
-            // The gaps around the word are part of what can be tapped: the
-            // word alone was a 14 px strip.
             Semantics(
               button: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: onReply,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      0, AppSpacing.x1, AppSpacing.x8, AppSpacing.x2),
-                  child: Text('Хариулах',
-                      style: AppTextStyles.bodyXs.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600)),
+                onTap: onPerson,
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: '$name  ',
+                        style: AppTextStyles.bodySm
+                            .copyWith(fontWeight: FontWeight.w700)),
+                    TextSpan(
+                        text: comment.timeAgo,
+                        style: AppTextStyles.bodyXs
+                            .copyWith(color: AppColors.textTertiary)),
+                  ]),
                 ),
               ),
             ),
+            const SizedBox(height: 2),
+            TaggedText(comment.body, style: AppTextStyles.bodyMd),
+            Wrap(children: [
+              _action('Хариулах', onReply),
+              isOwn
+                  ? _action('Устгах', onDelete)
+                  : _action('Мэдээлэх', onReport),
+            ]),
           ]),
         ),
         Semantics(

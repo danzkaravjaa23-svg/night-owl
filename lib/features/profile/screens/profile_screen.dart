@@ -1085,7 +1085,7 @@ class _PostsGridState extends State<_PostsGrid> {
       final profiles = {
         for (final p in ((await client
                 .from('profiles')
-                .select('id, username, avatar_url, is_verified')
+                .select('id, username, full_name, avatar_url, is_verified')
                 .inFilter('id', authors.toList())) as List)
             .cast<Map<String, dynamic>>())
           p['id']: p

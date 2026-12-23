@@ -21,6 +21,7 @@ void main() {
 
   /// What active_lives answers for the host; null: the server fails.
   List<Map<String, dynamic>>? lives;
+  late Map<String, dynamic> host;
 
   http.Response json(http.Request r, Object? body, [int status = 200]) =>
       http.Response(jsonEncode(body), status,
@@ -32,6 +33,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     requests = [];
     lives = [];
+    host = {'id': _host, 'username': 'bold'};
     await Supabase.initialize(
         url: 'https://fixture.example.test',
         anonKey: 'fixture-public-key',
@@ -67,9 +69,9 @@ void main() {
                 'id': 'notice',
                 'type': 'live',
                 'is_read': true,
-                'message': 'bold live эхлүүллээ',
+                'message': '${host['username']} live эхлүүллээ',
                 'created_at': '2026-12-21T00:00:00Z',
-                'profiles': {'id': _host, 'username': 'bold'},
+                'profiles': host,
               }
             ]);
           }
@@ -132,6 +134,22 @@ void main() {
             .singleWhere((r) => r.url.path.endsWith('/rpc/active_lives'))
             .body),
         {'p_user': _host});
+  });
+
+  testWidgets('somebody without a username goes by their own name',
+      (tester) async {
+    host = {'id': _host, 'username': 'sr6rbkd4yk', 'full_name': 'Bold'};
+    await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: NotificationsScreen())));
+    await tester.pumpAndSettle();
+    expect(find.text('Bold live эхлүүллээ'), findsOneWidget);
+    expect(
+        requests
+            .firstWhere((r) => r.url.path.endsWith('/notifications'))
+            .url
+            .queryParameters['select'],
+        contains('full_name'));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a live that is over opens the profile instead', (tester) async {

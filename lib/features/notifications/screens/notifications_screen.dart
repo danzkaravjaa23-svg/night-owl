@@ -22,6 +22,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/services/screen_cache.dart';
 import '../providers/notification_provider.dart';
 import '../../../models/story.dart';
+import '../../../models/user_profile.dart';
 import '../../feed/providers/stories_provider.dart';
 import '../../feed/screens/story_viewer_screen.dart';
 import '../../live/services/media_service.dart' show mediaServiceProvider;
@@ -148,7 +149,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     try {
       final data = await SupabaseService.client
           .from('notifications')
-          .select('*, profiles!actor_id (id, username, avatar_url)')
+          .select('*, profiles!actor_id (id, username, full_name, avatar_url)')
           .eq('user_id', owner)
           // Messages live in their own tab (see activityNotifications).
           .neq('type', 'message')
@@ -537,11 +538,11 @@ class _NotifTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = notif['type'] as String? ?? 'like';
     final profiles = notif['profiles'] as Map?;
-    final username = profiles?['username'] as String? ?? 'Хэрэглэгч';
+    final shown = UserProfile.nameToShow(
+        profiles?['username'] as String?, profiles?['full_name'] as String?);
+    final name = shown.isEmpty ? 'Хэрэглэгч' : shown;
     final avatarUrl = profiles?['avatar_url'] as String?;
-    final initial = username.replaceAll('@', '').isNotEmpty
-        ? username.replaceAll('@', '')[0].toUpperCase()
-        : '?';
+    final initial = name[0].toUpperCase();
     final message = notificationText(notif['message'] as String? ?? '',
         username: profiles?['username'] as String?,
         actorName: notif['actor_name'] as String?);
@@ -623,7 +624,7 @@ class _NotifTile extends StatelessWidget {
                       Text.rich(
                         TextSpan(children: [
                           TextSpan(
-                              text: '$username ',
+                              text: '$name ',
                               style: TextStyle(
                                   color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w700)),

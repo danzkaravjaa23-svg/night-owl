@@ -223,6 +223,15 @@ class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
         .toList());
   }
 
+  void syncComments(String id, int by) {
+    if (!mounted || !state.hasValue) return;
+    state = AsyncValue.data(state.value!.map((p) {
+      if (p.id != id) return p;
+      final count = p.commentsCount + by;
+      return p.copyWith(commentsCount: count < 0 ? 0 : count);
+    }).toList());
+  }
+
   Future<void> _writeLike(String userId, String postId, bool like) async {
     if (like) {
       await SupabaseService.client.from('likes').insert({
@@ -314,3 +323,13 @@ final followingFeedProvider =
   ref.watch(socialVersionProvider);
   return FeedNotifier(followingOnly: true);
 });
+
+/// [by] comments of [postId] were written, or deleted when it is negative:
+/// its card says so in every feed that is open.
+void syncFeedComments(ProviderContainer container, String postId, int by) {
+  for (final provider in [feedProvider, followingFeedProvider]) {
+    if (container.exists(provider)) {
+      container.read(provider.notifier).syncComments(postId, by);
+    }
+  }
+}

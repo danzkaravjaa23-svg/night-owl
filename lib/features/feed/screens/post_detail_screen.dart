@@ -12,7 +12,6 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
-import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/bare_input.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
@@ -35,6 +34,7 @@ import '../../profile/utils/app_links.dart'
     show postChatMessage, postLink, postShareTitle;
 import '../../../core/share/share_sheet.dart';
 import '../services/saved_collections_service.dart';
+import '../widgets/comments_sheet.dart' show confirmDeleteComment;
 import '../widgets/likers_sheet.dart';
 import '../widgets/tag_suggestions.dart';
 import '../widgets/tagged_text.dart';
@@ -265,16 +265,20 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     final text = _commentCtrl.text;
     if (text.trim().isEmpty || _sending) return;
     final request = _postRequest;
+    // The feed is told also when this page is left before the answer.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final postId = widget.postId;
 
     setState(() => _sending = true);
     // Reply бол эх сэтгэгдэлд (нэг түвшний thread): reply-д хариулбал эхэнд нь
     final parentId =
         _replyTo == null ? null : (_replyTo!.parentId ?? _replyTo!.id);
     final result = await CommentService.addComment(
-      postId: widget.postId,
+      postId: postId,
       body: text,
       parentId: parentId,
     );
+    if (result.status == 'approved') syncFeedComments(container, postId, 1);
     if (!mounted || !_isCurrent(request)) return;
     setState(() {
       _sending = false;
@@ -304,8 +308,23 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
   void _startReply(Comment c) {
     if (!_requireAccount()) return;
-    setState(() => _replyTo = c);
+    _setReply(c);
     _focusNode.requestFocus();
+  }
+
+  /// An answer begins with "@name": a thread has one level, so the server
+  /// tells the person answered by that name. The words typed so far stay.
+  void _setReply(Comment? c) {
+    final was = _replyTo?.author?.username;
+    final name = c?.author?.username;
+    var words = _commentCtrl.text;
+    if (was != null && words.startsWith('@$was ')) {
+      words = words.substring(was.length + 2);
+    }
+    if (name != null) words = '@$name $words';
+    _commentCtrl.value = TextEditingValue(
+        text: words, selection: TextSelection.collapsed(offset: words.length));
+    setState(() => _replyTo = c);
   }
 
   bool _requireAccount() {
@@ -319,7 +338,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
   Future<void> _deleteComment(Comment c) async {
     final request = _postRequest;
-    final err = await CommentService.deleteComment(c.id);
+    final err = (await deleteMyComment(
+            ProviderScope.containerOf(context, listen: false), c))
+        .error;
     if (err != null && mounted && _isCurrent(request)) {
       ScaffoldMessenger.of(context).showSnackBar(_errorSnack(err));
     }
@@ -472,7 +493,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                         Text('СЭТГЭГДЛҮҮД', style: AppTextStyles.sectionLabel),
                         const SizedBox(width: 8),
                         commentsAsync.when(
-                          skipLoadingOnRefresh: false,
+                          skipLoadingOnRefresh: commentsAsync.hasValue,
                           data: (c) => _CountBadge(count: c.length),
                           loading: () => const SizedBox.shrink(),
                           error: (_, __) => const SizedBox.shrink(),
@@ -482,8 +503,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   ),
 
                   // ── Comments list ──
+                  // Read again after a deletion: the page must not jump.
                   commentsAsync.when(
-                    skipLoadingOnRefresh: false,
+                    skipLoadingOnRefresh: commentsAsync.hasValue,
                     loading: () => const SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.all(32),
@@ -553,8 +575,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               focusNode: _focusNode,
               sending: _sending,
               onSend: _sendComment,
-              replyingTo: _replyTo?.author?.username,
-              onCancelReply: () => setState(() => _replyTo = null),
+              replyingTo: _replyTo == null
+                  ? null
+                  : UserProfile.labelOf(_replyTo!.author),
+              onCancelReply: () => _setReply(null),
               avatarUrl: myProfile?['avatar_url'] as String?,
               initial:
                   ((myProfile?['username'] as String?)?.trim().isNotEmpty ==
@@ -1275,7 +1299,12 @@ class _CommentTileState extends State<_CommentTile> {
                 const SizedBox(width: 8),
                 _Press(
                   scale: 0.95,
-                  onTap: () => _confirmDelete(context),
+                  onTap: () async {
+                    if (await confirmDeleteComment(context, comment) &&
+                        mounted) {
+                      widget.onDelete();
+                    }
+                  },
                   child: _TapTarget(
                     child: Text('Устгах',
                         style: AppTextStyles.bodyXs
@@ -1316,53 +1345,6 @@ class _CommentTileState extends State<_CommentTile> {
           ),
         ),
       ]),
-    );
-  }
-
-  void _confirmDelete(BuildContext ctx) {
-    final body = widget.comment.body;
-    // Sheet root navigator дээр нээгдэнэ: ӨӨРИЙН context-оор (sheetContext)
-    // хаана — хуудасны ctx-оор pop хийвэл sheet биш хуудас хаагдана.
-    // Дэвсгэр, булан, ганц бариулыг theme өгнө.
-    showAppSheet<void>(
-      context: ctx,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          AppSheetHeader(
-            title: 'Сэтгэгдэл устгах уу?',
-            subtitle:
-                '"${body.length > 60 ? '${body.substring(0, 60)}…' : body}"',
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Row(children: [
-              Expanded(
-                child: OutlineButton(
-                  label: 'Болих',
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                // Устгах баталгаажуулалт: dangerFill дээр цагаан бичиг,
-                // хажуугийн OutlineButton-той ижил 52px өндөр.
-                child: FilledButton(
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    widget.onDelete();
-                  },
-                  style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.dangerFill,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(52)),
-                  child: const Text('Устгах'),
-                ),
-              ),
-            ]),
-          ),
-        ]),
-      ),
     );
   }
 }

@@ -5,10 +5,12 @@ import '../../discovery/services/discovery_service.dart';
 import '../../../models/comment.dart';
 import '../../post/services/content_publication.dart'
     show savedModerationStatus;
+import 'feed_provider.dart' show syncFeedComments;
 
 // ─── Comments for a post (realtime stream) ───────────────────────────────────
+// Its live channel closes with the page; the next visit reads them again.
 final commentsProvider =
-    StreamProvider.family<List<Comment>, String>((ref, postId) {
+    StreamProvider.autoDispose.family<List<Comment>, String>((ref, postId) {
   final me = ref.watch(sessionUserIdProvider);
   ref.watch(socialVersionProvider);
   return SupabaseService.client
@@ -45,7 +47,7 @@ final commentsProvider =
         try {
           final profiles = await SupabaseService.client
               .from('profiles')
-              .select('id, username, avatar_url')
+              .select('id, username, full_name, avatar_url')
               .inFilter('id', userIds);
 
           final profileMap = {
@@ -72,12 +74,6 @@ final commentsProvider =
           return comments;
         }
       });
-});
-
-// ─── Comment count for a post ─────────────────────────────────────────────────
-final commentCountProvider = Provider.family<int, String>((ref, postId) {
-  final comments = ref.watch(commentsProvider(postId));
-  return comments.valueOrNull?.length ?? 0;
 });
 
 // ─── Comment actions ─────────────────────────────────────────────────────────
@@ -154,4 +150,24 @@ class CommentService {
       return 'Сэтгэгдэл устгаж чадсангүй';
     }
   }
+}
+
+/// Deletes my comment [c] of an open list. The list is read again, because
+/// its live stream is not told about a deleted row, and the feed's numbers go
+/// down. gone: by how much; the replies go with it, and the server never
+/// counted the held ones.
+Future<({String? error, int gone})> deleteMyComment(
+    ProviderContainer container, Comment c) async {
+  final comments = container.read(commentsProvider(c.postId)).valueOrNull ??
+      const <Comment>[];
+  final error = await CommentService.deleteComment(c.id);
+  if (error != null) return (error: error, gone: 0);
+  final gone = comments
+      .where((x) =>
+          x.moderationStatus == 'approved' &&
+          (x.id == c.id || x.parentId == c.id))
+      .length;
+  container.invalidate(commentsProvider(c.postId));
+  syncFeedComments(container, c.postId, -gone);
+  return (error: null, gone: gone);
 }
