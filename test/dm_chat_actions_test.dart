@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -449,6 +450,24 @@ void main() {
     expect(sent['p_media_path'], matches(RegExp('^$_me/\\d+\\.jpg\$')));
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('only the iPhone offers to paste a copied picture',
+      (tester) async {
+    await render(tester);
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final menu = field.contextMenuBuilder!(
+            tester.element(find.byType(TextField)),
+            tester.state<EditableTextState>(find.byType(EditableText)))
+        as AdaptiveTextSelectionToolbar;
+    expect(menu.buttonItems!.any((item) => item.label == 'Зураг буулгах'),
+        defaultTargetPlatform == TargetPlatform.iOS);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: const TargetPlatformVariant({
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  }));
 
   testWidgets('closing the preview sends nothing', (tester) async {
     await render(tester);

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, mapEquals;
+    show defaultTargetPlatform, kIsWeb, mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -2483,14 +2483,19 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                               buttonItems: [
                                                 ...editable
                                                     .contextMenuButtonItems,
-                                                ContextMenuButtonItem(
-                                                  label: 'Зураг буулгах',
-                                                  onPressed: () {
-                                                    ContextMenuController
-                                                        .removeAny();
-                                                    _pastePhoto();
-                                                  },
-                                                ),
+                                                // Only the iPhone app can
+                                                // read a copied picture.
+                                                if (!kIsWeb &&
+                                                    defaultTargetPlatform ==
+                                                        TargetPlatform.iOS)
+                                                  ContextMenuButtonItem(
+                                                    label: 'Зураг буулгах',
+                                                    onPressed: () {
+                                                      ContextMenuController
+                                                          .removeAny();
+                                                      _pastePhoto();
+                                                    },
+                                                  ),
                                               ],
                                             ))),
                                 ValueListenableBuilder<TextEditingValue>(
