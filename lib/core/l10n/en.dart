@@ -354,6 +354,7 @@ const en = <String, String>{
   'Архивласан чат': 'Archived chats',
   'Архивлах': 'Archive',
   'Асаах': 'Turn on',
+  'Асуулт': 'Question',
   'Ахимаг эмэгтэй': 'Older woman',
   'Ахимаг эрэгтэй': 'Older man',
   'Ачаалж байна': 'Loading',
@@ -1776,6 +1777,7 @@ const en = <String, String>{
   'Текст': 'Text',
   'Текст бичих... @нэр гэж хүн тэмдэглэнэ':
       'Write something... Tag people with @username',
+  'Тийм': 'Yes',
   'Тоглуулах': 'Play',
   'Тод': 'Vivid',
   'Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.':
@@ -2495,6 +2497,7 @@ const en = <String, String>{
   'шалгалтад байгаа': 'in review',
   'шинэ': 'new',
   'эсвэл': 'or',
+  'Үгүй': 'No',
   'Үзсэн': 'Seen',
   'Үзэн ядалт эсвэл ялгаварлан гадуурхал': 'Hate or discrimination',
   'Үзэн ядалт, ялгаварлал': 'Hate or discrimination',

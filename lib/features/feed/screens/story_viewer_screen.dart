@@ -29,6 +29,7 @@ import '../widgets/highlights_row.dart' show addToHighlight;
 import '../widgets/mention_picker.dart' show maxStoryMentions;
 import '../widgets/story_edit_sheet.dart';
 import '../widgets/story_overlays.dart';
+import '../widgets/story_poll.dart';
 import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
 import '../../map/providers/venue_story_activity_provider.dart';
@@ -1009,6 +1010,21 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   key: const ValueKey('story-words'),
                   child: StoryWordsLayer(
                       place: words, words: caption.words, onOpen: _openOver)),
+
+            if (StoryPoll.from(story.poll) case final poll?)
+              Positioned.fill(
+                  key: ValueKey('story-poll-${story.id}'),
+                  // On the same part of the screen as in the editor.
+                  child: Center(
+                      child: AspectRatio(
+                          aspectRatio: isVideo
+                              ? MediaQuery.sizeOf(context).aspectRatio
+                              : 9 / 16,
+                          child: StoryPollLayer(
+                              storyId: story.id,
+                              poll: poll,
+                              onBusy: (busy) =>
+                                  busy ? _pause() : _resume())))),
 
             // ── Progress bars ──
             Positioned(

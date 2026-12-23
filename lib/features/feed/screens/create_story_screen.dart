@@ -44,6 +44,7 @@ import '../../post/widgets/text_post_card.dart'
     show paintTextCard, textCardBackgrounds;
 import '../services/post_story_card.dart' show postStoryCardSize;
 import '../widgets/story_overlays.dart';
+import '../widgets/story_poll.dart';
 import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
 import '../widgets/tag_suggestions.dart';
@@ -223,6 +224,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   /// Owl stickers and emoji, beside the words and as many as wanted. A photo
   /// has them drawn into it; a video story saves where they are.
   final _stickers = <StorySticker>[];
+
+  /// Never part of the picture: whoever sees the story votes on it.
+  StoryPoll? _poll;
   StorySticker? _stickerPicked;
   int _font = 0;
   int _color = 0;
@@ -324,6 +328,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         'words': _words.toJson(),
         'textCard': _textCard,
         'stickers': [for (final sticker in _stickers) sticker.toJson()],
+        'poll': _poll?.toJson(),
         'font': _font,
         'color': _color,
         'filter': _filter,
@@ -405,6 +410,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           _stickers
             ..clear()
             ..addAll(StorySticker.listFrom(state['stickers']));
+          _poll = StoryPoll.from(state['poll']);
           _font = (state['font'] as int? ?? 0).clamp(0, 3);
           _color = (state['color'] as int? ?? 0)
               .clamp(0, storyTextColors.length - 1);
@@ -646,6 +652,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         _words = StoryWordsPlace();
         _textCard = null;
         _stickers.clear();
+        _poll = null;
         _stickerPicked = null;
         _strokes.clear();
         _drawMode = false;
@@ -1219,6 +1226,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           if (_text.trim().isNotEmpty)
             {..._words.toJson(), 'f': _font, 'c': _color},
         ],
+      if (_poll != null) 'poll': _poll!.toJson(),
       if (_mentions.isNotEmpty)
         'mentions': _mentions.keys.toList(growable: false),
       if (_closeFriends) 'close_friends': true,
@@ -1396,6 +1404,28 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         if (_text.trim().isNotEmpty) _wordsView(canvas),
       ];
 
+  Future<void> _editPoll() async {
+    if (!_canEdit) return;
+    final poll = await showStoryPollSheet(context, now: _poll);
+    if (poll == null || !mounted || !_canEdit) return;
+    setState(() => _stickerPicked = _poll = poll);
+  }
+
+  Widget _pollView(StoryPoll poll, Size canvas) => StoryStickerView(
+      key: const ValueKey('story-poll-view'),
+      sticker: poll,
+      canvas: canvas,
+      enabled: _canEdit && !_drawMode,
+      selected: _stickerPicked == poll,
+      words: (
+        size: poll.sizeOn(canvas),
+        child: IgnorePointer(child: poll.card()),
+        onTap: _editPoll
+      ),
+      onSelect: () => setState(() => _stickerPicked = poll),
+      onChanged: () => setState(() {}),
+      onRemove: () => setState(() => _stickerPicked = _poll = null));
+
   Widget _wordsView(Size canvas) {
     final words = _text.trim();
     _words
@@ -1496,6 +1526,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                               ..._stickerViews(Size(w, h)),
                             ]),
                           ),
+                          if (_poll case final poll?)
+                            _pollView(poll, Size(w, h)),
                           // Зурах горимын gesture overlay (хамгийн дээр)
                           if (_drawMode)
                             Positioned.fill(
@@ -1516,12 +1548,16 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       })))),
 
         // On the whole screen, as the viewer shows them.
-        if (_isVideo && (_stickers.isNotEmpty || hasText))
+        if (_isVideo && (_stickers.isNotEmpty || hasText || _poll != null))
           Positioned.fill(
               key: const ValueKey('story-video-stickers'),
               child: LayoutBuilder(
                   builder: (_, box) =>
-                      Stack(children: _stickerViews(box.biggest)))),
+                      Stack(children: [
+                        ..._stickerViews(box.biggest),
+                        if (_poll case final poll?)
+                          _pollView(poll, box.biggest),
+                      ]))),
 
         const IgnorePointer(
             child: DecoratedBox(
@@ -1620,6 +1656,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                           message: tr('Стикер'),
                           child: _toolBtn(
                               Icons.emoji_emotions_outlined, _pickSticker)),
+                      Tooltip(
+                          message: tr('Санал асуулга'),
+                          child: KeyedSubtree(
+                              key: const ValueKey('story-poll-tool'),
+                              child: _toolBtn(Icons.poll_outlined, _editPoll,
+                                  active: _poll != null))),
                       if (!_isVideo)
                         Tooltip(
                             message: tr('Хөгжим'),

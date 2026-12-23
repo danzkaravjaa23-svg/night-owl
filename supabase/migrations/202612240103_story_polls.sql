@@ -14,6 +14,8 @@ returns boolean language sql immutable set search_path = pg_catalog, public, pg_
     and char_length(btrim(p->'o'->>0)) between 1 and 24
     and char_length(btrim(p->'o'->>1)) between 1 and 24, false);
 $$;
+-- The check runs as whoever adds a story.
+grant execute on function public.story_poll_ok(jsonb) to anon, authenticated, service_role;
 alter table public.stories add column if not exists poll jsonb;
 alter table public.stories drop constraint if exists stories_poll_ok;
 alter table public.stories add constraint stories_poll_ok check (public.story_poll_ok(poll));

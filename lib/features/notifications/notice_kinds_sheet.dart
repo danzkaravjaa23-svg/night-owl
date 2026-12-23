@@ -106,14 +106,17 @@ class _NoticeKindsSheetState extends State<NoticeKindsSheet> {
                 child: OwlLoading(size: 40)),
           if (off != null)
             for (final (icon, title, kinds) in _kinds)
-              SettingsRow(
-                  key: ValueKey('notice-${kinds.first}'),
-                  icon: icon,
-                  title: title,
-                  onTap: () => _set(kinds, off.contains(kinds.first)),
-                  trailing: SettingsSwitch(
-                      value: !off.contains(kinds.first),
-                      onChanged: (on) => _set(kinds, on))),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x2),
+                child: SettingsRow(
+                    key: ValueKey('notice-${kinds.first}'),
+                    icon: icon,
+                    title: title,
+                    onTap: () => _set(kinds, off.contains(kinds.first)),
+                    trailing: SettingsSwitch(
+                        value: !off.contains(kinds.first),
+                        onChanged: (on) => _set(kinds, on))),
+              ),
           if (_failed)
             off == null
                 ? TextButton(onPressed: _load, child: Text(tr('Дахин оролдох')))

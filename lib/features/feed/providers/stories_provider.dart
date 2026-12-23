@@ -5,7 +5,6 @@ import '../../discovery/services/discovery_service.dart';
 import '../../profile/services/safety_controls.dart';
 import '../../../models/story.dart';
 import '../../../models/user_profile.dart';
-import '../../../core/l10n/tr.dart';
 
 /// What a story is read with, wherever it is shown.
 const storyColumns =
@@ -163,41 +162,6 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
 
 // ─── Story service ────────────────────────────────────────────────────────────
 class StoryService {
-  static Future<String?> createStory({
-    required String mediaUrl,
-    String mediaType = 'image',
-    String? caption,
-    int duration = 5,
-    String? venueId,
-    String? venueRef,
-    List<String> mentions = const [],
-    String? musicUrl,
-    String? musicTitle,
-    String? musicArtist,
-  }) async {
-    final user = SupabaseService.currentUser;
-    if (user == null) return tr('Нэвтэрнэ үү');
-    try {
-      await SupabaseService.client.from('stories').insert({
-        'user_id': user.id,
-        'media_url': mediaUrl,
-        'media_type': mediaType,
-        'caption': caption,
-        // Видеоны бодит урт (create талд хэмжсэн), зураг 5с
-        'duration': duration.clamp(1, 120),
-        if (venueId != null) 'venue_id': venueId,
-        if (venueRef != null) 'venue_ref': venueRef,
-        if (mentions.isNotEmpty) 'mentions': mentions,
-        if (musicUrl != null) 'music_url': musicUrl,
-        if (musicTitle != null) 'music_title': musicTitle,
-        if (musicArtist != null) 'music_artist': musicArtist,
-      });
-      return null;
-    } catch (e) {
-      return e.toString();
-    }
-  }
-
   /// The story [id] by itself, or null when it is over, was deleted or is
   /// not for me. Throws when there is no answer.
   static Future<StoryRing?> ring(String id) async {

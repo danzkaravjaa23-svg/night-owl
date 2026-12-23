@@ -128,6 +128,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a poll is sent beside the picture, not drawn into it',
+      (tester) async {
+    await startTextStory(tester);
+    await tester.enterText(find.byType(TextField), 'Өнөө орой');
+    await tester.tap(find.text('Болсон'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('story-poll-tool')));
+    await tester.pumpAndSettle();
+    final done = find.byKey(const ValueKey('story-poll-done'));
+    await tester.tap(done); // no question yet
+    await tester.pumpAndSettle();
+    expect(done, findsOneWidget);
+    await tester.enterText(
+        find.byKey(const ValueKey('story-poll-question')), 'Гарах уу?');
+    await tester.enterText(
+        find.byKey(const ValueKey('story-poll-second')), 'Маргааш');
+    await tester.pump();
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    final card = find.text('Гарах уу?');
+    final before = tester.getCenter(card);
+    await tester.drag(card, const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(card).dy, lessThan(before.dy - 40));
+    // The picture is taken of a boundary that the photo is in and it is not.
+    int boundaries(Finder of) => find
+        .ancestor(
+            of: of,
+            matching: find.byWidgetPredicate(
+                (w) => w is RepaintBoundary && w.key is GlobalKey))
+        .evaluate()
+        .length;
+    expect(boundaries(card), boundaries(find.byType(InteractiveViewer)) - 1);
+
+    await share(tester);
+    await waitFor(tester, () => publisher.rows.isNotEmpty);
+    await tester.pumpAndSettle();
+    final poll = publisher.rows.single['poll'] as Map;
+    expect(poll['q'], 'Гарах уу?');
+    expect(poll['o'], ['Тийм', 'Маргааш']);
+    expect(poll['y'], lessThan(0.6));
+    expect(poll.containsKey('t'), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a words-only story without words is not shared',
       (tester) async {
     await startTextStory(tester);

@@ -29,6 +29,9 @@ class Story {
   /// `stories.stickers` of a video story, as saved (StorySticker.listFrom).
   final List<Object?> stickers;
 
+  /// A question with two answers, read by StoryPoll.
+  final Object? poll;
+
   /// Only the people on the author's list of close friends see it.
   final bool closeFriends;
 
@@ -54,6 +57,7 @@ class Story {
     this.musicArtist,
     this.sharedPostId,
     this.stickers = const [],
+    this.poll,
     this.closeFriends = false,
   });
 
@@ -90,6 +94,7 @@ class Story {
         sharedPostId: json['shared_post_id'] as String?,
         stickers:
             json['stickers'] is List ? json['stickers'] as List : const [],
+        poll: json['poll'],
         closeFriends: json['close_friends'] == true,
       );
 
@@ -125,6 +130,7 @@ class Story {
           musicArtist: musicArtist,
           sharedPostId: sharedPostId,
           stickers: stickers,
+          poll: poll,
           closeFriends: closeFriends);
 
   static UserProfile? _parseProfile(dynamic p) {

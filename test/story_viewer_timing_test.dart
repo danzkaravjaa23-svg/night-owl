@@ -27,7 +27,7 @@ import 'package:night_owl_ub/models/user_profile.dart';
 const _author = 'fixture-author';
 const _viewer = 'fixture-viewer';
 
-Story _story(String id, String caption) => Story(
+Story _story(String id, String caption, {Object? poll}) => Story(
       id: id,
       userId: _author,
       // A protected Storage URL keeps the image offline: the signing request
@@ -36,6 +36,7 @@ Story _story(String id, String caption) => Story(
       mediaUrl:
           '${AppConstants.backendUrl}/storage/v1/object/public/stories/$_author/$id.jpg',
       caption: caption,
+      poll: poll,
       duration: 5,
       expiresAt: DateTime.now().add(const Duration(hours: 12)),
       createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
@@ -64,6 +65,7 @@ void main() {
   // When set, a like's answer waits for it.
   Completer<void>? likeGate;
   late List<http.Request> replies;
+  late List<Object?> votes; // what the poll was asked with
   // When set, a story reply's answer waits for it; else it is refused.
   Completer<void>? replyGate;
 
@@ -71,6 +73,7 @@ void main() {
     likeWrites = [];
     likeGate = null;
     replies = [];
+    votes = [];
     replyGate = null;
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -110,6 +113,18 @@ void main() {
           }
           return http.Response('[]', 200,
               headers: {'content-type': 'application/json'}, request: request);
+        }
+        if (path == '/rest/v1/rpc/story_poll') {
+          final choice = (jsonDecode(request.body) as Map)['p_choice'];
+          votes.add(choice);
+          return http.Response(
+              jsonEncode({
+                'mine': choice,
+                'counts': choice == null ? null : [1, 3]
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+              request: request);
         }
         if (path == '/rest/v1/rpc/send_direct_message') {
           replies.add(request);
@@ -213,6 +228,37 @@ void main() {
     expect(viewer, findsNothing);
     expect(find.text('fixture-home'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a poll is answered once, on the story, and shows the others',
+      (tester) async {
+    await open(
+        tester,
+        _ring([
+          _story('asked', 'words', poll: {
+            'q': 'Өнөөдөр гарах уу?',
+            'o': ['Тийм', 'Үгүй'],
+            'x': .5,
+            'y': .5,
+            's': 1,
+            'a': 0
+          }),
+          _story('next', 'second'),
+        ]));
+    expect(find.text('Өнөөдөр гарах уу?'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+    // On the right side, where a tap elsewhere goes to the next story.
+    await tester.tap(find.byKey(const ValueKey('story-poll-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(votes, [null, 1]);
+    expect(find.text('25%'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('story-poll-0')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(votes, hasLength(2));
+    expect(find.text('Өнөөдөр гарах уу?'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a video that cannot be shown does not hold up the stories',

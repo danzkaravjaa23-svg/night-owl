@@ -84,6 +84,9 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
     if (!_sent.containsKey(chat.id)) {
       return FilledButton.tonal(
           key: ValueKey('forward-${chat.id}'),
+          style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x4)),
           onPressed: () => _send(chat),
           child: Text(tr('Илгээх')));
     }
@@ -142,27 +145,30 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
                               style: AppTextStyles.bodyMd
                                   .copyWith(color: AppColors.textSecondary)));
                     }
-                    return ListView(children: [
-                      for (final chat in shown)
-                        ListTile(
-                            leading: chat.isGroup
-                                ? const CircleAvatar(
-                                    radius: 21,
-                                    backgroundColor: AppColors.accentStart,
-                                    child: Icon(Icons.groups_rounded,
-                                        color: Colors.white, size: 22))
-                                : AppAvatar(
-                                    imageUrl: chat.avatarUrl,
-                                    initial: chat.name.isEmpty
-                                        ? '?'
-                                        : chat.name[0].toUpperCase(),
-                                    size: 42),
-                            title: Text(chat.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.labelLg),
-                            trailing: _button(chat)),
-                    ]);
+                    return ListView(
+                        padding: const EdgeInsets.only(top: AppSpacing.x3),
+                        children: [
+                          for (final chat in shown)
+                            ListTile(
+                                contentPadding: AppSpacing.pageH,
+                                leading: chat.isGroup
+                                    ? const CircleAvatar(
+                                        radius: 21,
+                                        backgroundColor: AppColors.accentStart,
+                                        child: Icon(Icons.groups_rounded,
+                                            color: Colors.white, size: 22))
+                                    : AppAvatar(
+                                        imageUrl: chat.avatarUrl,
+                                        initial: chat.name.isEmpty
+                                            ? '?'
+                                            : chat.name[0].toUpperCase(),
+                                        size: 42),
+                                title: Text(chat.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.labelLg),
+                                trailing: _button(chat)),
+                        ]);
                   }),
             ),
           ]),
