@@ -155,6 +155,38 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a lost live channel keeps the messages and is joined again',
+      (tester) async {
+    await render(tester, StateProvider<String>((ref) => _peer));
+    int reads() => requests
+        .where((r) => r.method == 'GET' && r.url.path.endsWith('/messages'))
+        .length;
+    expect(reads(), 1);
+    // No socket answers in a test: the join is given up after ten seconds.
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.text('private history for $_me'), findsOneWidget);
+    expect(find.text('Мессеж ачаалж чадсангүй'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(reads(), 2);
+    // Away and back: joined anew at once.
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(reads(), 3);
+    expect(find.text('private history for $_me'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a reused thread route starts with its own partner and draft',
       (tester) async {
     final peer = StateProvider<String>((ref) => _peer);

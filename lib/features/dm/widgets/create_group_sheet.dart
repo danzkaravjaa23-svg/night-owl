@@ -104,7 +104,9 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
       } else {
         _invalidateAccount();
       }
-    }, onError: (Object _) => _invalidateAccount());
+      // A renewal that failed on a weak signal does not change who is signed
+      // in; a real sign-out arrives as an event above.
+    }, onError: (Object _) {});
     _search('');
   }
 

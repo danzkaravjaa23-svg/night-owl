@@ -76,14 +76,9 @@ class _GroupThreadScopeState extends State<GroupThreadScreen> {
         _session = state.session;
         if (!sameLogin) ++_generation;
       });
-    }, onError: (Object _) {
-      if (mounted) {
-        setState(() {
-          _session = null;
-          ++_generation;
-        });
-      }
-    });
+      // A renewal that failed on a weak signal does not change who is signed
+      // in; a real sign-out arrives as an event above.
+    }, onError: (Object _) {});
   }
 
   @override
@@ -129,7 +124,8 @@ class _ScopedGroupThread extends StatefulWidget {
   State<_ScopedGroupThread> createState() => _GroupThreadScreenState();
 }
 
-class _GroupThreadScreenState extends State<_ScopedGroupThread> {
+class _GroupThreadScreenState extends State<_ScopedGroupThread>
+    with WidgetsBindingObserver {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
 
@@ -144,6 +140,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
   String? _name; // группийн нэр (query байхгүй бол refetch хийнэ)
   String? _ownerId; // who made the group: only they can add members
   StreamSubscription? _sub;
+  Timer? _rejoin; // set while the live channel is lost
   int _subscriptionVersion = 0;
   bool _memberActionBusy = false;
   bool _attaching = false; // a photo, video, voice message or file is going
@@ -159,11 +156,28 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _name = widget.groupName;
     _loadAbout();
     _ctrl.addListener(_syncCanSend);
     _loadMembers();
     _subscribe();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ScopedGroupThread oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The page above is built again when the sign-in was renewed; a channel
+    // that was refused with the old one is let in now.
+    if (_rejoin != null) _subscribe();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The socket closes while the app is away, and the sign-in may run out:
+    // the return joins anew.
+    if (state == AppLifecycleState.paused) _unsubscribe();
+    if (state == AppLifecycleState.resumed && _sub == null) _subscribe();
   }
 
   // Composer хоосон эсэхээс илгээх товчны төлөв хамаарна
@@ -206,9 +220,20 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
     return place == null ? null : _msgs.length - 1 - place;
   }
 
+  void _unsubscribe() {
+    ++_subscriptionVersion;
+    _rejoin?.cancel();
+    _rejoin = null;
+    _sub?.cancel();
+    _sub = null;
+  }
+
+  /// Joins the live channel, or joins it anew; what is on screen stays
+  /// meanwhile.
   void _subscribe() {
-    if (!mounted || !_isCurrent) return;
-    final version = ++_subscriptionVersion;
+    _unsubscribe();
+    if (!_isCurrent) return;
+    final version = _subscriptionVersion;
     _sub = SupabaseService.client
         .from('group_messages')
         .stream(primaryKey: ['id'])
@@ -229,20 +254,27 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
           _loadPolls();
           // Дээшээ гүйлгэж уншиж байвал татахгүй — зөвхөн шинэ мессежид гүйлгэнэ
           if (grew && wasNearBottom) _scrollToBottom();
-        }, onError: (e) {
-          // Stream алдаа — мөнхийн spinner-ээс сэргийлж error төлөв рүү
-          if (_isCurrent && version == _subscriptionVersion) {
-            setState(() {
-              _loading = false;
-              _streamError = true;
-            });
-          }
-        });
+        },
+            onError: (Object _) => _streamLost(version),
+            onDone: () => _streamLost(version));
+  }
+
+  /// The signal is gone, or the channel was refused with an old sign-in. The
+  /// messages stay readable and it is joined again quietly; only a chat with
+  /// nothing to show says that it could not load.
+  void _streamLost(int version) {
+    if (!_isCurrent || version != _subscriptionVersion) return;
+    if (_loading || _msgs.isEmpty) {
+      setState(() {
+        _loading = false;
+        _streamError = _msgs.isEmpty;
+      });
+    }
+    _rejoin ??= Timer(const Duration(seconds: 5), _subscribe);
   }
 
   void _retrySubscribe() {
     if (!mounted || !_isCurrent) return;
-    _sub?.cancel();
     setState(() {
       _loading = true;
       _streamError = false;
@@ -651,8 +683,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread> {
 
   @override
   void dispose() {
-    ++_subscriptionVersion;
-    _sub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _unsubscribe();
     _ctrl.removeListener(_syncCanSend);
     _ctrl.dispose();
     _canSend.dispose();

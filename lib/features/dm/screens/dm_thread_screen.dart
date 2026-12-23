@@ -1140,6 +1140,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   StreamSubscription? _sub;
   StreamSubscription? _authSub;
+  Timer? _rejoin; // set while the live channel is lost
   String? _pendingNote; // note-д хариулж байгаа эсэх
 
   String get _myId => widget.accountId;
@@ -1163,8 +1164,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _loadPartner(force: true);
         _loadChatState();
         _loadPinnedMessage();
+        if (_rejoin != null) _subscribe();
       }
-    });
+      // A renewal that failed on a weak signal: the person is still signed in.
+    }, onError: (Object _) {});
     _restoreSeen();
     _loadPartner();
     _subscribe();
@@ -1209,7 +1212,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _forgotten ||
         _loading ||
         _streamError ||
-        _relationshipError ||
         _relationship.blocked) {
       return;
     }
@@ -1225,9 +1227,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        _isCurrent &&
-        ModalRoute.of(context)?.isCurrent == true) {
+    // The socket closes while the app is away, and the sign-in may run out:
+    // the return joins anew.
+    if (state == AppLifecycleState.paused) _unsubscribe();
+    if (state != AppLifecycleState.resumed || !_isCurrent) return;
+    if (_sub == null) _subscribe();
+    if (ModalRoute.of(context)?.isCurrent == true) {
       _loadPartner();
       _checkClipboard();
     }
@@ -1313,7 +1318,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
+  void _unsubscribe() {
+    _rejoin?.cancel();
+    _rejoin = null;
+    _sub?.cancel();
+    _sub = null;
+  }
+
+  /// Joins the live channel, or joins it anew; what is on screen stays
+  /// meanwhile.
   void _subscribe() {
+    _unsubscribe();
     if (!_isCurrent) return;
     final me = _myId;
     // conversation_id-р scope — бүх messages хүснэгтийг sub хийхгүй
@@ -1373,20 +1388,25 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           // байсныг зогсоов (шинэ мессеж иртэл, эсвэл дахин нээх хүртэл хэвээр).
           if (!_markedUnread && (_firstLoad || incomingNew)) _markRead();
           _firstLoad = false;
-        }, onError: (e) {
-          // Stream алдаа — мөнхийн spinner-ээс сэргийлж error төлөв рүү шилжинэ
-          if (_isCurrent) {
-            setState(() {
-              _loading = false;
-              _streamError = true;
-            });
-          }
-        });
+        }, onError: (Object _) => _streamLost(), onDone: _streamLost);
+  }
+
+  /// The signal is gone, or the channel was refused with an old sign-in. The
+  /// messages stay readable and it is joined again quietly; only a chat with
+  /// nothing to show says that it could not load.
+  void _streamLost() {
+    if (!_isCurrent) return;
+    if (_loading || _msgs.isEmpty) {
+      setState(() {
+        _loading = false;
+        _streamError = _msgs.isEmpty;
+      });
+    }
+    _rejoin ??= Timer(const Duration(seconds: 5), _subscribe);
   }
 
   void _retrySubscribe() {
     if (!_isCurrent) return;
-    _sub?.cancel();
     setState(() {
       _loading = true;
       _streamError = false;
@@ -1747,7 +1767,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     WidgetsBinding.instance.removeObserver(this);
     CallScreen.history.removeListener(_onCallHistory);
     _relationshipTimer?.cancel();
-    _sub?.cancel();
+    _unsubscribe();
     _authSub?.cancel();
     _ctrl.removeListener(_syncCanSend);
     _ctrl.dispose();

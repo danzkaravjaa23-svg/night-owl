@@ -158,7 +158,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
     _session = _service.captureSession();
     _auth = _service.sessionChanges.listen((_) {
       if (!_session.isCurrent) _invalidate();
-    }, onError: (Object _) => _invalidate());
+    }, onError: (Object _) {}); // a failed renewal is no other account
   }
 
   @override

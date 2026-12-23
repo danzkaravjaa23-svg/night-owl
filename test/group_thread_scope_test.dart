@@ -70,6 +70,7 @@ void main() {
   late int login;
   late List<http.Request> requests;
   var groupOwner = _a; // who made the group
+  var offline = false; // the sign-in cannot be renewed
   Future<http.Response?> Function(http.Request)? intercept;
 
   http.Response json(http.Request r, Object? body, [int status = 200]) =>
@@ -144,6 +145,7 @@ void main() {
     login = 0;
     requests = [];
     groupOwner = _a;
+    offline = false;
     intercept = null;
     await Supabase.initialize(
         url: 'https://fixture.example.test',
@@ -156,6 +158,7 @@ void main() {
         httpClient: MockClient((r) async {
           requests.add(r);
           if (r.url.path == '/auth/v1/token') {
+            if (offline) throw http.ClientException('offline');
             final payload = base64Url
                 .encode(utf8.encode(jsonEncode({
                   'sub': account,
@@ -280,6 +283,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a renewal that fails on a weak signal keeps messages and draft',
+      (tester) async {
+    await mount(tester);
+    await tester.enterText(find.byType(TextField), 'half written');
+    offline = true;
+    final renewal = expectLater(Supabase.instance.client.auth.refreshSession(),
+        throwsA(isA<AuthRetryableFetchException>()));
+    // The library tries for some twenty seconds before it gives up.
+    await tester.pump(const Duration(seconds: 30));
+    await renewal;
+    await tester.pumpAndSettle();
+    expect(find.text('Мессеж үзэхийн тулд нэвтэрнэ үү.'), findsNothing);
+    expect(find.textContaining('History $_a'), findsOneWidget);
+    expect(find.text('half written'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a lost live channel keeps the messages and is joined again',
+      (tester) async {
+    await mount(tester);
+    int reads() => requests
+        .where((r) =>
+            r.method == 'GET' && r.url.path.endsWith('/group_messages'))
+        .length;
+    expect(reads(), 1);
+    // No socket answers in a test: the join is given up after ten seconds.
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.textContaining('History $_a'), findsOneWidget);
+    expect(find.text('Мессеж ачаалж чадсангүй'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(reads(), 2);
+    // Away and back: joined anew at once.
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(reads(), 3);
+    expect(find.textContaining('History $_a'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
