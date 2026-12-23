@@ -1,0 +1,24 @@
+Build 33 - Mongolian or English, search in a chat, and a tidier app
+
+New
+1. The app speaks Mongolian or English: Settings, "Хэл · Language". It changes at once.
+2. Search in a chat or a group: it finds a word in every message, old ones too, and jumps there. A tap on the message that was answered goes to it.
+3. Swipe left or right to move between Feed, Places, Messages and Profile. The page follows your finger.
+4. "Is typing…" in a chat. Drafts are marked in the chat list.
+5. Emoji above the comment box, one tap each. Follow back from your notifications. Recent searches are kept.
+6. Your own story and post menus, sheets, fields and pictures were compared with five well-known apps and tidied up.
+
+Better
+7. Long chats and groups open faster: the newest 60 messages first, the older ones as you scroll up.
+8. The story editor shows each tool once. The call buttons stand in straight columns.
+9. A chat opened from the list shows the name and picture at once.
+10. The likes of one post, and the missed calls of one person, are one notification.
+11. "??" is no longer drawn as a giant emoji.
+
+Please check on a real phone
+- Swipe between the tabs. Does it ever happen when you did not want it (on the map, on a row of stories)?
+- Use the app in English for a while: which words are wrong or cut off?
+- Search for a word you wrote weeks ago. Does it jump to the right message?
+- Scroll far up in your longest chat. Does the list stay still while older messages come?
+- Make a story: did you find every tool?
+- Make a video call: are the buttons where your thumb expects them?
