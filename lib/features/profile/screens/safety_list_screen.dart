@@ -61,23 +61,26 @@ class _SafetyListScreenState extends ConsumerState<SafetyListScreen> {
     if (_busy.contains(account.id)) return;
     setState(() => _busy.add(account.id));
     final messenger = ScaffoldMessenger.of(context);
+    // Works also when this page is closed before the answer: the change is
+    // made then, and the feed has to know.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       switch (widget.list) {
         case SafetyList.muted:
           await ref
               .read(safetyControlsProvider)
               .setMute(account.id, posts: false, stories: false);
-          refreshAfterMute(ref.invalidate);
+          refreshAfterMute(container.invalidate);
         case SafetyList.storyHidden:
           await ref
               .read(safetyControlsProvider)
               .setStoryHidden(account.id, hidden: false);
-          ref.invalidate(storyHiddenProvider);
+          container.invalidate(storyHiddenProvider);
         case SafetyList.blocked:
           final error = await BlockReportService.unblock(account.id);
           if (error != null) throw StateError(error);
-          ref.read(socialVersionProvider.notifier).state++;
-          ref.invalidate(blockedIdsProvider);
+          container.read(socialVersionProvider.notifier).state++;
+          container.invalidate(blockedIdsProvider);
       }
       if (mounted) _reload();
     } catch (_) {

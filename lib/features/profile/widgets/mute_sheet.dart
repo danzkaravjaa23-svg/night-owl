@@ -35,12 +35,13 @@ class _MuteSheetState extends ConsumerState<_MuteSheet> {
       _busy = true;
       _error = null;
     });
+    // The sheet may be closed before the answer: the feed has to know then too.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await ref
           .read(safetyControlsProvider)
           .setMute(widget.userId, posts: next.posts, stories: next.stories);
-      if (!mounted) return;
-      refreshAfterMute(ref.invalidate);
+      refreshAfterMute(container.invalidate);
     } catch (_) {
       if (mounted) {
         setState(() {

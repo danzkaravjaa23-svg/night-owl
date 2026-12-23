@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +53,9 @@ class _Controls extends SafetyControls {
   final calls = <String>[];
   bool fail = false;
 
+  /// Holds the answer of the server back.
+  Completer<void>? hold;
+
   @override
   Future<List<SafetyAccount>> muted() async => [
         for (final e in mutes.entries)
@@ -68,6 +73,7 @@ class _Controls extends SafetyControls {
   Future<void> setMute(String userId,
       {required bool posts, required bool stories}) async {
     calls.add('mute $userId posts=$posts stories=$stories');
+    await hold?.future;
     if (fail) throw StateError('offline');
     if (posts || stories) {
       mutes[userId] = MuteState(posts: posts, stories: stories);
@@ -253,5 +259,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(controls.calls, ['mute $_other posts=false stories=false']);
     expect(find.text('Та хэнийг ч дуугүй болгоогүй байна.'), findsOneWidget);
+  });
+
+  testWidgets('leaving before the answer does not call a change a failure',
+      (tester) async {
+    controls
+      ..mutes[_other] = const MuteState(posts: true)
+      ..hold = Completer<void>();
+    await pump(
+        tester,
+        opener((context) => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const SafetyListScreen(list: SafetyList.muted)))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('safety-undo-$_other')));
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(SafetyListScreen))).pop();
+    await tester.pumpAndSettle();
+    controls.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(controls.mutes, isEmpty);
+    expect(find.textContaining('Хадгалж чадсангүй'), findsNothing);
   });
 }
