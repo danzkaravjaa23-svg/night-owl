@@ -148,6 +148,12 @@ SettingsCard(children: [
 - `AppRadii`: `sm` 8, `md` 14, `lg` 20, `xl` 28, `pill` 999; бэлэн `smR`, `mdR`, `lgR`, `xlR`, `pillR`.
 - Ачаалах төлөв `OwlLoading`, хоосон төлөв `EmptyState`, карт нь Card theme эсвэл `PremiumSurface.card()`.
 
+### Эхний дэлгэцүүд (2026-12-23)
+
+- Танилцуулга ба нэвтрэх нүүр нэг зураг дээр байрлана: `NightCity` (`lib/core/widgets/night_city.dart`), өдрийн горимд ч шөнө. `pan` нь хотын дээгүүр хөвнө, `CityPin` нь барилга дээр зогсох тэмдэг; координат нь `tonight_city.png`-ийн пикселээр.
+- Зураг дээрх бичвэрийг `NightCityWords`-д ороо, өнгийг `*Dark` const-оор ав. Хөдөлгөөн унтраалттай үед од анивчихгүй, хуудас шууд солигдоно; тестэд `NightCity.ambient = false`.
+- Тэмдэг, жишээ чат нь апп дээр үнэхээр байгаа зүйлийг хэлнэ: зохиомол хүн, тоо, газар нэмэхгүй.
+
 ## 9. Token ratchet test (`test/design_token_ratchet_test.dart`)
 
 `lib/**/*.dart`-ийн текстийг уншина; `//`-ээр эхэлсэн мөрийг алгасна.

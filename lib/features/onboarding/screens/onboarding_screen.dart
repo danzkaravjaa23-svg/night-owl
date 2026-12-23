@@ -349,7 +349,8 @@ class _Photo extends StatelessWidget {
               child: const Image(
                   image: NightCity.image,
                   fit: BoxFit.cover,
-                  alignment: Alignment.centerRight),
+                  alignment: Alignment.centerRight,
+                  isAntiAlias: true),
             ),
             const DecoratedBox(
                 decoration: BoxDecoration(
