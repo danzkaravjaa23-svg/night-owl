@@ -1,24 +1,26 @@
-Build 33 - Mongolian or English, search in a chat, and a tidier app
+Build 33 - group chats that tell you, Mongolian or English, search in a chat
 
 New
-1. The app speaks Mongolian or English: Settings, "Хэл · Language". It changes at once.
-2. Search in a chat or a group: it finds a word in every message, old ones too, and jumps there. A tap on the message that was answered goes to it.
-3. Swipe left or right to move between Feed, Places, Messages and Profile. The page follows your finger.
-4. "Is typing…" in a chat. Drafts are marked in the chat list.
-5. Emoji above the comment box, one tap each. Follow back from your notifications. Recent searches are kept.
-6. Your own story and post menus, sheets, fields and pictures were compared with five well-known apps and tidied up.
+1. Groups: your phone now tells you when somebody writes, and the list shows how many messages are unread. You can answer a message, react to it, take your own back, mute the group, and its maker can rename it.
+2. The app speaks Mongolian or English: Settings, "Хэл · Language". It changes at once.
+3. Search in a chat or a group: it finds a word in every message, old ones too, and jumps there. A tap on the message that was answered goes to it.
+4. Swipe left or right to move between Feed, Places, Messages and Profile. The page follows your finger.
+5. "Is typing…" in a chat. Drafts are marked in the chat list. A button brings you back to the newest message.
+6. Voice messages play at 1.5x and 2x: tap the number while one plays.
+7. You can delete comments that others wrote under your own post.
+8. Emoji above the comment box, one tap each. Follow back from your notifications. Recent searches are kept.
 
 Better
-7. Long chats and groups open faster: the newest 60 messages first, the older ones as you scroll up.
-8. The story editor shows each tool once. The call buttons stand in straight columns.
-9. A chat opened from the list shows the name and picture at once.
-10. The likes of one post, and the missed calls of one person, are one notification.
-11. "??" is no longer drawn as a giant emoji.
+9. Pull a message to the right to answer it: it follows your finger.
+10. Long chats open faster: the newest 60 messages first, the older ones as you scroll up.
+11. The story editor shows each tool once. The call buttons stand in straight columns.
+12. The likes of one post, and the missed calls of one person, are one notification.
+13. Menus, sheets, fields and pictures were compared with five well-known apps and tidied up.
 
 Please check on a real phone
+- Write in a group while the others have the app closed. Do their phones ring? Does a tap open the group?
+- Mute a group. Is it really quiet?
 - Swipe between the tabs. Does it ever happen when you did not want it (on the map, on a row of stories)?
 - Use the app in English for a while: which words are wrong or cut off?
-- Search for a word you wrote weeks ago. Does it jump to the right message?
 - Scroll far up in your longest chat. Does the list stay still while older messages come?
-- Make a story: did you find every tool?
 - Make a video call: are the buttons where your thumb expects them?
