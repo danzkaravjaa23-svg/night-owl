@@ -223,10 +223,11 @@ void main() {
       (tester) async {
     await mount(tester, const NotificationsScreen());
     final opened = requests.where((r) => r.method == 'PATCH').toList();
-    // Exactly the rows on screen, of this account only.
+    // What this list reaches back from, of this account only: older ones too,
+    // but nothing that arrives while it is open.
     expect(opened, hasLength(1));
     expect(opened.single.url.queryParameters['user_id'], 'eq.$_a');
-    expect(opened.single.url.queryParameters['id'], startsWith('in.('));
+    expect(opened.single.url.queryParameters['created_at'], startsWith('lte.'));
     // Still marked as new while this screen is open; nothing left to mark.
     expect(find.text('1 шинэ'), findsOneWidget);
     expect(find.text('Бүгдийг уншсан'), findsNothing);
@@ -372,7 +373,7 @@ void main() {
     // Only now that the rows are on screen are they marked read.
     final writes = requests.where((r) => r.method == 'PATCH').toList();
     expect(writes, hasLength(1));
-    expect(writes.single.url.queryParameters['id'], startsWith('in.('));
+    expect(writes.single.url.queryParameters['created_at'], startsWith('lte.'));
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -6,7 +6,8 @@ set local lock_timeout = '5s';
 
 -- ── The number on the icon ──
 -- What the app itself marks: unread messages, groups that are not muted, and
--- notices. As unread_dm_count(), for a person who is not signed in here.
+-- notices. As unread_dm_count(), for a person who is not signed in here: what
+-- the rules of the table hide from them (blocks, deleted for me) is left out.
 create or replace function public.push_badge_count(p_user uuid)
 returns integer language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select least(9999,
@@ -14,7 +15,10 @@ returns integer language sql stable security definer set search_path = pg_catalo
        join public.profiles p on p.id = m.sender_id and not coalesce(p.is_banned, false)
        left join public.dm_chat_state s on s.user_id = p_user and s.partner_id = m.sender_id
       where m.receiver_id = p_user and m.is_read = false
-        and (s.hidden_at is null or m.created_at > s.hidden_at))
+        and (s.hidden_at is null or m.created_at > s.hidden_at)
+        and not public.social_pair_blocked(m.sender_id, p_user)
+        and not exists(select 1 from public.dm_message_hides h
+                        where h.user_id = p_user and h.message_id = m.id))
     + coalesce((select sum(g.unread) from public.group_chat_state g
                  where g.user_id = p_user and g.muted_at is null), 0)
     + (select count(*) from public.notifications n

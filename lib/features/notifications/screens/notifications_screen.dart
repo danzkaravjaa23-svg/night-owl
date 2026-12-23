@@ -112,19 +112,26 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
 
   /// Opening the list is seeing it: the bell's count clears as the rows
   /// appear, not one tap at a time (testers asked for this; Instagram does
-  /// the same). Only rows that were on screen are marked, never ones that
-  /// arrive later. On failure they stay unread and "Бүгдийг уншсан" remains.
+  /// the same). Also what is older than this list, or the number on the
+  /// app's icon would never go away; never what arrives later. On failure they stay unread and "Бүгдийг уншсан" remains.
   Future<void> _markSeen(int version) async {
     final owner = widget.ownerId;
     final ids = _unseen;
-    if (!_active || owner == null || ids.isEmpty || _markingSeen) return;
+    if (!_active ||
+        owner == null ||
+        _notifs.isEmpty ||
+        _markingSeen ||
+        (ids.isEmpty && ref.read(unreadNotifCountProvider) == 0)) {
+      return;
+    }
     setState(() => _markingIds.addAll(ids));
     try {
       await SupabaseService.client
           .from('notifications')
           .update({'is_read': true})
           .eq('user_id', owner)
-          .inFilter('id', ids);
+          .eq('is_read', false)
+          .lte('created_at', _notifs.first['created_at'] as String);
       if (!_active) return;
       setState(() => _seenOnServer.addAll(ids));
       ref.invalidate(notificationsProvider);
