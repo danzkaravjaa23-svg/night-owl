@@ -284,7 +284,7 @@ void main() {
         reportSubmissionServiceProvider.overrideWithValue(
             ReportSubmissionService(httpClient: MockClient((r) async {
           reported.add(jsonDecode(r.body)['p_target_id']);
-          return json(r, 'report-1');
+          return json(r, '20000000-0000-4000-8000-000000000001');
         }))),
       ]);
       await tester.tap(inSheet(find.text('Мэдээлэх')));

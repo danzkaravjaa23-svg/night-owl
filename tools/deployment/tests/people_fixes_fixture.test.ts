@@ -33,7 +33,7 @@ async function open() {
   await db.exec(await read("supabase/migrations/202610160001_social_discovery.sql"));
   await db.exec(LATER);
   // Twice: a migration that stopped half way can be run again.
-  for (let i = 0; i < 2; i++) await db.exec(await read("supabase/migrations/202612230005_people_fixes.sql"));
+  for (let i = 0; i < 2; i++) await db.exec(await read("supabase/migrations/202612230103_people_fixes.sql"));
   const as = async (u: string | null, sql: string): Promise<Row[]> => {
     await db.exec(u ? "set role authenticated" : "set role anon"); await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [u ?? ""]);
     try { return (await db.query<Row>(sql)).rows; } finally { await db.exec("reset role"); await db.exec("select set_config('request.jwt.claim.sub', '', false)"); }
