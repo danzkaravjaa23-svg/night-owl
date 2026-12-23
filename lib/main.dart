@@ -22,8 +22,6 @@ import 'core/widgets/mobile_frame.dart';
 import 'core/widgets/theme_reveal.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/calls/widgets/call_layer.dart';
-import 'features/feed/providers/feed_provider.dart';
-import 'features/feed/providers/saved_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -127,15 +125,13 @@ class _NightOwlAppState extends ConsumerState<NightOwlApp> with WidgetsBindingOb
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
 
-    // Хаяг солигдоход (signOut→signIn өөр хэрэглэгч) хуучин хэрэглэгчийн
-    // cache-ийг цэвэрлэнэ — өөр хаягийн дата харагдахаас сэргийлнэ.
+    // A sign-in while the app is open; a start already signed in is counted
+    // in initState. What belongs to an account (feed, saved, profile) watches
+    // sessionUserIdProvider itself: clearing it here loaded the feed twice.
     ref.listen(authUserProvider, (prev, next) {
-      if (prev?.valueOrNull?.id != next.valueOrNull?.id) {
-        if(next.valueOrNull!=null)unawaited(DiscoveryService().activity('session'));
-        ref.invalidate(feedProvider);
-        ref.invalidate(savedPostIdsProvider);
-        // currentProfileProvider нь authUserProvider-ийг watch хийдэг тул
-        // автоматаар шинэчлэгдэнэ.
+      final id = next.valueOrNull?.id;
+      if (id != null && prev is AsyncData && prev?.valueOrNull?.id != id) {
+        unawaited(DiscoveryService().activity('session'));
       }
     });
 

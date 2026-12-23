@@ -176,6 +176,8 @@ class _PushNotificationsListenerState
       await serializePush(() async {
         // The account may have changed while queued behind a sign-out.
         if (!mounted || ref.read(sessionUserIdProvider) != me) return;
+        // Several triggers of one start wait here with the same token.
+        if (_registeredUser == me && _registeredToken == token) return;
         await registration.register(token);
         await PushTokenStore.save(token);
         _registeredUser = me;

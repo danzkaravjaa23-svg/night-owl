@@ -71,7 +71,8 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
   StreamSubscription<CallKitEvent>? _callKitEvents;
   StreamSubscription<PushToken>? _voipTokens;
   final _callKitQueue = <CallKitEvent>[];
-  ({String user, String token, String? alert})? _voipRegistered;
+  ({String user, String token, String? alert})? _voipRegistered,
+      _voipRegistering;
 
   /// The server has this phone's VoIP token: call pushes ring CallKit, so
   /// the in-app ringing screen waits a moment for it instead of doubling.
@@ -137,7 +138,9 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
     if (token == null || !mounted || _me != me) return;
     final alert = ref.read(pushChannelProvider).lastToken?.token;
     final key = (user: me, token: token.token, alert: alert);
-    if (_voipRegistered == key) return;
+    // Also while the first of several triggers of one start is under way.
+    if (_voipRegistered == key || _voipRegistering == key) return;
+    _voipRegistering = key;
     try {
       await _media.registerVoipToken(token.token, token.environment,
           alertToken: alert);
@@ -147,6 +150,8 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
       }
     } catch (_) {
       // Tried again on the next return to the app.
+    } finally {
+      if (_voipRegistering == key) _voipRegistering = null;
     }
   }
 
