@@ -4,7 +4,7 @@ import { PGlite } from "npm:@electric-sql/pglite@0.2.17";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 const DIR = new URL("../../../supabase/migrations/", import.meta.url);
 const text = (file: string) => readFileSync(new URL(file, DIR), "utf8");
-const MIGRATION = text("202612230003_chat_fixes.sql");
+const MIGRATION = text("202612230104_chat_fixes.sql");
 // What it is applied on: the requests of 202612160001.
 const REQUESTS = text("202612160001_requests_story_stickers_instants.sql")
   .split("-- ── Message requests ──")[1].split("-- ── End of message requests ──")[0];

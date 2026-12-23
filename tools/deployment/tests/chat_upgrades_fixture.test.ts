@@ -3,7 +3,7 @@ import { PGlite } from "npm:@electric-sql/pglite@0.2.17";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 const MIGRATION = new URL("../../../supabase/migrations/202612100001_chat_upgrades.sql", import.meta.url);
 // send_chat_message was written anew since; the test holds its present form.
-const FIXES = new URL("../../../supabase/migrations/202612230003_chat_fixes.sql", import.meta.url);
+const FIXES = new URL("../../../supabase/migrations/202612230104_chat_fixes.sql", import.meta.url);
 const A = "00000000-0000-4000-8000-00000000000a", B = "00000000-0000-4000-8000-00000000000b", C = "00000000-0000-4000-8000-00000000000c";
 const S1 = "00000000-0000-4000-8000-0000000000d1";
 const BASE = `
