@@ -394,18 +394,23 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     );
   }
 
-  /// Өөрийн пост дээрх засах/устгах sheet (хуучин AppBar action-оос зөөсөн)
-  void _openOwnOptions() {
+  /// Өөрийн постыг засах/устгах, бусдынхыг мэдээлэх/дуугүй болгох/блоклох sheet
+  void _openOptions() {
     final post = _post;
-    if (post == null) return;
+    if (post == null || !_requireAccount()) return;
     final request = _postRequest;
     showPostOptionsSheet(
       context,
       postId: post.id,
       authorId: post.userId,
-      authorUsername: post.author?.username?.replaceAll('@', '') ?? '',
-      isOwn: true,
+      authorUsername: (post.author?.username ?? 'user').replaceAll('@', ''),
+      isOwn: post.userId == ref.read(sessionUserIdProvider),
       currentCaption: post.caption,
+      onBlocked: () {
+        if (!mounted) return;
+        ref.read(feedProvider.notifier).removeAuthor(post.userId);
+        AppHeader.goBack(context);
+      },
       onEditCaption: (text) async {
         if (!_isCurrent(request)) throw StateError('Пост өөрчлөгдсөн байна');
         final status =
@@ -477,7 +482,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 ),
                 ),
 
-                if (_post?.userId == me)
+                if (_post != null && _post!.userId == me)
                   SliverToBoxAdapter(
                       child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -599,13 +604,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             // Линк/reload-оор нээгдсэн бол pop хийх хуудас байхгүй
             fallbackLocation: AppRoutes.feed,
             actions: [
-              // Өөрийн пост (live бичлэг ч мөн адил)-ыг засах/устгах
-              if (_post != null && _post!.userId == me)
+              if (_post != null)
                 GlassIconButton(
                   icon: AppIcons.more,
                   onMedia: true,
                   tooltip: 'Постын үйлдлүүд',
-                  onTap: _openOwnOptions,
+                  onTap: _openOptions,
                 ),
             ],
           ),

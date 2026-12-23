@@ -1,6 +1,7 @@
 // Comments, in the sheet over the feed and on the post page: what a failed or
 // held send says and where, asking again after a failed load, targets a
-// finger can hit, deleting, reporting and answering.
+// finger can hit, deleting, reporting and answering. And who may do what with
+// the post itself.
 import 'dart:async';
 import 'dart:convert';
 
@@ -18,6 +19,8 @@ import 'package:night_owl_ub/features/feed/providers/comment_provider.dart';
 import 'package:night_owl_ub/features/feed/providers/feed_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/post_detail_screen.dart';
 import 'package:night_owl_ub/features/feed/widgets/comments_sheet.dart';
+import 'package:night_owl_ub/features/post/services/content_publication.dart';
+import 'package:night_owl_ub/features/profile/services/block_report_service.dart';
 import 'package:night_owl_ub/features/profile/services/report_submission_service.dart';
 import 'package:night_owl_ub/models/comment.dart';
 import 'package:night_owl_ub/models/post.dart';
@@ -37,6 +40,15 @@ class _FixtureFeed extends FeedNotifier {
   Future<void> loadFeed({bool refresh = false}) async {
     state = AsyncValue.data([post]);
   }
+}
+
+/// Blocks without a server.
+class _Blocks extends BlockMutationService {
+  final targets = <String>[];
+  @override
+  Future<void> setBlocked(PublicationSession session, String target,
+          {required bool blocked}) async =>
+      targets.add(target);
 }
 
 Comment _comment(String id,
@@ -523,6 +535,41 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('comment-cancel-reply')));
       await tester.pumpAndSettle();
       expect(typed(), 'so true');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets("another person's post can be reported and its author blocked",
+        (tester) async {
+      final blocks = _Blocks();
+      final container = await openPost(tester,
+          comments: commentsProvider('post-1')
+              .overrideWith((ref) => Stream.value([])),
+          overrides: [blockMutationServiceProvider.overrideWithValue(blocks)]);
+      await tester.tap(find.byTooltip('Постын үйлдлүүд'));
+      await tester.pumpAndSettle();
+      expect(find.text('Постыг мэдээлэх'), findsOneWidget);
+      expect(find.text('Постыг устгах'), findsNothing);
+
+      await tester.tap(find.text('@user-г блоклох'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Блоклох'));
+      await tester.pumpAndSettle();
+      expect(blocks.targets, [other]);
+      expect(container.read(feedProvider).value, isEmpty);
+      expect(find.byType(PostDetailScreen), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('without an account a post that is gone says so',
+        (tester) async {
+      await openPost(tester,
+          viewer: null,
+          post: const [],
+          comments: commentsProvider('post-1')
+              .overrideWith((ref) => Stream.value([])));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Пост олдсонгүй'), findsOneWidget);
+      expect(find.text('Нэвтэрч оролцох'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
   });

@@ -20,7 +20,9 @@ void main() {
   ];
 
   Future<void> open(WidgetTester tester,
-      {List<Post>? showing, Future<bool> Function(Post, bool)? onLike}) async {
+      {List<Post>? showing,
+      Future<bool> Function(Post, bool)? onLike,
+      void Function(Post)? onOpenPost}) async {
     await tester.pumpWidget(MaterialApp(
         home: Builder(
             builder: (context) => Scaffold(
@@ -31,7 +33,7 @@ void main() {
                                 builder: (_) => FeedViewerScreen(
                                     posts: showing ?? posts,
                                     initialIndex: 0,
-                                    onOpenPost: (_) {},
+                                    onOpenPost: onOpenPost ?? (_) {},
                                     onOpenAuthor: (_) {},
                                     onLike: onLike))),
                         child: const Text('feed')))))));
@@ -102,6 +104,39 @@ void main() {
     // The big heart of the first like takes itself away after 650 ms.
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a like is still there after the next post and back',
+      (tester) async {
+    final asked = <bool>[];
+    await open(tester, onLike: (_, wasLiked) async {
+      asked.add(wasLiked);
+      return true;
+    });
+    final viewer = find.byKey(const ValueKey('viewer-swipe-back'));
+    await tester.tap(find.text('Лайк'));
+    await tester.pumpAndSettle();
+    await tester.fling(viewer, const Offset(0, -400), 1500);
+    await tester.pumpAndSettle();
+    expect(find.text('post 1'), findsOneWidget);
+    await tester.fling(viewer, const Offset(0, 400), 1500);
+    await tester.pumpAndSettle();
+    expect(find.text('post 0'), findsOneWidget);
+
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(asked, [false, true], reason: 'the like is taken back');
+    expect(find.text('Лайк'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1)); // the big heart
+  });
+
+  testWidgets('"Бусад" gives way to the page of the post', (tester) async {
+    final opened = <String>[];
+    await open(tester, onOpenPost: (post) => opened.add(post.id));
+    await tester.tap(find.text('Бусад'));
+    await tester.pumpAndSettle();
+    expect(opened, ['p0']);
+    expect(find.text('feed'), findsOneWidget);
   });
 
   testWidgets(

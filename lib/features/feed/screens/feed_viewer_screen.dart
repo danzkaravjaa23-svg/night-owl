@@ -50,10 +50,30 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
   late int _current = widget.initialIndex;
   bool _muted = false;
 
+  /// The posts with what was done here: a page that was swiped away is built
+  /// again from them.
+  late final _posts = [...widget.posts];
+
   @override
   void dispose() {
     _pages.dispose();
     super.dispose();
+  }
+
+  Future<bool> _like(int i, bool wasLiked) async {
+    final ok = await widget.onLike!(_posts[i], wasLiked);
+    if (ok) {
+      _posts[i] = _posts[i].copyWith(
+          isLikedByMe: !wasLiked,
+          likesCount: _posts[i].likesCount + (wasLiked ? -1 : 1));
+    }
+    return ok;
+  }
+
+  void _commented(int i, int by) {
+    if (!mounted) return;
+    setState(() => _posts[i] =
+        _posts[i].copyWith(commentsCount: _posts[i].commentsCount + by));
   }
 
   void _leaveThen(void Function(Post) action, Post post) {
@@ -88,20 +108,20 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
           PageView.builder(
             controller: _pages,
             scrollDirection: Axis.vertical,
-            itemCount: widget.posts.length,
+            itemCount: _posts.length,
             onPageChanged: (i) => setState(() => _current = i),
             itemBuilder: (_, i) => _ViewerPage(
-              key: ValueKey(widget.posts[i].id),
-              post: widget.posts[i],
+              key: ValueKey(_posts[i].id),
+              post: _posts[i],
               active: i == _current,
               muted: _muted,
-              onOpenPost: () => _leaveThen(widget.onOpenPost, widget.posts[i]),
-              onOpenAuthor: () =>
-                  _leaveThen(widget.onOpenAuthor, widget.posts[i]),
+              onOpenPost: () => _leaveThen(widget.onOpenPost, _posts[i]),
+              onOpenAuthor: () => _leaveThen(widget.onOpenAuthor, _posts[i]),
               onLike: widget.onLike == null
                   ? null
-                  : (wasLiked) => widget.onLike!(widget.posts[i], wasLiked),
-              onLikers: () => _openLikers(widget.posts[i]),
+                  : (wasLiked) => _like(i, wasLiked),
+              onLikers: () => _openLikers(_posts[i]),
+              onCommented: (by) => _commented(i, by),
               onSwipeBack: () => Navigator.of(context).maybePop(),
             ),
           ),
@@ -139,6 +159,7 @@ class _ViewerPage extends StatefulWidget {
   final VoidCallback onOpenAuthor;
   final Future<bool> Function(bool wasLiked)? onLike;
   final VoidCallback onLikers;
+  final void Function(int by) onCommented;
 
   /// A carousel keeps its sideways swipes; pulling right past its first
   /// photo goes back like the rest of the viewer.
@@ -152,6 +173,7 @@ class _ViewerPage extends StatefulWidget {
     required this.onOpenAuthor,
     this.onLike,
     required this.onLikers,
+    required this.onCommented,
     this.onSwipeBack,
   });
 
@@ -379,7 +401,15 @@ class _ViewerPageState extends State<_ViewerPage> {
             icon: Icons.chat_bubble_outline_rounded,
             label:
                 post.commentsCount > 0 ? post.formattedComments : 'Сэтгэгдэл',
-            onTap: () => showCommentsSheet(context, post.id),
+            onTap: () => showCommentsSheet(context, post.id,
+                onCount: widget.onCommented),
+          ),
+          const SizedBox(height: 18),
+          // The post's own page: share, save, edit, delete, report.
+          _SideAction(
+            icon: AppIcons.more,
+            label: 'Бусад',
+            onTap: widget.onOpenPost,
           ),
         ]),
       ),
