@@ -423,7 +423,6 @@ class _ChoiceArt extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.bgElevatedDark.withValues(alpha: .94),
               borderRadius: AppRadii.lgR,
-              border: Border.all(color: AppColors.hairline2Dark),
               boxShadow: const [
                 BoxShadow(
                     color: Colors.black54, blurRadius: 34, offset: Offset(0, 16))

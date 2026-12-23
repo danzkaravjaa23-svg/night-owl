@@ -184,7 +184,6 @@ class _PinSign extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.bgBaseDark.withValues(alpha: .78),
               borderRadius: AppRadii.pillR,
-              border: Border.all(color: Colors.white.withValues(alpha: .16)),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(pin.icon, size: 16, color: _light),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -84,6 +85,23 @@ void main() {
       ['d'],
       ['e']
     ]);
+  });
+
+  test('every public place of the map is in the list the server gets', () async {
+    // Without its row a place cannot be saved, opened, searched or tagged.
+    final catalog = jsonDecode(await rootBundle
+        .loadString('assets/data/ulaanbaatar_osm_venues.json')) as Map;
+    final seeds = [
+      for (final file in Directory('supabase/migrations').listSync())
+        if (file.path.contains('osm_catalog')) (file as File).readAsStringSync()
+    ].join();
+    final missing = [
+      for (final row in (catalog['venues'] as List).cast<Map>())
+        if (!seeds.contains("('${row['id']}',")) row['name']
+    ];
+    expect(missing, isEmpty,
+        reason: 'run tools/deployment/generate_social_catalog.py and add its '
+            'output as a new migration');
   });
 
   test('real catalog overview groups density without hiding any of the 924 venues',
