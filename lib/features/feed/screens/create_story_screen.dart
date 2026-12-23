@@ -720,10 +720,20 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     }
   }
 
-  void _toast(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(m),
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 2)));
+  void _toast(String m, {int seconds = 2}) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(m),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: seconds)));
+
+  /// Silences only what is heard here; elsewhere the same button takes the
+  /// sound out of the video, so it is said.
+  void _togglePreviewSound() {
+    setState(() => _videoMuted.value = !_videoMuted.value);
+    if (_videoMuted.value) {
+      _toast('Зөвхөн танд дуугүй. Нийтлэгдэх story дуутай хэвээр.', seconds: 4);
+    }
+  }
 
   // ── Медиа сонгох ──
   static const _photoFailed = 'Зураг уншиж чадсангүй. Өөр зураг сонгоно уу.';
@@ -1408,7 +1418,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       child: StoryVideoView(
                           url: _videoPreviewUrl!,
                           loop: true,
-                          active: _onstage,
+                          active: _onstage && !_busy,
                           muted: _videoMuted)))
               : Container(
                   color: Colors.black,
@@ -1594,8 +1604,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                 _videoMuted.value
                                     ? Icons.volume_off_rounded
                                     : Icons.volume_up_rounded,
-                                () => setState(() =>
-                                    _videoMuted.value = !_videoMuted.value))),
+                                _togglePreviewSound)),
                       _toolBtn(Icons.text_fields_rounded, _editText),
                       if (hasText && !_isVideo) ...[
                         _toolBtnChild(

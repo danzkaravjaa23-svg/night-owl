@@ -358,6 +358,7 @@ void main() {
       await hold.up();
       await tester.pump();
       expect(camera.log, contains('stop'));
+      expect(awake.log, ['hold']);
       // Also until the video is ready.
       await until(tester, () => awake.log.length == 2);
       expect(awake.log, ['hold', 'release']);

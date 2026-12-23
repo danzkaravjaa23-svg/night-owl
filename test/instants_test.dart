@@ -170,6 +170,28 @@ void main() {
     expect(find.textContaining('Яг Одоо илгээгдлээ'), findsOneWidget);
   });
 
+  testWidgets('pulled away while the photo goes, only the sheet is closed',
+      (tester) async {
+    final service = _FakeService()..hold = Completer<void>();
+    await tester
+        .pumpWidget(_app(service, const [], takePhoto: () async => _png));
+    await tester.tap(find.byKey(const ValueKey('instant-camera')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('instant-send')));
+    await tester.pump();
+    final height = tester.getSize(find.byType(BottomSheet)).height;
+    await tester.drag(find.byType(BottomSheet), Offset(0, height * .7),
+        warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20)); // still sliding away
+    expect(find.textContaining('24 цагийн дараа'), findsOneWidget);
+    service.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('24 цагийн дараа'), findsNothing);
+    expect(find.byKey(const ValueKey('instant-camera')), findsOneWidget);
+    expect(find.textContaining('Яг Одоо илгээгдлээ'), findsOneWidget);
+  });
+
   testWidgets('a photo that did not open says so and can be opened again',
       (tester) async {
     final service = _FakeService(photos: {
