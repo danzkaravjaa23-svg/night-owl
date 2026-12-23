@@ -64,7 +64,8 @@ Future<PickedPlace?> chooseChatLocation(BuildContext context) async {
     if (!context.mounted) return null;
     // The place can still be pointed at on the map.
     ScaffoldMessenger.of(context).showSnackBar(failure.refused
-        ? permissionHint(failure.message)
+        // The map opens under it, with its button at the foot.
+        ? permissionHint(failure.message, lift: 72)
         : SnackBar(content: Text(failure.message)));
   }
   if (!context.mounted) return null;

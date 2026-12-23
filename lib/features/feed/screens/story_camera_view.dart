@@ -319,8 +319,10 @@ class _StoryCameraViewState extends State<StoryCameraView>
     setState(() => _recordedFrom = DateTime.now());
     if (!camera.enableAudio && !_saidSilent) {
       _saidSilent = true;
-      ScaffoldMessenger.of(context).showSnackBar(
-          permissionHint('Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.'));
+      // Above the button that stops the recording.
+      ScaffoldMessenger.of(context).showSnackBar(permissionHint(
+          'Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.',
+          lift: 150));
     }
     if (_stopAsked) return _finish(camera);
     _clock = Timer.periodic(const Duration(milliseconds: 100), (_) {

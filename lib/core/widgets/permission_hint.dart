@@ -9,9 +9,12 @@ import 'package:geolocator/geolocator.dart' show Geolocator;
 // page to open.
 void _openSettings() => unawaited(Geolocator.openAppSettings());
 
-/// Says that a permission is missing, with the way to the settings.
-SnackBar permissionHint(String message) => SnackBar(
+/// Says that a permission is missing, with the way to the settings. [lift]
+/// raises it above a button that stands at the foot of the page.
+SnackBar permissionHint(String message, {double lift = 0}) => SnackBar(
       content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      margin: EdgeInsets.fromLTRB(20, 0, 20, 20 + lift),
       duration: const Duration(seconds: 6),
       persist: false,
       action: kIsWeb

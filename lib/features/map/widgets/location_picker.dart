@@ -141,7 +141,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     } on LocationFailure catch (failure) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(failure.refused
-          ? permissionHint(failure.message)
+          ? permissionHint(failure.message, lift: 72)
           : SnackBar(content: Text(failure.message)));
     } finally {
       if (mounted) setState(() => _locating = false);

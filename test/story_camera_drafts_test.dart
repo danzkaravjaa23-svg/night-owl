@@ -465,11 +465,10 @@ void main() {
       expect(find.text('Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.'),
           findsOneWidget);
       await tester.pump(const Duration(milliseconds: 750));
-      // The bar with the way to the settings leaves the button free.
+      // The bar with the way to the settings stands above the button.
       expect(
-          tester.getRect(find.byType(SnackBarAction)).overlaps(Rect.fromCircle(
-              center: tester.getCenter(key('story-shutter')), radius: 24)),
-          isFalse);
+          tester.getRect(find.text('Тохиргоо')).bottom,
+          lessThan(tester.getTopLeft(key('story-shutter')).dy));
     });
 
     testWidgets('refused: says where to allow it and offers the rest',
