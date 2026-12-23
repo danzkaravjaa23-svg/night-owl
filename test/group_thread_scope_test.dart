@@ -292,6 +292,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('words that were not sent wait in the field of the group',
+      (tester) async {
+    await mount(tester);
+    await tester.enterText(find.byType(TextField), 'half written');
+    await tester.tap(find.byTooltip('Буцах'));
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.text('Inbox'))).go('/group');
+    await tester.pumpAndSettle();
+    expect(find.text('half written'), findsOneWidget);
+    expect(find.byTooltip('Мессеж илгээх'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a renewal that fails on a weak signal keeps messages and draft',
       (tester) async {
     await mount(tester);

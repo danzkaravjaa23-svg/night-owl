@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,8 +58,11 @@ class DmThreadScreen extends ConsumerStatefulWidget {
   const DmThreadScreen({super.key, required this.threadId, this.replyNote});
 
   /// A deleted chat must not come back from memory when it is opened again.
-  static void forget(String me, String partner) =>
-      _DmThreadScreenState._seen.remove(ScreenCache.key(me, partner));
+  static void forget(String me, String partner) {
+    final key = ScreenCache.key(me, partner);
+    _DmThreadScreenState._seen.remove(key);
+    keepChatDraft(key, '');
+  }
 
   @override
   ConsumerState<DmThreadScreen> createState() => _DmThreadScopeState();
@@ -112,7 +116,7 @@ class _ScopedDmThread extends StatefulWidget {
 
 class _DmThreadScreenState extends State<_ScopedDmThread>
     with WidgetsBindingObserver {
-  final _ctrl = TextEditingController();
+  late final _ctrl = TextEditingController(text: chatDraft(_seenKey));
   final _scroll = ScrollController();
 
   /// Илгээх товчны идэвх — товчлуур бүрт бүх дэлгэцийг setState хийхгүйн тулд
@@ -497,7 +501,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           : await _sendPhoto(draft.photo!, caption: draft.caption);
       if (sent) {
         // What was typed in the composer went along as the caption.
-        if (mounted && typed.isNotEmpty && _ctrl.text.trim() == typed) {
+        if (typed.isEmpty) return true;
+        if (!mounted) {
+          dropSentDraft(_seenKey, typed);
+        } else if (_ctrl.text.trim() == typed) {
           _ctrl.clear();
         }
         return true;
@@ -1678,6 +1685,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       } else {
         await DiscoveryService().send(widget.threadId, text, note: noteRef);
       }
+      if (!mounted && fromComposer) dropSentDraft(_seenKey, text);
       if (!_isCurrent) return;
       if (mounted && reply != null) setState(() => _replyTo = null);
       // Keep the draft until the server accepts it. Stickers must not erase
@@ -1737,6 +1745,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   @override
   void dispose() {
     _rememberSeen();
+    // While a message is being edited its text is no draft.
+    if (_isCurrent && !_forgotten) {
+      keepChatDraft(_seenKey, _editing == null ? _ctrl.text : _beforeEdit);
+    }
     WidgetsBinding.instance.removeObserver(this);
     CallScreen.history.removeListener(_onCallHistory);
     _relationshipTimer?.cancel();
@@ -1772,7 +1784,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             partnerAvatar: avatarUrl,
             video: video);
 
-    return Scaffold(
+    return PopScope(
+      // Android's back button closes the open emoji panel first. The iPhone
+      // has none, and its edge swipe would stop working.
+      canPop: !_showEmoji || defaultTargetPlatform != TargetPlatform.android,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) setState(() => _showEmoji = false);
+      },
+      child: Scaffold(
       backgroundColor: AppColors.bgBase,
       extendBodyBehindAppBar: true,
       appBar: _GlassAppBar(
@@ -2557,7 +2576,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   ]))),
         ]),
       ]),
-    );
+    ));
   }
 
   Widget _attachButton() {

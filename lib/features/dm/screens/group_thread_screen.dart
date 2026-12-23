@@ -19,6 +19,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/same_login.dart';
+import '../../../core/services/screen_cache.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
@@ -127,7 +128,7 @@ class _ScopedGroupThread extends StatefulWidget {
 
 class _GroupThreadScreenState extends State<_ScopedGroupThread>
     with WidgetsBindingObserver {
-  final _ctrl = TextEditingController();
+  late final _ctrl = TextEditingController(text: chatDraft(_draftKey));
   final _scroll = ScrollController();
 
   /// Илгээх товчны идэвх — товчлуур бүрт мессежийн жагсаалтыг дахин зурахгүйн
@@ -151,6 +152,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   final _voting = <String>{};
 
   String get _myId => widget.accountId;
+  String? get _draftKey => ScreenCache.key(_myId, widget.groupId);
   bool get _isCurrent => mounted && widget.isCurrent();
   void _back() => context.canPop() ? context.pop() : context.go('/dm');
 
@@ -161,6 +163,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     _name = widget.groupName;
     _loadAbout();
     _ctrl.addListener(_syncCanSend);
+    _syncCanSend();
     _loadMembers();
     _subscribe();
   }
@@ -303,6 +306,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     final ok = await GroupService.sendMessage(widget.groupId, text)
         .then<bool?>((result) => result)
         .timeout(const Duration(seconds: 20), onTimeout: () => null);
+    if (!mounted && ok == true) dropSentDraft(_draftKey, text);
     if (!mounted || !_isCurrent) return;
     if (ok == true) {
       clearSentText(_ctrl, text);
@@ -740,6 +744,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
 
   @override
   void dispose() {
+    if (_isCurrent) keepChatDraft(_draftKey, _ctrl.text);
     WidgetsBinding.instance.removeObserver(this);
     _unsubscribe();
     _ctrl.removeListener(_syncCanSend);

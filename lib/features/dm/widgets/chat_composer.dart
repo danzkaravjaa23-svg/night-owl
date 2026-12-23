@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
 
+import '../../../core/services/screen_cache.dart';
+
 /// How tall a chat's text field grows before it scrolls inside itself, so a
 /// long message can be read while it is being written.
 const int chatComposerMaxLines = 6;
@@ -10,6 +12,21 @@ const int chatComposerMaxLines = 6;
 /// sends. With a computer's keyboard (the web app) Enter still sends.
 const TextInputAction chatReturnKey =
     kIsWeb ? TextInputAction.send : TextInputAction.newline;
+
+/// What was typed in a chat and not sent, for the next time the chat is
+/// opened. In memory only, like the messages of a chat opened before.
+final _drafts = ScreenCache<String>(capacity: 20);
+
+String? chatDraft(String? chat) => _drafts.get(chat);
+
+/// Keeps what is in the field of [chat] as it is left; nothing when empty.
+void keepChatDraft(String? chat, String text) =>
+    text.trim().isEmpty ? _drafts.remove(chat) : _drafts.put(chat, text);
+
+/// [text] arrived after [chat] was left: it does not wait there any more.
+void dropSentDraft(String? chat, String text) {
+  if (_drafts.get(chat)?.trim() == text) _drafts.remove(chat);
+}
 
 /// Takes the text that was just sent out of [controller]. The field stays
 /// open (and the keyboard up) while a message is on its way, so what was

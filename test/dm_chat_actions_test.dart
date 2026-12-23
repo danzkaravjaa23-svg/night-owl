@@ -353,6 +353,44 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('words that were not sent wait in the field of the chat',
+      (tester) async {
+    String field() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    await render(tester);
+    await tester.enterText(find.byType(TextField), 'half written');
+    // While a message is being edited its text is no draft.
+    await openMenu(tester, 'fresh one');
+    await tester.tap(find.byKey(const ValueKey('edit-message')));
+    await tester.pumpAndSettle();
+    expect(field(), 'fresh one');
+    await tester.pumpWidget(const SizedBox());
+
+    await render(tester);
+    expect(field(), 'half written');
+    // Once they are sent nothing waits any more.
+    await tester.tap(find.byTooltip('Мессеж илгээх'));
+    await tester.pumpAndSettle();
+    expect(calls['send_direct_message']!.single['p_body'], 'half written');
+    await tester.pumpWidget(const SizedBox());
+    await render(tester);
+    expect(field(), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("the phone's back button closes the emoji panel, not the chat",
+      (tester) async {
+    await render(tester);
+    await tester.tap(find.byTooltip('Emoji / Sticker'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sticker'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Sticker'), findsNothing);
+    expect(find.text('meet at nine'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('delete-for-me removes the message on my side after a yes',
       (tester) async {
     await render(tester);
