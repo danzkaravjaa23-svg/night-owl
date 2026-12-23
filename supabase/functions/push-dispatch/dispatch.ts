@@ -56,7 +56,7 @@ export interface Dependencies {
   ): ReturnType<ApnsClient["send"]>;
   record(kind: string, id: string, results: DeviceResult[]): Promise<void>;
   /** Forget the cached provider token (Apple answered ExpiredProviderToken). */
-  renewProviderToken?(): void;
+  renewProviderToken?(): void | Promise<void>;
   wait?(milliseconds: number): Promise<void>;
   log?(line: string): void;
 }
@@ -203,7 +203,7 @@ async function deliver(
       last = { status: 0, reason: failureReason(error) };
     }
     if (attempts === 2 || !retryable(last)) break;
-    if (last.status === 403) deps.renewProviderToken?.();
+    if (last.status === 403) await deps.renewProviderToken?.();
     await (deps.wait ?? sleep)(RETRY_DELAY_MS);
   }
   if (last.status !== 200 && tokenIsGone(last)) {
@@ -221,7 +221,15 @@ export function liveDependencies(): Dependencies {
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const apns = new ApnsClient(apnsConfiguration((name) => Deno.env.get(name)));
+  const config = apnsConfiguration((name) => Deno.env.get(name));
+  const apns = new ApnsClient(config, fetch, Date.now, async (offer, refused) => {
+    const { data, error } = await db.rpc("push_provider_token", {
+      p_key_id: config.keyId,
+      p_jwt: offer ?? null,
+      p_refused: refused ?? null,
+    });
+    return error ? null : data as string | null;
+  });
   return {
     async claim(kind, id) {
       const { data, error } = await db.rpc("push_claim", { p_kind: kind, p_id: id });

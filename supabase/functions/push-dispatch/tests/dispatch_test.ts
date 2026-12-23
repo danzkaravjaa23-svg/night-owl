@@ -449,3 +449,45 @@ Deno.test("APNs VoIP pushes use the .voip topic and expire with the ring", async
   assertEquals(headers?.get("apns-push-type"), "voip");
   assertEquals(headers?.get("apns-expiration"), String(1000 + 45));
 });
+
+Deno.test("all copies of the function and all devices of a push use one provider token", async () => {
+  const { pem } = await testKey();
+  const config = { teamId: "DAVM2JZ4NN", keyId: "ABCDE12345", privateKey: pem, topic: "a.b.c" };
+  const used = new Set<string>();
+  const apple = ((_url: string, init: RequestInit) => {
+    used.add((init.headers as Record<string, string>).authorization);
+    return Promise.resolve(new Response(null, { status: 200 }));
+  }) as typeof fetch;
+  let clock = 1_800_000_000_000;
+  // As push_provider_token() in the database: the first offer is kept.
+  let kept: string | null = null;
+  const shared = (offer?: string, refused?: string) => {
+    if (kept === refused) kept = null;
+    if (offer) kept ??= offer;
+    return Promise.resolve(kept);
+  };
+  const one = new ApnsClient(config, apple, () => clock, shared);
+  const two = new ApnsClient(config, apple, () => clock, shared);
+  await Promise.all([one, one, one, two, two].map((client) => client.send(TOKEN, "production", {})));
+  assertEquals(used.size, 1);
+
+  // A copy that starts 30 minutes later takes it over, and renews it by its age.
+  clock += 30 * 60_000;
+  const three = new ApnsClient(config, apple, () => clock, shared);
+  await three.send(TOKEN, "production", {});
+  assertEquals(used.size, 1);
+  clock += 25 * 60_000;
+  kept = null; // the database lets go of it after 50 minutes
+  await three.send(TOKEN, "production", {});
+  assertEquals(used.size, 2);
+
+  // Apple refused it: never offered again. Without the database: its own.
+  clock += 1000;
+  await three.resetProviderToken();
+  await three.send(TOKEN, "production", {});
+  assertEquals(used.size, 3);
+  clock += 1000;
+  const alone = new ApnsClient(config, apple, () => clock, () => Promise.reject(new Error("offline")));
+  await Promise.all([alone.send(TOKEN, "production", {}), alone.send(TOKEN, "production", {})]);
+  assertEquals(used.size, 4);
+});

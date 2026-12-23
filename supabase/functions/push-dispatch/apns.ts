@@ -50,13 +50,17 @@ const TOKEN_LIFETIME_SECONDS = 50 * 60;
 export const ATTEMPT_TIMEOUT_MS = 4000;
 
 export class ApnsClient {
-  private cached?: { jwt: string; issuedAt: number };
+  private current?: Promise<string>;
+  private issuedAt = 0;
+  private refused?: string;
   private key?: Promise<CryptoKey>;
 
   constructor(
     private readonly config: ApnsConfiguration,
     private readonly fetcher: typeof fetch = fetch,
     private readonly clock: () => number = Date.now,
+    /** The token all copies of this function share; [offer] is a new one. */
+    private readonly shared: (offer?: string, refused?: string) => Promise<string | null> = () => Promise.resolve(null),
   ) {}
 
   private signingKey(): Promise<CryptoKey> {
@@ -71,22 +75,47 @@ export class ApnsClient {
     return this.key;
   }
 
-  async providerToken(): Promise<string> {
+  /** One token for all devices of a push: they ask for it at the same time. */
+  providerToken(): Promise<string> {
     const now = Math.floor(this.clock() / 1000);
-    if (this.cached && now - this.cached.issuedAt < TOKEN_LIFETIME_SECONDS) return this.cached.jwt;
+    if (!this.current || now - this.issuedAt >= TOKEN_LIFETIME_SECONDS) {
+      this.issuedAt = now;
+      const asked: Promise<string> = this.newToken(now).catch((error) => {
+        if (this.current === asked) this.current = undefined;
+        throw error;
+      });
+      this.current = asked;
+    }
+    return this.current;
+  }
+
+  private async newToken(now: number): Promise<string> {
+    const ask = (offer?: string) => this.shared(offer, this.refused).catch(() => null);
+    let jwt = await ask();
+    if (!jwt) {
+      const own = await this.signed(now);
+      jwt = await ask(own) ?? own;
+    }
+    // A shared one was signed earlier: it is renewed by its own age.
+    this.issuedAt = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).iat;
+    return jwt;
+  }
+
+  private async signed(now: number): Promise<string> {
     const head = base64url(encoder.encode(JSON.stringify({ alg: "ES256", kid: this.config.keyId })));
     const claims = base64url(encoder.encode(JSON.stringify({ iss: this.config.teamId, iat: now })));
     const input = `${head}.${claims}`;
     const signature = new Uint8Array(
       await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, await this.signingKey(), encoder.encode(input)),
     );
-    this.cached = { jwt: `${input}.${base64url(signature)}`, issuedAt: now };
-    return this.cached.jwt;
+    return `${input}.${base64url(signature)}`;
   }
 
-  /** Apple said the provider token expired: sign a new one on the next send. */
-  resetProviderToken(): void {
-    this.cached = undefined;
+  /** Apple said the provider token expired: another one on the next send. */
+  async resetProviderToken(): Promise<void> {
+    const used = this.current;
+    this.current = undefined;
+    this.refused = await used?.catch(() => undefined) ?? this.refused;
   }
 
   /**
