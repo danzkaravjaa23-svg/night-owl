@@ -239,6 +239,8 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
         _loading = false;
         _error = false;
       });
+      // Gone, or they blocked me since: not shown from memory either.
+      if (_profile == null) _seen.remove(_seenKey);
       _rememberSeen();
     } catch (_) {
       await pages; // _reloadPager өөрөө алдаагаа барьдаг
