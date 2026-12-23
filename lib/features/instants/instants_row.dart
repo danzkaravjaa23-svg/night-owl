@@ -9,6 +9,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/image_uploader.dart';
 import '../../core/widgets/app_avatar.dart';
+import '../../core/widgets/permission_hint.dart';
 import 'instants_service.dart';
 import '../../core/widgets/app_sheet.dart';
 
@@ -322,6 +323,7 @@ Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
         content: const Text(
             'Тохиргооноос камерын зөвшөөрлөө шалгана уу. Эсвэл зургийн цомгоос сонгож болно.'),
         actions: [
+          const PhoneSettingsButton(color: null),
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Болих')),

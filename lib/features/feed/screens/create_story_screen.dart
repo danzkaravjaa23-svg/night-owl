@@ -23,6 +23,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/camera_choice.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../../core/utils/image_uploader.dart';
 import '../../../core/utils/phone_app.dart';
 import '../../../core/constants/photo_filters.dart';
@@ -2004,7 +2005,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   /// The first step without the story camera. [why] tells what is wrong with
   /// the camera.
-  Widget _pickerScreen([String? why]) => Scaffold(
+  Widget _pickerScreen([String? why, bool refused = false]) => Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(
           backgroundColor: Colors.black, elevation: 0,
@@ -2061,6 +2062,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     // Үргэлж харанхуй дэлгэц — danger-ийн Night утга
                     style: AppTextStyles.bodyXs
                         .copyWith(color: AppColors.dangerDark))),
+          if (refused) const PhoneSettingsButton(),
         ])),
       );
 

@@ -11,6 +11,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/glass_icon_button.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/video_filter_strip.dart';
 
 /// The first step of a story on a phone: the camera, at once. A tap takes a
@@ -36,7 +37,7 @@ class StoryCameraView extends StatefulWidget {
   final ScreenAwake awake;
 
   /// [why] says what is wrong with the camera, null when there is none.
-  final Widget Function(String? why) fallback;
+  final Widget Function(String? why, bool refused) fallback;
   const StoryCameraView(
       {super.key,
       required this.onShot,
@@ -75,8 +76,9 @@ class _StoryCameraViewState extends State<StoryCameraView>
   /// Another page has the camera.
   bool _away = false;
 
-  /// Set when the camera cannot be used; [_why] tells the reason.
-  bool _none = false;
+  /// Set when the camera cannot be used; [_why] tells the reason, and
+  /// [_refused] that the phone's settings can change it.
+  bool _none = false, _refused = false;
   String? _why;
 
   bool _videoMode = false, _flash = false, _showFilters = false;
@@ -139,6 +141,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
     _starting = true;
     CameraController? camera;
     String? why;
+    _refused = false;
     try {
       await _closing;
       if (_cameras.isEmpty) _cameras = await availableCameras();
@@ -155,7 +158,8 @@ class _StoryCameraViewState extends State<StoryCameraView>
         }
       }
     } on CameraException catch (error) {
-      why = error.code.startsWith('CameraAccess')
+      _refused = error.code.startsWith('CameraAccess');
+      why = _refused
           ? 'Камерын зөвшөөрөл хаалттай байна. Утасны Тохиргоо › Night Owl '
               'дотроос камерыг асаагаарай.'
           : 'Камер нээгдсэнгүй.';
@@ -315,7 +319,8 @@ class _StoryCameraViewState extends State<StoryCameraView>
     setState(() => _recordedFrom = DateTime.now());
     if (!camera.enableAudio && !_saidSilent) {
       _saidSilent = true;
-      _say('Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.');
+      ScaffoldMessenger.of(context).showSnackBar(
+          permissionHint('Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.'));
     }
     if (_stopAsked) return _finish(camera);
     _clock = Timer.periodic(const Duration(milliseconds: 100), (_) {
@@ -390,7 +395,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
 
   @override
   Widget build(BuildContext context) {
-    if (_none) return widget.fallback(_why);
+    if (_none) return widget.fallback(_why, _refused);
     final camera = _camera;
     final size = camera?.value.previewSize;
     return DarkSystemUi(

@@ -464,6 +464,12 @@ void main() {
       await record(tester);
       expect(find.text('Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.'),
           findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 750));
+      // The bar with the way to the settings leaves the button free.
+      expect(
+          tester.getRect(find.byType(SnackBarAction)).overlaps(Rect.fromCircle(
+              center: tester.getCenter(key('story-shutter')), radius: 24)),
+          isFalse);
     });
 
     testWidgets('refused: says where to allow it and offers the rest',
@@ -471,6 +477,7 @@ void main() {
       camera.refuse = (_) => 'CameraAccessDenied';
       await open(tester);
       expect(find.textContaining('Камерын зөвшөөрөл хаалттай'), findsOneWidget);
+      expect(find.text('Тохиргоо нээх'), findsOneWidget);
       expect(find.text('Зураг, видео'), findsOneWidget);
       expect(find.text('Live'), findsOneWidget);
     });

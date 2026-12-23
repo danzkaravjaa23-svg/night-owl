@@ -19,17 +19,18 @@ SnackBar permissionHint(String message) => SnackBar(
           : const SnackBarAction(label: 'Тохиргоо', onPressed: _openSettings),
     );
 
-/// The same way out under a message that stays on the page.
+/// The same way out under a message that stays on the page. White for the
+/// black pages of the camera; null takes the colour of the theme.
 class PhoneSettingsButton extends StatelessWidget {
-  const PhoneSettingsButton({super.key});
+  final Color? color;
+  const PhoneSettingsButton({super.key, this.color = Colors.white});
 
   @override
   Widget build(BuildContext context) => kIsWeb
       ? const SizedBox.shrink()
-      : const TextButton(
-          style: ButtonStyle(
-              foregroundColor: WidgetStatePropertyAll(Colors.white),
-              minimumSize: WidgetStatePropertyAll(Size(64, 44))),
+      : TextButton(
+          style: TextButton.styleFrom(
+              foregroundColor: color, minimumSize: const Size(64, 44)),
           onPressed: _openSettings,
-          child: Text('Тохиргоо нээх'));
+          child: const Text('Тохиргоо нээх'));
 }
