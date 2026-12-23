@@ -4,6 +4,7 @@ import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 // story_open_to, the rule of who may watch, comes from here.
 const STORY = new URL("../../../supabase/migrations/202612170001_story_mentions_and_edits.sql", import.meta.url);
 const MIGRATION = new URL("../../../supabase/migrations/202612210001_live_followers_notice.sql", import.meta.url);
+const TITLE = new URL("../../../supabase/migrations/202612230007_live_title_default.sql", import.meta.url);
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${(16 + n).toString(16)}`;
 // The host, and who follows them: a fan, one who muted their posts, one who
 // muted their stories, one they hide stories from, one blocked, one banned.
@@ -20,7 +21,7 @@ create table public.user_mutes(user_id uuid, muted_id uuid, mute_posts boolean d
 create table public.stories(id uuid primary key, user_id uuid, mentions uuid[], moderation_status text, expires_at timestamptz);
 create table public.notifications(id uuid primary key default gen_random_uuid(), user_id uuid, actor_id uuid, actor_name text,
   type text, message text, is_read boolean default false, created_at timestamptz default now(), post_id uuid);
-create table public.live_streams(id uuid primary key default gen_random_uuid(), user_id uuid, is_live boolean default false,
+create table public.live_streams(id uuid primary key default gen_random_uuid(), user_id uuid, title text not null, is_live boolean default false,
   viewer_count int default 0, started_at timestamptz, ended_at timestamptz, room_name text, last_heartbeat_at timestamptz);
 create function public.social_pair_blocked(a uuid, b uuid) returns boolean language sql stable as $$ select '${BLOCKED}' in (a, b) $$;
 -- 100 followers in the app; one is enough here.
@@ -36,7 +37,7 @@ type Row = Record<string, unknown>;
 async function open() {
   const db = new PGlite(); await db.exec(BASE); await db.exec(await Deno.readTextFile(STORY));
   // Twice: a migration that stopped half way can be run again.
-  for (let i = 0; i < 2; i++) await db.exec(await Deno.readTextFile(MIGRATION));
+  for (const file of [MIGRATION, MIGRATION, TITLE, TITLE]) await db.exec(await Deno.readTextFile(file));
   const as = async (u: string | null, sql: string): Promise<Row[]> => {
     await db.exec(u ? "set role authenticated" : "set role anon"); await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [u ?? ""]);
     try { return (await db.query<Row>(sql)).rows; } finally { await db.exec("reset role"); await db.exec("select set_config('request.jwt.claim.sub', '', false)"); }
@@ -54,6 +55,20 @@ Deno.test("a live tells the followers who may watch it", async () => {
   assertEquals(await told(), ["fan", "posts"]);
   assertEquals((await db.query("select distinct actor_id, actor_name, message from public.notifications")).rows,
     [{ actor_id: HOST, actor_name: "host", message: "host live эхлүүллээ" }]);
+});
+
+Deno.test("a live needs no title, also where the table wants one", async () => {
+  const { db, start } = await open();
+  await start();
+  assertEquals((await db.query("select title, is_live from public.live_streams")).rows, [{ title: "Live", is_live: true }]);
+  // A server without the column, or with a default of its own, stays as it is.
+  await db.exec("alter table public.live_streams alter column title set default 'Mine'");
+  await db.exec(await Deno.readTextFile(TITLE));
+  await start();
+  assertEquals((await db.query("select title from public.live_streams where is_live")).rows, [{ title: "Mine" }]);
+  await db.exec("alter table public.live_streams drop column title");
+  await db.exec(await Deno.readTextFile(TITLE));
+  await start();
 });
 
 Deno.test("once an hour: starting again rings nobody twice", async () => {
