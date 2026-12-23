@@ -45,6 +45,7 @@ class _Recorder extends VoiceRecorder {
 
 class _Uploads extends ChatMediaPicker {
   bool fail = false;
+  Completer<void>? gate; // a file waits for it
   @override
   Future<String> uploadVoice(VoiceClip clip, String ownerId) async {
     if (fail) throw Exception('offline');
@@ -52,8 +53,11 @@ class _Uploads extends ChatMediaPicker {
   }
 
   @override
-  Future<String> uploadFile(ChatFile file, String ownerId) async =>
-      '$ownerId/2.pdf';
+  Future<String> uploadFile(ChatFile file, String ownerId) async {
+    await gate?.future;
+    if (fail) throw Exception('offline');
+    return '$ownerId/2.pdf';
+  }
 }
 
 class _Files extends ChatFiles {
@@ -765,6 +769,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a poll that could not be sent comes back as it was written',
+      (tester) async {
+    var fail = true;
+    Map? sent;
+    intercept = (r) async {
+      if (!r.url.path.endsWith('/rpc/create_group_poll')) return null;
+      if (fail) return json(r, {'message': 'offline'}, 500);
+      sent = jsonDecode(r.body) as Map;
+      return json(r, _poll);
+    };
+    await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attach-poll')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('poll-question')), 'Where?');
+    await tester.enterText(
+        find.byKey(const ValueKey('poll-choice-0')), 'Sugar');
+    await tester.enterText(find.byKey(const ValueKey('poll-choice-1')), 'Moon');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('poll-send')));
+    await tester.pumpAndSettle();
+    expect(find.text('Санал асуулга илгээж чадсангүй. Дахин оролдоно уу.'),
+        findsOneWidget);
+    expect(find.text('Where?'), findsOneWidget);
+    expect(sent, isNull);
+    fail = false;
+    await tester.tap(find.byKey(const ValueKey('poll-send')));
+    await tester.pumpAndSettle();
+    expect(sent?['p_options'], ['Sugar', 'Moon']);
+    expect(find.byKey(const ValueKey('poll-send')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   group('voice messages and files', () {
     late _Recorder recorder;
     late _Uploads uploads;
@@ -867,6 +906,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(sentMessages().single['body'], '📎 menu.pdf');
       expect(sentMessages().single['media_path'], '$_a/2.pdf');
+    });
+
+    /// Sends a file and goes back to the list while it is being uploaded.
+    Future<void> sendAndLeave(WidgetTester tester) async {
+      uploads.gate = Completer<void>();
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey('chat-attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('attach-file')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byTooltip('Буцах'));
+      await tester.pumpAndSettle();
+      expect(find.text('Inbox'), findsOneWidget);
+      expect(sentMessages(), isEmpty);
+      uploads.gate!.complete();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a file is sent although the group was left meanwhile',
+        (tester) async {
+      await sendAndLeave(tester);
+      expect(sentMessages().single['media_path'], '$_a/2.pdf');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a file that fails after the group was left says so',
+        (tester) async {
+      uploads.fail = true;
+      await sendAndLeave(tester);
+      expect(sentMessages(), isEmpty);
+      expect(find.text('Илгээж чадсангүй. Дахин оролдоно уу.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('received voice messages and files are shown as such',

@@ -17,6 +17,10 @@ class ChatMediaDraft {
   final XFile? video;
   final String caption;
   const ChatMediaDraft({this.photo, this.video, this.caption = ''});
+
+  /// The same photo or video, to be shown again when it could not be sent.
+  ChatMediaPick get pick =>
+      video == null ? ChatMediaPick.photo(photo!) : ChatMediaPick.video(video!);
 }
 
 /// Shows a picked photo or video before it is sent, like Instagram: the

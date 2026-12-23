@@ -35,7 +35,7 @@ final _png = base64Decode(
 
 class _Picker extends ChatMediaPicker {
   int photos = 0, videos = 0, uploads = 0;
-  bool tooLarge = false;
+  bool tooLarge = false, offline = false;
   @override
   Future<ChatMediaPick?> gallery() async => ChatMediaPick.photo(_png);
   @override
@@ -53,6 +53,7 @@ class _Picker extends ChatMediaPicker {
   @override
   Future<String> uploadVideo(XFile video, String ownerId) async {
     if (tooLarge) throw const ChatVideoTooLarge();
+    if (offline) throw Exception('offline');
     uploads++;
     return '$ownerId/777.mp4';
   }
@@ -462,6 +463,28 @@ void main() {
     final sent = calls['send_chat_message']!.single;
     expect(sent['p_media_path'], '$_me/777.mp4');
     expect(sent['p_body'], 'watch this');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a clip that fails to go waits in the preview with its words',
+      (tester) async {
+    picker.offline = true;
+    await recordAndSend(tester, caption: 'watch this');
+    expect(calls['send_chat_message'], isNull);
+    expect(find.byType(ChatMediaPreview), findsOneWidget);
+    expect(find.text('watch this'), findsOneWidget);
+    picker.offline = false;
+    // The notice lies over the send button for a moment.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+    await tester.tap(find.byKey(const ValueKey('chat-preview-send')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(picker.uploads, 1);
+    expect(calls['send_chat_message']!.single['p_body'], 'watch this');
+    expect(find.byType(ChatMediaPreview), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

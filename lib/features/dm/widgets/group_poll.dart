@@ -119,22 +119,34 @@ class GroupPollCard extends StatelessWidget {
   }
 }
 
-/// Writes a poll. Null when the person backs out.
-Future<PollDraft?> showCreatePoll(BuildContext context) =>
+const pollFailedText = 'Санал асуулга илгээж чадсангүй. Дахин оролдоно уу.';
+
+/// Writes a poll. Null when the person backs out. [failed] is one that could
+/// not be sent: it opens as it was written.
+Future<PollDraft?> showCreatePoll(BuildContext context, {PollDraft? failed}) =>
     showAppSheet<PollDraft>(
-        context: context, builder: (_) => const _CreatePollSheet());
+        context: context, builder: (_) => _CreatePollSheet(failed));
 
 class _CreatePollSheet extends StatefulWidget {
-  const _CreatePollSheet();
+  final PollDraft? failed;
+  const _CreatePollSheet(this.failed);
   @override
   State<_CreatePollSheet> createState() => _CreatePollSheetState();
 }
 
 class _CreatePollSheetState extends State<_CreatePollSheet> {
   static const _most = 10;
-  final _question = TextEditingController();
-  final _options = [TextEditingController(), TextEditingController()];
-  bool _multiple = false;
+  late final _question = TextEditingController(text: widget.failed?.question);
+  late final _options = [
+    // Two empty lines for a new poll, one more for a written one.
+    for (final option in [
+      ...?widget.failed?.options,
+      if (widget.failed == null) '',
+      ''
+    ].take(_most))
+      TextEditingController(text: option)
+  ];
+  late bool _multiple = widget.failed?.multiple ?? false;
 
   @override
   void initState() {
@@ -226,6 +238,18 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
                     ]),
               ),
             ),
+            if (widget.failed != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.page, AppSpacing.x2, AppSpacing.page, 0),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(pollFailedText,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.danger)),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.x2,
                   AppSpacing.page, AppSpacing.x4),

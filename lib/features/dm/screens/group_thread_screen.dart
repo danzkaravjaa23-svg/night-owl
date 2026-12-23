@@ -317,9 +317,18 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     setState(() => _sending = false);
   }
 
+  // Kept for what is said after the group was left: an upload takes a while.
+  late ScaffoldMessengerState _messenger;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.of(context);
+  }
+
   void _failed(String message) {
-    if (!mounted || !_isCurrent) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    if (!_messenger.mounted || SupabaseService.currentUser?.id != _myId) return;
+    _messenger.showSnackBar(SnackBar(
         content: Text(message, style: const TextStyle(color: Colors.white)),
         backgroundColor: AppColors.dangerFill));
   }
@@ -331,7 +340,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     setState(() => _attaching = true);
     try {
       final path = await upload();
-      if (!_isCurrent) return false;
+      // The person may have left the group meanwhile; it is sent all the same.
+      if (SupabaseService.currentUser?.id != _myId) return false;
       final sent =
           await GroupService.sendMessage(widget.groupId, body, mediaPath: path)
               .timeout(const Duration(seconds: 20));
@@ -369,18 +379,26 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           _failed('Байршил илгээж чадсангүй. Дахин оролдоно уу.');
         }
       case ChatAttachment.poll:
-        final draft = await showCreatePoll(context);
-        if (draft == null || !_isCurrent) return;
-        try {
-          await GroupService.createPoll(widget.groupId, draft);
-        } catch (_) {
-          _failed('Санал асуулга илгээж чадсангүй. Дахин оролдоно уу.');
+        PollDraft? failed;
+        while (true) {
+          if (!mounted || !_isCurrent) return;
+          final draft = await showCreatePoll(context, failed: failed);
+          if (draft == null || !_isCurrent) return;
+          try {
+            await GroupService.createPoll(widget.groupId, draft);
+            return;
+          } catch (_) {
+            // The sheet says it when it opens again.
+            if (!_isCurrent) _failed(pollFailedText);
+            failed = draft;
+          }
         }
     }
   }
 
   /// The photo or video opens in a preview first; nothing is sent straight
-  /// from the picker.
+  /// from the picker. What could not be sent opens there again, with its edits
+  /// and words.
   Future<void> _pickMedia(Future<ChatMediaPick?> Function() source) async {
     ChatMediaPick? pick;
     try {
@@ -389,18 +407,22 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       return _failed(
           'Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.');
     }
-    if (pick == null || !mounted || !_isCurrent) return;
-    final draft =
-        await showChatMediaPreview(context, pick, recipient: _name ?? 'Групп');
-    if (draft == null || !_isCurrent) return;
-    final video = draft.video, caption = draft.caption.trim();
     final picker = ChatMediaPicker.instance;
-    if (video != null) {
-      await _sendUpload(() => picker.uploadVideo(video, _myId),
-          caption.isEmpty ? chatVideoLabel : caption);
-    } else {
-      await _sendUpload(() => picker.uploadPhoto(draft.photo!, _myId),
-          caption.isEmpty ? chatPhotoLabel : caption);
+    var words = '';
+    while (pick != null) {
+      if (!mounted || !_isCurrent) return;
+      final draft = await showChatMediaPreview(context, pick,
+          recipient: _name ?? 'Групп', caption: words);
+      if (draft == null || !_isCurrent) return;
+      final video = draft.video, caption = draft.caption.trim();
+      final sent = video != null
+          ? await _sendUpload(() => picker.uploadVideo(video, _myId),
+              caption.isEmpty ? chatVideoLabel : caption)
+          : await _sendUpload(() => picker.uploadPhoto(draft.photo!, _myId),
+              caption.isEmpty ? chatPhotoLabel : caption);
+      if (sent) return;
+      pick = draft.pick;
+      words = caption;
     }
   }
 

@@ -456,10 +456,19 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _composerFocus.requestFocus();
   }
 
+  // Kept for what is said after the chat was left: an upload takes a while.
+  late ScaffoldMessengerState _messenger;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.of(context);
+  }
+
   void _mediaFailed(String message) {
-    if (!mounted) return;
+    if (!_messenger.mounted || SupabaseService.currentUser?.id != _myId) return;
     // dangerFill дээр цагаан текст (DS-01).
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    _messenger.showSnackBar(SnackBar(
         content: Text(message, style: const TextStyle(color: Colors.white)),
         backgroundColor: AppColors.dangerFill));
   }
@@ -520,24 +529,32 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// Nothing is sent straight from the picker (Instagram): the photo or
   /// video opens in a preview first, where a photo can be cropped and
-  /// turned and a caption added. True when a message was sent.
+  /// turned and a caption added. What could not be sent opens there again,
+  /// with its edits and words. True when a message was sent.
   Future<bool> _previewAndSend(ChatMediaPick pick) async {
-    if (!mounted || !_isCurrent || !_relationship.canSend) return false;
     final typed = _editing == null ? _ctrl.text.trim() : '';
-    final draft = await showChatMediaPreview(context, pick,
-        recipient:
-            (_partner?['username'] as String? ?? 'User').replaceAll('@', ''),
-        caption: typed);
-    if (draft == null || !mounted || !_isCurrent) return false;
-    final video = draft.video;
-    final sent = video != null
-        ? await _sendVideo(video, caption: draft.caption)
-        : await _sendPhoto(draft.photo!, caption: draft.caption);
-    // What was typed in the composer went along as the caption.
-    if (sent && mounted && typed.isNotEmpty && _ctrl.text.trim() == typed) {
-      _ctrl.clear();
+    var caption = typed;
+    while (true) {
+      if (!mounted || !_isCurrent || !_relationship.canSend) return false;
+      final draft = await showChatMediaPreview(context, pick,
+          recipient:
+              (_partner?['username'] as String? ?? 'User').replaceAll('@', ''),
+          caption: caption);
+      if (draft == null || !mounted || !_isCurrent) return false;
+      final video = draft.video;
+      final sent = video != null
+          ? await _sendVideo(video, caption: draft.caption)
+          : await _sendPhoto(draft.photo!, caption: draft.caption);
+      if (sent) {
+        // What was typed in the composer went along as the caption.
+        if (mounted && typed.isNotEmpty && _ctrl.text.trim() == typed) {
+          _ctrl.clear();
+        }
+        return true;
+      }
+      pick = draft.pick;
+      caption = draft.caption;
     }
-    return sent;
   }
 
   Future<void> _pick(
