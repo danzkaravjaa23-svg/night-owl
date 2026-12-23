@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
-    show AsyncValueX, Consumer;
+    show AsyncValueX, Consumer, ProviderScope;
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/providers/user_settings_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -316,7 +317,13 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     // The cursor moves the controller too.
     if (_ctrl.text == _typedWords) return;
     _typedWords = _ctrl.text;
-    if (_typedWords.isNotEmpty) _typing.typed();
+    // Not told by somebody who hides when they are here.
+    if (_typedWords.isNotEmpty &&
+        ProviderScope.containerOf(context, listen: false)
+            .read(userSettingsProvider)
+            .activity) {
+      _typing.typed();
+    }
   }
 
   // Composer хоосон эсэхээс илгээх товчны төлөв хамаарна

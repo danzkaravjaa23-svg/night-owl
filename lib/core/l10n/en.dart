@@ -206,6 +206,7 @@ const en = <String, String>{
   '{0} post': '{0} post|{0} posts',
   '{0} story': '{0} story|{0} stories',
   '{0} · {1} сэтгэгдэл': '{0} · Reviews: {1}',
+  '{0} · засварласан': '{0} · edited',
   '{0} Бүртгүүлэхдээ урьсан хүнээр @{1} гэж бичээрэй.':
       '{0} When you sign up, enter @{1} as the person who invited you.',
   '{0} Мессеж хуудасныхаа дээд эгнээнээс нэг удаа харна. 24 цагийн дараа алга болно.':
@@ -493,6 +494,9 @@ const en = <String, String>{
   'Буцаах': 'Undo',
   'Буцах': 'Back',
   'Бэлдэж байна…': 'Preparing…',
+  'Бэхлэх': 'Pin',
+  'Бэхэлснийг болих': 'Unpin',
+  'Бэхэлсэн': 'Pinned',
   'Бя': 'Sat',
   'Бямба': 'Saturday',
   'Бямба гараг': 'Saturday',
@@ -693,6 +697,7 @@ const en = <String, String>{
   'Групп чат үүсгэх': 'Create group',
   'Групп үүсгэж чадсангүй': 'Couldn\'t create the group',
   'Групп үүсгэх ({0})': 'Create group ({0})',
+  'Группийн мессеж': 'Group messages',
   'Группийн нэр': 'Group name',
   'Группийн нэр...': 'Group name...',
   'Группийн урилга': 'Group invites',
@@ -840,6 +845,8 @@ const en = <String, String>{
   'Засах': 'Edit',
   'Засах хугацаа (15 минут) дууссан байна.':
       'Messages can only be edited within 15 minutes.',
+  'Засах хугацаа (15 минут) өнгөрсөн байна.':
+      'The 15 minutes for editing have passed.',
   'Засах, filter': 'Edit and filter',
   'Засах, устгах': 'Edit or delete',
   'Засахыг болих': 'Cancel editing',
@@ -1138,6 +1145,7 @@ const en = <String, String>{
   'Мессеж устсан': 'Message deleted',
   'Мессеж үзэхийн тулд нэвтэрнэ үү.': 'Sign in to see your messages.',
   'Мессеж##Message': 'Message',
+  'Мессеж, лайк, сэтгэгдэл, дагагч…': 'Messages, likes, comments, followers…',
   'Мессежийг pin хийлээ': 'Message pinned',
   'Мессежийг буцааж авч чадсангүй': 'Couldn\'t unsend the message',
   'Мессежийг засаж чадсангүй. Дахин оролдоно уу.':
@@ -1544,6 +1552,7 @@ const en = <String, String>{
   'Постуудын жагсаалтаас нуугдана': 'Hides it from your posts',
   'Постуудын жагсаалтад буцааж гаргана': 'Puts it back with your posts',
   'Постыг мэдээлэх': 'Report post',
+  'Постыг нуулаа': 'Post hidden',
   'Постыг устгах': 'Delete post',
   'Постыг устгах уу?': 'Delete this post?',
   'Постыг хадгалаад "Цуглуулгад нэмэх"-ийг сонгоод энд нэмнэ.':
@@ -1627,6 +1636,7 @@ const en = <String, String>{
       'Couldn\'t read the file. Choose another photo or video.',
   'Сонирхож байна': 'Interested',
   'Сонирхол': 'Interest',
+  'Сонирхолгүй': 'Not interested',
   'Сонсох': 'Play',
   'Сонсох хурд': 'Playback speed',
   'Стикер': 'Sticker',
@@ -1636,9 +1646,13 @@ const en = <String, String>{
       'This reset link is invalid or has expired. Request a new one.',
   'Сэрж байна': 'Waking up',
   'Сэрүүн': 'Cool',
+  'Сэтгэгдлийг нээлээ': 'Comments are on',
+  'Сэтгэгдлийг нээх': 'Turn on comments',
   'Сэтгэгдлийг устгалаа.': 'Review deleted.',
   'Сэтгэгдлийг устгах': 'Delete comment',
   'Сэтгэгдлийг устгах уу?': 'Delete this review?',
+  'Сэтгэгдлийг хаалаа': 'Comments are off',
+  'Сэтгэгдлийг хаах': 'Turn off comments',
   'Сэтгэгдлүүдийг харах': 'View reviews',
   'Сэтгэгдэл': 'Comments',
   'Сэтгэгдэл алга': 'No reviews yet',
@@ -1657,6 +1671,7 @@ const en = <String, String>{
   'Сэтгэгдэл##Comment': 'Comment',
   'Сэтгэгдэл##Reviews': 'Reviews',
   'Сэтгэгдэл, {0}': 'Comments, {0}',
+  'Сэтгэгдэл, дурдалт': 'Comments and mentions',
   'Сүлжээгээ шалгаад дахин оролдоно уу': 'Check your connection and try again.',
   'Сүлжээгээ шалгаад дахин оролдоно уу.':
       'Check your connection and try again.',
@@ -1827,6 +1842,7 @@ const en = <String, String>{
   'Улаанбаатар': 'Ulaanbaatar',
   'Улаанбаатарын бар, клуб, караоке, рестораныг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.':
       'See Ulaanbaatar\'s bars, clubs, karaoke and restaurants on the map, and save your favorites.',
+  'Унтраасан ч апп дотор харагдсаар байна': 'You\'ll still see them in the app',
   'Уншаагүй болголоо': 'Marked as unread',
   'Уншаагүй болгох': 'Mark as unread',
   'Уншиж байна…': 'Loading…',
@@ -2198,6 +2214,7 @@ const en = <String, String>{
   'Шинэ газар нээе': 'Discover new places',
   'Шинэ газар. Шинэ танил. Шинэ дурсамж.':
       'New places. New friends. New memories.',
+  'Шинэ дагагч': 'New followers',
   'Шинэ лайк, дагагч, сэтгэгдэл энд харагдана.':
       'New likes, followers and comments show up here.',
   'Шинэ мессеж, мэдэгдэлд зөөлөн дуу. Утасны чимээгүй горимыг дагана.':
@@ -2228,6 +2245,7 @@ const en = <String, String>{
   'Шинэчлэхэд алдаа гарлаа': 'Couldn\'t refresh',
   'Шинээр бүртгүүлэх': 'Create account',
   'Шинээр үүсгэх': 'Create',
+  'Шууд дамжуулалт': 'Lives',
   'Шөнийн амьдралд дуртай...': 'I love the nightlife...',
   'Шөнийн горим': 'Dark mode',
   'Шөнийн горимд шилжих': 'Switch to dark mode',
@@ -2336,8 +2354,12 @@ const en = <String, String>{
       'You can\'t use this name. Leave out links, phone numbers and inappropriate words.',
   'Энэ пост/бичлэгийг бүрмөсөн устгана.':
       'This post or video will be permanently deleted.',
+  'Энэ постыг feed-д дахиж харуулахгүй':
+      'This post won\'t show in your feed again',
   'Энэ постыг бүрмөсөн устгана. Буцаах боломжгүй.':
       'This post will be permanently deleted. You can\'t undo this.',
+  'Энэ постын сэтгэгдлийг хаасан байна':
+      'Comments are turned off for this post',
   'Энэ сард тараасан. Дээд хязгаар {0}.': 'Given out this month. Limit: {0}.',
   'Энэ сарын өд дууссан байна. Дараа сард дахин нээгдэнэ.':
       'This month\'s feathers have run out. There\'ll be more next month.',
@@ -2426,6 +2448,7 @@ const en = <String, String>{
   'Яг Одоо илгээгдлээ. Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс харна.':
       'Right Now photo sent. Your friends will see it at the top of Messages.',
   'Ядаж нэг story сонгоорой.': 'Choose at least one story.',
+  'Ямар мэдэгдэл авах': 'Which notifications to get',
   'Яриа': 'Chat',
   'Яриа эхлүүлээрэй!': 'Start the conversation!',
   'Яриануудыг ачаалж байна': 'Loading chats',

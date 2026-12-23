@@ -900,6 +900,22 @@ class _PostCardState extends ConsumerState<_PostCard>
                       (author?.username ?? 'user').replaceAll('@', ''),
                   isOwn: widget.post.userId == SupabaseService.currentUser?.id,
                   currentCaption: widget.post.caption,
+                  onHide: () {
+                    final undo = [
+                      for (final feed in [feedProvider, followingFeedProvider])
+                        if (ref.exists(feed))
+                          ref.read(feed.notifier).hide(widget.post.id)
+                    ];
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(tr('Постыг нуулаа')),
+                        action: SnackBarAction(
+                            label: tr('Буцаах'),
+                            onPressed: () {
+                              for (final back in undo) {
+                                back();
+                              }
+                            })));
+                  },
                   onBlocked: () {
                     if (!mounted) return;
                     setState(() => _hidden = true);

@@ -57,7 +57,8 @@ Comment _comment(String id,
         String user = other,
         String? parent,
         String status = 'approved',
-        int likes = 0}) =>
+        int likes = 0,
+        DateTime? at}) =>
     Comment(
         id: id,
         moderationStatus: status,
@@ -66,7 +67,7 @@ Comment _comment(String id,
         parentId: parent,
         body: 'body of $id',
         likesCount: likes,
-        createdAt: DateTime.utc(2026, 12, 12),
+        createdAt: at ?? DateTime.utc(2026, 12, 12),
         author: UserProfile(id: user, username: name, name: ownName));
 
 void main() {
@@ -118,6 +119,7 @@ void main() {
 
   Future<void> openSheet(WidgetTester tester,
       {required List<Override> overrides,
+      bool myPost = false,
       void Function(int by)? onCount}) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
@@ -131,7 +133,7 @@ void main() {
                 body: Builder(
                     builder: (context) => TextButton(
                         onPressed: () => showCommentsSheet(context, 'post-1',
-                            onCount: onCount),
+                            myPost: myPost, onCount: onCount),
                         child: const Text('open')))))));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
@@ -148,6 +150,29 @@ void main() {
 
   Finder inSheet(Finder what) =>
       find.descendant(of: find.byType(CommentsSheet), matching: what);
+
+  test('a hidden post stays out of the feed, and can be taken back', () async {
+    Map<String, dynamic> row(String id) => {
+          'id': id,
+          'user_id': other,
+          'created_at': '2026-12-12T00:00:00Z',
+        };
+    respond = (r) async => r.url.path.endsWith('/get_discovery_feed')
+        ? json(r, [row('a'), row('b'), row('c')])
+        : json(r, []);
+    final feed = FeedNotifier();
+    List<String> ids() => [for (final p in feed.state.value!) p.id];
+    await feed.loadFeed(refresh: true);
+    final undo = feed.hide('b');
+    expect(ids(), ['a', 'c']);
+    await feed.loadFeed(refresh: true);
+    expect(ids(), ['a', 'c']);
+    undo();
+    expect(ids(), ['a', 'b', 'c']);
+    await feed.loadFeed(refresh: true);
+    expect(ids(), ['a', 'b', 'c']);
+    feed.dispose();
+  });
 
   group('comments sheet', () {
     testWidgets('a comment held for review says so inside the sheet',
@@ -212,6 +237,84 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('body of c1'), findsOneWidget);
       expect(asked, 2);
+    });
+
+    testWidgets('the author keeps one comment on top, and lets it go',
+        (tester) async {
+      String? pinned = 'c2';
+      final saved = <Map<String, dynamic>>[];
+      respond = (r) async {
+        if (r.method == 'PATCH') {
+          saved.add(jsonDecode(r.body) as Map<String, dynamic>);
+          pinned = saved.last['pinned_comment'] as String?;
+          return json(r, [
+            {'id': 'post-1'}
+          ]);
+        }
+        return r.url.path.endsWith('/posts')
+            ? json(r, {'comments_off': false, 'pinned_comment': pinned})
+            : json(r, []);
+      };
+      await openSheet(tester, myPost: true, overrides: [
+        commentsProvider.overrideWith((_, __) => Stream.value([
+              _comment('c1'),
+              _comment('c2'),
+              _comment('answer', parent: 'c2'),
+            ]))
+      ]);
+      double top(String id) => tester
+          .getTopLeft(find.textContaining('body of $id', findRichText: true))
+          .dy;
+      expect(find.text('Бэхэлсэн'), findsOneWidget);
+      expect(top('c2'), lessThan(top('answer')));
+      expect(top('answer'), lessThan(top('c1')));
+      // An answer cannot be pinned: only "c1" offers it.
+      expect(find.text('Бэхлэх'), findsOneWidget);
+      await tester.tap(find.text('Бэхэлснийг болих'));
+      await tester.pumpAndSettle();
+      expect(saved.single, {'pinned_comment': null});
+      expect(find.text('Бэхэлсэн'), findsNothing);
+      expect(top('c1'), lessThan(top('c2')));
+    });
+
+    testWidgets('closed comments can be read, not written', (tester) async {
+      respond = (r) async => r.url.path.endsWith('/posts')
+          ? json(r, {'comments_off': true, 'pinned_comment': null})
+          : json(r, []);
+      await openSheet(tester, overrides: [
+        commentsProvider.overrideWith((_, __) => Stream.value([_comment('c1')]))
+      ]);
+      expect(find.textContaining('body of c1', findRichText: true),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('comment-sheet-input')), findsNothing);
+      expect(
+          find.text('Энэ постын сэтгэгдлийг хаасан байна'), findsOneWidget);
+    });
+
+    testWidgets('my comment is corrected while it is new', (tester) async {
+      Map<String, dynamic>? sent;
+      respond = (r) async {
+        if (r.url.path.endsWith('/rpc/edit_comment')) {
+          sent = jsonDecode(r.body) as Map<String, dynamic>;
+          return json(r, 'approved');
+        }
+        return json(r, []);
+      };
+      await openSheet(tester, overrides: [
+        commentsProvider.overrideWith((_, __) => Stream.value([
+              _comment('old', user: me),
+              _comment('new', user: me, at: DateTime.now()),
+              _comment('theirs', at: DateTime.now()),
+            ]))
+      ]);
+      expect(find.text('Засах'), findsOneWidget);
+      await tester.tap(find.text('Засах'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('ask-words')), ' better words ');
+      await tester.tap(find.text('Хадгалах'));
+      await tester.pumpAndSettle();
+      expect(sent, {'p_comment': 'new', 'p_body': 'better words'});
     });
 
     testWidgets('"Хариулах" answers a touch around the word, not only on it',

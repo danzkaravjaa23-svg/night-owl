@@ -100,12 +100,16 @@ class _TagSuggestionsState extends ConsumerState<TagSuggestions> {
     final people = ref.read(peopleServiceProvider);
     final start = query.toLowerCase();
     String name(PersonRow row) =>
-        (row['username'] as String? ?? '').replaceAll('@', '');
+        ((row['handle'] ?? row['username']) as String? ?? '')
+            .replaceAll('@', '');
     final among = widget.among?.call();
     final rows = among != null
         ? [
             for (final row in among)
-              if (row['id'] != me && name(row).toLowerCase().contains(start))
+              if (row['id'] != me &&
+                  '${name(row)} ${row['full_name'] ?? ''}'
+                      .toLowerCase()
+                      .contains(start))
                 row
           ]
         : query.isEmpty

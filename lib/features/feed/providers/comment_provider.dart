@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
@@ -72,6 +74,7 @@ final commentsProvider =
               'likes_count': c.likesCount,
               'is_liked_by_me': likedIds.contains(c.id),
               'created_at': c.createdAt.toIso8601String(),
+              'edited_at': c.editedAt?.toIso8601String(),
               if (p != null) 'profiles': p,
             });
           }).toList();
@@ -80,6 +83,46 @@ final commentsProvider =
         }
       });
 });
+
+/// Whether a post takes comments, and the one its author keeps on top.
+typedef CommentRules = ({bool off, String? pinned});
+
+final commentRulesProvider = FutureProvider.autoDispose
+    .family<CommentRules, String>((ref, postId) async {
+  try {
+    final row = await SupabaseService.client
+        .from('posts')
+        .select('comments_off, pinned_comment')
+        .eq('id', postId)
+        .maybeSingle();
+    return (
+      off: row?['comments_off'] == true,
+      pinned: row?['pinned_comment'] as String?
+    );
+  } catch (_) {
+    // The server says it once more when a comment is sent.
+    return (off: false, pinned: null);
+  }
+});
+
+/// Top-level comments, the pinned one first, each followed by its answers.
+/// An answer whose comment is gone stands on its own.
+List<Comment> orderedComments(List<Comment> comments, {String? pinned}) {
+  final ids = {for (final c in comments) c.id};
+  final roots = [
+    for (final c in comments)
+      if (c.parentId == null || !ids.contains(c.parentId)) c
+  ];
+  return [
+    for (final c in [
+      ...roots.where((c) => c.id == pinned),
+      ...roots.where((c) => c.id != pinned),
+    ]) ...[
+      c,
+      ...comments.where((x) => x.parentId == c.id),
+    ]
+  ];
+}
 
 // ─── Comment actions ─────────────────────────────────────────────────────────
 class CommentService {
@@ -137,6 +180,35 @@ class CommentService {
       return null;
     } catch (e) {
       return e.toString();
+    }
+  }
+
+  /// Closes or opens the comments of my post, or keeps one of them on top.
+  static Future<bool> setRules(String postId, Map<String, Object?> rules) async {
+    try {
+      final saved = await SupabaseService.client
+          .from('posts')
+          .update(rules)
+          .eq('id', postId)
+          .select('id');
+      return saved.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Corrects my comment; the snackbar text when it was not saved.
+  static Future<String?> editComment(String commentId, String body) async {
+    try {
+      await SupabaseService.client.rpc('edit_comment',
+          params: {'p_comment': commentId, 'p_body': body.trim()});
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message.contains('window')
+          ? tr('Засах хугацаа (15 минут) өнгөрсөн байна.')
+          : discoveryError(e);
+    } catch (e) {
+      return discoveryError(e);
     }
   }
 

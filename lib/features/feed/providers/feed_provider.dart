@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../services/hidden_posts.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -112,6 +113,8 @@ class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
       }
 
       final fetched = rows.map((j) => Post.fromJson(j)).toList();
+      final hidden =
+          userId == null ? const <String>{} : await HiddenPosts.of(userId);
       if (!mounted) return;
       _hasMore = fetched.length == AppConstants.feedPageSize;
       if (fetched.isNotEmpty) {
@@ -122,7 +125,10 @@ class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
       // Давхардлаас сэргийлэх (cursor хилийн ижил timestamp edge case)
       final existing = refresh ? <Post>[] : (state.valueOrNull ?? []);
       final seen = existing.map((p) => p.id).toSet();
-      final merged = [...existing, ...fetched.where((p) => seen.add(p.id))];
+      final merged = [
+        ...existing,
+        ...fetched.where((p) => !hidden.contains(p.id) && seen.add(p.id))
+      ];
 
       state = AsyncValue.data(merged);
       hasMore.value = _hasMore;
@@ -288,6 +294,24 @@ class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
     final cur = state.valueOrNull;
     if (cur == null) return;
     state = AsyncValue.data(cur.where((p) => p.id != postId).toList());
+  }
+
+  /// Takes a post out of the feed for good, as not interesting. The returned
+  /// call puts it back where it was.
+  void Function() hide(String postId) {
+    final me = SupabaseService.currentUser?.id;
+    final at = state.valueOrNull?.indexWhere((p) => p.id == postId) ?? -1;
+    if (me == null || at < 0) return () {};
+    final post = state.value![at];
+    HiddenPosts.set(me, postId, hidden: true);
+    removeLocal(postId);
+    return () {
+      HiddenPosts.set(me, postId, hidden: false);
+      final now = mounted ? state.valueOrNull : null;
+      if (now == null || now.any((p) => p.id == postId)) return;
+      state = AsyncValue.data(
+          [...now.take(at), post, ...now.skip(at)]);
+    };
   }
 
   Future<bool> deletePost(String postId) async {

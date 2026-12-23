@@ -18,6 +18,7 @@ import '../../profile/widgets/block_report_sheet.dart';
 import '../providers/comment_provider.dart';
 import '../providers/feed_provider.dart' show syncFeedComments;
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/ask_words.dart';
 import 'likers_sheet.dart';
 import 'tag_suggestions.dart';
 import 'quick_emoji.dart';
@@ -90,6 +91,61 @@ Future<bool> confirmDeleteComment(
     ),
   );
   return confirmed == true;
+}
+
+/// My comment [c] in a window to correct it. What went wrong, if it did.
+Future<String?> editComment(BuildContext context, Comment c) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final words = await askWords(context,
+      title: tr('Сэтгэгдэл засах'), initial: c.body, maxLength: 500);
+  if (words == null || words.trim().isEmpty || words.trim() == c.body) {
+    return null;
+  }
+  final error = await CommentService.editComment(c.id, words);
+  if (error == null) container.invalidate(commentsProvider(c.postId));
+  return error;
+}
+
+/// Keeps [c] on top of my post's comments, or lets it go.
+Future<String?> pinComment(
+    BuildContext context, Comment c, {required bool pinned}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final ok = await CommentService.setRules(
+      c.postId, {'pinned_comment': pinned ? c.id : null});
+  if (ok) container.invalidate(commentRulesProvider(c.postId));
+  return ok ? null : tr('Хадгалж чадсангүй. Дахин оролдоно уу.');
+}
+
+/// Said in place of the field while the author keeps the comments closed.
+class CommentsClosed extends StatelessWidget {
+  const CommentsClosed({super.key});
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.x4),
+          child: Text(tr('Энэ постын сэтгэгдлийг хаасан байна'),
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodySm
+                  .copyWith(color: AppColors.textSecondary)),
+        ),
+      );
+}
+
+/// Over the comment that stays on top.
+class PinnedCommentLabel extends StatelessWidget {
+  const PinnedCommentLabel({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.push_pin_rounded, size: 12, color: AppColors.textTertiary),
+        const SizedBox(width: AppSpacing.x1),
+        Text(tr('Бэхэлсэн'),
+            style:
+                AppTextStyles.bodyXs.copyWith(color: AppColors.textTertiary)),
+      ]);
 }
 
 class CommentsSheet extends ConsumerStatefulWidget {
@@ -246,23 +302,15 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     _focus.requestFocus();
   }
 
-  /// Top-level comments followed by their replies, Instagram order.
-  List<Comment> _ordered(List<Comment> all) {
-    final visible = all.where((c) => c.moderationStatus != 'rejected').toList();
-    final ids = {for (final c in visible) c.id};
-    final roots =
-        visible.where((c) => c.parentId == null || !ids.contains(c.parentId));
-    return [
-      for (final r in roots) ...[
-        r,
-        ...visible.where((c) => c.parentId == r.id),
-      ]
-    ];
+  Future<void> _change(Future<String?> change) async {
+    final error = await change;
+    if (error != null && mounted) _say(error, failed: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final comments = ref.watch(commentsProvider(widget.postId));
+    final rules = ref.watch(commentRulesProvider(widget.postId)).valueOrNull;
     final me = ref.watch(sessionUserIdProvider);
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final height = MediaQuery.sizeOf(context).height;
@@ -299,7 +347,9 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                     child: Text(tr('Дахин оролдох'))),
               ])),
               data: (all) {
-                final list = _ordered(all);
+                final list = orderedComments(
+                    all.where((c) => c.moderationStatus != 'rejected').toList(),
+                    pinned: rules?.pinned);
                 if (list.isEmpty) {
                   return Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -328,6 +378,14 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       isReply: c.parentId != null,
                       isOwn: c.userId == me,
                       canDelete: c.userId == me || widget.myPost,
+                      pinned: c.id == rules?.pinned,
+                      onPin: !widget.myPost || c.parentId != null
+                          ? null
+                          : () => _change(pinComment(context, c,
+                              pinned: c.id != rules?.pinned)),
+                      onEdit: c.userId == me && c.canEdit
+                          ? () => _change(editComment(context, c))
+                          : null,
                       liked: liked,
                       likes: likes < 0 ? 0 : likes,
                       onPerson: () => _openPerson(c.userId),
@@ -399,6 +457,9 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                     ]),
               ),
             ),
+          if (rules?.off == true)
+            const CommentsClosed()
+          else ...[
           TagSuggestions(
               controller: _ctrl,
               maxLength: 500,
@@ -452,6 +513,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               ]),
             ),
           ),
+          ],
         ]))),
       ),
     );
@@ -460,9 +522,10 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
 
 class _CommentTile extends StatelessWidget {
   final Comment comment;
-  final bool isReply, isOwn, canDelete, liked;
+  final bool isReply, isOwn, canDelete, liked, pinned;
   final int likes;
   final VoidCallback onPerson, onLike, onLikers, onReply, onReport, onDelete;
+  final VoidCallback? onPin, onEdit;
   const _CommentTile({
     required this.comment,
     required this.isReply,
@@ -476,6 +539,9 @@ class _CommentTile extends StatelessWidget {
     required this.onReply,
     required this.onReport,
     required this.onDelete,
+    this.pinned = false,
+    this.onPin,
+    this.onEdit,
   });
 
   /// The gaps around the word are part of what can be tapped: the word alone
@@ -516,6 +582,7 @@ class _CommentTile extends StatelessWidget {
         Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (pinned) const PinnedCommentLabel(),
             Semantics(
               button: true,
               child: GestureDetector(
@@ -528,7 +595,7 @@ class _CommentTile extends StatelessWidget {
                         style: AppTextStyles.bodySm
                             .copyWith(fontWeight: FontWeight.w700)),
                     TextSpan(
-                        text: comment.timeAgo,
+                        text: comment.when,
                         style: AppTextStyles.bodyXs
                             .copyWith(color: AppColors.textTertiary)),
                   ]),
@@ -539,6 +606,9 @@ class _CommentTile extends StatelessWidget {
             TaggedText(comment.body, style: AppTextStyles.bodyMd),
             Wrap(children: [
               _action(tr('Хариулах'), onReply),
+              if (onEdit != null) _action(tr('Засах'), onEdit!),
+              if (onPin != null)
+                _action(pinned ? tr('Бэхэлснийг болих') : tr('Бэхлэх'), onPin!),
               if (canDelete) _action(tr('Устгах'), onDelete),
               if (!isOwn) _action(tr('Мэдээлэх'), onReport),
             ]),

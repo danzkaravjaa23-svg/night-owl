@@ -7,6 +7,8 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/ask_words.dart';
+import '../../feed/providers/comment_provider.dart';
 import '../services/block_report_service.dart';
 import '../services/report_submission_service.dart';
 import '../../post/services/content_publication.dart';
@@ -485,6 +487,7 @@ Future<void> showPostOptionsSheet(
   bool isOwn = false,
   String? currentCaption,
   VoidCallback? onBlocked,
+  VoidCallback? onHide,
   Future<bool> Function()? onDelete,
   Future<void> Function(String)? onEditCaption,
 }) async {
@@ -513,8 +516,11 @@ Future<void> showPostOptionsSheet(
                     title: Text(tr('Тайлбар засах'), style: AppTextStyles.bodyMd),
                     onTap: () async {
                       Navigator.of(sheetCtx).pop();
-                      final text = await _editCaptionDialog(
-                          context, currentCaption ?? '');
+                      final text = await askWords(context,
+                          title: tr('Тайлбар засах'),
+                          initial: currentCaption ?? '',
+                          maxLength: 300,
+                          hint: tr('Тайлбар...'));
                       if (text != null) {
                         try {
                           await onEditCaption(text);
@@ -529,6 +535,47 @@ Future<void> showPostOptionsSheet(
                       }
                     },
                   ),
+                Consumer(builder: (_, ref, __) {
+                  final off = ref
+                      .watch(commentRulesProvider(postId))
+                      .valueOrNull
+                      ?.off;
+                  return ListTile(
+                    key: const ValueKey('post-comments-off'),
+                    enabled: off != null,
+                    leading: Icon(
+                        off == true
+                            ? Icons.mode_comment_outlined
+                            : Icons.comments_disabled_outlined,
+                        color: AppColors.textSecondary),
+                    title: Text(
+                        off == true
+                            ? tr('Сэтгэгдлийг нээх')
+                            : tr('Сэтгэгдлийг хаах'),
+                        style: AppTextStyles.bodyMd),
+                    onTap: off == null
+                        ? null
+                        : () async {
+                            final container =
+                                ProviderScope.containerOf(context, listen: false);
+                            Navigator.of(sheetCtx).pop();
+                            final saved = await CommentService.setRules(
+                                postId, {'comments_off': !off});
+                            if (saved) {
+                              container.invalidate(commentRulesProvider(postId));
+                            }
+                            if (context.mounted) {
+                              _toast(
+                                  context,
+                                  !saved
+                                      ? tr('Хадгалж чадсангүй. Дахин оролдоно уу.')
+                                      : off
+                                          ? tr('Сэтгэгдлийг нээлээ')
+                                          : tr('Сэтгэгдлийг хаалаа'));
+                            }
+                          },
+                  );
+                }),
                 ListTile(
                   leading: Icon(Icons.delete_outline, color: AppColors.danger),
                   title: Text(tr('Постыг устгах'),
@@ -550,6 +597,19 @@ Future<void> showPostOptionsSheet(
                 ),
                 const SizedBox(height: 12),
               ] else ...[
+                if (onHide != null)
+                  ListTile(
+                    key: const ValueKey('post-hide'),
+                    leading: Icon(Icons.not_interested_rounded,
+                        color: AppColors.textSecondary),
+                    title:
+                        Text(tr('Сонирхолгүй'), style: AppTextStyles.bodyMd),
+                    subtitle: Text(tr('Энэ постыг feed-д дахиж харуулахгүй')),
+                    onTap: () {
+                      Navigator.of(sheetCtx).pop();
+                      onHide();
+                    },
+                  ),
                 ListTile(
                   leading:
                       Icon(Icons.flag_outlined, color: AppColors.textSecondary),
@@ -610,38 +670,6 @@ String _muteSummary(MuteState? mute) => switch (mute) {
       MuteState(stories: true) => tr('Story дуугүй'),
       _ => tr('Нийтлэл эсвэл story-г нь feed-ээс нуух'),
     };
-
-Future<String?> _editCaptionDialog(BuildContext context, String initial) {
-  final ctrl = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (dCtx) => AlertDialog(
-      backgroundColor: AppColors.bgElevated,
-      title: Text(tr('Тайлбар засах')),
-      content: TextField(
-        controller: ctrl,
-        maxLines: 4,
-        maxLength: 300,
-        autofocus: true,
-        style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
-        decoration: InputDecoration(hintText: tr('Тайлбар...')),
-      ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.of(dCtx).pop(),
-            child: Text(tr('Болих'),
-                style: AppTextStyles.bodyMd
-                    .copyWith(color: AppColors.textSecondary))),
-        TextButton(
-            onPressed: () => Navigator.of(dCtx).pop(ctrl.text),
-            child: Text(tr('Хадгалах'),
-                style: AppTextStyles.bodyMd.copyWith(
-                    color: AppColors.accentText,
-                    fontWeight: FontWeight.w600))),
-      ],
-    ),
-  );
-}
 
 Future<bool?> _confirmDeletePost(BuildContext context) {
   return showDialog<bool>(

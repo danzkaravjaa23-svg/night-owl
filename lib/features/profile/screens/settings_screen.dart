@@ -24,6 +24,7 @@ import '../../../core/widgets/policy_links.dart';
 import '../../../core/widgets/update_notice.dart' show installedBuildProvider;
 import '../../auth/services/account_metadata_service.dart';
 import '../../../core/services/push_service.dart';
+import '../../notifications/notice_kinds_sheet.dart';
 import '../../notifications/push_nudge.dart';
 import '../../../core/l10n/language_provider.dart';
 import '../../../core/l10n/tr.dart';
@@ -366,6 +367,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 onRetry: () => ref
                                     .read(pushSyncRequestProvider.notifier)
                                     .state++),
+                          const SettingsDivider(),
+                          SettingsRow(
+                              key: const ValueKey('notice-kinds'),
+                              icon: Icons.tune_rounded,
+                              title: tr('Ямар мэдэгдэл авах'),
+                              subtitle: tr('Мессеж, лайк, сэтгэгдэл, дагагч…'),
+                              onTap: () => showNoticeKindsSheet(context)),
                           const SettingsDivider(),
                           SettingsRow(
                               icon: Icons.send_outlined,

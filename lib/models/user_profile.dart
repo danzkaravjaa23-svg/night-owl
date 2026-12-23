@@ -57,9 +57,10 @@ class UserProfile {
   String get shownName => nameToShow(username, name);
 
   /// A `profiles` row for a list of people: its `username` is the name to
-  /// show (needs `full_name` in the row).
+  /// show (needs `full_name` in the row). What an @ needs is kept as `handle`.
   static Map<String, dynamic> withShownName(Map<String, dynamic> row) => {
         ...row,
+        'handle': row['username'],
         'username':
             nameToShow(row['username'] as String?, row['full_name'] as String?),
       };

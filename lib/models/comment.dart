@@ -11,6 +11,7 @@ class Comment {
   final int likesCount;
   final bool isLikedByMe;
   final DateTime createdAt;
+  final DateTime? editedAt;
   final UserProfile? author;
 
   const Comment({
@@ -23,6 +24,7 @@ class Comment {
     this.likesCount = 0,
     this.isLikedByMe = false,
     required this.createdAt,
+    this.editedAt,
     this.author,
   });
 
@@ -37,6 +39,7 @@ class Comment {
         isLikedByMe: json['is_liked_by_me'] as bool? ?? false,
         createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ??
             DateTime.now(),
+        editedAt: DateTime.tryParse(json['edited_at']?.toString() ?? ''),
         author: _parseProfile(json['profiles']),
       );
 
@@ -48,6 +51,14 @@ class Comment {
       return null;
     }
   }
+
+  /// The server takes a corrected comment for 15 minutes.
+  bool get canEdit =>
+      DateTime.now().difference(createdAt) < const Duration(minutes: 15);
+
+  /// How long ago, and that the words were corrected.
+  String get when =>
+      editedAt == null ? timeAgo : tr('{0} · засварласан', [timeAgo]);
 
   String get timeAgo {
     final diff = DateTime.now().difference(createdAt);

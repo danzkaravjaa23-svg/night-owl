@@ -35,7 +35,13 @@ import '../../profile/utils/app_links.dart'
     show postChatMessage, postLink, postShareTitle;
 import '../../../core/share/share_sheet.dart';
 import '../services/saved_collections_service.dart';
-import '../widgets/comments_sheet.dart' show confirmDeleteComment;
+import '../widgets/comments_sheet.dart'
+    show
+        CommentsClosed,
+        PinnedCommentLabel,
+        confirmDeleteComment,
+        editComment,
+        pinComment;
 import '../widgets/likers_sheet.dart';
 import '../widgets/tag_suggestions.dart';
 import '../widgets/tagged_text.dart';
@@ -350,46 +356,39 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
   }
 
-  /// Сэтгэгдлийг thread болгон бүлэглэх: эх сэтгэгдэл + доор нь reply-ууд
-  Widget _buildCommentSliver(List<Comment> comments, String? me) {
-    final tops = comments.where((c) => c.parentId == null).toList();
-    final repliesByParent = <String, List<Comment>>{};
-    for (final c in comments) {
-      if (c.parentId != null) {
-        repliesByParent.putIfAbsent(c.parentId!, () => []).add(c);
-      }
+  Future<void> _changeComment(Future<String?> change) async {
+    final error = await change;
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(_errorSnack(error));
     }
-    // Орфан reply (эх нь устсан) — top болгож харуулна
-    final ids = {for (final c in comments) c.id};
-    for (final c in comments) {
-      if (c.parentId != null && !ids.contains(c.parentId)) {
-        tops.add(c);
-      }
-    }
-    tops.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
 
-    // Хавтгай жагсаалт: (comment, isReply)
-    final flat = <(Comment, bool)>[];
-    for (final t in tops) {
-      flat.add((t, false));
-      final replies = repliesByParent[t.id] ?? [];
-      replies.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      for (final r in replies) {
-        flat.add((r, true));
-      }
-    }
+  /// Сэтгэгдлийг thread болгон бүлэглэх: эх сэтгэгдэл + доор нь reply-ууд
+  Widget _buildCommentSliver(
+      List<Comment> comments, String? me, String? pinned) {
+    final flat = orderedComments(comments, pinned: pinned);
+    final ids = {for (final c in comments) c.id};
+    final myPost = me != null && _post?.userId == me;
 
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (ctx, i) {
-          final (comment, isReply) = flat[i];
+          final comment = flat[i];
+          final isReply = ids.contains(comment.parentId);
           return _CommentTile(
             // Its own like state: a row above may come or go.
             key: ValueKey('comment-${comment.id}'),
             comment: comment,
             isOwn: comment.userId == me,
-            canDelete: comment.userId == me ||
-                (me != null && _post?.userId == me),
+            canDelete: comment.userId == me || myPost,
+            pinned: comment.id == pinned,
+            onPin: !myPost || comment.parentId != null
+                ? null
+                : () => _changeComment(pinComment(context, comment,
+                    pinned: comment.id != pinned)),
+            onEdit: comment.userId == me && comment.canEdit
+                ? () => _changeComment(editComment(context, comment))
+                : null,
             isReply: isReply,
             onDelete: () => _deleteComment(comment),
             onReply: () => _startReply(comment),
@@ -451,6 +450,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     final commentsAsync = canInteract
         ? ref.watch(commentsProvider(widget.postId))
         : const AsyncValue<List<Comment>>.data([]);
+    final rules = canInteract
+        ? ref.watch(commentRulesProvider(widget.postId)).valueOrNull
+        : null;
     final profileAsync = ref.watch(_myMiniProfileProvider);
     final myProfile = profileAsync.isLoading ? null : profileAsync.valueOrNull;
 
@@ -561,7 +563,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               ]),
                             ),
                           )
-                        : _buildCommentSliver(comments, me),
+                        : _buildCommentSliver(comments, me, rules?.pinned),
                   ),
                 ],
 
@@ -585,6 +587,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 ),
               ),
             )
+          else if (rules?.off == true)
+            const CommentsClosed()
           else if (canInteract)
             _CommentInput(
               controller: _commentCtrl,
@@ -1194,9 +1198,10 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
 class _CommentTile extends StatefulWidget {
   final Comment comment;
   final bool isOwn, canDelete;
-  final bool isReply;
+  final bool isReply, pinned;
   final VoidCallback onDelete;
   final VoidCallback onReply;
+  final VoidCallback? onPin, onEdit;
   const _CommentTile({
     super.key,
     required this.comment,
@@ -1205,6 +1210,9 @@ class _CommentTile extends StatefulWidget {
     this.isReply = false,
     required this.onDelete,
     required this.onReply,
+    this.pinned = false,
+    this.onPin,
+    this.onEdit,
   });
 
   @override
@@ -1281,6 +1289,7 @@ class _CommentTileState extends State<_CommentTile> {
         Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (widget.pinned) const PinnedCommentLabel(),
             Row(children: [
               Flexible(
                   child: Text(UserProfile.labelOf(author, '—'),
@@ -1288,7 +1297,7 @@ class _CommentTileState extends State<_CommentTile> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.labelSm)),
               const SizedBox(width: 6),
-              Text(comment.timeAgo,
+              Text(comment.when,
                   style: AppTextStyles.bodyXs
                       .copyWith(color: AppColors.textTertiary)),
             ]),
@@ -1318,6 +1327,24 @@ class _CommentTileState extends State<_CommentTile> {
                         authorName: comment.author?.username),
                     icon: const Icon(Icons.flag_outlined, size: 16),
                     label: Text(tr('Мэдээлэх'))),
+              for (final (word, act) in [
+                if (widget.onEdit case final act?) (tr('Засах'), act),
+                if (widget.onPin case final act?)
+                  (
+                    widget.pinned ? tr('Бэхэлснийг болих') : tr('Бэхлэх'),
+                    act
+                  ),
+              ])
+                _Press(
+                  scale: 0.95,
+                  onTap: act,
+                  child: _TapTarget(
+                    child: Text(word,
+                        style: AppTextStyles.bodyXs.copyWith(
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w600)),
+                  ),
+                ),
               if (widget.canDelete) ...[
                 const SizedBox(width: 8),
                 _Press(

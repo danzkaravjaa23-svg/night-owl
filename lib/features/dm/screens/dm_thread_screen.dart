@@ -794,6 +794,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         ? q.not('media_path', 'is', null)
         : q.isFilter('media_path', null).ilike('body', '%.%');
     if (before != null) q = q.lt('created_at', before);
+    // Nothing from before I deleted the chat.
+    if (_hiddenAt case final from?) {
+      q = q.gt('created_at', from.toUtc().toIso8601String());
+    }
     final rows = await q
         .order('created_at')
         .limit(ChatSharedPage.size)

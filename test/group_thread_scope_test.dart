@@ -739,6 +739,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('@ writes the username, also of somebody shown by their name',
+      (tester) async {
+    intercept = (r) async =>
+        r.url.path.endsWith('/group_members') && r.method == 'GET'
+            ? json(r, [
+                {
+                  'user_id': _peer,
+                  'profiles': {
+                    'id': _peer,
+                    'username': 'owl5pe82a6',
+                    'full_name': 'Болд Б',
+                  }
+                }
+              ])
+            : null;
+    await mount(tester);
+    await tester.enterText(find.byType(TextField), '@owl');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tag-suggestion-@owl5pe82a6')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        '@owl5pe82a6 ');
+  });
+
   testWidgets('@ offers the members of the group and nobody else',
       (tester) async {
     await mount(tester);
