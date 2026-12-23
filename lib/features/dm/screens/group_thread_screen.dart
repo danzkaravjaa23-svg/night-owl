@@ -1533,11 +1533,14 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                   [_senderName(answered['sender_id'])]),
                           body: answered['body'] as String? ?? '',
                           onClose: () => setState(() => _replyTo = null)),
-                    TagSuggestions(
-                        controller: _ctrl,
-                        maxLength: 4000,
-                        among: () => _profiles.values.toList(),
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0)),
+                    Align(
+                        alignment: Alignment.centerLeft,
+                        child: TagSuggestions(
+                            controller: _ctrl,
+                            maxLength: 4000,
+                            among: () => _profiles.values.toList(),
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 10, 16, 0))),
                     _voice
                       ? VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
                       : Padding(

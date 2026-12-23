@@ -288,7 +288,10 @@ void main() {
     // Messages from October sit under a date with its year, not "10/20".
     expect(find.text('2026 оны 10 сарын 20'), findsOneWidget);
     expect(find.text('2026 оны 10 сарын 21'), findsOneWidget);
-    expect(find.text('Өнөөдөр'), findsOneWidget);
+    // Two minutes old: just after midnight that was yesterday.
+    final now = DateTime.now();
+    final today = now.subtract(const Duration(minutes: 2)).day == now.day;
+    expect(find.text(today ? 'Өнөөдөр' : 'Өчигдөр'), findsOneWidget);
     expect(find.textContaining('Засварласан'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
