@@ -218,135 +218,17 @@ end $$;
 revoke all on function public.push_claim_group(uuid) from public, anon, authenticated;
 grant execute on function public.push_claim_group(uuid) to service_role;
 
--- As in 202612120003, and a group message goes to the function above.
-create or replace function public.push_claim(p_kind text, p_id uuid)
-returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+-- One line into push_claim as it is now (202612190001 changed it in place).
+do $do$
 declare
-  cfg admin_private.push_config;
-  recipient uuid; actor uuid; body_text text; kind_type text; post uuid;
-  actor_label text; is_request boolean := false;
-  title text; alert text; route text; thread text; recent integer;
-  tokens jsonb; voip jsonb := '[]'::jsonb; skip text;
-  call_id uuid; call_kind text;
+  v_def text := pg_get_functiondef('public.push_claim(text,uuid)'::regprocedure);
+  v_test constant text := $x$  if p_kind = 'test' then return public.push_claim_test(p_id); end if;$x$;
 begin
-  select * into cfg from admin_private.push_config where singleton;
-  if not found or not cfg.enabled then return null; end if;
-  if p_kind = 'test' then return public.push_claim_test(p_id); end if;
-  if p_kind = 'group_message' then return public.push_claim_group(p_id); end if;
-
-  if p_kind = 'message' then
-    update public.messages m set push_sent_at = now()
-     where m.id = p_id and m.push_sent_at is null
-       and m.created_at > now() - make_interval(mins => cfg.fresh_minutes)
-    returning m.receiver_id, m.sender_id, m.body into recipient, actor, body_text;
-    if recipient is null then return null; end if;
-    -- Only pushed messages the recipient has not read yet count: an open
-    -- conversation never reaches the limit, a flood at someone away does.
-    select count(*) into recent from public.messages
-     where sender_id = actor and receiver_id = recipient
-       and push_sent_at > now() - interval '1 hour'
-       and coalesce(is_read, false) = false;
-    is_request := exists(select 1 from public.dm_requests r
-                          where r.requester_id = actor and r.target_id = recipient
-                            and r.status = 'pending');
-  elsif p_kind = 'notification' then
-    update public.notifications n set push_sent_at = now()
-     where n.id = p_id and n.push_sent_at is null
-       and n.created_at > now() - make_interval(mins => cfg.fresh_minutes)
-       -- Direct messages push from their own row; self-activity never pushes.
-       -- These rows are never marked, so they never count toward the limit.
-       and n.type is distinct from 'message' and n.actor_id is distinct from n.user_id
-    returning n.user_id, n.actor_id, n.message, n.type, (to_jsonb(n)->>'post_id')::uuid
-      into recipient, actor, body_text, kind_type, post;
-    if recipient is null then return null; end if;
-    select count(*) into recent from public.notifications
-     where actor_id = actor and user_id = recipient
-       and push_sent_at > now() - interval '1 hour';
-  else
-    return null;
-  end if;
-
-  if recent > cfg.max_per_sender_hour then
-    skip := 'rate_limited';
-  elsif exists(select 1 from public.profiles p
-                where p.id in (recipient, actor) and coalesce(p.is_banned, false)) then
-    skip := 'banned';
-  elsif public.social_pair_blocked(recipient, actor) then
-    skip := 'blocked';
-  -- The recipient muted this chat: the message stays unread in the app,
-  -- the phone stays quiet. Calls are not messages and still ring.
-  elsif p_kind = 'message' and exists(select 1 from public.dm_chat_state s
-                where s.user_id = recipient and s.partner_id = actor
-                  and s.muted_at is not null) then
-    skip := 'muted';
-  end if;
-  if skip is not null then
-    insert into admin_private.push_log(kind, row_id, status, reason) values (p_kind, p_id, 0, skip);
-    return null;
-  end if;
-
-  select coalesce(nullif(p.username, ''), 'Хэн нэгэн') into actor_label
-    from public.profiles p where p.id = actor;
-  actor_label := coalesce(actor_label, 'Хэн нэгэн');
-
-  if p_kind = 'message' then
-    title := actor_label;
-    -- Requests never show their text on the lock screen.
-    alert := case
-      when is_request then 'Танд мессежийн хүсэлт илгээлээ'
-      when nullif(btrim(body_text), '') is null then 'Мессеж илгээлээ'
-      else left(regexp_replace(btrim(body_text), '\s+', ' ', 'g'), 160)
-    end;
-    route := '/dm/' || actor::text;
-    thread := 'dm:' || least(actor::text, recipient::text) || ':' || greatest(actor::text, recipient::text);
-  else
-    title := 'Night Owl';
-    alert := left(case
-      when body_text ilike actor_label || '%' then body_text
-      else actor_label || ' ' || coalesce(body_text, '')
-    end, 160);
-    route := case
-      when post is not null and kind_type in ('like', 'comment', 'mention') then '/post/' || post::text
-      when kind_type in ('follow', 'follow_request') then '/creator/' || actor::text
-      -- A call opens the chat with the caller; a ringing call shows there.
-      when kind_type = 'call' then '/dm/' || actor::text
-      else '/notifications'
-    end;
-    thread := case when kind_type = 'call' then 'call' else 'activity' end;
-  end if;
-
-  -- A call that still rings goes to the phones' VoIP tokens (CallKit shows
-  -- it, also with the app closed); those phones get no second call alert.
-  if kind_type = 'call' then
-    select c.id, c.kind into call_id, call_kind from public.calls c
-     where c.caller_id = actor and c.callee_id = recipient and c.status = 'ringing'
-       and c.created_at > now() - interval '1 minute'
-     order by c.created_at desc limit 1;
-  end if;
-  if call_id is not null then
-    select coalesce(jsonb_agg(jsonb_build_object('token', v.token, 'environment', v.environment)), '[]'::jsonb)
-      into voip from public.push_tokens v where v.user_id = recipient and v.kind = 'voip';
-  end if;
-
-  select coalesce(jsonb_agg(jsonb_build_object('token', t.token, 'environment', t.environment)), '[]'::jsonb)
-    into tokens from public.push_tokens t
-   where t.user_id = recipient and t.kind = 'alert'
-     and not (voip <> '[]'::jsonb and exists (
-           select 1 from public.push_tokens v
-            where v.user_id = recipient and v.kind = 'voip' and v.alert_token = t.token));
-  if tokens = '[]'::jsonb and voip = '[]'::jsonb then
-    insert into admin_private.push_log(kind, row_id, status, reason) values (p_kind, p_id, 0, 'no_device');
-    return null;
-  end if;
-
-  return jsonb_build_object('title', title, 'body', alert, 'route', route,
-                            'thread', thread, 'tokens', tokens, 'voip', voip,
-                            'call', case when voip = '[]'::jsonb then null else jsonb_build_object(
-                              'id', call_id, 'caller', actor_label, 'caller_id', actor,
-                              'video', call_kind = 'video') end);
-end $$;
-revoke all on function public.push_claim(text, uuid) from public, anon, authenticated;
-grant execute on function public.push_claim(text, uuid) to service_role;
+  if position('push_claim_group' in v_def) > 0 then return; end if;
+  if position(v_test in v_def) = 0 then raise exception 'push_claim is not as expected'; end if;
+  execute replace(v_def, v_test, v_test || $x$
+  if p_kind = 'group_message' then return public.push_claim_group(p_id); end if;$x$);
+end $do$;
 
 -- As in 202612080001, with the new kind.
 create or replace function public.push_record(p_kind text, p_id uuid, p_results jsonb)
