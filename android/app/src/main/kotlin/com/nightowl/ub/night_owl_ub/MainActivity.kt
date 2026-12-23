@@ -115,6 +115,13 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    /**
+     * Back on the first page puts the app in the background, as Android 12+ does
+     * itself. Flutter would close the activity, and a call in the small window
+     * would be cut with it.
+     */
+    override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
+
     /** Darkens the screen at the ear while a voice call is on the earpiece. */
     private fun setProximity(on: Boolean) {
         if (!on) {

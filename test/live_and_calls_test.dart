@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+// The camera behind a LiveKit track; LiveKit brings this package.
+// ignore: depend_on_referenced_packages
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -42,6 +45,7 @@ class _Media extends MediaService {
   final calls = <String>[];
   final status = StreamController<CallInfo>.broadcast();
   Object? startCallError;
+  Completer<String>? startCallHold;
 
   // Going live.
   Completer<String>? liveHold;
@@ -71,7 +75,7 @@ class _Media extends MediaService {
   Future<String> startCall(String calleeId, {required bool video}) async {
     calls.add('start $calleeId video=$video');
     if (startCallError != null) throw startCallError!;
-    return _call;
+    return await (startCallHold?.future ?? Future.value(_call));
   }
 
   @override
@@ -128,6 +132,22 @@ class _Camera extends Fake implements lk.LocalVideoTrack {
   int stopped = 0;
   @override
   Future<bool> stop() async => ++stopped > 0;
+  @override
+  final rtc.MediaStreamTrack mediaStreamTrack = _Film();
+}
+
+class _Film extends Fake implements rtc.MediaStreamTrack {
+  @override
+  String? get id => 'camera-1';
+}
+
+/// The own camera as a call room sends it.
+class _Sent extends Fake
+    implements lk.LocalTrackPublication<lk.LocalVideoTrack> {
+  @override
+  final lk.LocalVideoTrack track = _Camera();
+  @override
+  bool get muted => false;
 }
 
 /// A live room that never connects anywhere.
@@ -143,9 +163,10 @@ class _Room extends Fake implements lk.Room {
       lk.EventsListener<lk.RoomEvent>(events, synchronized: synchronized);
   @override
   final events = lk.EventsEmitter<lk.RoomEvent>();
+  final others = <String, lk.RemoteParticipant>{};
   @override
   UnmodifiableMapView<String, lk.RemoteParticipant> get remoteParticipants =>
-      UnmodifiableMapView(const {});
+      UnmodifiableMapView(others);
   lk.LocalParticipant? me;
   @override
   lk.LocalParticipant? get localParticipant => me;
@@ -174,25 +195,29 @@ class _Me extends Fake implements lk.LocalParticipant {
   }
 
   /// What the phone answers when the camera is asked for.
-  bool cameraAllowed = false;
+  bool cameraAllowed = false, cameraOn = false;
   final cameraAsked = <bool>[];
   @override
   Future<lk.LocalTrackPublication?> setCameraEnabled(bool enabled,
       {lk.CameraCaptureOptions? cameraCaptureOptions}) async {
     cameraAsked.add(enabled);
     if (enabled && !cameraAllowed) throw StateError('camera refused');
+    cameraOn = enabled;
     return null;
   }
 
   @override
   List<lk.LocalTrackPublication<lk.LocalVideoTrack>>
-      get videoTrackPublications => const [];
+      get videoTrackPublications => [if (cameraOn) _Sent()];
 }
 
 /// The other person in a call room.
 class _Peer extends Fake implements lk.RemoteParticipant {
   @override
   String identity = _peer;
+  @override
+  List<lk.RemoteTrackPublication<lk.RemoteVideoTrack>>
+      get videoTrackPublications => const [];
 }
 
 class _CallKit extends CallKitChannel {
@@ -258,6 +283,58 @@ CallInfo _ringingMe() => CallInfo(
 
 /// What the last opened call screen was given.
 CallArgs? lastCallArgs;
+
+const _ringsIn = CallArgs(
+    callId: _call,
+    partnerId: _peer,
+    partnerName: 'night_owl',
+    video: false,
+    outgoing: false);
+
+/// The person goes to another app, or the screen goes dark.
+void _leaveApp(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+}
+
+void _backInApp(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+}
+
+/// The app is only covered for a moment, as by Android's permission request.
+void _coverApp(WidgetTester tester) {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+}
+
+/// The calls above the page [screen].
+CallLayerController _layerOver(WidgetTester tester, Type screen) =>
+    ProviderScope.containerOf(tester.element(find.byType(screen)))
+        .read(callLayerProvider.notifier);
+
+/// No WebRTC in tests: its channel answers nothing.
+void _noWebRtc() {
+  const webrtc = MethodChannel('FlutterWebRTC.Method');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+      webrtc,
+      (call) async => call.method == 'getSources'
+          ? {'sources': const <Object>[]}
+          : null);
+  addTearDown(() => messenger.setMockMethodCallHandler(webrtc, null));
+}
 
 CallInfo _info(String state) => CallInfo(
     id: _call,
@@ -699,6 +776,36 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
+    testWidgets('the power button silences a call, which can still be answered',
+        (tester) async {
+      final sounds = _Sounds();
+      await pump(tester, CallScreen(args: args(outgoing: false)),
+          overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      _leaveApp(tester);
+      expect(sounds.log, ['ring', 'stop']);
+      _backInApp(tester);
+      await tester.pump();
+      expect(sounds.log, ['ring', 'stop']);
+      expect(find.byKey(const ValueKey('call-accept')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('answered on my other phone, a call stops ringing here',
+        (tester) async {
+      final sounds = _Sounds();
+      await pump(tester, CallScreen(args: args(outgoing: false)),
+          overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      media.status.add(_info('accepted'));
+      await tester.pump();
+      await tester.pump();
+      expect(sounds.log, ['ring', 'stop']);
+      expect(find.text('Өөр утсан дээр хариулсан'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpWidget(const SizedBox());
+      // It goes on over there: the server is not told to end it.
+      expect(media.calls, isEmpty);
+    });
+
     testWidgets('a call answered on the system screen does not ring here',
         (tester) async {
       final sounds = _Sounds();
@@ -735,16 +842,7 @@ void main() {
 
     testWidgets('once the call audio is ready the caller hears it ring',
         (tester) async {
-      // No WebRTC in tests: its channel answers nothing.
-      const webrtc = MethodChannel('FlutterWebRTC.Method');
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(
-          webrtc,
-          (call) async => call.method == 'getSources'
-              ? {'sources': const <Object>[]}
-              : null);
-      addTearDown(() => messenger.setMockMethodCallHandler(webrtc, null));
+      _noWebRtc();
       final sounds = _Sounds();
       media.grantHold = Completer<MediaGrant>();
       // A room that never connects; made outside the test clock because it
@@ -808,7 +906,8 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('a video call keeps the screen on, a voice call does not',
+    testWidgets(
+        'a video call keeps the screen on, a voice call only while it rings',
         (tester) async {
       final awake = _Awake();
       await pump(tester, CallScreen(args: args(outgoing: false, video: true)),
@@ -817,11 +916,17 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       expect(awake.log, ['hold', 'release']);
 
+      // Going dark by itself would silence the ringing.
       final voice = _Awake();
+      media.grantHold = Completer<MediaGrant>();
       await pump(tester, CallScreen(args: args(outgoing: false)),
           overrides: [screenAwakeProvider.overrideWithValue(voice)]);
+      expect(voice.log, ['hold']);
+      await tester.tap(find.byKey(const ValueKey('call-accept')));
+      await tester.pump();
+      expect(voice.log, ['hold', 'release']);
       await tester.pumpWidget(const SizedBox());
-      expect(voice.log, isEmpty);
+      expect(voice.log, ['hold', 'release']);
     });
 
     testWidgets('answering on the system call screen joins the call',
@@ -870,25 +975,18 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
-    /// A voice call whose room is joined at once; [me] is the own side of it.
+    /// A call whose room is joined at once; [me] is the own side of it.
     Future<_Room> joined(WidgetTester tester,
         {bool outgoing = true,
+        bool video = false,
         required _Me me,
         List<Override> overrides = const []}) async {
-      // No WebRTC in tests: its channel answers nothing.
-      const webrtc = MethodChannel('FlutterWebRTC.Method');
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(
-          webrtc,
-          (call) async => call.method == 'getSources'
-              ? {'sources': const <Object>[]}
-              : null);
-      addTearDown(() => messenger.setMockMethodCallHandler(webrtc, null));
+      _noWebRtc();
       final room = _Room()..me = me;
       media.grantHold = Completer()
         ..complete(const MediaGrant(url: 'wss://example.test', token: 't'));
-      await pump(tester, CallScreen(args: args(outgoing: outgoing)),
+      await pump(
+          tester, CallScreen(args: args(outgoing: outgoing, video: video)),
           overrides: [
             roomConnectorProvider.overrideWithValue(
                 (grant, {required camera, microphone = true}) async => room),
@@ -988,6 +1086,55 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets(
+        'a video call whose camera is refused says so, and asks again only '
+        'after a real return', (tester) async {
+      final me = _Me();
+      final room = await joined(tester, video: true, me: me);
+      room.events.streamCtrl
+          .add(lk.ParticipantConnectedEvent(participant: _Peer()));
+      await tester.pump();
+      await tester.pump();
+      final off = find.byIcon(Icons.videocam_off_rounded);
+      expect(off, findsOneWidget);
+      expect(find.textContaining('Камер асаж чадсангүй'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('call-camera')));
+      await tester.pump();
+      await tester.pump();
+      expect(me.cameraAsked, [true]);
+      _coverApp(tester);
+      await tester.pump();
+      expect(me.cameraAsked, [true]);
+      expect(off, findsOneWidget);
+      // Maybe allowed in the settings since.
+      _leaveApp(tester);
+      _backInApp(tester);
+      await tester.pump();
+      expect(me.cameraAsked, [true, true]);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    for (final (there, name) in [
+      (true, 'an answered call goes on while the caller is there'),
+      (false, 'an answered call whose caller is gone ends by itself'),
+    ]) {
+      testWidgets(name, (tester) async {
+        final room = await joined(tester, outgoing: false, me: _Me());
+        if (there) room.others[_peer] = _Peer();
+        await tester.tap(find.byKey(const ValueKey('call-accept')));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 19));
+        expect(media.calls, ['answer $_call true', 'grant call $_call']);
+        await tester.pump(const Duration(seconds: 2));
+        expect(media.calls.contains('end $_call missed=false'), !there);
+        expect(find.text('Дуудлага дууссан'),
+            there ? findsNothing : findsOneWidget);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
     testWidgets('the caller is connected once the other person is in the room',
         (tester) async {
       final sounds = _Sounds();
@@ -1045,6 +1192,43 @@ void main() {
       expect(find.text('call screen $_call true'), findsOneWidget);
     });
 
+    testWidgets('two taps on the call button place one call', (tester) async {
+      await pump(
+          tester,
+          Scaffold(
+              body: Builder(
+                  builder: (context) => TextButton(
+                      onPressed: () => startCallFlow(context,
+                          partnerId: _peer,
+                          partnerName: 'night_owl',
+                          video: false),
+                      child: const Text('Call')))));
+      final button = find.text('Call');
+      media.startCallHold = Completer<String>();
+      await tester.tap(button);
+      await tester.tap(button);
+      media.startCallHold!.complete(_call);
+      await tester.pumpAndSettle();
+      expect(media.calls, ['start $_peer video=false']);
+      expect(find.text('call screen $_call false'), findsOneWidget);
+      // A call that rings in before the server has answered goes first; mine
+      // must not ring on with nobody here.
+      final layer = _layerOver(tester, TextButton)..close(_call);
+      await tester.pump();
+      media.startCallHold = Completer<String>();
+      await tester.tap(button);
+      layer.open(const CallArgs(
+          callId: 'theirs',
+          partnerId: _peer,
+          partnerName: 'night_owl',
+          video: false,
+          outgoing: false));
+      media.startCallHold!.complete(_call);
+      await tester.pumpAndSettle();
+      expect(media.calls.last, 'end $_call missed=false');
+      expect(find.text('call screen theirs false'), findsOneWidget);
+    });
+
     testWidgets('a person who cannot be called is explained', (tester) async {
       media.startCallError = const MediaFailure(
           'Энэ хүн рүү залгах боломжгүй. Мессеж бичих боломжтой хүн рүү л залгана.');
@@ -1074,7 +1258,7 @@ void main() {
     late ProviderContainer scope;
 
     Future<void> pumpApp(WidgetTester tester,
-        {List<Override> overrides = const []}) async {
+        {List<Override> overrides = const [], GoRouter? router}) async {
       taps = 0;
       playing = null;
       tester.view.physicalSize = const Size(390, 844);
@@ -1087,18 +1271,22 @@ void main() {
         ...overrides,
       ]);
       addTearDown(scope.dispose);
+      Widget layer(BuildContext context, Widget? child) =>
+          CallLayer(child: child!);
       await tester.pumpWidget(UncontrolledProviderScope(
           container: scope,
-          child: MaterialApp(
-              builder: (context, child) => CallLayer(child: child!),
-              home: Scaffold(body: Builder(builder: (context) {
-                playing = TickerMode.of(context);
-                return Align(
-                    alignment: Alignment.topLeft,
-                    child: TextButton(
-                        onPressed: () => taps++,
-                        child: const Text('Under the call')));
-              })))));
+          child: router != null
+              ? MaterialApp.router(builder: layer, routerConfig: router)
+              : MaterialApp(
+                  builder: layer,
+                  home: Scaffold(body: Builder(builder: (context) {
+                    playing = TickerMode.of(context);
+                    return Align(
+                        alignment: Alignment.topLeft,
+                        child: TextButton(
+                            onPressed: () => taps++,
+                            child: const Text('Under the call')));
+                  })))));
     }
 
     const outgoing = CallArgs(
@@ -1146,6 +1334,89 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('call-end')), findsOneWidget);
       expect(playing, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('Back makes a call small, and not the page under it go',
+        (tester) async {
+      // Android 13+ asks the app about Back only when told to.
+      final asksUs = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          asksUs.add(call.arguments);
+        }
+        return null;
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      media.grantHold = Completer<MediaGrant>();
+      final router = GoRouter(routes: [
+        GoRoute(
+            path: '/',
+            builder: (_, __) => const Scaffold(body: Text('Feed page'))),
+        GoRoute(
+            path: '/chat',
+            builder: (_, __) => const Scaffold(body: Text('Chat page'))),
+      ]);
+      addTearDown(router.dispose);
+      await pumpApp(tester, router: router);
+      router.push('/chat');
+      await tester.pumpAndSettle();
+      final layer = scope.read(callLayerProvider.notifier)..open(outgoing);
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(scope.read(callLayerProvider)?.small, isTrue);
+      expect(find.text('Chat page'), findsOneWidget);
+      // Under the small window Back works as usual.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Feed page'), findsOneWidget);
+      expect(asksUs.last, isFalse, reason: 'Back leaves the app from here');
+      layer.setSmall(_call, false);
+      await tester.pump();
+      expect(asksUs.last, isTrue, reason: 'the call wants it');
+      layer.close(_call);
+      await tester.pump();
+      expect(asksUs.last, isFalse, reason: 'the feed is as before the call');
+      // While one rings in, nothing happens.
+      layer.open(_ringsIn);
+      await tester.pump();
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pump();
+      expect(scope.read(callLayerProvider)?.small, isFalse);
+      expect(find.byKey(const ValueKey('call-accept')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the camera goes off while the app is away', (tester) async {
+      _noWebRtc();
+      final me = _Me()
+        ..cameraAllowed = true
+        ..cameraOn = true;
+      media.grantHold = Completer<MediaGrant>();
+      await pumpApp(tester, overrides: [
+        roomConnectorProvider.overrideWithValue(
+            (grant, {required camera, microphone = true}) async =>
+                _Room()..me = me),
+      ]);
+      scope.read(callLayerProvider.notifier).open(outgoing);
+      await tester.pump();
+      // The small window draws no picture of mine, which a test could not.
+      await tester.tap(find.byKey(const ValueKey('call-minimize')));
+      media.grantHold!
+          .complete(const MediaGrant(url: 'wss://example.test', token: 't'));
+      await tester.pump();
+      await tester.pump();
+      _leaveApp(tester);
+      await tester.pump();
+      expect(me.cameraAsked, [false]);
+      _backInApp(tester);
+      await tester.pump();
+      expect(me.cameraAsked, [false, true]);
+      expect(find.textContaining('Камер асаж чадсангүй'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
 

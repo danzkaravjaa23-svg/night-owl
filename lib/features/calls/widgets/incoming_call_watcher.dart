@@ -400,19 +400,26 @@ Future<void> startCallFlow(BuildContext context,
     layer.setSmall(current.args.callId, false);
     return;
   }
+  // Tapped again before the server answered: a second call would end the first.
+  if (layer.starting) return;
+  layer.starting = true;
   try {
     final id = await media.startCall(partnerId, video: video);
-    layer.open(CallArgs(
+    final shown = layer.open(CallArgs(
         callId: id,
         partnerId: partnerId,
         partnerName: partnerName,
         partnerAvatar: partnerAvatar,
         video: video,
         outgoing: true));
+    // A call rang in meanwhile: this one would ring with nobody here.
+    if (!shown) unawaited(media.endCall(id).catchError((Object _) {}));
   } catch (error) {
     messenger.showSnackBar(SnackBar(
         content: Text(error is MediaFailure
             ? error.message
             : 'Залгаж чадсангүй. Дахин оролдоно уу.')));
+  } finally {
+    layer.starting = false;
   }
 }

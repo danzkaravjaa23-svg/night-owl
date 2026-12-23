@@ -41,7 +41,10 @@ class CallArgs {
 class ActiveCall {
   final CallArgs args;
   final bool small;
-  const ActiveCall(this.args, {this.small = false});
+
+  /// Rings here and is not answered yet: it cannot be made small.
+  final bool ringingIn;
+  const ActiveCall(this.args, {this.small = false, this.ringingIn = false});
 }
 
 /// A call is shown above the whole app, not as a page (CallLayer): it can be
@@ -50,16 +53,30 @@ class ActiveCall {
 class CallLayerController extends StateNotifier<ActiveCall?> {
   CallLayerController() : super(null);
 
-  /// Shows [args] full screen. A call already on screen stays.
-  void open(CallArgs args) {
-    if (state == null) state = ActiveCall(args);
+  /// A call is being placed: the server has not answered yet.
+  bool starting = false;
+
+  /// Shows [args] full screen. False when a call is on screen already: that
+  /// one stays.
+  bool open(CallArgs args) {
+    if (state != null) return false;
+    state = ActiveCall(args, ringingIn: !args.outgoing && !args.answered);
+    return true;
+  }
+
+  /// The call that rang in was answered here.
+  void answered(String callId) {
+    final call = state;
+    if (call != null && call.ringingIn && call.args.callId == callId) {
+      state = ActiveCall(call.args);
+    }
   }
 
   /// Makes the call the small window, or full screen again.
   void setSmall(String callId, bool small) {
     final call = state;
     if (call != null && call.args.callId == callId && call.small != small) {
-      state = ActiveCall(call.args, small: small);
+      state = ActiveCall(call.args, small: small, ringingIn: call.ringingIn);
     }
   }
 
@@ -125,6 +142,9 @@ class CallScreen extends ConsumerStatefulWidget {
 class _CallScreenState extends ConsumerState<CallScreen>
     with WidgetsBindingObserver {
   static const ringFor = Duration(seconds: 45);
+
+  /// How long an answered call waits for the other person to join it.
+  static const aloneFor = Duration(seconds: 20);
   late _Stage _stage =
       widget.args.outgoing ? _Stage.ringingOut : _Stage.ringingIn;
   String _endText = '';
@@ -140,11 +160,16 @@ class _CallScreenState extends ConsumerState<CallScreen>
   /// The camera was turned off by hand (not because the app was away).
   bool _cameraOffByHand = false;
 
+  /// The camera was asked for and did not come on.
+  bool _cameraRefused = false;
+
   /// The microphone was turned off by hand (not because it was refused).
   bool _micOffByHand = false;
 
   /// The app was in the background (not only covered) since it was in front.
   bool _away = false;
+
+  /// [_ringTimer] ends the ringing, and then a call that nobody joins.
   Timer? _ringTimer, _clock;
   DateTime? _connectedAt;
   bool _micOn = true, _cameraOn = true, _speaker = false, _front = true;
@@ -174,6 +199,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
   /// The call sound playing now.
   _Sound? _sound;
 
+  /// The screen is kept on.
+  bool _held = false;
+
   bool get _appActive =>
       WidgetsBinding.instance.lifecycleState == null ||
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -191,8 +219,6 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _layer;
     // A call covers the app: a keyboard left open would sit on top of it.
     closeKeyboard();
-    // Nobody touches the screen during a video call: it must not lock.
-    if (_video) _awake.hold();
     _speaker = widget.args.video;
     _cameraOn = widget.args.video;
     _watch = _media
@@ -218,6 +244,16 @@ class _CallScreenState extends ConsumerState<CallScreen>
       });
     }
     _syncSound();
+    _syncAwake();
+  }
+
+  /// Nobody touches the screen during a video call, nor while the phone rings:
+  /// it must not lock. Going dark would also silence the ringing.
+  void _syncAwake() {
+    final want = _video || _stage == _Stage.ringingIn;
+    if (want == _held) return;
+    _held = want;
+    want ? _awake.hold() : _awake.release();
   }
 
   /// Rings while this screen rings in, and plays the ringing tone to the
@@ -267,18 +303,26 @@ class _CallScreenState extends ConsumerState<CallScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      // The power button and Home silence a ringing phone. It stays quiet on
+      // return, and can still be answered.
+      if (!_away && _stage == _Stage.ringingIn) unawaited(_sounds.stop());
       _away = true;
+    }
+    // The phone takes the camera from an app that is not seen: switched off,
+    // or the other person would be left with the last picture.
+    if (state == AppLifecycleState.paused && _cameraOn && _room != null) {
+      unawaited(_setCamera(false));
     }
     if (state != AppLifecycleState.resumed) return;
     final wasAway = _away;
     _away = false;
-    // Answered on the lock screen: the camera comes on once the app is seen.
+    // Back on once the app is seen, also when it was answered on the lock
+    // screen. A refused one waits for a real return, like the microphone below.
     if (_video &&
         !_cameraOn &&
         !_cameraOffByHand &&
-        _room != null &&
-        _stage == _Stage.connected) {
-      _toggleCamera(byHand: false);
+        (wasAway || !_cameraRefused)) {
+      unawaited(_setCamera(true));
     }
     // Refused before, maybe allowed in the settings since: tried again once
     // the app was away. Android's permission request only covers the app
@@ -298,7 +342,12 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (!mounted || _stage == _Stage.ended) return;
     switch (call.status) {
       case 'accepted':
-        _answered();
+        if (!widget.args.outgoing && _stage == _Stage.ringingIn && !_busy) {
+          // On another phone of mine. Not _finish: that would end it there.
+          _close('Өөр утсан дээр хариулсан');
+        } else {
+          _answered();
+        }
       case 'declined':
         _close(widget.args.outgoing
             ? 'Дуудлагаас татгалзлаа'
@@ -331,6 +380,12 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
+    // The other app was closed while it rang, or died on its way in.
+    if (_partner == null) {
+      _ringTimer = Timer(aloneFor, () {
+        if (_partner == null) _finish('Дуудлага дууссан');
+      });
+    }
     _syncSound();
   }
 
@@ -372,6 +427,13 @@ class _CallScreenState extends ConsumerState<CallScreen>
       // Already in the room before its events were listened to.
       if (_partner != null) _answered();
       _readMic(tell: true);
+      // The button was pressed, or the app left, while the room was joined.
+      final wanted = _cameraOn && !_away;
+      if (wanted != camera) {
+        unawaited(_setCamera(wanted));
+      } else if (camera) {
+        _readCamera();
+      }
       _syncSound();
       if (mounted) setState(() {});
     } catch (error) {
@@ -382,6 +444,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
 
   void _onRoom() {
     if (!mounted) return;
+    if (_partner != null) _ringTimer?.cancel();
     if (_pictureOf(_partner) != null) _becomeVideo();
     _syncFilter();
     setState(() {});
@@ -394,7 +457,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _video = true;
     // Mine stays off until I turn it on myself.
     _cameraOffByHand = !_cameraOn;
-    _awake.hold();
+    _syncAwake();
     _awake.proximity(false);
     if (!_speaker) {
       _speaker = true;
@@ -432,7 +495,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
       _busy = true;
       _stage = _Stage.connecting;
     });
+    _layer.answered(widget.args.callId);
     _syncSound();
+    _syncAwake();
     _ringTimer?.cancel();
     // Answered here: the system call screen (if it also rang) goes away.
     if (!viaCallKit) {
@@ -482,6 +547,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
       _endText = text;
     });
     _syncSound();
+    _syncAwake();
     _leaveRoom();
     // The last word stays for a moment, then the call leaves the screen.
     Future.delayed(const Duration(milliseconds: 1400),
@@ -510,7 +576,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _callKitEvents?.cancel();
     unawaited(_callKit.end(widget.args.callId));
     if (_sound != null) unawaited(_sounds.stop());
-    if (_video) _awake.release();
+    if (_held) _awake.release();
     _ringTimer?.cancel();
     _clock?.cancel();
     _watch?.cancel();
@@ -590,32 +656,39 @@ class _CallScreenState extends ConsumerState<CallScreen>
   /// answered with the state of the first.
   bool _cameraBusy = false;
 
-  Future<void> _toggleCamera({bool byHand = true}) async {
+  Future<void> _toggleCamera() async {
     if (_cameraBusy) return;
+    _cameraOffByHand = _cameraOn;
+    await _setCamera(!_cameraOn);
+  }
+
+  Future<void> _setCamera(bool on) async {
     _cameraBusy = true;
-    final on = !_cameraOn;
-    if (byHand) _cameraOffByHand = !on;
     setState(() => _cameraOn = on);
     try {
       await _room?.localParticipant?.setCameraEnabled(on);
-    } catch (_) {
-      if (mounted) setState(() => _cameraOn = false);
-    }
+    } catch (_) {}
     _cameraBusy = false;
     if (!mounted) return;
-    // Only once it really runs: a voice call stays one when the camera is
-    // refused.
-    if (on && !_video && _room != null) {
-      if (_cameraTrackId != null) {
-        setState(_becomeVideo);
-      } else {
-        setState(() => _cameraOn = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Камер асаж чадсангүй. Тохиргоонд камерын '
-                'зөвшөөрлийг шалгана уу.')));
-      }
-    }
+    // Not when the app was left meanwhile: then it is off on purpose.
+    if (on && _cameraOn && _room != null) _readCamera();
     _syncFilter();
+  }
+
+  /// Shows the camera as it really is once it was asked to come on, and says
+  /// so when it did not: the error is swallowed, as with the microphone.
+  void _readCamera() {
+    _cameraRefused = _cameraTrackId == null;
+    if (_cameraRefused) {
+      setState(() => _cameraOn = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Камер асаж чадсангүй. Тохиргоонд камерын '
+              'зөвшөөрлийг шалгана уу.')));
+    } else if (!_video) {
+      // Only once it really runs: a voice call stays one when the camera is
+      // refused.
+      setState(_becomeVideo);
+    }
   }
 
   /// The own picture is blurred until the other camera's first picture is
@@ -749,218 +822,215 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (inLayer && shown.small) {
       return _buildSmall(context, remote);
     }
-    return PopScope(
-      canPop: _stage == _Stage.ended,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(fit: StackFit.expand, children: [
-          if (showVideo)
-            lk.VideoTrackRenderer(remote, fit: lk.VideoViewFit.cover)
-          else
-            const DecoratedBox(
-                decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                      AppColors.bgSurfaceDark,
-                      AppColors.bgBaseDark
-                    ]))),
-          SafeArea(
-            child: Column(children: [
-              const SizedBox(height: 24),
-              if (!showVideo) ...[
-                AppAvatar(
-                    imageUrl: widget.args.partnerAvatar,
-                    initial: widget.args.partnerName.isEmpty
-                        ? '?'
-                        : widget.args.partnerName[0].toUpperCase(),
-                    size: 112),
-                const SizedBox(height: 18),
-              ],
-              // A long name keeps off the edges of the screen: two lines
-              // at most, both centred.
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x6),
-                child: Text(widget.args.partnerName,
-                    key: const ValueKey('call-partner'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        shadows: [
-                          Shadow(blurRadius: 8, color: Colors.black54)
-                        ])),
-              ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x6),
-                child: Text(_status,
-                    key: const ValueKey('call-status'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 16,
-                        shadows: [
-                          Shadow(blurRadius: 8, color: Colors.black54)
-                        ])),
-              ),
-              const Spacer(),
-              if (_showFilters &&
-                  _video &&
-                  _stage != _Stage.ringingIn &&
-                  _stage != _Stage.ended) ...[
-                SizedBox(
-                    height: 40,
-                    child: ListView.separated(
-                        key: const ValueKey('call-filters'),
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: kCallVideoFilters.length,
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(width: AppSpacing.x2),
-                        itemBuilder: (_, index) {
-                          final filter = kCallVideoFilters[index];
-                          final chosen = filter.id == _filter;
-                          return Material(
-                            color: chosen
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: 0.16),
-                            shape: const StadiumBorder(),
-                            child: InkWell(
-                              key: ValueKey('call-filter-${filter.id}'),
-                              customBorder: const StadiumBorder(),
-                              onTap: () => _pickFilter(filter.id),
-                              child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 10),
-                                  child: Text(filter.label,
-                                      style: AppTextStyles.labelMd.copyWith(
-                                          color: chosen
-                                              ? Colors.black
-                                              : Colors.white))),
-                            ),
-                          );
-                        })),
-                const SizedBox(height: AppSpacing.x4),
-              ],
-              if (_stage == _Stage.ringingIn)
-                Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(fit: StackFit.expand, children: [
+        if (showVideo)
+          lk.VideoTrackRenderer(remote, fit: lk.VideoViewFit.cover)
+        else
+          const DecoratedBox(
+              decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                    AppColors.bgSurfaceDark,
+                    AppColors.bgBaseDark
+                  ]))),
+        SafeArea(
+          child: Column(children: [
+            const SizedBox(height: 24),
+            if (!showVideo) ...[
+              AppAvatar(
+                  imageUrl: widget.args.partnerAvatar,
+                  initial: widget.args.partnerName.isEmpty
+                      ? '?'
+                      : widget.args.partnerName[0].toUpperCase(),
+                  size: 112),
+              const SizedBox(height: 18),
+            ],
+            // A long name keeps off the edges of the screen: two lines
+            // at most, both centred.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x6),
+              child: Text(widget.args.partnerName,
+                  key: const ValueKey('call-partner'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w700,
+                      shadows: [
+                        Shadow(blurRadius: 8, color: Colors.black54)
+                      ])),
+            ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x6),
+              child: Text(_status,
+                  key: const ValueKey('call-status'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 16,
+                      shadows: [
+                        Shadow(blurRadius: 8, color: Colors.black54)
+                      ])),
+            ),
+            const Spacer(),
+            if (_showFilters &&
+                _video &&
+                _stage != _Stage.ringingIn &&
+                _stage != _Stage.ended) ...[
+              SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                      key: const ValueKey('call-filters'),
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: kCallVideoFilters.length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(width: AppSpacing.x2),
+                      itemBuilder: (_, index) {
+                        final filter = kCallVideoFilters[index];
+                        final chosen = filter.id == _filter;
+                        return Material(
+                          color: chosen
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.16),
+                          shape: const StadiumBorder(),
+                          child: InkWell(
+                            key: ValueKey('call-filter-${filter.id}'),
+                            customBorder: const StadiumBorder(),
+                            onTap: () => _pickFilter(filter.id),
+                            child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 10),
+                                child: Text(filter.label,
+                                    style: AppTextStyles.labelMd.copyWith(
+                                        color: chosen
+                                            ? Colors.black
+                                            : Colors.white))),
+                          ),
+                        );
+                      })),
+              const SizedBox(height: AppSpacing.x4),
+            ],
+            if (_stage == _Stage.ringingIn)
+              Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _RoundButton(
+                        key: const ValueKey('call-decline'),
+                        icon: Icons.call_end_rounded,
+                        color: AppColors.error,
+                        label: 'Татгалзах',
+                        onTap: _decline),
+                    _RoundButton(
+                        key: const ValueKey('call-accept'),
+                        icon: widget.args.video
+                            ? Icons.videocam_rounded
+                            : Icons.call_rounded,
+                        color: const Color(0xFF2BB673),
+                        label: 'Хүлээн авах',
+                        onTap: _accept),
+                  ])
+            else if (_stage != _Stage.ended)
+              Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 18,
+                  runSpacing: 14,
+                  children: [
+                    _RoundButton(
+                        key: const ValueKey('call-mic'),
+                        icon: _micOn
+                            ? Icons.mic_rounded
+                            : Icons.mic_off_rounded,
+                        label: _micOn ? 'Дуу' : 'Дуугүй',
+                        onTap: _toggleMic),
+                    _RoundButton(
+                        key: const ValueKey('call-speaker'),
+                        icon: Icons.volume_up_rounded,
+                        label: 'Чанга яригч',
+                        on: _speaker,
+                        onTap: _toggleSpeaker),
+                    // In a voice call once it is answered: nobody is shown
+                    // to a phone that is still ringing.
+                    if (_video || _stage == _Stage.connected)
                       _RoundButton(
-                          key: const ValueKey('call-decline'),
-                          icon: Icons.call_end_rounded,
-                          color: AppColors.error,
-                          label: 'Татгалзах',
-                          onTap: _decline),
-                      _RoundButton(
-                          key: const ValueKey('call-accept'),
-                          icon: widget.args.video
+                          key: const ValueKey('call-camera'),
+                          icon: _cameraOn
                               ? Icons.videocam_rounded
-                              : Icons.call_rounded,
-                          color: const Color(0xFF2BB673),
-                          label: 'Хүлээн авах',
-                          onTap: _accept),
-                    ])
-              else if (_stage != _Stage.ended)
-                Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 18,
-                    runSpacing: 14,
-                    children: [
+                              : Icons.videocam_off_rounded,
+                          label: 'Камер',
+                          onTap: _toggleCamera),
+                    if (_video) ...[
                       _RoundButton(
-                          key: const ValueKey('call-mic'),
-                          icon: _micOn
-                              ? Icons.mic_rounded
-                              : Icons.mic_off_rounded,
-                          label: _micOn ? 'Дуу' : 'Дуугүй',
-                          onTap: _toggleMic),
-                      _RoundButton(
-                          key: const ValueKey('call-speaker'),
-                          icon: Icons.volume_up_rounded,
-                          label: 'Чанга яригч',
-                          on: _speaker,
-                          onTap: _toggleSpeaker),
-                      // In a voice call once it is answered: nobody is shown
-                      // to a phone that is still ringing.
-                      if (_video || _stage == _Stage.connected)
+                          key: const ValueKey('call-flip'),
+                          icon: Icons.cameraswitch_rounded,
+                          label: 'Эргүүлэх',
+                          onTap: _flip),
+                      if (_filters.supported)
                         _RoundButton(
-                            key: const ValueKey('call-camera'),
-                            icon: _cameraOn
-                                ? Icons.videocam_rounded
-                                : Icons.videocam_off_rounded,
-                            label: 'Камер',
-                            onTap: _toggleCamera),
-                      if (_video) ...[
-                        _RoundButton(
-                            key: const ValueKey('call-flip'),
-                            icon: Icons.cameraswitch_rounded,
-                            label: 'Эргүүлэх',
-                            onTap: _flip),
-                        if (_filters.supported)
-                          _RoundButton(
-                              key: const ValueKey('call-filter'),
-                              icon: Icons.auto_awesome_rounded,
-                              label: 'Filter',
-                              onTap: () =>
-                                  setState(() => _showFilters = !_showFilters)),
-                      ],
-                      _RoundButton(
-                          key: const ValueKey('call-end'),
-                          icon: Icons.call_end_rounded,
-                          color: AppColors.error,
-                          label: 'Таслах',
-                          onTap: () => _finish('Дуудлага дууслаа')),
-                    ]),
-              const SizedBox(height: 36),
-            ]),
-          ),
-          if (inLayer && _stage != _Stage.ringingIn && _stage != _Stage.ended)
-            Positioned(
-                top: MediaQuery.paddingOf(context).top + 12,
-                left: 14,
-                child: Semantics(
-                  button: true,
-                  label: 'Жижигрүүлэх',
-                  child: Material(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      key: const ValueKey('call-minimize'),
-                      customBorder: const CircleBorder(),
-                      onTap: () => _layer.setSmall(widget.args.callId, true),
-                      child: const SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Icon(Icons.keyboard_arrow_down_rounded,
-                              color: Colors.white, size: 30)),
-                    ),
+                            key: const ValueKey('call-filter'),
+                            icon: Icons.auto_awesome_rounded,
+                            label: 'Filter',
+                            onTap: () =>
+                                setState(() => _showFilters = !_showFilters)),
+                    ],
+                    _RoundButton(
+                        key: const ValueKey('call-end'),
+                        icon: Icons.call_end_rounded,
+                        color: AppColors.error,
+                        label: 'Таслах',
+                        onTap: () => _finish('Дуудлага дууслаа')),
+                  ]),
+            const SizedBox(height: 36),
+          ]),
+        ),
+        if (inLayer && _stage != _Stage.ringingIn && _stage != _Stage.ended)
+          Positioned(
+              top: MediaQuery.paddingOf(context).top + 12,
+              left: 14,
+              child: Semantics(
+                button: true,
+                label: 'Жижигрүүлэх',
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    key: const ValueKey('call-minimize'),
+                    customBorder: const CircleBorder(),
+                    onTap: () => _layer.setSmall(widget.args.callId, true),
+                    child: const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white, size: 30)),
                   ),
-                )),
-          if (local != null && _stage != _Stage.ended)
-            Positioned(
-                top: MediaQuery.paddingOf(context).top + 12,
-                right: 14,
-                width: 110,
-                height: 160,
-                child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    child: ImageFiltered(
-                        key: const ValueKey('call-own-picture'),
-                        enabled: _flipping,
-                        imageFilter: ui.ImageFilter.blur(
-                            sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp),
-                        child: lk.VideoTrackRenderer(local,
-                            fit: lk.VideoViewFit.cover,
-                            mirrorMode: _front
-                                ? lk.VideoViewMirrorMode.mirror
-                                : lk.VideoViewMirrorMode.off)))),
-        ]),
-      ),
+                ),
+              )),
+        if (local != null && _stage != _Stage.ended)
+          Positioned(
+              top: MediaQuery.paddingOf(context).top + 12,
+              right: 14,
+              width: 110,
+              height: 160,
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  child: ImageFiltered(
+                      key: const ValueKey('call-own-picture'),
+                      enabled: _flipping,
+                      imageFilter: ui.ImageFilter.blur(
+                          sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp),
+                      child: lk.VideoTrackRenderer(local,
+                          fit: lk.VideoViewFit.cover,
+                          mirrorMode: _front
+                              ? lk.VideoViewMirrorMode.mirror
+                              : lk.VideoViewMirrorMode.off)))),
+      ]),
     );
   }
 }

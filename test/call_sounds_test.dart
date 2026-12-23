@@ -213,6 +213,11 @@ void main() {
       final kotlin = File(_mainActivityKt).readAsStringSync();
       expect(kotlin, contains('"inCall" ->'));
       expect(kotlin, contains('"proximity" ->'));
+      // Back on the feed would close the activity, and the call with it.
+      expect(
+          kotlin,
+          contains('override fun popSystemNavigator(): Boolean = '
+              'moveTaskToBack(true)'));
       // The check of a built app lets both permissions through.
       expect(File('tools/deployment/android_verify.py').readAsStringSync(),
           contains("'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE'"));
