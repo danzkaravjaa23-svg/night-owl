@@ -33,7 +33,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     'Сонголт\nтаных',
   ];
   static const _texts = [
-    'Улаанбаатарын бар, клуб, амьд хөгжмийн газруудыг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.',
+    'Улаанбаатарын бар, клуб, караоке, рестораныг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.',
     'Зураг, бичлэг, story нийтэлж, найзуудтайгаа чатлаж, дуут болон видео дуудлагаар ойр байгаарай.',
     'Эдгээр зөвшөөрлийг зөвхөн хэрэг болсон үед хүснэ. Үгүй гэсэн ч аппаа үргэлжлүүлэн ашиглаж болно.',
   ];
@@ -112,8 +112,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       pins: const [
                         CityPin(Offset(716, 417), 140, Icons.local_bar_rounded,
                             'Бар'),
-                        CityPin(Offset(842, 414), 238, Icons.music_note_rounded,
-                            'Амьд хөгжим'),
+                        CityPin(Offset(842, 414), 238, Icons.mic_rounded,
+                            'Караоке'),
                         CityPin(Offset(954, 405), 156,
                             Icons.headphones_rounded, 'Клуб'),
                       ],
@@ -317,7 +317,7 @@ class _FriendsArt extends StatelessWidget {
             const Positioned(
                 right: 0,
                 top: 252,
-                child: _Bubble('Амьд хөгжим сонсъё', mine: true)),
+                child: _Bubble('Караоке орцгооё', mine: true)),
           ]),
         ),
       );

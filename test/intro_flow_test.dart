@@ -261,7 +261,7 @@ void main() {
     await finger.moveBy(const Offset(-30, 0));
     await finger.moveBy(const Offset(-10, 0));
     await tester.pump();
-    for (final sign in ['Бар', 'Амьд хөгжим', 'Клуб']) {
+    for (final sign in ['Бар', 'Караоке', 'Клуб']) {
       final entrance = tester.widget<Opacity>(find
           .ancestor(of: find.text(sign), matching: find.byType(Opacity))
           .first);
