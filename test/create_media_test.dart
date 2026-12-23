@@ -285,6 +285,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a large video too long for a post is refused at once',
+      (tester) async {
+    player.length = const Duration(minutes: 3);
+    final large = file('large.mp4');
+    File(large.path).openSync(mode: FileMode.append)
+      ..truncateSync(51 * 1024 * 1024)
+      ..closeSync();
+    picker.answers
+      ..add([large])
+      ..add([file('small.mp4')]);
+    await open(
+        tester,
+        CreatePostScreen(
+            videoOnly: true, publicationService: _Publisher()));
+    expect(find.text('Видео хэт урт байна. 2 минутаас богино видео сонгоно уу.'),
+        findsOneWidget);
+    // As long, but small enough to be sent as it is.
+    await tester.tap(find.text('Видео сонгох'));
+    await tester.pumpAndSettle();
+    expect(picker.calls, hasLength(2));
+    expect(find.text('Видео сонгох'), findsNothing);
+    expect(find.textContaining('хэт урт'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a post shared to the story does not ask for another photo',
       (tester) async {
     await open(

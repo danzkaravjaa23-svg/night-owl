@@ -26,6 +26,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../discovery/widgets/venue_picker.dart';
 import '../../feed/providers/feed_provider.dart';
 import '../../feed/services/hashtags.dart' show hashtagsIn;
+import '../../feed/widgets/story_video.dart' show videoFileDuration;
 import '../../feed/widgets/tag_suggestions.dart';
 import '../../map/providers/venue_story_activity_provider.dart';
 import '../utils/post_media.dart';
@@ -46,6 +47,10 @@ const int _maxImageBytes = 25 * 1024 * 1024; // 25MB
 /// Where the phone makes a video smaller before it is sent, a larger one may
 /// be chosen: a minute straight from the camera is often over 50MB.
 int get _pickableVideoMb => canCompressVideo ? 400 : _maxVideoMb;
+
+/// A longer video is over the limit also after it was made smaller: the phone
+/// writes 2.8 megabits a second.
+const int _maxLargeVideoSecs = 145;
 
 class CreatePostScreen extends ConsumerStatefulWidget {
   final bool videoOnly;
@@ -279,6 +284,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   /// Puts what was chosen in the draft, as far as the limits allow.
   Future<void> _acceptMedia(List<PickedMediaFile> picked,
       {required bool append}) async {
+    // Said now, not after minutes of making it smaller. The web cannot tell
+    // the length, and takes nothing over the limit anyway.
+    final tooLong = {
+      for (final file in picked)
+        if (file.isVideo && file.size > _maxVideoMb * 1024 * 1024)
+          if (await videoFileDuration(file.previewUrl) case final seconds?
+              when seconds > _maxLargeVideoSecs)
+            file
+    };
     if (!mounted || !_session.isCurrent) {
       for (final media in picked) {
         revokePreviewUrl(media.previewUrl);
@@ -303,6 +317,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       if (accepted.length >= room ||
           (file.isVideo ? videoRoom <= 0 : widget.videoOnly) ||
           !supported ||
+          tooLong.contains(file) ||
           file.size <= 0 ||
           file.size >
               (file.isVideo
@@ -315,9 +330,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       }
     }
     if (accepted.isEmpty) {
-      _fail(widget.videoOnly
-          ? '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'
-          : 'Тохирох файл алга. Нэг пост 10 хүртэл файл, үүнээс 5 хүртэл видео; зураг 25MB, видео 50MB хүртэл.');
+      _fail(tooLong.isNotEmpty
+          ? 'Видео хэт урт байна. 2 минутаас богино видео сонгоно уу.'
+          : widget.videoOnly
+              ? '${_pickableVideoMb}MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'
+              : 'Тохирох файл алга. Нэг пост 10 хүртэл файл, үүнээс 5 хүртэл видео; зураг 25MB, видео ${_pickableVideoMb}MB хүртэл.');
       return;
     }
     // Validate replacement before releasing the existing draft.
@@ -338,7 +355,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     });
     if (accepted.length < picked.length) {
       _toast(
-          'Зөвшөөрөгдсөн ${accepted.length} файл нэмлээ. Бусдыг нь төрөл, хэмжээ эсвэл тооны хязгаараар (10 файл, 5 видео) алгаслаа.');
+          'Зөвшөөрөгдсөн ${accepted.length} файл нэмлээ. Бусдыг нь төрөл, хэмжээ, урт эсвэл тооны хязгаараар (10 файл, 5 видео) алгаслаа.');
     }
     await _previewVideoAt(_page);
   }
@@ -1402,6 +1419,10 @@ class _PickerPlaceholder extends StatelessWidget {
   final bool videoOnly;
   const _PickerPlaceholder({required this.videoOnly});
 
+  /// The length counts where the phone makes a large video smaller.
+  String get _limit =>
+      '${canCompressVideo ? '2 минут, ' : ''}${_pickableVideoMb}MB хүртэл';
+
   @override
   Widget build(BuildContext context) => Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1427,8 +1448,8 @@ class _PickerPlaceholder extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
               videoOnly
-                  ? 'Нэг видео · 50MB хүртэл\nMP4, MOV, WebM'
-                  : 'Зураг 25MB · Видео 50MB хүртэл\nMP4, MOV, WebM, JPG, PNG',
+                  ? 'Нэг видео · $_limit\nMP4, MOV, WebM'
+                  : 'Зураг 25MB · Видео $_limit\nMP4, MOV, WebM, JPG, PNG',
               textAlign: TextAlign.center,
               style:
                   AppTextStyles.bodyXs.copyWith(color: AppColors.textTertiary)),

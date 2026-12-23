@@ -248,7 +248,9 @@ class ContentPublicationService {
               ..['cache-control'] = 'max-age=31536000',
             body: bytes,
           )
-          .timeout(requestTimeout);
+          // A large video on a slow connection may take as long as it needs
+          // at half a megabit a second.
+          .timeout(requestTimeout + Duration(seconds: bytes.length ~/ 64000));
       session.check();
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw const PublicationFailure(

@@ -147,7 +147,8 @@ Future<void> uploadBlobWithProgress({
   final completer = Completer<void>();
   final xhr = html.HttpRequest()
     ..open('POST', url)
-    ..timeout = 120000
+    // 120 s and the same time by size as a story (content_publication.dart).
+    ..timeout = 120000 + blobSize(blob) ~/ 64
     ..setRequestHeader('Authorization', 'Bearer $token')
     ..setRequestHeader('apikey', AppConstants.supabaseAnonKey)
     ..setRequestHeader('Content-Type', mime)

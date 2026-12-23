@@ -202,8 +202,9 @@ Future<void> uploadBlobWithProgress({
   }
 
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
-  final deadline =
-      Timer(const Duration(seconds: 120), () => client.close(force: true));
+  // The same time by size as a story (content_publication.dart).
+  final deadline = Timer(Duration(seconds: 120 + total ~/ 64000),
+      () => client.close(force: true));
   var status = 0;
   var body = '';
   try {

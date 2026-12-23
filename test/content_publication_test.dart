@@ -319,6 +319,20 @@ void main() {
       expect(requests.single.headers['apikey'], 'fixture-public');
     });
 
+    test('a large story has more time to be sent than a small one', () async {
+      respond = (_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return http.Response('', 200);
+      };
+      final scope = service.captureSession();
+      addTearDown(scope.close);
+      Future<String> send(int bytes) =>
+          service.uploadStory(scope, Uint8List(bytes),
+              path: '$owner/$postId.mp4', contentType: 'video/mp4');
+      await expectLater(send(1000), throwsA(isA<PublicationFailure>()));
+      expect(await send(64000), endsWith('$postId.mp4'));
+    });
+
     test(
         'lost response retry recovers exactly the original row without another ID',
         () async {
@@ -1187,7 +1201,7 @@ void main() {
               mediaPicker: ({bool multiple = true}) async => [media]));
       await pickReel(tester);
       expect(find.text('Видео сонгох'), findsOneWidget);
-      expect(find.text('50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'),
+      expect(find.text('400MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'),
           findsOneWidget);
       final share = tester
           .widget<TextButton>(find.widgetWithText(TextButton, 'Хуваалцах'));
