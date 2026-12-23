@@ -15,6 +15,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/owl_loading.dart';
+import '../../../models/venue.dart';
 import '../services/discovery_service.dart';
 import 'discovery_screen.dart';
 import '../../feathers/screens/feathers_screen.dart' show PartnerPlaceCard;
@@ -22,6 +23,10 @@ import '../../profile/utils/app_links.dart';
 import '../../../core/share/share_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../map/providers/venue_bookmarks_provider.dart';
+import '../../map/providers/venue_provider.dart';
+import '../../map/widgets/place_reviews_sheet.dart';
+import '../../map/widgets/venue_information_sheet.dart'
+    show venuePhoneUrl, venueRecordedHours;
 import '../../map/widgets/venue_operating_review.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 
@@ -44,15 +49,16 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
   }
 
   void _reload() {
+    final refs = ref.read(placeRefsProvider(widget.venueRef));
     _requestKey = (
       ref.read(sessionUserIdProvider),
-      widget.venueRef,
+      refs.join(' '),
       ref.read(socialVersionProvider)
     );
     _data = () async {
       final result = await Future.wait<dynamic>([
         _service.venue(widget.venueRef),
-        _service.venuePosts(widget.venueRef),
+        _service.venuePosts(refs),
       ]);
       final venue = result[0] as JsonRow?;
       // Хуваалцах цонхны гарчигт.
@@ -124,7 +130,8 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
     HapticFeedback.lightImpact();
     setState(() => _busy = true);
     try {
-      await ref.read(venueBookmarksProvider.notifier).toggle(widget.venueRef);
+      await ref.read(venueBookmarksProvider.notifier).toggle(widget.venueRef,
+          aliases: ref.read(placeRefsProvider(widget.venueRef)));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -137,14 +144,15 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final refs = ref.watch(placeRefsProvider(widget.venueRef));
     final requestKey = (
       ref.watch(sessionUserIdProvider),
-      widget.venueRef,
+      refs.join(' '),
       ref.watch(socialVersionProvider)
     );
     if (requestKey != _requestKey) _reload();
     final bookmarks = ref.watch(venueBookmarksProvider);
-    final saved = bookmarks.valueOrNull?.contains(widget.venueRef) ?? false;
+    final saved = bookmarks.valueOrNull?.any(refs.contains) ?? false;
     return Scaffold(
         appBar: AppHeader.title(
             title: 'Газрын мэдээлэл',
@@ -172,6 +180,12 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                 return const EmptyState(
                     icon: AppIcons.venue, title: 'Газар олдсонгүй');
               }
+              final owned = venue['venues'] as JsonRow?;
+              final about = (owned?['description'] as String? ?? '').trim();
+              final hours = venue['hours'] as String? ??
+                  venueRecordedHours(
+                      Venue.fromJson({'id': widget.venueRef, ...?owned}));
+              final phone = venuePhoneUrl(venue['phone'] as String?);
               return RefreshIndicator(
                   onRefresh: () async {
                     if (_busy) return;
@@ -206,11 +220,15 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                           'Хаяг нэмэгдээгүй',
                                       style: AppTextStyles.bodyMd.copyWith(
                                           color: AppColors.textSecondary)),
-                                  if (venue['hours'] != null)
+                                  if (about.isNotEmpty) ...[
+                                    const SizedBox(height: AppSpacing.x3),
+                                    Text(about, style: AppTextStyles.bodyMd),
+                                  ],
+                                  if (hours != null)
                                     ListTile(
                                         contentPadding: EdgeInsets.zero,
                                         leading: const Icon(Icons.schedule),
-                                        title: Text(venue['hours'] as String),
+                                        title: Text(hours),
                                         subtitle: Text(venue['source_label'] ==
                                                 'OpenStreetMap'
                                             ? 'OpenStreetMap-д бүртгэсэн цаг'
@@ -218,7 +236,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                   const SizedBox(height: AppSpacing.x3),
                                   VenueOperatingReview(
                                     venueRefs: [
-                                      widget.venueRef,
+                                      ...refs,
                                       if (venue['source_url'] is String)
                                         venue['source_url'] as String
                                     ],
@@ -272,6 +290,14 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                                 ? null
                                                 : () => _toggleSaved(
                                                     retry: bookmarks.hasError)),
+                                        if (phone != null)
+                                          OutlineButton(
+                                              size: GradientButtonSize.md,
+                                              fullWidth: false,
+                                              icon: const Icon(
+                                                  Icons.call_outlined),
+                                              label: 'Залгах',
+                                              onPressed: () => _open(phone)),
                                         if (venue['menu_url'] != null)
                                           OutlineButton(
                                               size: GradientButtonSize.md,
@@ -287,7 +313,16 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                               onPressed: () => context.push(
                                                   '/venue/reviews/${venue['venue_id']}'),
                                               child:
-                                                  const Text('Үнэлгээ, эвент')),
+                                                  const Text('Үнэлгээ, эвент'))
+                                        else if (widget.venueRef
+                                            .startsWith('osm:'))
+                                          TextButton(
+                                              onPressed: () => showPlaceReviews(
+                                                  context,
+                                                  place: (id: widget.venueRef),
+                                                  name:
+                                                      venue['name'] as String),
+                                              child: const Text('Сэтгэгдэл')),
                                       ]),
                                   if (venue['reviewed_at'] != null)
                                     ListTile(

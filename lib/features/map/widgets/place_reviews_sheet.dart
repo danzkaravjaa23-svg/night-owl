@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -51,31 +52,38 @@ Future<void> showPlaceReviews(BuildContext context,
           child: PlaceReviewsSheet(place: place, name: name)),
     );
 
-class PlaceReviewsSheet extends ConsumerWidget {
+class PlaceReviewsSheet extends ConsumerStatefulWidget {
   final PlaceKey place;
   final String name;
   const PlaceReviewsSheet({super.key, required this.place, required this.name});
+  @override
+  ConsumerState<PlaceReviewsSheet> createState() => _PlaceReviewsSheetState();
+}
 
-  Future<void> _write(
-      BuildContext context, WidgetRef ref, PlaceReview? mine) async {
+class _PlaceReviewsSheetState extends ConsumerState<PlaceReviewsSheet> {
+  /// What became of the review just written. A snack bar would lie under
+  /// this window.
+  String? _answer;
+
+  Future<void> _write(PlaceReview? mine) async {
     // Over the whole app, tab bar included: a page of its own for typing.
     final status = await Navigator.of(context, rootNavigator: true)
         .push<String>(MaterialPageRoute(
             fullscreenDialog: true,
-            builder: (_) =>
-                PlaceReviewComposer(place: place, name: name, existing: mine)));
-    if (status == null || !context.mounted) return;
-    ref.invalidate(placeReviewsProvider(place));
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(status == 'pending'
-            ? 'Шалгалтад илгээлээ. Баталсны дараа бусдад харагдана.'
-            : status == 'deleted'
-                ? 'Сэтгэгдлийг устгалаа.'
-                : 'Сэтгэгдэл нийтлэгдлээ.')));
+            builder: (_) => PlaceReviewComposer(
+                place: widget.place, name: widget.name, existing: mine)));
+    if (status == null || !mounted) return;
+    ref.invalidate(placeReviewsProvider(widget.place));
+    setState(() => _answer = status == 'pending'
+        ? 'Шалгалтад илгээлээ. Баталсны дараа бусдад харагдана.'
+        : status == 'deleted'
+            ? 'Сэтгэгдлийг устгалаа.'
+            : 'Сэтгэгдэл нийтлэгдлээ.');
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final place = widget.place;
     final me = ref.watch(sessionUserIdProvider);
     final state = ref.watch(placeReviewsProvider(place));
     final reviews = state.valueOrNull;
@@ -84,7 +92,7 @@ class PlaceReviewsSheet extends ConsumerWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name,
+          Text(widget.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.h3.copyWith(color: AppColors.textPrimary)),
@@ -100,7 +108,12 @@ class PlaceReviewsSheet extends ConsumerWidget {
                   style: AppTextStyles.bodySm
                       .copyWith(color: AppColors.textSecondary)),
             ] else
-              Text(reviews == null ? 'Ачаалж байна…' : 'Сэтгэгдэл алга',
+              Text(
+                  reviews != null
+                      ? 'Сэтгэгдэл алга'
+                      : state.hasError
+                          ? ''
+                          : 'Ачаалж байна…',
                   style: AppTextStyles.bodySm
                       .copyWith(color: AppColors.textSecondary)),
           ]),
@@ -111,7 +124,7 @@ class PlaceReviewsSheet extends ConsumerWidget {
                 key: const ValueKey('place-review-write'),
                 onPressed: me == null || reviews == null
                     ? null
-                    : () => _write(context, ref, mine),
+                    : () => _write(mine),
                 icon: Icon(mine == null
                     ? Icons.rate_review_outlined
                     : Icons.edit_outlined),
@@ -119,6 +132,14 @@ class PlaceReviewsSheet extends ConsumerWidget {
                     ? 'Сэтгэгдэл бичих'
                     : 'Миний сэтгэгдлийг засах')),
           ),
+          if (_answer != null)
+            Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.x2),
+                child: Semantics(
+                    liveRegion: true,
+                    child: Text(_answer!,
+                        style: AppTextStyles.bodySm
+                            .copyWith(color: AppColors.textPrimary)))),
         ]),
       ),
       Divider(height: 1, color: AppColors.hairline),
@@ -150,7 +171,7 @@ class PlaceReviewsSheet extends ConsumerWidget {
                   itemBuilder: (_, i) => _ReviewTile(
                       review: reviews.items[i],
                       mine: reviews.items[i].userId == me,
-                      onEdit: () => _write(context, ref, reviews.items[i])),
+                      onEdit: () => _write(reviews.items[i])),
                 ),
         ),
       ),

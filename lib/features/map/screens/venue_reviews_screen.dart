@@ -1,7 +1,6 @@
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,18 +12,18 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
-import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/supabase_service.dart';
-import '../../events/providers/event_provider.dart' show EventItem;
+import '../../events/providers/event_provider.dart'
+    show EventItem, upcomingSince;
 import '../../events/widgets/events_rail.dart' show showEventDetailSheet;
 import '../providers/venue_provider.dart';
+import '../services/place_reviews.dart';
+import '../widgets/place_reviews_sheet.dart';
 import '../../../models/venue.dart';
-import '../../post/services/content_publication.dart'
-    show savedModerationStatus;
 
 const _kMonths = [
   '',
@@ -80,7 +79,6 @@ class VenueDetailScreen extends ConsumerStatefulWidget {
 class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
   Map<String, dynamic>? _venue;
   List<Map<String, dynamic>> _events = [];
-  List<Map<String, dynamic>> _reviewsPreview = []; // сүүлийн 3 сэтгэгдэл
   bool _loading = true;
   bool _error = false; // сүлжээ/RLS алдаа
   bool _notFound = false; // venue устсан / буруу id
@@ -111,56 +109,19 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
               'rating, review_count, owner_id, phone, open_time, close_time, moderation_status')
           .eq('id', widget.venueId)
           .maybeSingle();
-      final now =
-          DateTime.now().subtract(const Duration(hours: 3)).toIso8601String();
       final ev = await SupabaseService.client
           .from('events')
           .select(
               'id, title, description, cover_url, starts_at, price, organizer_id, moderation_status')
           .eq('venue_id', widget.venueId)
-          .gte('starts_at', now)
-          .order('starts_at')
+          .gte('starts_at', upcomingSince(DateTime.now()))
+          .order('starts_at', ascending: true)
           .limit(10);
-      // Сэтгэгдлийн урьдчилсан харагдац — алдвал section-оо л нуух тул тусдаа try
-      List<Map<String, dynamic>> preview = [];
-      try {
-        final rv = await SupabaseService.client
-            .from('venue_reviews')
-            .select(
-                'id, user_id, rating, comment, created_at, moderation_status')
-            .eq('venue_id', widget.venueId)
-            .order('created_at', ascending: false)
-            .limit(3);
-        final rows = (rv as List).cast<Map<String, dynamic>>();
-        final ids = rows.map((r) => r['user_id'] as String).toSet().toList();
-        Map<String, Map<String, dynamic>> pmap = {};
-        if (ids.isNotEmpty) {
-          final profs = await SupabaseService.client
-              .from('profiles')
-              .select('id, username, avatar_url')
-              .inFilter('id', ids);
-          pmap = {
-            for (final p in (profs as List).cast<Map<String, dynamic>>())
-              p['id'] as String: p
-          };
-        }
-        preview = rows.map((r) {
-          final p = pmap[r['user_id']];
-          return {
-            ...r,
-            'username': p?['username'] ?? 'User',
-            'avatar_url': p?['avatar_url']
-          };
-        }).toList();
-      } catch (_) {
-        preview = [];
-      }
       if (mounted) {
         setState(() {
           _venue = v;
           _notFound = v == null; // амжилттай хариу, гэхдээ ийм venue алга
           _events = (ev as List).cast<Map<String, dynamic>>();
-          _reviewsPreview = preview;
           _loading = false;
         });
       }
@@ -202,20 +163,11 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
   }
 
   void _openReviews() {
-    // Өнгө, радиус, бариулыг bottomSheetTheme (showDragHandle) өгнө.
-    // Sheet амжилттай илгээвэл хадгалсан төлвийн үнэн мэдэгдлээр хаагдана —
-    // түүнийг энд, хуудсан дээр харуулна (нээлттэй sheet-ийн доор SnackBar
-    // нуугддаг).
-    showAppSheet<String>(
-      context: context,
-      builder: (_) => VenueReviewsSheet(venueId: widget.venueId),
-    ).then((feedback) {
-      if (!mounted) return;
-      if (feedback != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(feedback)));
-      }
-      _load(); // хаагдахад дундаж шинэчлэх
+    showPlaceReviews(context,
+            place: (id: widget.venueId),
+            name: _venue?['name'] as String? ?? 'Газар')
+        .then((_) {
+      if (mounted) _load(); // хаагдахад дундаж шинэчлэх
     });
   }
 
@@ -239,7 +191,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
       messenger.showSnackBar(SnackBar(
           content: Text(checkedIn
               ? 'Та энэ газраас гарлаа'
-              : 'Ирснээ мэдэгдлээ! (4 цаг хүчинтэй)')));
+              : 'Тэмдэглэлээ (4 цаг). Таны нэр хэнд ч харагдахгүй.')));
     }
   }
 
@@ -255,8 +207,15 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
     final district = _venue?['district'] as String?;
     final desc = _venue?['description'] as String?;
     final cover = _venue?['cover_url'] as String?;
-    final avg = (_venue?['rating'] as num?)?.toDouble() ?? 0;
-    final count = _venue?['review_count'] as int? ?? 0;
+    final reviews =
+        ref.watch(placeReviewsProvider((id: widget.venueId))).valueOrNull;
+    // The server rates what was written under this id; the list also has the
+    // reviews from before the place was registered.
+    final rated = _venue?['review_count'] as int? ?? 0;
+    final listed = reviews != null && reviews.count > rated ? reviews : null;
+    final avg =
+        listed?.average ?? (_venue?['rating'] as num?)?.toDouble() ?? 0.0;
+    final count = listed?.count ?? rated;
     final checkedIn = ref.watch(checkInProvider) == widget.venueId;
 
     return Scaffold(
@@ -264,7 +223,10 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
       body: RefreshIndicator(
         color: AppColors.accentText,
         backgroundColor: AppColors.bgElevated,
-        onRefresh: _load,
+        onRefresh: () {
+          ref.invalidate(placeReviewsProvider((id: widget.venueId)));
+          return _load();
+        },
         child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
@@ -316,7 +278,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 20),
                             child: _infoCard(
                                 name, type, district, avg, count, checkedIn)),
-                        ..._sections(desc),
+                        ..._sections(desc, reviews),
                         const SizedBox(height: 40),
                       ]),
                 ),
@@ -435,7 +397,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
   }
 
   // ── Доорх section-ууд: танилцуулга, сэтгэгдэл, эвент ──
-  List<Widget> _sections(String? desc) => [
+  List<Widget> _sections(String? desc, PlaceReviews? reviews) => [
         if (_ownerId == _myId)
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -460,7 +422,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
         ],
         // АМЬДРАЛ — сүүлийн сэтгэгдлүүд (карт хэлбэрээр)
         _sectionHeader('Амьдрал · Сэтгэгдэл', onSeeAll: _openReviews),
-        if (_reviewsPreview.isEmpty)
+        if (reviews == null || reviews.count == 0)
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: _Tap(
@@ -475,7 +437,12 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                         color: AppColors.textTertiary, size: 22),
                     const SizedBox(width: 12),
                     Expanded(
-                        child: Text('Сэтгэгдэл байхгүй — анхных нь бай!',
+                        // Not known yet, or the load failed: the window says
+                        // which, and can try again.
+                        child: Text(
+                            reviews == null
+                                ? 'Сэтгэгдлүүдийг харах'
+                                : 'Сэтгэгдэл байхгүй — анхных нь бай!',
                             style: AppTextStyles.bodySm
                                 .copyWith(color: AppColors.textSecondary))),
                     Icon(AppIcons.forward, color: AppColors.neonCyan, size: 18),
@@ -483,7 +450,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                 ),
               ))
         else
-          for (final r in _reviewsPreview)
+          for (final r in reviews.items.take(3))
             Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                 child: _ReviewCard(review: r)),
@@ -634,7 +601,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
               : Icon(Icons.where_to_vote, size: 20, color: AppColors.lime),
           onPressed: _checkinBusy ? null : _toggleCheckIn)
       : GradientButton(
-          label: 'Ирснээ мэдэгдэх',
+          label: 'Энд ирснээ тэмдэглэх',
           icon: const Icon(Icons.where_to_vote_outlined, size: 20),
           busy: _checkinBusy,
           onPressed: _toggleCheckIn);
@@ -718,13 +685,12 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
 
 // ─── Review preview карт — АМЬДРАЛ section ───
 class _ReviewCard extends StatelessWidget {
-  final Map<String, dynamic> review;
+  final PlaceReview review;
   const _ReviewCard({required this.review});
   @override
   Widget build(BuildContext context) {
-    final username =
-        (review['username'] as String? ?? 'User').replaceAll('@', '');
-    final comment = review['comment'] as String? ?? '';
+    final username = (review.username ?? 'Хэрэглэгч').replaceAll('@', '');
+    final mine = review.userId == SupabaseService.currentUser?.id;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -733,7 +699,7 @@ class _ReviewCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           AppAvatar(
-              imageUrl: review['avatar_url'] as String?,
+              imageUrl: review.avatarUrl,
               initial: username.isNotEmpty ? username[0].toUpperCase() : '?',
               size: 32),
           const SizedBox(width: 8),
@@ -743,21 +709,18 @@ class _ReviewCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.labelMd
                       .copyWith(color: AppColors.textPrimary))),
-          _starsRow(review['rating'] as int? ?? 0),
-          if (review['user_id'] != SupabaseService.currentUser?.id &&
-              review['id'] is String)
+          _starsRow(review.rating),
+          if (!mine)
             IconButton(
                 tooltip: 'Үнэлгээг мэдээлэх',
                 onPressed: () => showReportSheet(context,
-                    targetType: 'review', targetId: review['id'] as String),
+                    targetType: 'review', targetId: review.id),
                 icon: const Icon(Icons.flag_outlined, size: 18)),
         ]),
-        if (review['user_id'] == SupabaseService.currentUser?.id)
-          ContentReviewNotice(
-              status: review['moderation_status'] as String? ?? 'approved'),
-        if (comment.isNotEmpty) ...[
+        if (mine) ContentReviewNotice(status: review.moderationStatus),
+        if (review.comment.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(comment,
+          Text(review.comment,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.bodySm
@@ -821,303 +784,4 @@ class _SkelBox extends StatelessWidget {
               borderRadius: BorderRadius.circular(radius)),
         ),
       );
-}
-
-// ─── Үнэлгээ / сэтгэгдэл sheet ───
-// Public only so its submit feedback can be tested; opened via _openReviews.
-@visibleForTesting
-class VenueReviewsSheet extends StatefulWidget {
-  final String venueId;
-  const VenueReviewsSheet({super.key, required this.venueId});
-  @override
-  State<VenueReviewsSheet> createState() => _VenueReviewsSheetState();
-}
-
-class _VenueReviewsSheetState extends State<VenueReviewsSheet> {
-  List<Map<String, dynamic>> _reviews = [];
-  int _myRating = 0;
-  final _commentCtrl = TextEditingController();
-  bool _loading = true;
-  bool _busy = false;
-  // Илгээх үеийн алдаа. Sheet нээлттэй үед SnackBar sheet-ийн ДООР
-  // зурагддаг тул товчны доор, sheet дотор харуулна; дахин оролдоход арилна.
-  String? _error;
-  String get _myId => SupabaseService.currentUser?.id ?? '';
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final data = await SupabaseService.client
-          .from('venue_reviews')
-          .select('id, user_id, rating, comment, created_at, moderation_status')
-          .eq('venue_id', widget.venueId)
-          .order('created_at', ascending: false)
-          .limit(100);
-      final rows = (data as List).cast<Map<String, dynamic>>();
-      final ids = rows.map((r) => r['user_id'] as String).toSet().toList();
-      Map<String, Map<String, dynamic>> pmap = {};
-      if (ids.isNotEmpty) {
-        final profs = await SupabaseService.client
-            .from('profiles')
-            .select('id, username, avatar_url')
-            .inFilter('id', ids);
-        pmap = {
-          for (final p in (profs as List).cast<Map<String, dynamic>>())
-            p['id'] as String: p
-        };
-      }
-      _reviews = rows.map((r) {
-        final p = pmap[r['user_id']];
-        return {
-          ...r,
-          'username': p?['username'] ?? 'User',
-          'avatar_url': p?['avatar_url']
-        };
-      }).toList();
-      final mine = rows.where((r) => r['user_id'] == _myId).toList();
-      if (mine.isNotEmpty) {
-        _myRating = mine.first['rating'] as int? ?? 0;
-        _commentCtrl.text = mine.first['comment'] as String? ?? '';
-      }
-      if (mounted) setState(() => _loading = false);
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _submit() async {
-    if (_myRating == 0 || _busy) return;
-    if (_myId.isEmpty) {
-      // Нэвтрээгүй — чимээгүй унтрахын оронд хэлж өгнө
-      setState(() => _error = 'Нэвтэрнэ үү');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final saved = await SupabaseService.client
-          .from('venue_reviews')
-          .upsert({
-            'venue_id': widget.venueId,
-            'user_id': _myId,
-            'rating': _myRating,
-            'comment': _commentCtrl.text.trim(),
-          }, onConflict: 'venue_id, user_id')
-          .select('moderation_status')
-          .maybeSingle();
-      // The server decides: say truthfully whether it is public or waits.
-      final feedback = publicationFeedback(
-          SavedContentKind.review, savedModerationStatus(saved));
-      if (!mounted) return;
-      FocusScope.of(context).unfocus();
-      // Амжилт: sheet-ээ ӨӨРИЙН context-оор мэдэгдлийн хамт хаана. Хуудас нь
-      // мэдэгдлийг харуулж, дундаж ба сэтгэгдлүүдийг дахин ачаална
-      // (_openReviews). Хүлээх зуур sheet хаагдаж эхэлсэн бол (current биш)
-      // pop хийхгүй — эс бөгөөс доорх газрын хуудас хаагдана.
-      final route = ModalRoute.of(context);
-      if (route is ModalBottomSheetRoute) {
-        if (route.isCurrent) Navigator.of(context).pop(feedback);
-        return;
-      }
-      // Shown on its own, not as a sheet: confirm here, with the new list.
-      await _load();
-      if (!mounted) return;
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(feedback)));
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = 'Илгээж чадсангүй. Дахин оролдоно уу';
-        });
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _commentCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.75,
-      maxChildSize: 0.95,
-      minChildSize: 0.5,
-      builder: (_, scrollCtrl) => Padding(
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-            left: 16,
-            right: 16),
-        child: _loading
-            ? ListView(controller: scrollCtrl, children: const [
-                SizedBox(height: 14),
-                _SkelBox(height: 26, width: 200, radius: AppRadii.sm),
-                SizedBox(height: 14),
-                _SkelBox(height: 180, radius: AppRadii.lg),
-                SizedBox(height: 14),
-                _SkelBox(height: 70, radius: AppRadii.lg),
-                SizedBox(height: 10),
-                _SkelBox(height: 70, radius: AppRadii.lg),
-              ])
-            : ListView(controller: scrollCtrl, children: [
-                // Бариулыг theme (showDragHandle) зурна — энд дахин зурахгүй.
-                // Гарчиг доорх картуудтай нэг ирмэгт (16px).
-                const AppSheetHeader(
-                    title: 'Үнэлгээ ба сэтгэгдэл', padding: EdgeInsets.zero),
-                const SizedBox(height: 14),
-                // Бичих — шилэн карт хэмнэл
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                      color: AppColors.bgSurface.withValues(alpha: 0.7),
-                      borderRadius: AppRadii.lgR),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Таны үнэлгээ', style: AppTextStyles.labelLg),
-                        const SizedBox(height: 8),
-                        // 44pt hit box per star; the 34pt star is unchanged.
-                        Row(children: [
-                          for (int i = 1; i <= 5; i++)
-                            // Named and ticking, like the stars of the
-                            // newer review page.
-                            Semantics(
-                              button: true,
-                              label: '$i од',
-                              selected: i == _myRating,
-                              child: _Tap(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _myRating = i);
-                                },
-                                child: SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: Center(
-                                        child: Icon(
-                                        i <= _myRating
-                                            ? Icons.star_rounded
-                                            : Icons.star_border_rounded,
-                                        color: AppColors.rating,
-                                        size: 34,
-                                        shadows: i <= _myRating
-                                            ? [
-                                                Shadow(
-                                                    color: AppColors.rating
-                                                        .withValues(alpha: 0.5),
-                                                    blurRadius: 10)
-                                              ]
-                                            : null)))))
-                        ]),
-                        const SizedBox(height: 10),
-                        TextField(
-                            controller: _commentCtrl,
-                            maxLines: 2,
-                            style: AppTextStyles.bodyMd
-                                .copyWith(color: AppColors.textPrimary),
-                            decoration: InputDecoration(
-                                hintText: 'Сэтгэгдэл...',
-                                hintStyle: AppTextStyles.bodyMd
-                                    .copyWith(color: AppColors.textTertiary),
-                                filled: true,
-                                fillColor: AppColors.bgElevated,
-                                border: OutlineInputBorder(
-                                    borderRadius: AppRadii.mdR,
-                                    borderSide: BorderSide.none))),
-                        const SizedBox(height: 10),
-                        // Илгээх (DS-03) — од сонгоогүй үед идэвхгүй гадарга,
-                        // илгээж байхад owl + шошго хэвээр.
-                        GradientButton(
-                            label: 'Илгээх',
-                            busy: _busy,
-                            onPressed: _myRating == 0 ? null : _submit),
-                        if (_error != null) ...[
-                          const SizedBox(height: 8),
-                          Semantics(
-                              liveRegion: true,
-                              child: Text(_error!,
-                                  style: AppTextStyles.bodySm
-                                      .copyWith(color: AppColors.danger))),
-                        ],
-                      ]),
-                ),
-                const SizedBox(height: 18),
-                if (_reviews.isEmpty)
-                  Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 20),
-                      child: Center(
-                          child: Text('Сэтгэгдэл байхгүй — анхных нь бай!',
-                              style: AppTextStyles.bodyMd
-                                  .copyWith(color: AppColors.textSecondary)))),
-                for (final r in _reviews)
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      // Шилэн review карт — жигд glass хэмнэл
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                            color: AppColors.bgSurface.withValues(alpha: 0.7),
-                            borderRadius: AppRadii.lgR),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(children: [
-                                AppAvatar(
-                                    imageUrl: r['avatar_url'] as String?,
-                                    initial: (r['username'] as String)
-                                            .replaceAll('@', '')
-                                            .isNotEmpty
-                                        ? (r['username'] as String)
-                                            .replaceAll('@', '')[0]
-                                            .toUpperCase()
-                                        : '?',
-                                    size: 30),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                    child: Text(
-                                        '@${(r['username'] as String).replaceAll('@', '')}',
-                                        style: AppTextStyles.labelMd.copyWith(
-                                            color: AppColors.textPrimary))),
-                                _starsRow(r['rating'] as int? ?? 0),
-                                if (r['user_id'] != _myId && r['id'] is String)
-                                  IconButton(
-                                      tooltip: 'Үнэлгээг мэдээлэх',
-                                      onPressed: () => showReportSheet(context,
-                                          targetType: 'review',
-                                          targetId: r['id'] as String),
-                                      icon: const Icon(Icons.flag_outlined,
-                                          size: 18)),
-                              ]),
-                              if (r['user_id'] == _myId)
-                                ContentReviewNotice(
-                                    status: r['moderation_status'] as String? ??
-                                        'approved'),
-                              if ((r['comment'] as String? ?? '')
-                                  .isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text(r['comment'] as String,
-                                    style: AppTextStyles.bodyMd.copyWith(
-                                        color: AppColors.textPrimary,
-                                        height: 1.4)),
-                              ],
-                            ]),
-                      )),
-                const SizedBox(height: 20),
-              ]),
-      ),
-    );
-  }
 }

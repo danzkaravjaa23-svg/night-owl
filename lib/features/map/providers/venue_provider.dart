@@ -178,6 +178,22 @@ final venuesProvider = FutureProvider<List<Venue>>((ref) async {
   return merged;
 });
 
+/// Every id the place [id] has on the map, [id] first. A registered place
+/// takes over the pin of its map record, and what people wrote, saved and
+/// posted before that still carries the record's id.
+final placeRefsProvider =
+    Provider.autoDispose.family<List<String>, String>((ref, id) {
+  // One string: a refresh of the places that changes no id reloads nothing.
+  final ids = ref.watch(venuesProvider.select((venues) {
+    final place = (venues.valueOrNull ?? const <Venue>[])
+        .where((v) => v.id == id || v.catalogAliases.contains(id))
+        .firstOrNull;
+    return {id, if (place != null) place.id, ...?place?.catalogAliases}
+        .join(' ');
+  }));
+  return ids.split(' ');
+});
+
 // ─── Одоогийн хэрэглэгч venue эзэмшдэг эсэх (Discovery контент оруулах эрх) ───
 final isVenueOwnerProvider = FutureProvider<bool>((ref) async {
   final me = ref.watch(sessionUserIdProvider);

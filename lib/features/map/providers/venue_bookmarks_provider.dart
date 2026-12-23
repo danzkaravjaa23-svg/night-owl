@@ -45,7 +45,10 @@ class VenueBookmarksNotifier extends StateNotifier<AsyncValue<Set<String>>> {
     }
   }
 
-  Future<void> toggle(String venueId) async {
+  /// Saves a place. One that is saved already, under this id or one of its
+  /// [aliases], comes off the list under all of them.
+  Future<void> toggle(String venueId,
+      {Iterable<String> aliases = const []}) async {
     await ready;
     if (!mounted) return;
     if (!state.hasValue) {
@@ -59,10 +62,17 @@ class VenueBookmarksNotifier extends StateNotifier<AsyncValue<Set<String>>> {
     _saving = true;
     try {
       final next = {...?state.valueOrNull};
-      if (!next.remove(venueId)) next.add(venueId);
+      final saved = next.intersection({venueId, ...aliases});
+      if (saved.isEmpty) {
+        next.add(venueId);
+      } else {
+        next.removeAll(saved);
+      }
       if (backend != null) {
         if (backend!.me != userId) throw StateError('Account changed');
-        await backend!.saveVenue(venueId, next.contains(venueId));
+        for (final id in saved.isEmpty ? {venueId} : saved) {
+          await backend!.saveVenue(id, saved.isEmpty);
+        }
         if (!mounted || backend!.me != userId) return;
         state = AsyncValue.data(next);
         try {

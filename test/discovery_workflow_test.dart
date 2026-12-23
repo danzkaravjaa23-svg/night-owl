@@ -36,8 +36,10 @@ import 'package:night_owl_ub/features/feed/screens/post_detail_screen.dart';
 import 'package:night_owl_ub/features/feed/screens/saved_posts_screen.dart';
 import 'package:night_owl_ub/features/feed/screens/reels_screen.dart';
 import 'package:night_owl_ub/features/map/providers/venue_bookmarks_provider.dart';
+import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
 import 'package:night_owl_ub/models/post.dart';
 import 'package:night_owl_ub/models/comment.dart';
+import 'package:night_owl_ub/models/venue.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_thread_screen.dart';
 
 const me = '10000000-0000-0000-0000-000000000001';
@@ -1633,6 +1635,75 @@ void main() {
     expect(remote, isEmpty);
     expect(find.text('Хадгалах'), findsOneWidget,
         reason: 'A map-side change must also update the mounted place page.');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'a registered place shows what its owner saved, and what its map record had',
+      (tester) async {
+    const venueRef = '20000000-0000-4000-8000-000000000001';
+    final remote = {'osm:node:123', venueRef};
+    respond = (r) async {
+      if (r.url.path.endsWith('/venue_catalog')) {
+        return json(r, {
+          'ref': venueRef,
+          'venue_id': venueRef,
+          'name': 'Fixture lounge',
+          'address': 'Нарны зам 1',
+          'phone': '88110000',
+          'venues': {
+            'description': 'Оройн хоол, коктейль',
+            'open_time': '11:00',
+            'close_time': '04:00',
+          },
+        });
+      }
+      if (r.url.path.endsWith('/venue_saves')) {
+        if (r.method == 'GET') {
+          return json(r, [
+            for (final id in remote) {'venue_ref': id}
+          ]);
+        }
+        remote.remove(r.url.queryParameters['venue_ref']!.substring(3));
+        return http.Response('', 204, request: r);
+      }
+      return json(r, []);
+    };
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          sessionUserIdProvider.overrideWithValue(me),
+          venuesProvider.overrideWith((ref) async => [
+                Venue(
+                    id: venueRef,
+                    name: 'Fixture lounge',
+                    type: 'lounge',
+                    catalogAliases: const ['osm:node:123'],
+                    createdAt: DateTime(2026))
+              ]),
+        ],
+        child: const MaterialApp(home: PlaceScreen(venueRef: venueRef))));
+    await tester.pumpAndSettle();
+    for (final text in [
+      'Нарны зам 1',
+      'Оройн хоол, коктейль',
+      '11:00 – 04:00',
+      'Залгах'
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(
+        requests
+            .lastWhere((r) => r.url.path.endsWith('/posts'))
+            .url
+            .queryParameters['venue_ref'],
+        'in.("$venueRef","osm:node:123")');
+    await tester.ensureVisible(find.text('Хадгалсан'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Хадгалсан'));
+    await tester.pumpAndSettle();
+    expect(remote, isEmpty);
+    expect(find.text('Хадгалах'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

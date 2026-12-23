@@ -156,15 +156,21 @@ class DiscoveryService {
   Future<void> collectionVisibility(String id, bool value) async => client
       .from('place_collections')
       .update({'is_public': value}).eq('id', id);
-  Future<JsonRow?> venue(String ref) =>
-      client.from('venue_catalog').select().eq('ref', ref).maybeSingle();
-  Future<List<JsonRow>> venuePosts(String ref) async => _rows(await client
-      .from('posts')
-      .select(
-          'id,user_id,caption,media_url,media_type,profiles!user_id(username,avatar_url)')
-      .eq('venue_ref', ref)
-      .order('created_at', ascending: false)
-      .limit(30));
+
+  /// A registered place comes with what only its owner's row holds.
+  Future<JsonRow?> venue(String ref) => client
+      .from('venue_catalog')
+      .select('*, venues!venue_id(description, open_time, close_time)')
+      .eq('ref', ref)
+      .maybeSingle();
+  Future<List<JsonRow>> venuePosts(List<String> refs) async =>
+      _rows(await client
+          .from('posts')
+          .select(
+              'id,user_id,caption,media_url,media_type,profiles!user_id(username,avatar_url)')
+          .inFilter('venue_ref', refs)
+          .order('created_at', ascending: false)
+          .limit(30));
   Future<List<JsonRow>> catalog(
       {String query = '',
       bool reviewed = false,

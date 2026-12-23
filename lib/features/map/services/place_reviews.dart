@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/image_compress.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../providers/venue_provider.dart';
 
 /// A place that can be reviewed: a registered venue (its id) or a place
 /// of the map's OpenStreetMap catalogue ('osm:node:123').
@@ -87,11 +88,16 @@ class PlaceReviewService {
   static const _select = 'id, user_id, rating, comment, photos, created_at, '
       'moderation_status, profiles!user_id (username, avatar_url)';
 
-  Future<PlaceReviews> load(PlaceKey place) async {
+  /// The reviews of [place], also those written under its other [refs].
+  Future<PlaceReviews> load(PlaceKey place,
+      {List<String> refs = const []}) async {
     final rows = await client
         .from('venue_reviews')
         .select(_select)
-        .eq(placeColumn(place), place.id)
+        .or([
+          for (final ref in {place.id, ...refs})
+            '${placeColumn((id: ref))}.eq."$ref"'
+        ].join(','))
         .order('created_at', ascending: false)
         .limit(100);
     return PlaceReviews([
@@ -199,5 +205,7 @@ final placeReviewServiceProvider =
 final placeReviewsProvider =
     FutureProvider.autoDispose.family<PlaceReviews, PlaceKey>((ref, place) {
   ref.watch(sessionUserIdProvider);
-  return ref.watch(placeReviewServiceProvider).load(place);
+  return ref
+      .watch(placeReviewServiceProvider)
+      .load(place, refs: ref.watch(placeRefsProvider(place.id)));
 });

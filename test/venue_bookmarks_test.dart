@@ -112,6 +112,19 @@ void main() {
     expect(prefs.getString(bookmarks.storageKey), 'damaged-storage');
   });
 
+  test('a place comes off the list under every id it was saved with', () async {
+    final bookmarks = VenueBookmarksNotifier('one');
+    addTearDown(bookmarks.dispose);
+    await bookmarks.ready;
+    await bookmarks.toggle('osm:node:1');
+    await bookmarks.toggle('registered');
+    await bookmarks.toggle('other');
+    await bookmarks.toggle('registered', aliases: ['osm:node:1']);
+    expect(bookmarks.state.valueOrNull, {'other'});
+    await bookmarks.toggle('registered', aliases: ['osm:node:1']);
+    expect(bookmarks.state.valueOrNull, {'other', 'registered'});
+  });
+
   for (final listView in [false, true]) {
     testWidgets(
         'Saved ${listView ? 'list' : 'map'} distinguishes loading and failure from empty, and retries',
@@ -272,6 +285,32 @@ void main() {
             home: const ExploreScreen())));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a place saved from the map stays saved once it is registered',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'venue_bookmarks.test-account': ['osm:node:9']
+    });
+    await pumpExplore(
+        tester,
+        [
+          Venue(
+              id: 'registered',
+              name: 'Registered venue',
+              type: 'pub',
+              catalogAliases: const ['osm:node:9'],
+              createdAt: DateTime(2026))
+        ],
+        disableAnimations: true);
+    await tester.tap(find.byTooltip('Бүх газрыг жагсаалтаар харах'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Хадгалсан газраас хасах'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Газар хадгалах'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('venue_bookmarks.test-account'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final dark in [true, false]) {
     testWidgets(

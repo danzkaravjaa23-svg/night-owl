@@ -8,7 +8,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:night_owl_ub/core/widgets/content_review_notice.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
@@ -249,45 +248,23 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // The venue page's reviews sheet is a root sheet (showAppSheet). A SnackBar
-  // shown while it is open would be painted UNDER it, so errors stay inside
-  // the sheet and a successful send closes the sheet before confirming.
-  group('venue reviews sheet', () {
+  group('venue page', () {
     const account = '10000000-0000-4000-8000-000000000003';
     const venueId = '20000000-0000-4000-8000-000000000003';
     late http.Client transport;
-    final writes = <http.Request>[];
+    final requests = <http.Request>[];
+    var reviewsFail = false;
 
-    http.Response json(http.Request request, Object? body) => http.Response(
-        jsonEncode(body), 200,
-        request: request, headers: {'content-type': 'application/json'});
+    http.Response json(http.Request request, Object? body,
+            [int status = 200]) =>
+        http.Response(jsonEncode(body), status,
+            request: request, headers: {'content-type': 'application/json'});
 
-    Future<void> connect({required bool signedIn}) async {
-      writes.clear();
+    setUp(() async {
+      requests.clear();
+      reviewsFail = false;
       transport = MockClient((request) async {
-        if (request.url.path == '/auth/v1/token') {
-          final payload = base64Url
-              .encode(utf8.encode(jsonEncode({
-                'sub': account,
-                'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
-              })))
-              .replaceAll('=', '');
-          return json(request, {
-            'access_token': 'fixture.$payload.fixture',
-            'refresh_token': 'fixture-refresh',
-            'token_type': 'bearer',
-            'expires_in': 3600,
-            'user': {
-              'id': account,
-              'aud': 'authenticated',
-              'created_at': '2026-11-03T00:00:00Z',
-            },
-          });
-        }
-        if (request.method != 'GET') {
-          writes.add(request);
-          return http.Response('', 201, request: request);
-        }
+        requests.add(request);
         if (request.url.path.endsWith('/venues')) {
           return json(request, [
             {
@@ -300,10 +277,24 @@ void main() {
             }
           ]);
         }
+        if (request.url.path.endsWith('/venue_reviews')) {
+          return reviewsFail
+              ? json(request, {'code': 'XX000', 'message': 'Read failed'}, 400)
+              : json(request, [
+                  {
+                    'id': '30000000-0000-4000-8000-000000000003',
+                    'user_id': account,
+                    'rating': 4,
+                    'comment': 'Өмнөх үг минь',
+                    'created_at': '2026-12-01T00:00:00Z',
+                    'profiles': {'username': 'me'},
+                  }
+                ]);
+        }
         return json(request, []);
       });
       await Supabase.initialize(
-          url: 'https://venue-reviews.example.test',
+          url: 'https://venue-page.example.test',
           anonKey: 'fixture-public-key',
           debug: false,
           authOptions: const FlutterAuthClientOptions(
@@ -311,23 +302,18 @@ void main() {
               detectSessionInUri: false,
               localStorage: EmptyLocalStorage()),
           httpClient: transport);
-      if (signedIn) {
-        await Supabase.instance.client.auth.signInWithPassword(
-            email: 'fixture@example.test', password: 'fixture-password');
-      }
-    }
+    });
 
     tearDown(() async {
       await Supabase.instance.dispose();
       transport.close();
     });
 
-    /// Opens "Үнэлгээ", picks one star and presses "Илгээх".
-    Future<void> rateOneStar(WidgetTester tester,
-        {required bool signedIn}) async {
+    Future<void> openPage(WidgetTester tester) async {
       await tester.pumpWidget(ProviderScope(
           overrides: [
-            sessionUserIdProvider.overrideWithValue(signedIn ? account : null),
+            sessionUserIdProvider.overrideWithValue(account),
+            venuesProvider.overrideWith((_) async => <Venue>[]),
           ],
           child: MaterialApp(
               theme: AppTheme.dark,
@@ -337,63 +323,51 @@ void main() {
                   child: child!),
               home: const VenueDetailScreen(venueId: venueId))));
       await tester.pumpAndSettle();
+    }
+
+    testWidgets('asks for the events in UTC, the next one first',
+        (tester) async {
+      await openPage(tester);
+      final asked = requests
+          .singleWhere((request) => request.url.path.endsWith('/events'))
+          .url
+          .queryParameters;
+      // Without the zone the server takes the phone's evening for UTC, and
+      // tonight's event is gone five hours before it starts.
+      expect(asked['starts_at'], allOf(startsWith('gte.'), endsWith('Z')));
+      expect(asked['order'], startsWith('starts_at.asc'));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a failed load of the reviews never says that there are none',
+        (tester) async {
+      reviewsFail = true;
+      await openPage(tester);
+      expect(find.text('Сэтгэгдлүүдийг харах'), findsOneWidget);
+      expect(find.textContaining('Сэтгэгдэл байхгүй'), findsNothing);
       await tester.ensureVisible(find.text('Үнэлгээ'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Үнэлгээ'));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsOneWidget);
       expect(sheetHandleCount(tester), 1);
-      await tester.tap(find
-          .descendant(
-              of: find.byType(BottomSheet),
-              matching: find.byIcon(Icons.star_border_rounded))
-          .first);
-      await tester.pump();
-      await tester.ensureVisible(find.text('Илгээх'));
+      // What could not be read cannot be written over.
+      expect(
+          tester
+              .widget<FilledButton>(
+                  find.byKey(const ValueKey('place-review-write')))
+              .onPressed,
+          isNull);
+
+      reviewsFail = false;
+      await tester.tap(find.text('Ачаалж чадсангүй. Дахин оролдох'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Илгээх'));
-      await tester.pumpAndSettle();
-    }
-
-    group('signed out', () {
-      setUp(() => connect(signedIn: false));
-
-      testWidgets('the error is shown inside the open sheet, not under it',
-          (tester) async {
-        await rateOneStar(tester, signedIn: false);
-        expect(find.byType(BottomSheet), findsOneWidget);
-        expect(
-            find.descendant(
-                of: find.byType(BottomSheet),
-                matching: find.text('Нэвтэрнэ үү')),
-            findsOneWidget);
-        expect(find.byType(SnackBar), findsNothing);
-        expect(writes, isEmpty);
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox());
-      });
-    });
-
-    group('signed in', () {
-      setUp(() => connect(signedIn: true));
-
-      testWidgets('a sent review closes the sheet, then the page confirms',
-          (tester) async {
-        await rateOneStar(tester, signedIn: true);
-        expect(find.byType(BottomSheet), findsNothing);
-        // The server's answer decides the text (the fixture sends no status).
-        expect(find.text(publicationFeedback(SavedContentKind.review, null)),
-            findsOneWidget);
-        final review = writes
-            .where((request) => request.url.path.endsWith('/venue_reviews'))
-            .single;
-        expect(review.body, contains('"rating":1'));
-        // Let the confirmation time out before the tree is removed.
-        await tester.pump(const Duration(seconds: 4));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox());
-      });
+      expect(find.text('Миний сэтгэгдлийг засах'), findsOneWidget);
+      // In the window, and on the page under it.
+      expect(find.text('Өмнөх үг минь'), findsNWidgets(2));
+      expect(requests.where((request) => request.method != 'GET'), isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 }

@@ -7,8 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
+import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
 import 'package:night_owl_ub/features/map/services/place_reviews.dart';
 import 'package:night_owl_ub/features/map/widgets/place_reviews_sheet.dart';
+import 'package:night_owl_ub/models/venue.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _me = '11111111-1111-4111-8111-111111111111';
@@ -28,6 +30,7 @@ PlaceReview _review(String id, String user,
 
 class _FakeService implements PlaceReviewService {
   List<PlaceReview> stored;
+  String status = 'approved';
   final saves = <Map<String, Object?>>[];
   final deleted = <String>[];
   _FakeService(this.stored);
@@ -36,7 +39,9 @@ class _FakeService implements PlaceReviewService {
   SupabaseClient get client => throw UnimplementedError();
 
   @override
-  Future<PlaceReviews> load(PlaceKey place) async => PlaceReviews(stored);
+  Future<PlaceReviews> load(PlaceKey place,
+          {List<String> refs = const []}) async =>
+      PlaceReviews(stored);
 
   @override
   Future<String> save(PlaceKey place,
@@ -57,7 +62,7 @@ class _FakeService implements PlaceReviewService {
       _review(existing?.id ?? 'mine', _me, rating: rating, comment: comment),
       ...stored.where((r) => r.userId != _me),
     ];
-    return 'approved';
+    return status;
   }
 
   @override
@@ -147,6 +152,40 @@ void main() {
     client.dispose();
   });
 
+  test('a registered place keeps the reviews of its map record', () async {
+    const venueId = '33333333-3333-4333-8333-333333333333';
+    final asked = <Uri>[];
+    final client = SupabaseClient('https://example.test', 'test-only-key',
+        httpClient: MockClient((request) async {
+      asked.add(request.url);
+      return http.Response('[]', 200,
+          headers: {'content-type': 'application/json'}, request: request);
+    }), authOptions: const AuthClientOptions(autoRefreshToken: false));
+    addTearDown(client.dispose);
+    final container = ProviderContainer(overrides: [
+      sessionUserIdProvider.overrideWithValue(_me),
+      placeReviewServiceProvider.overrideWithValue(PlaceReviewService(client)),
+      venuesProvider.overrideWith((_) async => [
+            Venue(
+                id: venueId,
+                name: 'Fat Cat Jazz Club',
+                type: 'jazz',
+                catalogAliases: const ['osm:node:4242'],
+                createdAt: DateTime(2026))
+          ]),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(venuesProvider.future);
+    final reviews = placeReviewsProvider((id: venueId));
+    addTearDown(container.listen(reviews, (_, __) {}).close);
+    await container.read(reviews.future);
+    expect(asked.single.queryParameters['or'],
+        '(venue_id.eq."$venueId",place_ref.eq."osm:node:4242")');
+    // An old link to the map record leads to the same reviews.
+    expect(container.read(placeRefsProvider('osm:node:4242')),
+        ['osm:node:4242', venueId]);
+  });
+
   Future<_FakeService> open(
       WidgetTester tester, List<PlaceReview> stored) async {
     final service = _FakeService(stored);
@@ -154,6 +193,7 @@ void main() {
         overrides: [
           sessionUserIdProvider.overrideWithValue(_me),
           placeReviewServiceProvider.overrideWithValue(service),
+          venuesProvider.overrideWith((_) async => <Venue>[]),
         ],
         child: MaterialApp(
             home: Builder(
@@ -203,9 +243,30 @@ void main() {
       'new': 1,
     });
     expect(find.text('Сэтгэгдэл нийтлэгдлээ.'), findsOneWidget);
+    // Said in the window: a snack bar would lie under it.
+    expect(find.byType(SnackBar), findsNothing);
     // Back on the list, with mine on it and the button to change it.
     expect(find.text('Хөгжим гоё'), findsOneWidget);
     expect(find.text('Миний сэтгэгдлийг засах'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a review that waits for a moderator is not called published',
+      (tester) async {
+    final service = await open(tester, []);
+    service.status = 'pending';
+    await tester.tap(find.byKey(const ValueKey('place-review-write')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-star-4')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('review-submit')));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.textContaining('Шалгалтад илгээлээ')),
+        findsOneWidget);
+    expect(find.text('Сэтгэгдэл нийтлэгдлээ.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

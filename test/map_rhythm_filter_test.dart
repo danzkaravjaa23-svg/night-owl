@@ -16,9 +16,9 @@ import 'package:night_owl_ub/models/venue.dart';
 import 'package:night_owl_ub/models/venue_story_activity.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Venue _venue(String id, {bool located = true}) => Venue(
+Venue _venue(String id, {bool located = true, String? name}) => Venue(
     id: id,
-    name: 'Place $id',
+    name: name ?? 'Place $id',
     type: 'pub',
     lat: located ? 47.91 + id.codeUnitAt(1) % 7 * .004 : null,
     lng: located ? 106.90 + id.codeUnitAt(1) % 5 * .006 : null,
@@ -62,6 +62,7 @@ void main() {
 
   Future<void> open(WidgetTester tester, Future<dynamic> Function() load,
       {Size size = const Size(390, 844),
+      List<Venue>? places,
       Widget Function(Widget map)? around}) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = size;
@@ -72,7 +73,7 @@ void main() {
         overrides: [
           authUserProvider.overrideWith((ref) => const Stream.empty()),
           sessionUserIdProvider.overrideWithValue(null),
-          venuesProvider.overrideWith((_) async => _places()),
+          venuesProvider.overrideWith((_) async => places ?? _places()),
           venueStoryActivityLoaderProvider.overrideWithValue(load),
         ],
         child: MaterialApp(
@@ -244,6 +245,28 @@ void main() {
     await tester.tap(find.text('Бүгд'));
     await settle(tester);
     expect(pins(tester), hasLength(6));
+  });
+
+  testWidgets('karaoke and live music are found by the name of a place too',
+      (tester) async {
+    // All of them pubs, as OpenStreetMap lists most karaoke places.
+    await open(tester, () async => _rows(),
+        size: const Size(900, 844),
+        places: [
+          _venue('p0', name: 'Queen Караоке'),
+          _venue('p1', name: 'Fat Cat Jazz Club'),
+          _venue('p2', name: 'Green live'),
+          _venue('p3', name: 'Grand Pub'),
+        ]);
+    await tester.tap(find.text('Караоке'));
+    await settle(tester);
+    expect(pins(tester), ['p0']);
+    await tester.tap(find.text('Амьд хөгжим'));
+    await settle(tester);
+    expect(pins(tester), ['p1']);
+    await tester.tap(find.text('Бар'));
+    await settle(tester);
+    expect(pins(tester), ['p0', 'p1', 'p2', 'p3']);
   });
 
   testWidgets('while the rhythm is unknown no level is kept', (tester) async {

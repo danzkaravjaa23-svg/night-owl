@@ -178,7 +178,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     null: 'Бүгд',
     'bars': 'Бар',
     'nightclub': 'Клуб',
-    'jazz': 'Live Music',
+    'jazz': 'Амьд хөгжим',
     'restaurant': 'Хоол',
     'cafe': 'Кафе',
     'karaoke': 'Караоке'
@@ -250,11 +250,26 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           chosenFill: _violet,
           onChosen: _light);
 
+  /// OpenStreetMap lists most karaoke places as bars and pubs, and has no
+  /// kind for live music: the name says it. Not "live" alone, which would
+  /// bring in the restaurant "Green live".
+  static final _typeNames = {
+    'karaoke': RegExp('karaoke|караок'),
+    'jazz': RegExp('jazz|жазз|жааз|live music|хөгжим'),
+  };
+
   bool _matchesType(Venue venue) =>
       _type == null ||
       (_type == 'bars'
           ? const {'bar', 'pub', 'lounge', 'rooftop'}.contains(venue.type)
-          : venue.type == _type);
+          : venue.type == _type) ||
+      (_typeNames[_type]?.hasMatch(venue.name.toLowerCase()) ?? false);
+
+  /// Under its own id, or under that of the map record it took over.
+  static bool _isSaved(Venue venue, Set<String> bookmarks) =>
+      bookmarks.contains(venue.id) ||
+      venue.catalogAliases.any(bookmarks.contains);
+
   void _message(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message)));
 
@@ -343,11 +358,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     HapticFeedback.lightImpact();
     setState(() => _saving = true);
     try {
-      await notifier.toggle(venue.id);
+      await notifier.toggle(venue.id, aliases: venue.catalogAliases);
       if (!mounted || ref.read(sessionUserIdProvider) != owner) return;
-      final saved =
-          ref.read(venueBookmarksProvider).valueOrNull?.contains(venue.id) ??
-              false;
+      final saved = _isSaved(
+          venue, ref.read(venueBookmarksProvider).valueOrNull ?? const {});
       _message(saved ? 'Газар хадгаллаа' : 'Хадгалсан газраас хаслаа');
     } catch (_) {
       if (mounted) _message('Газар хадгалж чадсангүй. Дахин оролдоно уу.');
@@ -440,7 +454,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final matching = all
         .where((venue) =>
             _matchesType(venue) &&
-            (!_onlySaved || bookmarks.contains(venue.id)) &&
+            (!_onlySaved || _isSaved(venue, bookmarks)) &&
             (query.isEmpty ||
                 '${venue.name} ${venue.district ?? ''} ${venue.address ?? ''}'
                     .toLowerCase()
@@ -670,7 +684,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 child: AppEntrance(
                                     key: ValueKey(selected.id),
                                     child: _detail(selected, cardHeight,
-                                        bookmarks.contains(selected.id)))),
+                                        _isSaved(selected, bookmarks)))),
                         ]);
                       }),
                     ),
@@ -1187,17 +1201,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                                 .copyWith(color: _muted)),
                                     ])),
                                 IconButton(
-                                    tooltip: bookmarks.contains(venue.id)
+                                    tooltip: _isSaved(venue, bookmarks)
                                         ? 'Хадгалсан газраас хасах'
                                         : 'Газар хадгалах',
                                     onPressed:
                                         _saving ? null : () => _save(venue),
                                     icon: SculptedIcon(
-                                        bookmarks.contains(venue.id)
+                                        _isSaved(venue, bookmarks)
                                             ? AppIcons.saveActive
                                             : AppIcons.save,
                                         color: _accent,
-                                        active: bookmarks.contains(venue.id),
+                                        active: _isSaved(venue, bookmarks),
                                         onDark: _dark,
                                         size: 22)),
                               ])))),
@@ -1254,6 +1268,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         _dark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
     final source = venueWebsiteUrl(venue.sourceUrl ?? venue.locationSourceUrl);
     final website = venueWebsiteUrl(venue.websiteUrl);
+    // The server rates what was written under this id, not the reviews from
+    // before the place was registered.
+    final rating = venue.rating > 0
+        ? venue.rating
+        : ref
+                .watch(placeReviewsProvider((id: venue.id)))
+                .valueOrNull
+                ?.average ??
+            0.0;
     final card = DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -1350,12 +1373,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                                             WrapCrossAlignment
                                                                 .center,
                                                         children: [
-                                                          if (venue.rating
-                                                                  .isFinite &&
-                                                              venue.rating >
-                                                                  0 &&
-                                                              venue.rating <=
-                                                                  5) ...[
+                                                          if (rating.isFinite &&
+                                                              rating > 0 &&
+                                                              rating <= 5) ...[
                                                             Icon(
                                                                 Icons
                                                                     .star_rounded,
@@ -1366,7 +1386,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                                                     : AppColors
                                                                         .ratingLight),
                                                             Text(
-                                                                venue.rating
+                                                                rating
                                                                     .toStringAsFixed(
                                                                         1),
                                                                 style: AppTextStyles
