@@ -28,7 +28,7 @@ final _mapKey = RegExp(r"'(\w+)'\s*:");
 /// category filter (including its `bars` group) and the venue editor.
 Map<String, Set<String>> _venueTypeKeys() => {
       'Venue.typeLabel': _keysIn('lib/models/venue.dart',
-          RegExp(r'typeLabel\s*=>\s*switch\s*\(\s*type\s*\)\s*\{'), _switchArm),
+          RegExp(r'typeLabelOf\(String\? type\)\s*=>\s*switch\s*\(\s*type\s*\)\s*\{'), _switchArm),
       'map categories': _keysIn('lib/features/map/screens/map_screen.dart',
           RegExp(r'_categories\s*=>\s*\{'), _mapKey),
       'venue editor types': _keysIn(
