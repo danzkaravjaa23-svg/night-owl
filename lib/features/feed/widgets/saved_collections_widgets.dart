@@ -186,7 +186,7 @@ class _CollectionNameSheetState extends State<_CollectionNameSheet> {
     }
     if (!mounted) return;
     if (error == null) {
-      Navigator.of(context).pop(true);
+      if (sheetOpen(context)) Navigator.of(context).pop(true);
       return;
     }
     setState(() {

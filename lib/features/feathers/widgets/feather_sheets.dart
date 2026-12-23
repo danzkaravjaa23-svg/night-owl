@@ -95,7 +95,7 @@ class _InviterSheetState extends ConsumerState<_InviterSheet> {
         await ref.read(featherServiceProvider).nameInviter(_name.text);
     if (!mounted) return;
     if (answer == InviterAnswer.ok) {
-      Navigator.of(context).pop(true);
+      if (sheetOpen(context)) Navigator.of(context).pop(true);
       return;
     }
     setState(() {

@@ -196,7 +196,9 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
           details: [widget.note ?? '', _details.text.trim()]
               .where((part) => part.isNotEmpty)
               .join('\n'));
-      if (mounted && _session.isCurrent) Navigator.pop(context, true);
+      if (mounted && _session.isCurrent && sheetOpen(context)) {
+        Navigator.pop(context, true);
+      }
     } catch (error) {
       if (mounted) {
         setState(() => _error = error is PublicationFailure

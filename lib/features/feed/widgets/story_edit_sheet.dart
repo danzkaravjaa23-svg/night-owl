@@ -104,7 +104,7 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
           caption: caption.isEmpty ? null : caption,
           venueRef: _venueRef,
           mentions: people.keys.toList());
-      if (!mounted) return;
+      if (!mounted || !sheetOpen(context)) return;
       Navigator.of(context).pop(widget.story.edited(
           caption: caption.isEmpty ? null : caption,
           venueRef: _venueRef,

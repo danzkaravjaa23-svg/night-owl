@@ -7,6 +7,12 @@ import '../theme/app_text_styles.dart';
 import '../theme/app_theme.dart';
 import 'app_motion.dart';
 
+/// Whether the sheet that [context] is in is still open. Pulled down while it
+/// waited for an answer, it is mounted until it has slid away, and closing it
+/// then would take the page under it. Ask before such a late close.
+bool sheetOpen(BuildContext context) =>
+    ModalRoute.of(context)?.isCurrent ?? false;
+
 /// Material's height cap for a sheet that is not scroll-controlled.
 const double _kScrollControlDisabledMaxHeightRatio = 9.0 / 16.0;
 

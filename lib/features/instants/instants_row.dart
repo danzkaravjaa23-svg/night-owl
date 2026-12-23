@@ -389,16 +389,15 @@ class _SendPreviewState extends ConsumerState<_SendPreview> {
     } catch (_) {
       failed = 'Илгээж чадсангүй. Дахин оролдоно уу.';
     }
-    // Pulled down, it is still here while it slides away: closing it again
-    // would take the page under it.
-    final open = mounted && (ModalRoute.of(context)?.isCurrent ?? false);
-    if (open && failed != null) {
-      return setState(() {
-        _sending = false;
-        _error = failed;
-      });
+    if (mounted && sheetOpen(context)) {
+      if (failed != null) {
+        return setState(() {
+          _sending = false;
+          _error = failed;
+        });
+      }
+      Navigator.pop(context);
     }
-    if (open) Navigator.pop(context);
     _toast(
         messenger,
         failed ??
