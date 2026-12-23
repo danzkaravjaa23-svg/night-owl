@@ -16,12 +16,11 @@ Future<bool> showInviterSheet(BuildContext context) async =>
         context: context, builder: (_) => const _InviterSheet()) ??
     false;
 
-/// Asks for the code on the staff's phone. True when feathers came.
-Future<bool> showFeatherCodeSheet(
-        BuildContext context, Feathers feathers) async =>
-    await showAppSheet<bool>(
-        context: context, builder: (_) => _CodeSheet(feathers.rules)) ??
-    false;
+/// Asks for the code on the staff's phone. Feathers may have come however
+/// the sheet was closed: count them again.
+Future<void> showFeatherCodeSheet(BuildContext context, Feathers feathers) =>
+    showAppSheet<void>(
+        context: context, builder: (_) => _CodeSheet(feathers.rules));
 
 /// How feathers are earned, in plain words.
 Future<void> showFeatherRules(BuildContext context, FeatherRules rules) =>
@@ -262,7 +261,7 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
           child: GradientButton(
               key: const ValueKey('feather-code-done'),
               label: 'Болсон',
-              onPressed: () => Navigator.of(context).pop(true)),
+              onPressed: () => Navigator.of(context).pop()),
         ),
       ]);
 }

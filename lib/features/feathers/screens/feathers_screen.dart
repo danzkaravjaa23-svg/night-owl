@@ -79,9 +79,8 @@ class _Page extends ConsumerWidget {
   const _Page(this.data);
 
   Future<void> _code(BuildContext context, WidgetRef ref) async {
-    if (await showFeatherCodeSheet(context, data)) {
-      ref.invalidate(feathersProvider);
-    }
+    await showFeatherCodeSheet(context, data);
+    if (context.mounted) ref.invalidate(feathersProvider);
   }
 
   Future<void> _inviter(BuildContext context, WidgetRef ref) async {
@@ -415,9 +414,8 @@ class PartnerPlaceCard extends ConsumerWidget {
               : staff
                   ? () => context.push(AppRoutes.featherCode(venueRef))
                   : () async {
-                      if (await showFeatherCodeSheet(context, mine)) {
-                        ref.invalidate(feathersProvider);
-                      }
+                      await showFeatherCodeSheet(context, mine);
+                      if (context.mounted) ref.invalidate(feathersProvider);
                     },
         ),
       ]),

@@ -312,6 +312,24 @@ void main() {
     expect(find.textContaining('Өнөө шөнийн өдөө авсан'), findsOneWidget);
   });
 
+  testWidgets('feathers that came are counted however the window is closed',
+      (tester) async {
+    final service = _Service(_mine());
+    await show(tester, const FeathersScreen(), service);
+    await tester.tap(find.byKey(const ValueKey('feathers-visit')));
+    await tester.pumpAndSettle();
+    service.row = _mine(visited: true);
+    await tester.enterText(
+        find.byKey(const ValueKey('feather-code')), '222222');
+    await tester.pumpAndSettle();
+    expect(find.text('+500 өд'), findsOneWidget);
+    // Android's back instead of "Болсон".
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('+500 өд'), findsNothing);
+    expect(find.textContaining('Өнөө шөнийн өдөө авсан'), findsOneWidget);
+  });
+
   testWidgets('who invited me', (tester) async {
     final service = _Service(_mine(canName: true))
       ..answer = InviterAnswer.notFound;
