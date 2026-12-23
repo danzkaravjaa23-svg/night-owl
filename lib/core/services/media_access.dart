@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/app_constants.dart';
 import 'supabase_service.dart';
@@ -42,12 +44,43 @@ bool sameProtectedMediaObject(String previous, String next) {
   return before != null && before == protectedStorageObject(next);
 }
 
-Future<String> authorizedMediaUrl(String url) async {
+/// Files whose addresses were asked for in this moment, by bucket.
+final _asked = <String, Map<String, Completer<String>>>{};
+
+/// A signed address of a file. A screen of pictures asks for all of them while
+/// it is drawn: they go to the server as one question, not one for each.
+Future<String> authorizedMediaUrl(String url) {
   final object = protectedStorageObject(url);
-  if (object == null) return url;
-  return SupabaseService.client.storage
-      .from(object.bucket)
-      .createSignedUrl(object.path, 300);
+  if (object == null) return Future.value(url);
+  final asked = _asked.putIfAbsent(object.bucket, () {
+    scheduleMicrotask(() => _signAsked(object.bucket));
+    return {};
+  });
+  return asked.putIfAbsent(object.path, Completer<String>.new).future;
+}
+
+Future<void> _signAsked(String bucket) async {
+  final asked = _asked.remove(bucket)!;
+  final files = SupabaseService.client.storage.from(bucket);
+  try {
+    if (asked.length == 1) {
+      final MapEntry(key: path, value: answer) = asked.entries.single;
+      return answer.complete(await files.createSignedUrl(path, 300));
+    }
+    final signed = await files.createSignedUrls(asked.keys.toList(), 300);
+    final addresses = {for (final file in signed) file.path: file.signedUrl};
+    asked.forEach((path, answer) {
+      final address = addresses[path];
+      // A file that is gone or not mine to see comes back without an address.
+      address != null && address.contains('/object/sign/')
+          ? answer.complete(address)
+          : answer.completeError(StateError('No access to the file'));
+    });
+  } catch (error, trace) {
+    for (final answer in asked.values) {
+      if (!answer.isCompleted) answer.completeError(error, trace);
+    }
+  }
 }
 
 /// Suffix of the small grid picture stored next to a post's first media
