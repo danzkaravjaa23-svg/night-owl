@@ -181,17 +181,24 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// messageId -> userId -> emoji (Instagram-style reactions).
   Map<String, Map<String, String>> _reactions = {};
-  int _reactionsFor = -1;
+  int _reactionsFor = -1; // how many messages there were at the last answer
+  int _reactionsAsked = 0; // only the answer to the newest question counts
+  int _reacting = 0; // reactions of mine on their way to the server
   static const _reactionChoices = ['❤️', '😂', '😮', '😢', '😡', '👍'];
 
   Future<void> _loadReactions() async {
-    if (!_isCurrent) return;
+    // Before my own reaction has arrived the answer would lack it.
+    if (!_isCurrent || _reacting > 0) return;
+    final asked = ++_reactionsAsked;
+    final count = _msgs.length;
     try {
       final rows = await SupabaseService.client.rpc('conversation_reactions',
           params: {
             'p_partner': widget.threadId
           }).timeout(const Duration(seconds: 10));
       if (!mounted || !_isCurrent || rows is! List) return;
+      if (asked != _reactionsAsked) return;
+      _reactionsFor = count;
       final next = <String, Map<String, String>>{};
       for (final row in rows) {
         if (row is! Map) continue;
@@ -200,7 +207,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           next.putIfAbsent(m, () => {})[u] = e;
         }
       }
-      setState(() => _reactions = next);
+      // Asked every 15 s: the same answer must not rebuild the whole chat.
+      if (next.length != _reactions.length ||
+          next.entries.any((e) => !mapEquals(e.value, _reactions[e.key]))) {
+        setState(() => _reactions = next);
+      }
     } catch (_) {
       // Reactions are optional (older backends do not have them).
     }
@@ -213,6 +224,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final next = emoji == mine ? null : emoji; // same emoji again removes it
     // Felt under the finger, like a like in the feed.
     HapticFeedback.lightImpact();
+    ++_reactionsAsked; // an answer on its way is from before this one
+    ++_reacting;
     setState(() {
       final copy = {
         for (final e in previous.entries) e.key: {...e.value}
@@ -228,6 +241,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       }).timeout(const Duration(seconds: 10));
     } catch (_) {
       if (mounted) setState(() => _reactions = previous);
+    } finally {
+      --_reacting;
     }
   }
 
@@ -1155,6 +1170,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           ModalRoute.of(context)?.isCurrent == true) {
         _loadPartner();
         _loadPinnedMessage();
+        _loadReactions();
         if (!_chatStateKnown) _loadChatState();
       }
     });
@@ -1208,6 +1224,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     if (_sub == null) _subscribe();
     if (ModalRoute.of(context)?.isCurrent == true) {
       _loadPartner();
+      _loadReactions();
       _checkClipboard();
     }
   }
@@ -1349,10 +1366,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           if (msgs.length < prevLen && _pinnedMessage != null) {
             _loadPinnedMessage();
           }
-          if (_reactionsFor != msgs.length) {
-            _reactionsFor = msgs.length;
-            _loadReactions();
-          }
+          if (_reactionsFor != msgs.length) _loadReactions();
           // Уншиж байх үед (дээшээ гүйлгэсэн) read-receipt эсвэл ирсэн мессеж
           // хэрэглэгчийг доош "татахгүй" — зөвхөн шинэ мессеж нэмэгдсэн бөгөөд
           // хэрэглэгч аль хэдийн доор байгаа, эсвэл шинэ мессеж минийх бол гүйлгэнэ.

@@ -109,6 +109,7 @@ void main() {
   late _Picker picker;
   late String? clipboard;
   late List<Map<String, dynamic>> older;
+  late List<Map<String, dynamic>> reactions;
   late int relationshipChecks;
 
   http.Response json(http.Request request, Object? body, [int status = 200]) =>
@@ -177,9 +178,8 @@ void main() {
           ? <String, dynamic>{}
           : jsonDecode(request.body) as Map<String, dynamic>;
       calls.putIfAbsent(name, () => []).add(body);
-      if (name == 'my_chat_state' || name == 'conversation_reactions') {
-        return json(request, const <Object>[]);
-      }
+      if (name == 'my_chat_state') return json(request, const <Object>[]);
+      if (name == 'conversation_reactions') return json(request, reactions);
       if (name == 'send_chat_message') {
         return json(request, '30000000-0000-0000-0000-0000000000aa');
       }
@@ -210,6 +210,7 @@ void main() {
     storageUploads = [];
     clipboard = null;
     older = [];
+    reactions = [];
     relationshipChecks = 0;
     picker = _Picker();
     ChatMediaPicker.instance = picker;
@@ -587,6 +588,21 @@ void main() {
     expect(shown(), 0);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("the other person's reaction shows while the chat is open",
+      (tester) async {
+    await render(tester);
+    final heart = find.byKey(const ValueKey('reactions-$_fresh'));
+    expect(heart, findsNothing);
+    // No message changes with it, so the live channel says nothing.
+    reactions = [
+      {'message_id': _fresh, 'user_id': _peer, 'emoji': '❤️'}
+    ];
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pumpAndSettle();
+    expect(heart, findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
