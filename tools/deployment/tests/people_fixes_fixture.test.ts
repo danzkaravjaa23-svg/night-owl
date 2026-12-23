@@ -16,7 +16,12 @@ create table public.notifications(id uuid primary key default gen_random_uuid(),
   type text, message text, post_id uuid, created_at timestamptz default now(), seq bigint generated always as identity);
 create table public.user_mutes(user_id uuid, muted_id uuid, mute_posts boolean, mute_stories boolean);
 grant select on public.user_mutes to authenticated;
-create schema admin_private;
+create schema admin_private; create schema if not exists account_private;
+-- 202612230102
+create function account_private.hidden_people() returns setof uuid language sql stable security definer as $$
+  select id from public.profiles where is_banned union all select blocked_id from public.blocks where blocker_id = auth.uid()
+  union all select blocker_id from public.blocks where blocked_id = auth.uid() $$;
+grant execute on function account_private.hidden_people() to anon, authenticated;
 create table admin_private.ugc_report_holds(kind text, target_id uuid, previously_published boolean);
 create function public.is_admin() returns boolean language sql stable security definer as $$ select public.social_admin() $$;
 create function public.create_comment_notification() returns trigger language plpgsql as $$ begin return new; end $$;
@@ -124,5 +129,6 @@ Deno.test("the feed carries the author's own name; the helpers are not for the a
   const { as } = await open();
   const [{ f }] = await as(BOLD, `select f from public.get_discovery_feed() f where f->>'id' = '${POST}'`);
   assertEquals((f as Row).profiles, { id: SARA, username: "sara", full_name: "Сараа", avatar_url: null, is_verified: false });
+  await assertRejects(() => as(BOLD, "select account_private.who_blocked_me()"), Error, "permission denied");
   await assertRejects(() => as(BOLD, `select public.notify_mentioned('${POST}','${SARA}','@anna','x','{}')`), Error, "permission denied");
 });

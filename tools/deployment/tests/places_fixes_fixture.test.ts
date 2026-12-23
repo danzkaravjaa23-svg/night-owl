@@ -7,7 +7,7 @@ const id = (n: number) => `00000000-0000-4000-8000-0000000000${(16 + n).toString
 const [OWNER, ANA, BAT, ZAYA, ADMIN] = [1, 2, 3, 4, 5].map(id);
 const BAR = id(31), CAFE = id(32), PARTY = id(33), SHOW = id(34);
 const BASE = `
-create role anon; create role authenticated; create schema auth;
+create role anon; create role authenticated; create schema auth; create schema account_private;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth, public to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 create table public.profiles(id uuid primary key, username text, is_banned boolean default false, is_admin boolean default false, is_private boolean default false);
@@ -22,12 +22,6 @@ create table public.checkins(user_id uuid, venue_id uuid, audience text not null
 create table public.venue_reviews(id uuid primary key default gen_random_uuid(), venue_id uuid, user_id uuid, rating int, comment text, photos text[] not null default '{}');
 create table public.events(id uuid primary key, venue_id uuid, organizer_id uuid, title text);
 create function public.is_admin() returns boolean language sql stable security definer as $$ select exists(select 1 from public.profiles where id = auth.uid() and is_admin) $$;
-create function public.social_pair_blocked(a uuid, b uuid) returns boolean language sql stable security definer as $$
-  select exists(select 1 from public.blocks where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a)) $$;
-revoke all on function public.social_pair_blocked(uuid, uuid) from public;
-create function public.can_view_author(p_author uuid) returns boolean language sql stable security definer as $$
-  select exists(select 1 from public.profiles p where p.id = p_author and (p.id = auth.uid() or (not coalesce(p.is_banned, false) and not public.social_pair_blocked(auth.uid(), p.id)
-    and (not p.is_private or exists(select 1 from public.follows f where f.follower_id = auth.uid() and f.following_id = p.id))))) $$;
 create function public.sync_venue_catalog() returns trigger language plpgsql security definer as $$ begin
   insert into public.venue_catalog(ref, venue_id, name, address, cover_url) values (new.id::text, new.id, new.name, new.address, new.cover_url)
     on conflict(ref) do update set name = excluded.name, address = excluded.address, cover_url = excluded.cover_url; return new; end $$;
@@ -106,6 +100,10 @@ Deno.test("reviews and events of blocked and banned people are gone, both ways",
   assertEquals(await events(BAT), ["Show"]); assertEquals(await reviews(ADMIN), ["ana", "bat"]); assertEquals(await events(ADMIN), ["Party", "Show"]);
   // Writing answers with the row, which must be readable: also for a private person.
   assertEquals((await as(OWNER, `insert into public.venue_reviews(venue_id, user_id, rating) values ('${CAFE}', '${OWNER}', 3) returning rating`))[0].rating, 3);
+  await db.exec("update public.profiles set is_banned = false");
+  assertEquals(await reviews(ZAYA), ["ana", "bat", "owner"]);
+  // Who is hidden from whom is nothing the app can ask for.
+  await assertRejects(() => as(ANA, "select account_private.hidden_people()"), Error, "permission denied");
 });
 
 Deno.test("an organizer takes back their own event, nobody else's", async () => {

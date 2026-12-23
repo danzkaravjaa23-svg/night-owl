@@ -67,28 +67,35 @@ end $$;
 revoke all on function public.sync_venue_catalog() from public,anon,authenticated;
 
 -- ── Reviews and events of people who are blocked or banned ──
--- Reviews: the same rule as comments, and as the photos of these reviews.
+-- Whose words and events I do not read: banned people, and those between whom
+-- and me one blocked the other. Asked once for a question, not once for a row,
+-- and in a schema the API does not serve (as in 202612230002).
+create or replace function account_private.hidden_people()
+returns setof uuid language sql stable security definer
+set search_path = pg_catalog, public, pg_temp as $$
+  select id from public.profiles where is_banned
+  union all
+  select blocked_id from public.blocks where blocker_id = auth.uid()
+  union all
+  select blocker_id from public.blocks where blocked_id = auth.uid();
+$$;
+revoke all on function account_private.hidden_people() from public;
+grant execute on function account_private.hidden_people() to anon, authenticated;
+-- A person with a private profile still reviews and invites in public.
 drop policy if exists reviews_of_visible_people on public.venue_reviews;
 create policy reviews_of_visible_people on public.venue_reviews as restrictive for select to anon, authenticated
-  using (user_id = auth.uid() or public.can_view_author(user_id) or public.is_admin());
--- Events are for everybody, also when their organizer has a private profile:
--- can_view_author() would hide those.
-create or replace function public.can_view_organizer(p_organizer uuid) returns boolean
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select not exists(select 1 from public.profiles p where p.id = p_organizer and coalesce(p.is_banned, false))
-     and not public.social_pair_blocked(auth.uid(), p_organizer);
-$$;
-revoke all on function public.can_view_organizer(uuid) from public;
-grant execute on function public.can_view_organizer(uuid) to anon, authenticated;
+  using (user_id = (select auth.uid()) or (select public.is_admin())
+         or user_id not in (select account_private.hidden_people()));
 drop policy if exists events_of_visible_people on public.events;
 create policy events_of_visible_people on public.events as restrictive for select to anon, authenticated
-  using (organizer_id = auth.uid() or public.can_view_organizer(organizer_id) or public.is_admin());
+  using (organizer_id is null or organizer_id = (select auth.uid()) or (select public.is_admin())
+         or organizer_id not in (select account_private.hidden_people()));
 
 -- ── Taking back an event of one's own ──
--- Word for word supabase_admin_events.sql, so that every server has it.
+-- The rule of supabase_admin_events.sql, so that every server has it.
 drop policy if exists "Admin events delete" on public.events;
 create policy "Admin events delete" on public.events
-  for delete using (auth.uid() = organizer_id or public.is_admin());
+  for delete using ((select auth.uid()) = organizer_id or (select public.is_admin()));
 
 notify pgrst, 'reload schema';
 commit;

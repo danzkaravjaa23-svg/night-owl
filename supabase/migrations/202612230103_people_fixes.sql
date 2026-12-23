@@ -13,40 +13,28 @@ set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 -- ── A blocked person does not find who blocked them ──
-create or replace function public.blocked_me(p_person uuid)
-returns boolean language sql stable security definer
+-- In a schema the API does not serve: nobody can ask for this list. The one
+-- who blocked still reads the other profile, to undo it there.
+create or replace function account_private.who_blocked_me()
+returns setof uuid language sql stable security definer
 set search_path = pg_catalog, public, pg_temp as $$
-  select exists(select 1 from public.blocks b
-                 where b.blocker_id = p_person and b.blocked_id = auth.uid());
+  select blocker_id from public.blocks where blocked_id = auth.uid();
 $$;
-revoke all on function public.blocked_me(uuid) from public;
-grant execute on function public.blocked_me(uuid) to anon, authenticated;
-
--- The one who blocked still reads the other profile, to undo it there.
+revoke all on function account_private.who_blocked_me() from public;
+grant execute on function account_private.who_blocked_me() to anon, authenticated;
 drop policy if exists profiles_not_for_blocked on public.profiles;
 create policy profiles_not_for_blocked on public.profiles
   as restrictive for select to anon, authenticated
-  using (id = auth.uid() or not public.blocked_me(id) or public.is_admin());
+  using (id = (select auth.uid()) or (select public.is_admin())
+         or id not in (select account_private.who_blocked_me()));
 
 -- ── Comments are read by whoever may read the post ──
--- can_view_author without its rule for private profiles: a private profile
--- hides its own posts, not what its owner writes under the post of another.
-create or replace function public.comment_writer_open(p_writer uuid)
-returns boolean language sql stable security definer
-set search_path = pg_catalog, public, pg_temp as $$
-  select exists(select 1 from public.profiles p
-                 where p.id = p_writer
-                   and (p.id = auth.uid()
-                        or (not coalesce(p.is_banned, false)
-                            and not public.social_pair_blocked(auth.uid(), p.id))));
-$$;
-revoke all on function public.comment_writer_open(uuid) from public;
-grant execute on function public.comment_writer_open(uuid) to anon, authenticated;
-
+-- A private profile hides its own posts, not what its owner writes under the
+-- post of another. hidden_people: 202612230102.
 drop policy if exists social_comments_read on public.comments;
 create policy social_comments_read on public.comments
   as restrictive for select to anon, authenticated
-  using (public.comment_writer_open(user_id)
+  using ((user_id = (select auth.uid()) or user_id not in (select account_private.hidden_people()))
          and exists(select 1 from public.posts where id = post_id));
 
 -- ── Notices about comments and @names ──
