@@ -216,6 +216,31 @@ class StoryService {
         stories: [story]);
   }
 
+  /// The stories [userId] has now, the oldest first, as their profile shows
+  /// them: also of a person I muted or do not follow. Null when there are none
+  /// for me. Throws when there is no answer.
+  static Future<StoryRing?> ringOf(String userId) async {
+    final rows = await SupabaseService.client
+        .from('stories')
+        .select(storyColumns)
+        .eq('user_id', userId)
+        .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+        .order('created_at', ascending: true)
+        .limit(100)
+        .timeout(const Duration(seconds: 10));
+    final stories = [
+      for (final row in await withMentionNames(rows as List))
+        Story.fromJson(row)
+    ];
+    if (stories.isEmpty) return null;
+    return StoryRing(
+        userId: userId,
+        author:
+            stories.first.author ?? UserProfile(id: userId, username: 'User'),
+        stories: stories,
+        seenIds: await _seenOf(SupabaseService.currentUser?.id, stories));
+  }
+
   /// Deletes my story for everyone. Throws when it is still there.
   static Future<void> delete(String id) async {
     final gone = await SupabaseService.client

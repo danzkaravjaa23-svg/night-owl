@@ -33,8 +33,11 @@ import '../providers/follow_refresh.dart';
 import '../services/profile_grid.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
+import '../../../models/story.dart';
 import '../../../models/user_profile.dart';
+import '../providers/stories_provider.dart';
 import '../widgets/highlights_row.dart';
+import 'story_viewer_screen.dart';
 import '../../../core/widgets/tab_swipe.dart';
 
 class CreatorScreen extends ConsumerStatefulWidget {
@@ -63,6 +66,9 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
   bool _followLoading = false;
   bool _isBlocked = false;
   bool _unblocking = false;
+
+  /// Their stories of now; null while there are none for me.
+  StoryRing? _stories;
   late (String?, int, String) _scope;
   int _scopeEpoch = 0;
   int _tab = 0; // 0 = Posts, 1 = Reels, 2 = Reposts (профайлтай ижил icon таб)
@@ -150,6 +156,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       _scopeEpoch++;
       _loadGen++;
       _profile = null;
+      _stories = null;
       _loading = true;
       _error = false;
       _canView = false;
@@ -197,6 +204,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
   /// Профайл + дагалт + блок + постын эхний хуудас.
   /// [silent] — дахин ачааллахад алдааны toast гаргахгүй (буцаж ирэх үед).
   Future<void> _load({bool silent = false}) async {
+    _loadStories();
     final epoch = _scopeEpoch;
     final gen = ++_loadGen;
     final me = SupabaseService.currentUser?.id;
@@ -260,6 +268,30 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
         });
       }
     }
+  }
+
+  /// The ring of the picture. Without an answer it stays as it is.
+  Future<void> _loadStories() async {
+    final epoch = _scopeEpoch;
+    try {
+      final stories = await StoryService.ringOf(widget.creatorId);
+      if (_current(epoch)) setState(() => _stories = stories);
+    } catch (_) {}
+  }
+
+  /// Also a person I muted or do not follow: their stories are only here.
+  Future<void> _openStories() async {
+    final rings = unexpiredRings([if (_stories case final ring?) ring]);
+    if (rings.isNotEmpty) {
+      await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
+          opaque: false,
+          pageBuilder: (_, __, ___) => StoryViewerScreen(rings: rings),
+          transitionsBuilder: (_, a, __, c) =>
+              FadeTransition(opacity: a, child: c)));
+    }
+    if (!mounted) return;
+    ref.invalidate(storiesProvider);
+    _loadStories();
   }
 
   /// Зөвхөн тоонуудыг серверээс дахин унших (дагах/жагсаалтаас буцах үед)
@@ -566,7 +598,11 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                     clipBehavior: Clip.none,
                     alignment: Alignment.bottomCenter,
                     children: [
-                      _CreatorCover(url: coverUrl),
+                      // Room for the lower half of the picture, which would
+                      // not feel a tap outside of this box.
+                      Padding(
+                          padding: const EdgeInsets.only(bottom: 48),
+                          child: _CreatorCover(url: coverUrl)),
                       // Дээд толгой (DS-06) — буцах + options, cover дээгүүр
                       // медиа горимын шилэн товч; status bar-ыг өөрөө тооцно
                       Positioned(
@@ -613,7 +649,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                       ),
                       // Avatar 96 — cover-ийг -48 давхарлан голд, неон glow
                       Positioned(
-                        bottom: -48,
+                        bottom: 0,
                         child: Container(
                           width: 96,
                           height: 96,
@@ -634,16 +670,24 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                   spreadRadius: -4),
                             ],
                           ),
-                          child: AppAvatar(
-                              imageUrl: avatarUrl,
-                              initial: initial,
-                              size: 88,
-                              showRing: true),
+                          child: Semantics(
+                            button: _stories != null,
+                            label: _stories == null ? null : 'Story үзэх',
+                            child: GestureDetector(
+                              key: const ValueKey('creator-story'),
+                              onTap: _stories == null ? null : _openStories,
+                              child: AppAvatar(
+                                  imageUrl: avatarUrl,
+                                  initial: initial,
+                                  size: 88,
+                                  showRing: _stories != null),
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 60),
+                  const SizedBox(height: AppSpacing.x3),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(

@@ -7,12 +7,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/core/constants/app_constants.dart';
 import 'package:night_owl_ub/core/share/app_share.dart';
 import 'package:night_owl_ub/core/share/share_chats.dart';
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
+import 'package:night_owl_ub/core/widgets/app_avatar.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/feed/screens/creator_screen.dart';
+import 'package:night_owl_ub/features/feed/screens/story_viewer_screen.dart';
 import 'package:night_owl_ub/features/profile/screens/profile_screen.dart';
 import 'package:night_owl_ub/features/profile/utils/app_links.dart';
 
@@ -44,6 +47,8 @@ void main() {
   AppFonts.configure();
   var readable = true;
   var posted = true;
+  var stories = <Object>[];
+  var storiesAsked = <String, String>{};
   var username = 'creator_fixture';
   var private = true;
   // An old post pinned to the top, a video kept out of the grid, a repost.
@@ -113,6 +118,10 @@ void main() {
                   ? 'following'
                   : 'none');
             }
+            if (path == '/rest/v1/stories') {
+              storiesAsked = request.url.queryParameters;
+              return response(stories);
+            }
             if (path == '/rest/v1/rpc/get_relationship') {
               return response({
                 'following': readable,
@@ -130,6 +139,7 @@ void main() {
   setUp(() async {
     readable = true;
     posted = true;
+    stories = [];
     username = 'creator_fixture';
     private = true;
     arranged = false;
@@ -201,6 +211,46 @@ void main() {
     expect(find.text('Пост алга байна'), findsOneWidget);
     expect(find.text('Creator').hitTestable(), findsOneWidget);
     expect(find.text('@sr6rbkd4yk'), findsOneWidget);
+  });
+
+  testWidgets('the picture has a ring and opens the stories only when there are',
+      (tester) async {
+    final picture = find.byKey(const ValueKey('creator-story'));
+    bool ring() => tester
+        .widget<AppAvatar>(
+            find.descendant(of: picture, matching: find.byType(AppAvatar)))
+        .showRing;
+    // Its lower half, which hangs under the cover.
+    Future<void> tap() async {
+      await tester.tapAt(tester.getCenter(picture) + const Offset(0, 30));
+      await flush(tester);
+    }
+
+    await render(tester);
+    expect(ring(), isFalse);
+    await tap();
+    expect(find.byType(StoryViewerScreen), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    stories = [
+      {
+        'id': 'story',
+        'user_id': _creator,
+        // Stays offline: the answer to its signing is of no use.
+        'media_url':
+            '${AppConstants.backendUrl}/storage/v1/object/public/stories/$_creator/story.jpg',
+        'expires_at':
+            DateTime.now().add(const Duration(hours: 3)).toIso8601String(),
+      }
+    ];
+    await render(tester);
+    // Only theirs, and only of now.
+    expect(storiesAsked['user_id'], 'eq.$_creator');
+    expect(storiesAsked['expires_at'], startsWith('gt.'));
+    expect(ring(), isTrue);
+    await tap();
+    expect(find.byType(StoryViewerScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('sharing a profile offers the chats and sends them its link',
