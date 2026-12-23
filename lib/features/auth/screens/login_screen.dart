@@ -319,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       index: 5,
                                       child: GradientButton(
                                         label: _loading
-                                            ? 'Нэвтрэж байна...'
+                                            ? 'Нэвтэрч байна...'
                                             : 'Нэвтрэх',
                                         onPressed: _authBusy ? null : _signIn,
                                         trailing: _loading

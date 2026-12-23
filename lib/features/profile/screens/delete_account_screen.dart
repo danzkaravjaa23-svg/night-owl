@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/utils/auth_return.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -218,6 +219,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
   Future<void> _send(int epoch) async {
     final service = _service;
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await service.deleteOwnAccount(_owner!,
           appleReauthorize: (challenge) => _authorizeApple(challenge, epoch));
@@ -232,7 +234,15 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         _acknowledged = false;
         _message = null;
       });
+      AuthReturn.leaving = true;
       final cleared = await service.clearDeletedSession(_owner!);
+      // Opened from the settings, this page goes with the session: the word
+      // that the account is gone has to outlive it.
+      if (!mounted && cleared) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text('Бүртгэл устгагдлаа.'),
+            duration: Duration(seconds: 6)));
+      }
       if (!mounted || _scopeChanged || epoch != _epoch) return;
       if (!cleared) {
         setState(() => _message =
@@ -247,6 +257,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             : const AccountDeletionFailure('unknown').message;
       });
     } finally {
+      AuthReturn.leaving = false;
       if (mounted && epoch == _epoch) {
         setState(() {
           _busy = false;

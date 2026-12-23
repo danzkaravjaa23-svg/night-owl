@@ -29,6 +29,10 @@ class AuthReturn {
     return uri.toString();
   }
 
+  /// On while a person signs out by hand: whoever signs in next starts on the
+  /// feed, not on the page the last one left.
+  static bool leaving = false;
+
   static String get destination => _destination ?? '/feed';
   static bool get hasDestination => _destination != null;
   static Future<void> restore() async {

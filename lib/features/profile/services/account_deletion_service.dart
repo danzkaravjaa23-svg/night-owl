@@ -335,13 +335,15 @@ class AccountDeletionService {
       if (cleared) await _forgetCompleted(expectedUserId);
       return cleared;
     }
-    try {
-      await client.auth
-          .signOut(scope: SignOutScope.local)
-          .timeout(_sessionClearTimeout);
-    } catch (_) {/* Local state clears before an attempted remote logout. */}
+    // Local state clears before an attempted remote logout: the receipt goes
+    // with it, or the sign-in page offers to check a deletion that is done.
+    final leaving = client.auth
+        .signOut(scope: SignOutScope.local)
+        .timeout(_sessionClearTimeout)
+        .catchError((Object _) {});
     final cleared = client.auth.currentUser?.id != expectedUserId;
     if (cleared) await _forgetCompleted(expectedUserId);
+    await leaving;
     return cleared;
   }
 }

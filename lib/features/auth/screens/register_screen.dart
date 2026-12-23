@@ -75,7 +75,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (!_agreedTos) {
       setState(() =>
-          _error = '18+ нас болон үйлчилгээний нөхцөлийг баталгаажуулна уу');
+          _error =
+              'Дээрх нүдийг чагталж, 18 нас хүрснээ болон нөхцөлийг зөвшөөрснөө батална уу.');
       return;
     }
     setState(() {
@@ -95,10 +96,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         },
       );
       if (!mounted) return;
-      if (res.user == null) {
-        // Давхардсан имэйл г.м — Supabase обфускацилсан хариу буцаадаг
+      if (res.user == null ||
+          (res.session == null &&
+              (res.user!.identities?.isEmpty ?? false))) {
+        // Бүртгэлтэй имэйлд сервер захидал илгээхгүй, identities хоосон
+        // зохиомол хэрэглэгч буцаадаг — хүнийг дэмий хүлээлгэхгүй.
         setState(() => _error =
-            'Бүртгэл үүсгэж чадсангүй. Энэ имэйл бүртгэлтэй байж магадгүй.');
+            'Энэ имэйл бүртгэлтэй байж магадгүй. Нэвтрэх эсвэл нууц үгээ сэргээнэ үү.');
       } else if (res.session == null) {
         // Имэйл баталгаажуулалт идэвхтэй — нэвтрээгүй тул setup руу оруулахгүй
         setState(() => _sent = true);
@@ -190,7 +194,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             style: AppTextStyles.h1),
                         const SizedBox(height: 6),
                         Text(
-                            'Үнэгүй бүртгэлээ үүсгээд, газраа олж, мөчөө хуваалц.',
+                            'Үнэгүй бүртгүүлээд, газраа олж, мөчөө хуваалцаарай.',
                             textAlign: TextAlign.center,
                             style: AppTextStyles.bodyMd
                                 .copyWith(color: AppColors.textSecondary)),

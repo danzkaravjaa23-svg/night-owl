@@ -27,6 +27,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   String? _owner;
   StreamSubscription<AuthState>? _authSubscription;
   bool _sessionChanged = false;
+  bool _leaving = false;
   int _operation = 0;
   int _formVersion = 0;
 
@@ -43,6 +44,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         return;
       }
       first = false;
+      if (_leaving) return; // our own sign-out after a saved password
       if (state.event == AuthChangeEvent.passwordRecovery &&
           state.session != null) {
         ++_operation;
@@ -90,6 +92,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (auth.currentUser != null && auth.currentUser?.id != _owner) return;
     // This SDK removes the captured local session synchronously before its
     // remote logout await. Bound that wait and never navigate over a new login.
+    _leaving = true;
     try {
       await unregisterPushDevice();
       await auth

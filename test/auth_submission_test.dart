@@ -213,7 +213,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(requests, isEmpty);
         expect(
-            find.text('18+ нас болон үйлчилгээний нөхцөлийг баталгаажуулна уу'),
+            find.textContaining('Дээрх нүдийг чагталж, 18 нас хүрснээ'),
             findsOneWidget);
         await tap(tester, agreement());
         final pending = Completer<http.Response>();
@@ -255,6 +255,22 @@ void main() {
       });
     });
   }
+
+  testWidgets('an address that has an account is not promised a mail',
+      (tester) async {
+    await render(tester, '/auth/register');
+    await fill(tester);
+    await tap(tester, agreement());
+    // What the server answers for a confirmed address, without sending mail.
+    reply = (request) async =>
+        response(request, {...registeredUser(), 'identities': <Object>[]});
+    await tap(tester, submit());
+    await waitForRequest(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Имэйлээ шалгаарай'), findsNothing);
+    expect(find.textContaining('бүртгэлтэй байж магадгүй'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final route in ['/auth/login', '/auth/register']) {
     for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {

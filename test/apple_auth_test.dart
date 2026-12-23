@@ -195,6 +195,13 @@ void main() {
           contains('нууц үгээрээ'));
       expect(authCallbackCode(StateError('x')), isNull);
     });
+
+    test('an old or used e-mail link is not called a cancelled sign-in', () {
+      const used = AuthException('Email link is invalid or has expired',
+          statusCode: 'otp_expired', code: 'access_denied');
+      expect(oauthCallbackErrorMessage(authCallbackCode(used)),
+          contains('хугацаа нь дууссан'));
+    });
   });
 
   group('Native OAuth error stream', () {
@@ -298,6 +305,14 @@ void main() {
       expect(messages.single, contains('Нэвтрэлт цуцлагдлаа'));
       expect(messages.single, isNot(contains('RAW PAYLOAD')));
       expect(authCallbackError.value, isNull);
+      expect(errors, isEmpty);
+
+      // A key that could not be renewed without a network says nothing.
+      // ignore: invalid_use_of_internal_member
+      Supabase.instance.client.auth
+          .notifyException(AuthRetryableFetchException());
+      await Future<void>.delayed(Duration.zero);
+      expect(messages, hasLength(1));
       expect(errors, isEmpty);
 
       // No user is signed in. The SDK emits this event locally and never

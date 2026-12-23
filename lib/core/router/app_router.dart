@@ -165,6 +165,15 @@ abstract class AppRoutes {
     deleteAccount,
   };
 
+  /// Where somebody without an account is sent: to sign in, and from there
+  /// back to the page they asked for, unless they just signed out by hand.
+  static String? guestRedirect(Uri uri) {
+    if (isPublic(uri.path)) return null;
+    if (AuthReturn.leaving) return authLanding;
+    return Uri(path: authLanding, queryParameters: {'next': uri.toString()})
+        .toString();
+  }
+
   static bool isPublic(String location) =>
       _publicRoutes.contains(location) ||
       location == '/discovery' ||
@@ -247,10 +256,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       };
 
       if (!loggedIn) {
-        if (AppRoutes.isPublic(loc)) return null;
-        return Uri(
-            path: AppRoutes.authLanding,
-            queryParameters: {'next': state.uri.toString()}).toString();
+        return AppRoutes.guestRedirect(state.uri);
       }
       // Нэвтэрсэн + нууц үг сэргээх горимд — шинэ нууц үгийн дэлгэц
       if (authGate.recovery) {

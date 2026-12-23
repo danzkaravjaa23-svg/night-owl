@@ -183,7 +183,7 @@ void main() {
           ]);
 
   const places = 'Оройн\nгазраа ол';
-  const people = 'Мөчөө хамт\nхуваалц';
+  const people = 'Мөчөө\nхуваалц';
   const choice = 'Сонголт\nтаных';
 
   testWidgets('intro explains actual features, the permissions and finishes',

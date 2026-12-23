@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -63,6 +65,13 @@ Future<void> signInWithGoogle(
     redirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
   );
   if (!opened) throw StateError('Unable to open Google sign-in');
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    // The iPhone shows that page as a sheet of the app and leaves it there.
+    unawaited(auth.onAuthStateChange
+        .firstWhere((state) => state.event == AuthChangeEvent.signedIn)
+        .then<void>((_) => closeInAppWebView())
+        .catchError((Object _) {}));
+  }
 }
 
 /// Талбарт бичигдэх текстийн нэгдсэн хэв маяг — бүх auth талбар үүнийг

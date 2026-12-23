@@ -10,6 +10,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/utils/auth_return.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/feather_icon.dart';
@@ -91,16 +92,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   Future<void> _signOut() async {
     if (_signingOut) return;
     setState(() => _signingOut = true);
+    AuthReturn.leaving = true;
     try {
       // Stop this phone receiving the account's pushes before the session ends.
       await unregisterPushDevice();
       await Supabase.instance.client.auth.signOut();
       if (mounted) context.go(AppRoutes.authLanding);
     } catch (_) {
-      if (mounted) {
+      if (!mounted) return;
+      // Without a network only the message to the server is missing: this
+      // phone is signed out already.
+      if (Supabase.instance.client.auth.currentUser == null) {
+        context.go(AppRoutes.authLanding);
+      } else {
         _toast('Гарч чадсангүй. Холболтоо шалгаад дахин оролдоорой.');
       }
     } finally {
+      AuthReturn.leaving = false;
       if (mounted) setState(() => _signingOut = false);
     }
   }

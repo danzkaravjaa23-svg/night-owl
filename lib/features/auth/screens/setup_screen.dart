@@ -1154,7 +1154,15 @@ class _SetupScreenState extends State<SetupScreen> {
                 trailing: _loading ? const BtnSpinner() : null,
               ),
               const SizedBox(height: 8),
-              if (!widget.forceEdit)
+              if (!widget.forceEdit) ...[
+                // Буруу Google данс сонгосон хүн эндээс гарч чадна.
+                TextButton(
+                  key: const ValueKey('setup-sign-out'),
+                  onPressed: _loading || _signingOut ? null : _signOut,
+                  child: Text(_signingOut
+                      ? 'Гарч байна…'
+                      : 'Гарах, өөр бүртгэлээр нэвтрэх'),
+                ),
                 TextButton.icon(
                   onPressed: _loading || _accountChanged
                       ? null
@@ -1162,6 +1170,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   icon: const Icon(Icons.person_remove_outlined),
                   label: const Text('Бүртгэл устгах'),
                 ),
+              ],
             ],
           ),
         ),

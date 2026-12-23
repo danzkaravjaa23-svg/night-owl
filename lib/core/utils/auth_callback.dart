@@ -53,6 +53,8 @@ Uri cleanAuthCallbackUrl(Uri uri) {
 String? authCallbackCode(Object error) {
   if (error is! AuthException) return null;
   if (error.message.contains('Code verifier')) return 'bad_code_verifier';
+  // An old or used e-mail link: "access_denied", with the reason beside it.
+  if (error.statusCode == 'otp_expired') return 'otp_expired';
   return error.code;
 }
 

@@ -407,7 +407,6 @@ void main() {
       expect(find.text('Өөрийгөө'), findsOneWidget);
       expect(find.text('Дүрэм шинэчлэгдлээ'), findsNothing);
       expect(find.byType(GlassBack), findsNothing);
-      expect(find.byKey(const ValueKey('setup-sign-out')), findsNothing);
       expect(find.byType(TextFormField), findsWidgets);
       expect(saveButton(tester).label, 'Эхлэх');
       final checkbox = find.byKey(const ValueKey('setup-community-agreement'));
@@ -418,6 +417,10 @@ void main() {
           tester.getTopLeft(find.byKey(const ValueKey('setup-save'))).dy;
       expect(lastField, lessThan(card));
       expect(card, lessThan(save));
+      // Somebody who chose the wrong Google account can leave.
+      final out = find.byKey(const ValueKey('setup-sign-out'));
+      expect(tester.getTopLeft(out).dy, greaterThan(save));
+      expect(tester.widget<TextButton>(out).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
     });
   }

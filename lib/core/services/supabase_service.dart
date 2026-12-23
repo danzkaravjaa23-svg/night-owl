@@ -92,7 +92,7 @@ class SupabaseService {
         }
       } on AuthException catch (error) {
         authCallbackError.value = oauthCallbackErrorMessage(
-          uri.queryParameters['error'] ?? authCallbackCode(error),
+          authCallbackCode(error) ?? uri.queryParameters['error'],
         );
       } catch (_) {
         authCallbackError.value = oauthCallbackErrorMessage(null);
@@ -124,6 +124,9 @@ class SupabaseService {
       _lastAuthStreamError = null;
       _authStream =
           activeClient.auth.onAuthStateChange.handleError((Object error) {
+        // The key could not be renewed without a network: the person stays
+        // signed in and the SDK tries again. That is no bad sign-in link.
+        if (error is AuthRetryableFetchException) return;
         if (identical(error, _lastAuthStreamError)) return;
         _lastAuthStreamError = error;
         authCallbackError.value =
