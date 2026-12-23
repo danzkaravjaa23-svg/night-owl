@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as image;
+import 'package:night_owl_ub/core/services/screen_awake.dart';
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
@@ -107,8 +108,14 @@ class _Camera extends CameraPlatform {
   Future<void> setZoomLevel(int cameraId, double zoom) async =>
       log.add('zoom ${zoom.toStringAsFixed(1)}');
   @override
-  Future<void> setFlashMode(int cameraId, FlashMode mode) async =>
-      log.add('flash ${mode.name}');
+  Future<void> setFlashMode(int cameraId, FlashMode mode) async {
+    log.add('flash ${mode.name}');
+    // As an iPhone: the front camera has none.
+    if (log.lastWhere((line) => line.startsWith('open')).contains('front')) {
+      throw PlatformException(code: 'setFlashModeFailed');
+    }
+  }
+
   @override
   Future<XFile> takePicture(int cameraId) async {
     log.add('photo');
@@ -172,6 +179,14 @@ class _Drafts implements StoryDrafts {
   Future<void> discardFile(String path) async => discarded.add(path);
 }
 
+class _Awake extends ScreenAwake {
+  final log = <String>[];
+  @override
+  void hold() => log.add('hold');
+  @override
+  void release() => log.add('release');
+}
+
 class _Friends extends CloseFriendsService {
   final list = <PersonRow>[];
   @override
@@ -197,6 +212,7 @@ void main() {
   late _Drafts drafts;
   late _Friends friends;
   late _Publisher publisher;
+  late _Awake awake;
 
   setUp(() {
     folder = Directory.systemTemp.createTempSync('nightowl-story-camera-');
@@ -204,6 +220,7 @@ void main() {
     drafts = _Drafts();
     friends = _Friends();
     publisher = _Publisher();
+    awake = _Awake();
   });
   tearDown(() {
     try {
@@ -240,6 +257,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(overrides: [
       sessionUserIdProvider.overrideWithValue(_me),
       storyDraftsProvider.overrideWithValue(drafts),
+      screenAwakeProvider.overrideWithValue(awake),
       closeFriendsServiceProvider.overrideWithValue(friends),
       peopleServiceProvider.overrideWithValue(_People()),
     ], child: MaterialApp.router(routerConfig: router)));
@@ -281,12 +299,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 200));
       expect(camera.log.last, 'record');
+      expect(awake.log, ['hold']); // the phone must not lock meanwhile
       expect(key('story-camera-time'), findsOneWidget);
       // Nothing else can be opened meanwhile.
       expect(key('story-camera-live'), findsNothing);
       await hold.up();
       await tester.pump();
       expect(camera.log, contains('stop'));
+      expect(awake.log, ['hold', 'release']);
       await work(tester);
     });
 
@@ -315,6 +335,18 @@ void main() {
       }
       await work(tester);
       expect(camera.log.last, 'open front sound=true');
+    });
+
+    testWidgets('the front camera opens with the flash left on',
+        (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Флаш асаах'));
+      await tester.pump();
+      await tester.tap(key('story-camera-flip'));
+      await work(tester);
+      expect(camera.log.last, 'flash always');
+      expect(key('camera-picture'), findsOneWidget);
+      expect(find.text('Зураг, видео'), findsNothing); // not the fallback
     });
 
     testWidgets('works without the microphone', (tester) async {

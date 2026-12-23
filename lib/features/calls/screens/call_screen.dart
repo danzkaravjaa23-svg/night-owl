@@ -586,7 +586,13 @@ class _CallScreenState extends ConsumerState<CallScreen>
     }
   }
 
+  /// Set while the camera is being turned on or off: a second tap would be
+  /// answered with the state of the first.
+  bool _cameraBusy = false;
+
   Future<void> _toggleCamera({bool byHand = true}) async {
+    if (_cameraBusy) return;
+    _cameraBusy = true;
     final on = !_cameraOn;
     if (byHand) _cameraOffByHand = !on;
     setState(() => _cameraOn = on);
@@ -595,6 +601,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     } catch (_) {
       if (mounted) setState(() => _cameraOn = false);
     }
+    _cameraBusy = false;
     if (!mounted) return;
     // Only once it really runs: a voice call stays one when the camera is
     // refused.

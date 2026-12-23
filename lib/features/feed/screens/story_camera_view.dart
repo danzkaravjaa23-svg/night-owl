@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/services/screen_awake.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -29,6 +30,7 @@ class StoryCameraView extends StatefulWidget {
 
   /// Null while there are no drafts.
   final VoidCallback? onDrafts;
+  final ScreenAwake awake;
 
   /// [why] says what is wrong with the camera, null when there is none.
   final Widget Function(String? why) fallback;
@@ -40,6 +42,7 @@ class StoryCameraView extends StatefulWidget {
       required this.onText,
       required this.onLive,
       required this.fallback,
+      required this.awake,
       this.onDrafts});
 
   /// A story video may be 60 seconds; the last one is left for the encoder.
@@ -94,6 +97,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _clock?.cancel();
+    _keepAwake(false);
     _wanted = false;
     unawaited(_camera?.dispose());
     super.dispose();
@@ -168,7 +172,10 @@ class _StoryCameraViewState extends State<StoryCameraView>
       await camera
           .lockCaptureOrientation(DeviceOrientation.portraitUp)
           .catchError((_) {});
-      if (_flash) await camera.setFlashMode(FlashMode.always);
+      // A front camera has none, and says so with an error.
+      if (_flash) {
+        await camera.setFlashMode(FlashMode.always).catchError((_) {});
+      }
       return camera;
     } catch (_) {
       unawaited(camera.dispose());
@@ -180,6 +187,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
   void _release() {
     _wanted = false;
     _clock?.cancel();
+    _keepAwake(false);
     final camera = _camera;
     if (camera == null) return;
     setState(() {
@@ -251,10 +259,16 @@ class _StoryCameraViewState extends State<StoryCameraView>
     _stopAsked = false;
     setState(() => _recording = true);
     HapticFeedback.mediumImpact();
+    // Nobody touches the screen for up to a minute: locking it would lose the
+    // video.
+    _keepAwake(true);
     try {
-      if (_flash) await camera.setFlashMode(FlashMode.torch);
+      if (_flash) {
+        await camera.setFlashMode(FlashMode.torch).catchError((_) {});
+      }
       await camera.startVideoRecording();
     } on CameraException {
+      _keepAwake(false);
       if (mounted) setState(() => _recording = false);
       _say('Бичлэг эхэлсэнгүй. Дахин оролдоно уу.');
       return;
@@ -269,6 +283,13 @@ class _StoryCameraViewState extends State<StoryCameraView>
         setState(() {});
       }
     });
+  }
+
+  bool _awake = false;
+  void _keepAwake(bool on) {
+    if (_awake == on) return;
+    _awake = on;
+    on ? widget.awake.hold() : widget.awake.release();
   }
 
   Duration get _recorded => _recordedFrom == null
@@ -289,6 +310,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
   Future<void> _finish(CameraController camera) async {
     if (_busy) return;
     _clock?.cancel();
+    _keepAwake(false);
     setState(() => _busy = true);
     try {
       final file = await camera.stopVideoRecording();

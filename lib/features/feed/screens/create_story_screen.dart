@@ -26,6 +26,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/utils/image_uploader.dart';
 import '../../../core/utils/phone_app.dart';
 import '../../../core/constants/photo_filters.dart';
+import '../../../core/services/screen_awake.dart';
 import '../../../core/services/video_compress.dart';
 import '../../../core/widgets/video_filter_strip.dart';
 import '../../../core/constants/stickers.dart';
@@ -378,6 +379,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       _progressLabel = 'Ноорогт хадгалж байна…';
     });
     try {
+      // The frame around a chosen sticker is gone from the picture by then.
+      await WidgetsBinding.instance.endOfFrame;
       final cover = await _draftCover().catchError((_) => null);
       final id = _draftId ?? ContentPublicationService.newId();
       await _drafts.save(_owner, id,
@@ -1326,6 +1329,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       onText: _startTextStory,
                       onLive: () async => context.push(AppRoutes.goLive),
                       onDrafts: _saved.isEmpty ? null : _draftsSheet,
+                      awake: ref.read(screenAwakeProvider),
                       fallback: _pickerScreen)
                   : _pickerScreen()),
     );
