@@ -59,6 +59,26 @@ Future<List<dynamic>> _inParts(List<String> ids,
         ...rows
     ];
 
+/// Which of [stories] [me] has already seen.
+Future<Set<String>> _seenOf(String? me, List<Story> stories) async {
+  if (me == null || stories.isEmpty) return const {};
+  try {
+    final views = await _inParts(
+        [for (final s in stories) s.id],
+        (ids) async => await SupabaseService.client
+            .from('story_views')
+            .select('story_id')
+            .eq('viewer_id', me)
+            .inFilter('story_id', ids));
+    return {
+      for (final v in views)
+        if (v['story_id'] case final id?) '$id'
+    };
+  } catch (_) {
+    return const {};
+  }
+}
+
 // ─── Active stories grouped by user ──────────────────────────────────────────
 final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
   // Зөвхөн дагадаг хүмүүс + өөрийн story (500к scale дээр global fetch болохгүй)
@@ -106,23 +126,7 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
       .where((s) => !s.isExpired)
       .toList();
 
-  // Which stories has the current user already seen?
-  final Set<String> viewedIds = {};
-  if (me != null && stories.isNotEmpty) {
-    try {
-      final views = await _inParts(
-          [for (final s in stories) s.id],
-          (ids) async => await SupabaseService.client
-              .from('story_views')
-              .select('story_id')
-              .eq('viewer_id', me)
-              .inFilter('story_id', ids));
-      for (final v in views) {
-        final id = v['story_id'];
-        if (id != null) viewedIds.add(id.toString());
-      }
-    } catch (_) {}
-  }
+  final viewedIds = await _seenOf(me, stories);
 
   // Group by userId, put own stories first
   final Map<String, List<Story>> grouped = {};
@@ -142,6 +146,7 @@ final storiesProvider = FutureProvider<List<StoryRing>>((ref) async {
       author: author,
       stories: userStories,
       hasUnseenStories: userStories.any((s) => !viewedIds.contains(s.id)),
+      seenIds: viewedIds,
     );
   }).toList();
 

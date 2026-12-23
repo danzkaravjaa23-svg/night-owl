@@ -18,6 +18,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/dark_system_ui.dart';
+import '../../../core/widgets/keyboard_dismiss_area.dart' show closeKeyboard;
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import '../../../core/widgets/pinch_zoom.dart';
 import '../../dm/widgets/search_field.dart';
@@ -55,12 +56,21 @@ class StoryViewerScreen extends StatefulWidget {
 }
 
 class _StoryViewerScreenState extends State<StoryViewerScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   /// The rings as they are now: my own story may be changed or deleted here.
   late final List<StoryRing> _rings = [...widget.rings];
   late int _ringIndex;
   int _storyIndex = 0;
   late AnimationController _progressCtrl;
+
+  /// The story whose picture or video is on the screen. Any other is still
+  /// loading, and its time does not run yet.
+  String? _shown;
+  bool get _waiting => _shown != _currentStory.id;
+
+  /// A call covers the app, or the app is away. The story waits silently and
+  /// goes on afterwards only if it was running.
+  bool _covered = false, _away = false, _goesOn = false;
   final _replyCtrl = TextEditingController();
   // Owned here: the viewers sheet still builds its field while it slides away.
   final _viewersSearch = TextEditingController();
@@ -113,7 +123,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ringIndex = widget.initialRingIndex;
+    _storyIndex = _currentRing.firstNew;
     // Цаг хэмждэг таймер: системийн "animation унтраах" тохиргоо (0x) үед
     // Flutter normal controller-ийн хугацааг 5% болгодог тул preserve —
     // 5 секундийн story жинхэнэ 5 секунд үргэлжилнэ.
@@ -135,7 +147,35 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cover();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden) _away = true;
+    if (state == AppLifecycleState.resumed) _away = false;
+    _cover();
+  }
+
+  void _cover() {
+    // Under a call TickerMode is off (call_layer.dart), as under a page.
+    final covered = _away || !TickerMode.valuesOf(context).enabled;
+    if (covered == _covered) return;
+    if (covered) {
+      _goesOn = !_videoPaused.value;
+      _pause();
+      _covered = true;
+    } else {
+      _covered = false;
+      if (_goesOn) _resume();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _progressCtrl.dispose();
     _replyCtrl.dispose();
     _viewersSearch.dispose();
@@ -524,9 +564,15 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   void _resume() {
+    if (_covered) {
+      _goesOn = true;
+      return;
+    }
+    // It never runs on behind the open keyboard.
+    if (_replyFocus.hasFocus) closeKeyboard();
     _musicPlayer.resume();
     _videoPaused.value = false;
-    _progressCtrl.forward();
+    if (!_waiting) _progressCtrl.forward();
   }
 
   // Эхний хэрэглэгчийн gesture дээр дууг нээнэ (autoplay unlock)
@@ -566,7 +612,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         // A timeout may still have delivered it, and the field outlives this
         // story: putting it back invites a double or misdirected resend.
         final unsure = error is TimeoutException;
-        if (!unsure) _replyCtrl.text = text;
+        if (!unsure && _currentRing.userId == authorId) _replyCtrl.text = text;
         // dangerFill дээр цагаан текст (Day-ийн SnackBar текст бараан тул).
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(
@@ -604,23 +650,45 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         ? _currentStory.duration.clamp(3, 90)
         : _currentStory.duration.clamp(5, 30);
     _progressCtrl.duration = Duration(seconds: secs.toInt());
-    _progressCtrl.forward();
+    if (_waiting) {
+      _shown = null; // also when it was here before: it loads again
+    } else {
+      _progressCtrl.forward(); // the same story from its beginning
+    }
     _syncMusic();
     if (widget.highlight != null) return;
-    StoryService.markViewed(_currentStory.id);
     _loadLiked(_currentStory.id);
   }
+
+  /// The picture or video is there, or will not come ([failed]): the time of
+  /// the story starts. One that never came was not seen.
+  void _mediaShown({bool failed = false}) {
+    if (!_waiting) return;
+    _shown = _currentStory.id;
+    if (!_videoPaused.value) _progressCtrl.forward();
+    if (failed || widget.highlight != null) return;
+    StoryService.markViewed(_currentStory.id);
+  }
+
+  /// [_mediaShown] for a photo, which is known while it is being built.
+  void _photoShown(Story story, {bool failed = false}) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || story.id != _currentStory.id) return;
+        _mediaShown(failed: failed);
+      });
 
   // Видеоны metadata-аас бодит урт ирэхэд progress-ийг тааруулна
   void _onVideoDuration(double secs) {
     if (!mounted) return;
     final d = Duration(milliseconds: (secs.clamp(1, 120) * 1000).round());
-    if (_progressCtrl.duration == d) return;
-    final wasAnimating = _progressCtrl.isAnimating;
-    final v = _progressCtrl.value;
-    _progressCtrl.stop();
-    _progressCtrl.duration = d;
-    if (wasAnimating) _progressCtrl.forward(from: v);
+    if (_progressCtrl.duration != d) {
+      final wasAnimating = _progressCtrl.isAnimating;
+      final v = _progressCtrl.value;
+      _progressCtrl.stop();
+      _progressCtrl.duration = d;
+      if (wasAnimating) _progressCtrl.forward(from: v);
+    }
+    _mediaShown();
   }
 
   // Видео дуусмагц дараагийн story руу (progress-оос түрүүлж дуусвал)
@@ -666,6 +734,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       setState(() => _storyIndex--);
       _startProgress();
     } else if (_ringIndex > 0) {
+      _dropReply();
       setState(() {
         _ringIndex--;
         _storyIndex = _rings[_ringIndex].stories.length - 1;
@@ -680,9 +749,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   void _nextRing() {
     if (_ringIndex < _rings.length - 1) {
+      _dropReply();
       setState(() {
         _ringIndex++;
-        _storyIndex = 0;
+        _storyIndex = _currentRing.firstNew;
       });
       _startProgress();
     } else {
@@ -693,12 +763,19 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   /// To the person before this one, from their first story.
   void _prevRing() {
     if (_ringIndex > 0) {
+      _dropReply();
       setState(() {
         _ringIndex--;
         _storyIndex = 0;
       });
     }
     _startProgress();
+  }
+
+  /// Another person is shown: words typed for the last one are not for them.
+  void _dropReply() {
+    _replyCtrl.clear();
+    _replyFocus.unfocus();
   }
 
   void _holdForDrag() {
@@ -767,6 +844,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      // The reply bar moves up by itself; the picture keeps its size.
+      resizeToAvoidBottomInset: false,
       body: AnimatedContainer(
         duration: _dragging ? Duration.zero : const Duration(milliseconds: 160),
         curve: Curves.easeOut,
@@ -775,6 +854,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         child: GestureDetector(
           onTapUp: (d) {
             _unlockSound();
+            // The first tap only puts the keyboard away.
+            if (_replyFocus.hasFocus) return _resume();
             final x = d.globalPosition.dx;
             final w = MediaQuery.of(context).size.width;
             if (x < w * 0.35) {
@@ -785,10 +866,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               _nextStory();
             } else {
               // Center tap: pause/resume
-              if (_progressCtrl.isAnimating) {
-                _pause();
-              } else {
+              if (_videoPaused.value) {
                 _resume();
+              } else {
+                _pause();
               }
             }
           },
@@ -833,7 +914,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               onZoom: (on) {
                 _zooming = on;
                 if (on) {
-                  _zoomResumes = _progressCtrl.isAnimating;
+                  _zoomResumes = !_videoPaused.value;
                   _pause();
                 } else if (_zoomResumes) {
                   _resume();
@@ -849,16 +930,29 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       muted: _videoMuted,
                       onDuration: _onVideoDuration,
                       onEnded: _onVideoEnded)
-                  : AuthorizedImage(
-                      imageUrl: story.mediaUrl,
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) => const _ShimmerBox(),
-                      // Эвдэрсэн зураг — emoji биш icon (DS-09), харанхуй дээр цайвар
-                      errorWidget: (_, __, ___) => Container(
-                        color: AppColors.bgElevatedDark,
-                        child: const Center(
-                            child: Icon(AppIcons.imageBroken,
-                                color: AppColors.textTertiaryDark, size: 56)),
+                  // The frame it had in the editor: filling a taller screen
+                  // would cut off its left and right edges.
+                  : Center(
+                      child: AspectRatio(
+                        aspectRatio: 9 / 16,
+                        child: AuthorizedImage(
+                          key: ValueKey('story-${story.id}'),
+                          imageUrl: story.mediaUrl,
+                          fit: BoxFit.cover,
+                          onSize: (_) => _photoShown(story),
+                          placeholder: (_, __) => const _ShimmerBox(),
+                          // Эвдэрсэн зураг — emoji биш icon (DS-09), харанхуй дээр цайвар
+                          errorWidget: (_, __, ___) {
+                            _photoShown(story, failed: true);
+                            return Container(
+                              color: AppColors.bgElevatedDark,
+                              child: const Center(
+                                  child: Icon(AppIcons.imageBroken,
+                                      color: AppColors.textTertiaryDark,
+                                      size: 56)),
+                            );
+                          },
+                        ),
                       ),
                     ),
             ),

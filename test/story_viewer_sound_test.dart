@@ -24,7 +24,12 @@ class _SoundPlatform extends VideoPlayerPlatform {
   final sources = <int, DataSource>{};
   final volume = <int, double>{};
   final startVolume = <int, double>{};
+  final playing = <int, bool>{};
   int _nextId = 0;
+
+  /// How long everything is, and what a player waits for before it is ready.
+  Duration length = const Duration(seconds: 30);
+  Completer<void>? loading;
 
   /// Players created for a bundled track, oldest first.
   List<int> get tracks => [
@@ -38,11 +43,14 @@ class _SoundPlatform extends VideoPlayerPlatform {
   Future<int?> create(DataSource dataSource) async {
     final id = ++_nextId;
     sources[id] = dataSource;
-    _streams[id] = StreamController<VideoEvent>()
-      ..add(VideoEvent(
-          eventType: VideoEventType.initialized,
-          duration: const Duration(seconds: 30),
-          size: const Size(360, 640)));
+    final events = _streams[id] = StreamController<VideoEvent>();
+    void ready() => events.add(VideoEvent(
+        eventType: VideoEventType.initialized,
+        duration: length,
+        size: const Size(360, 640)));
+    loading == null
+        ? ready()
+        : unawaited(loading!.future.then((_) => ready()));
     return id;
   }
 
@@ -54,10 +62,13 @@ class _SoundPlatform extends VideoPlayerPlatform {
   }
 
   @override
-  Future<void> play(int playerId) async =>
-      startVolume.putIfAbsent(playerId, () => volume[playerId]!);
+  Future<void> play(int playerId) async {
+    playing[playerId] = true;
+    startVolume.putIfAbsent(playerId, () => volume[playerId]!);
+  }
+
   @override
-  Future<void> pause(int playerId) async {}
+  Future<void> pause(int playerId) async => playing[playerId] = false;
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
   @override
@@ -94,7 +105,11 @@ void main() {
   late _SoundPlatform player;
   late VideoPlayerPlatform previous;
 
+  /// A call covers the app, the way CallLayer does it.
+  late ValueNotifier<bool> call;
+
   setUp(() async {
+    call = ValueNotifier(false);
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
     previous = VideoPlayerPlatform.instance;
@@ -134,6 +149,12 @@ void main() {
     });
     await tester.pumpWidget(ProviderScope(
         child: MaterialApp(
+            builder: (_, app) => ValueListenableBuilder<bool>(
+                valueListenable: call,
+                child: app,
+                builder: (_, covered, child) => Offstage(
+                    offstage: covered,
+                    child: TickerMode(enabled: !covered, child: child!))),
             home: StoryViewerScreen(rings: [
       StoryRing(
           userId: 'author',
@@ -148,6 +169,10 @@ void main() {
     await tester.tap(finder);
     await step(tester);
   }
+
+  double progress(WidgetTester tester) => tester
+      .widget<FractionallySizedBox>(find.byType(FractionallySizedBox))
+      .widthFactor!;
 
   final soundOn = find.byIcon(Icons.volume_up_rounded);
   final soundOff = find.byIcon(Icons.volume_off_rounded);
@@ -167,6 +192,45 @@ void main() {
     await tap(tester, soundOff);
     expect(video.muted!.value, isFalse);
     expect(soundOn, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the time of a video runs only once it is there',
+      (tester) async {
+    player
+      ..length = const Duration(seconds: 15) // as saved with the story
+      ..loading = Completer<void>();
+    await open(tester, [_story('clip', video: true), _story('next')]);
+    await tester.pump(const Duration(seconds: 6));
+    expect(progress(tester), 0);
+    player.loading!.complete();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(progress(tester), closeTo(0.2, 0.02));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a call silences the story; after it only a running one goes on',
+      (tester) async {
+    await open(tester, [_story('photo', song: kStorySongs.first)]);
+    final track = player.tracks.single;
+    expect(player.playing[track], isTrue);
+    call.value = true;
+    await step(tester);
+    expect(player.playing[track], isFalse);
+    call.value = false;
+    await step(tester);
+    expect(player.playing[track], isTrue);
+
+    await tester.tapAt(const Offset(195, 420)); // held by the person
+    await step(tester);
+    call.value = true;
+    await step(tester);
+    call.value = false;
+    await step(tester);
+    expect(player.playing[track], isFalse);
     expect(tester.takeException(), isNull);
   });
 

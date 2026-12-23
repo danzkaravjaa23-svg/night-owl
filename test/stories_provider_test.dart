@@ -74,5 +74,6 @@ void main() {
     expect(seenAsked.toSet(),
         {'story-${id(1)}', 'story-${id(101)}', 'story-${id(201)}'});
     expect(rings.map((r) => r.hasUnseenStories), [true, true, false]);
+    expect(rings.last.seenIds, contains('story-${id(1)}'));
   });
 }

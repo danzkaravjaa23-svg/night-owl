@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/core/constants/app_constants.dart';
 import 'package:night_owl_ub/core/constants/stickers.dart';
+import 'package:night_owl_ub/core/services/media_access.dart';
 import 'package:night_owl_ub/core/widgets/authorized_media.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/story_viewer_screen.dart';
@@ -45,6 +46,17 @@ StoryRing _ring(List<Story> stories) => StoryRing(
       author: UserProfile(id: _author, username: 'fixture_author'),
       stories: stories,
     );
+
+StoryRing _person(String id, String name, {Set<String> seen = const {}}) =>
+    StoryRing(
+        userId: id,
+        author: UserProfile(id: id, username: name),
+        stories: [
+          _story('$id-1', 'first of $name'),
+          _story('$id-2', 'second of $name'),
+          _story('$id-3', 'third of $name'),
+        ],
+        seenIds: seen);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -138,9 +150,19 @@ void main() {
           of: viewer, matching: find.byType(FractionallySizedBox)))
       .widthFactor!;
 
+  // The signing of the picture fails, so the second frame shows its error
+  // tile, which starts the story's time, and the third is the first tick
+  // (elapsed 0). No fake time passes in any of them.
+  Future<void> started(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+  }
+
   // Opens the viewer as a pushed route (as the app does), so the viewer can
   // close itself after the last story without emptying the navigator.
-  Future<void> open(WidgetTester tester, StoryRing ring) async {
+  Future<void> open(WidgetTester tester, StoryRing ring,
+      [StoryRing? next]) async {
     final nav = GlobalKey<NavigatorState>();
     await tester.pumpWidget(ProviderScope(
       overrides: [sessionUserIdProvider.overrideWith((ref) => null)],
@@ -150,12 +172,17 @@ void main() {
       ),
     ));
     nav.currentState!.push(MaterialPageRoute<void>(
-        builder: (_) => StoryViewerScreen(rings: [ring])));
-    // Frame 1 builds the route and starts the progress ticker; frame 2 is
-    // the ticker's first tick (elapsed 0). No fake time passes in either.
-    await tester.pump();
-    await tester.pump();
+        builder: (_) => StoryViewerScreen(
+            rings: [ring, if (next != null) next])));
+    await started(tester);
     expect(viewer, findsOneWidget);
+  }
+
+  Future<void> pull(WidgetTester tester, double dx) async {
+    await tester.timedDragFrom(tester.getCenter(viewer), Offset(dx, 0),
+        const Duration(milliseconds: 400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
   }
 
   testWidgets(
@@ -186,6 +213,117 @@ void main() {
     expect(viewer, findsNothing);
     expect(find.text('fixture-home'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the time of a story starts when its picture is there',
+      (tester) async {
+    disableAnimations(tester);
+    final signed = Completer<String>();
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          sessionUserIdProvider.overrideWith((ref) => null),
+          authorizedMediaSignerProvider
+              .overrideWithValue((_) => signed.future),
+        ],
+        child: MaterialApp(
+            home: StoryViewerScreen(rings: [_ring([_story('one', 'Нэг')])]))));
+    // Longer than the story takes.
+    await tester.pump(const Duration(seconds: 8));
+    expect(progress(tester), 0);
+    signed.completeError(StateError('offline'));
+    await started(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress(tester), closeTo(0.2, 0.02));
+
+    // The app is left for longer than the rest of the story.
+    void go(List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    const away = [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused
+    ];
+    const back = [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed
+    ];
+    go(away);
+    await tester.pump(const Duration(seconds: 20));
+    go(back);
+    await tester.pump();
+    expect(progress(tester), closeTo(0.2, 0.02));
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress(tester), closeTo(0.4, 0.02));
+
+    // One that was held stays held.
+    await tester.tapAt(tester.getCenter(viewer));
+    await tester.pump();
+    final held = progress(tester);
+    go(away);
+    go(back);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress(tester), held);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a photo keeps the 9:16 frame it had in the editor',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester, _ring([_story('one', 'Нэг')]));
+    final frame = tester.getSize(find.byType(AuthorizedImage));
+    expect(frame.width, 390);
+    expect(frame.height, closeTo(390 * 16 / 9, 0.1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a person starts at their first new story', (tester) async {
+    await open(
+        tester,
+        _person('p1', 'anna', seen: {'p1-1', 'p1-2'}),
+        _person('p2', 'bold', seen: {'p2-1', 'p2-2', 'p2-3'}));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('third of anna'), findsOneWidget);
+    // Everything of the next one was seen: from the beginning.
+    await pull(tester, -250);
+    expect(find.text('first of bold'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'a tap on the picture only closes the keyboard, and what was typed for '
+      'one person is not there for the next', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester, _person('p1', 'anna'), _person('p2', 'bold'));
+    final field = find.byType(TextField);
+    String typed() => tester.widget<TextField>(field).controller!.text;
+    await tester.enterText(field, 'сайн уу');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    // Right above the keyboard.
+    expect(tester.getRect(field).bottom, closeTo(844 - 300 - 8, 6));
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    // At the side, where a tap goes to the next story.
+    await tester.tapAt(const Offset(370, 300));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(find.text('first of anna'), findsOneWidget);
+    expect(typed(), 'сайн уу');
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+
+    await pull(tester, -250);
+    expect(find.text('first of bold'), findsOneWidget);
+    expect(typed(), isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the name opens the profile and the story waits meanwhile',
@@ -274,8 +412,7 @@ void main() {
     nav.currentState!.push(MaterialPageRoute<void>(
         builder: (_) =>
             StoryViewerScreen(rings: [_ring([_story('only', 'Ганц')])])));
-    await tester.pump();
-    await tester.pump();
+    await started(tester);
     // Leaves the story running under it.
     nav.currentState!.push(PageRouteBuilder<void>(
         opaque: false, pageBuilder: (_, __, ___) => const Text('over')));
@@ -474,41 +611,20 @@ void main() {
   });
   testWidgets('a pull to the side goes straight to the next or previous person',
       (tester) async {
-    StoryRing person(String id, String name) => StoryRing(
-        userId: id,
-        author: UserProfile(id: id, username: name),
-        stories: [_story('$id-1', 'first of $name'), _story('$id-2', 'b')]);
-    final nav = GlobalKey<NavigatorState>();
-    await tester.pumpWidget(ProviderScope(
-        overrides: [sessionUserIdProvider.overrideWith((ref) => null)],
-        child: MaterialApp(
-            navigatorKey: nav,
-            home: const Scaffold(body: Text('fixture-home')))));
-    nav.currentState!.push(MaterialPageRoute<void>(
-        builder: (_) => StoryViewerScreen(
-            rings: [person('p1', 'anna'), person('p2', 'bold')],
-            initialRingIndex: 0)));
-    await tester.pump();
+    await open(tester, _person('p1', 'anna'), _person('p2', 'bold'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('first of anna'), findsOneWidget);
-    final middle = tester.getCenter(viewer);
-    Future<void> pull(double dx) async {
-      await tester.timedDragFrom(
-          middle, Offset(dx, 0), const Duration(milliseconds: 400));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-    }
 
     // A short pull changes nothing; the story goes on.
-    await pull(-40);
+    await pull(tester, -40);
     expect(find.text('first of anna'), findsOneWidget);
-    await pull(-250);
+    await pull(tester, -250);
     expect(find.text('first of bold'), findsOneWidget);
-    await pull(250);
+    await pull(tester, 250);
     expect(find.text('first of anna'), findsOneWidget);
     // Past the last person the viewer closes.
-    await pull(-250);
-    await pull(-250);
+    await pull(tester, -250);
+    await pull(tester, -250);
     await tester.pump(const Duration(milliseconds: 500));
     expect(viewer, findsNothing);
     expect(find.text('fixture-home'), findsOneWidget);

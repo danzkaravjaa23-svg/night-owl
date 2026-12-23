@@ -144,14 +144,25 @@ class StoryRing {
   final List<Story> stories;
   final bool hasUnseenStories;
 
+  /// Stories I have seen, by id; there can be other people's among them.
+  final Set<String> seenIds;
+
   const StoryRing({
     required this.userId,
     required this.author,
     required this.stories,
     this.hasUnseenStories = true,
+    this.seenIds = const {},
   });
 
   Story get latest => stories.last;
+
+  /// Where watching starts: at the first new story, or at the first of all
+  /// when every one was seen.
+  int get firstNew {
+    final at = stories.indexWhere((story) => !seenIds.contains(story.id));
+    return at < 0 ? 0 : at;
+  }
 
   /// One of them is for close friends only: the ring is green.
   bool get closeFriends => stories.any((story) => story.closeFriends);
@@ -170,5 +181,6 @@ List<StoryRing> unexpiredRings(List<StoryRing> rings) => [
                 for (final story in ring.stories)
                   if (!story.isExpired) story
               ],
-              hasUnseenStories: ring.hasUnseenStories)
+              hasUnseenStories: ring.hasUnseenStories,
+              seenIds: ring.seenIds)
     ];
