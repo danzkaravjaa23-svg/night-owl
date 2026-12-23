@@ -1620,7 +1620,26 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     // өөрийнх нь sheetCtx-ээр хаана, дараа нь хуудасны context-оор шилжинэ.
     showAppSheet<void>(
       context: context,
-      builder: (sheetCtx) => SafeArea(
+      builder: (sheetCtx) {
+        ListTile row(IconData icon, String label, VoidCallback onTap,
+                {String? key, String? note, Color? color}) =>
+            ListTile(
+                key: key == null ? null : ValueKey(key),
+                leading: SculptedIcon(icon,
+                    color: color ?? AppColors.textSecondary, size: 22),
+                title: Text(label,
+                    style: AppTextStyles.bodyMd
+                        .copyWith(color: color ?? AppColors.textPrimary)),
+                subtitle: note == null
+                    ? null
+                    : Text(note,
+                        style: AppTextStyles.bodyXs
+                            .copyWith(color: AppColors.textSecondary)),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  onTap();
+                });
+        return SafeArea(
           // The theme's drag handle (showDragHandle) is the grabber. Long
           // menus scroll instead of running off a small screen.
           child: ConstrainedBox(
@@ -1629,113 +1648,50 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                 AppSheetHeader(title: username),
-                ListTile(
-                    leading: SculptedIcon(AppIcons.profile,
-                        color: AppColors.textSecondary, size: 22),
-                    title: Text(tr('Профайл харах'),
-                        style: AppTextStyles.bodyMd
-                            .copyWith(color: AppColors.textPrimary)),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      context.push('/creator/${widget.threadId}');
-                    }),
-                ListTile(
-                    key: const ValueKey('thread-search'),
-                    leading: SculptedIcon(AppIcons.search,
-                        color: AppColors.textSecondary, size: 22),
-                    title: Text(tr('Чатаас хайх'),
-                        style: AppTextStyles.bodyMd
-                            .copyWith(color: AppColors.textPrimary)),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      _searchChat();
-                    }),
-                ListTile(
-                    key: const ValueKey('thread-pin'),
-                    leading: SculptedIcon(
-                        _pinned
-                            ? Icons.push_pin_outlined
-                            : Icons.push_pin_rounded,
-                        color: AppColors.textSecondary,
-                        size: 22),
-                    title: Text(
-                        _pinned ? tr('Pin-ийг болиулах') : tr('Чатыг дээр pin хийх'),
-                        style: AppTextStyles.bodyMd
-                            .copyWith(color: AppColors.textPrimary)),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      _setChatState(pinned: !_pinned);
-                    }),
-                ListTile(
-                    key: const ValueKey('thread-archive'),
-                    leading: SculptedIcon(
-                        _archived
-                            ? Icons.unarchive_outlined
-                            : Icons.archive_outlined,
-                        color: AppColors.textSecondary,
-                        size: 22),
-                    title: Text(
-                        _archived ? tr('Архиваас гаргах') : tr('Чатыг архивлах'),
-                        style: AppTextStyles.bodyMd
-                            .copyWith(color: AppColors.textPrimary)),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      _setArchived(!_archived);
-                    }),
-                ListTile(
-                    key: const ValueKey('thread-mute'),
-                    leading: SculptedIcon(
-                        _muted
-                            ? Icons.notifications_active_outlined
-                            : Icons.notifications_off_outlined,
-                        color: AppColors.textSecondary,
-                        size: 22),
-                    title: Text(_muted ? tr('Мэдэгдлийг нээх') : tr('Мэдэгдлийг хаах'),
-                        style: AppTextStyles.bodyMd
-                            .copyWith(color: AppColors.textPrimary)),
-                    subtitle: Text(
-                        _muted
-                            ? tr('Энэ хүний мессеж ирэхэд дахин мэдэгдэнэ')
-                            : tr('Мессеж нь чатад ирсээр байна, зөвхөн мэдэгдэл ирэхгүй. Дуудлага дуугарна.'),
-                        style: AppTextStyles.bodyXs
-                            .copyWith(color: AppColors.textSecondary)),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      _setMuted(!_muted);
-                    }),
-                ListTile(
-                    key: const ValueKey('thread-delete'),
-                    leading: Icon(Icons.delete_outline_rounded,
-                        color: AppColors.danger),
-                    title: Text(tr('Чатыг устгах'),
-                        style: AppTextStyles.bodyMd
-                            .copyWith(color: AppColors.danger)),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      _confirmDeleteChat();
-                    }),
-                ListTile(
-                    leading: SculptedIcon(Icons.mark_chat_unread_outlined,
-                        color: AppColors.textSecondary, size: 22),
-                    title: Text(tr('Уншаагүй болгох'),
-                        style: AppTextStyles.bodyMd
-                            .copyWith(color: AppColors.textPrimary)),
-                    onTap: () async {
-                      Navigator.pop(sheetCtx);
-                      await _markUnread();
-                    }),
-                ListTile(
-                    leading: const Icon(Icons.flag_outlined),
-                    title: Text(tr('Хэрэглэгчийг мэдээлэх / блоклох')),
-                    subtitle: Text(
-                        tr('Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.')),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      showUserOptionsSheet(context,
-                          userId: widget.threadId, username: username);
-                    }),
+                row(AppIcons.profile, tr('Профайл харах'),
+                    () => context.push('/creator/${widget.threadId}')),
+                row(AppIcons.search, tr('Чатаас хайх'), _searchChat,
+                    key: 'thread-search'),
+                row(
+                    _pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                    _pinned
+                        ? tr('Pin-ийг болиулах')
+                        : tr('Чатыг дээр pin хийх'),
+                    () => _setChatState(pinned: !_pinned),
+                    key: 'thread-pin'),
+                row(
+                    _muted
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_off_outlined,
+                    _muted ? tr('Мэдэгдлийг нээх') : tr('Мэдэгдлийг хаах'),
+                    () => _setMuted(!_muted),
+                    key: 'thread-mute',
+                    note: _muted
+                        ? tr('Энэ хүний мессеж ирэхэд дахин мэдэгдэнэ')
+                        : tr(
+                            'Мессеж нь чатад ирсээр байна, зөвхөн мэдэгдэл ирэхгүй. Дуудлага дуугарна.')),
+                row(Icons.mark_chat_unread_outlined, tr('Уншаагүй болгох'),
+                    _markUnread),
+                row(
+                    _archived
+                        ? Icons.unarchive_outlined
+                        : Icons.archive_outlined,
+                    _archived ? tr('Архиваас гаргах') : tr('Чатыг архивлах'),
+                    () => _setArchived(!_archived),
+                    key: 'thread-archive'),
+                row(
+                    Icons.flag_outlined,
+                    tr('Хэрэглэгчийг мэдээлэх / блоклох'),
+                    () => showUserOptionsSheet(context,
+                        userId: widget.threadId, username: username),
+                    note: tr(
+                        'Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.')),
+                row(Icons.delete_outline_rounded, tr('Чатыг устгах'),
+                    _confirmDeleteChat,
+                    key: 'thread-delete', color: AppColors.danger),
                 const SizedBox(height: 12),
-              ])))),
+              ]))));
+      },
     );
   }
 
@@ -3066,11 +3022,12 @@ class _DateChip extends StatelessWidget {
   const _DateChip({required this.label});
   @override
   Widget build(BuildContext context) {
-    // Web perf — BackdropFilter-гүй glass chip
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-          color: AppColors.quiet, borderRadius: AppRadii.pillR),
+          // Solid: while scrolling it stands over the messages.
+          color: Color.alphaBlend(AppColors.quiet, AppColors.bgBase),
+          borderRadius: AppRadii.pillR),
       child: Text(label,
           style:
               AppTextStyles.labelSm.copyWith(color: AppColors.textSecondary)),
