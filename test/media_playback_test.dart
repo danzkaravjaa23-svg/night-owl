@@ -8,6 +8,9 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 import 'package:night_owl_ub/core/widgets/network_video.dart';
 import 'package:night_owl_ub/core/widgets/video_view_io.dart' as native;
 import 'package:night_owl_ub/core/constants/app_constants.dart';
+import 'package:night_owl_ub/core/services/media_access.dart';
+import 'package:night_owl_ub/core/services/screen_awake.dart';
+import 'package:night_owl_ub/features/dm/widgets/voice_message.dart';
 import 'package:night_owl_ub/features/feed/widgets/story_video.dart';
 import 'package:night_owl_ub/features/feed/widgets/story_video_io.dart'
     as story_io;
@@ -73,6 +76,14 @@ class _Player extends VideoPlayerPlatform {
   @override
   Widget buildViewWithOptions(VideoViewOptions options) =>
       const SizedBox.expand();
+}
+
+class _Awake extends ScreenAwake {
+  final log = <String>[];
+  @override
+  void hold() => log.add('hold');
+  @override
+  void release() => log.add('release');
 }
 
 void main() {
@@ -151,6 +162,46 @@ void main() {
     expect(player.sources.single.sourceType, DataSourceType.file);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  testWidgets('the screen stays on while a voice message plays',
+      (tester) async {
+    final awake = _Awake();
+    VoiceMessageTile message(String url) => VoiceMessageTile(
+        url: url,
+        length: const Duration(seconds: 30),
+        isMe: false,
+        decoration: const BoxDecoration());
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          screenAwakeProvider.overrideWithValue(awake),
+          authorizedMediaSignerProvider.overrideWithValue((url) async => url),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: Column(children: [
+          message('https://media.test/1.m4a'),
+          message('https://media.test/2.m4a'),
+        ])))));
+    Future<void> play(Finder button) async {
+      await tester.tap(button);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+    }
+
+    await play(find.byTooltip('Дуут мессеж сонсох').first);
+    expect(awake.log, ['hold']);
+    // The first one gives way to the second.
+    await play(find.byTooltip('Дуут мессеж сонсох').last);
+    expect(awake.log, ['hold', 'release', 'hold']);
+    player.streams[2]!
+        .add(VideoEvent(eventType: VideoEventType.completed));
+    await tester.pump();
+    expect(awake.log, ['hold', 'release', 'hold', 'release']);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(awake.log, hasLength(4));
   });
 
   testWidgets('tapping the seek bar moves a playing video', (tester) async {

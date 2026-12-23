@@ -308,6 +308,18 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
   VideoPlayerController? _player;
   bool _loading = false;
 
+  // A screen that turns itself off would stop the sound with it.
+  late final ScreenAwake _awake =
+      ProviderScope.containerOf(context, listen: false)
+          .read(screenAwakeProvider);
+  bool _awakeHeld = false;
+
+  void _keepAwake(bool playing) {
+    if (playing == _awakeHeld) return;
+    _awakeHeld = playing;
+    playing ? _awake.hold() : _awake.release();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -352,6 +364,7 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
   void _onPlayer() {
     final player = _player;
     if (!mounted || player == null) return;
+    _keepAwake(player.value.isPlaying);
     if (player.value.isCompleted && !player.value.isPlaying) {
       // Back to the beginning, ready to be heard again.
       if (player.value.position > Duration.zero) player.seekTo(Duration.zero);
@@ -363,6 +376,7 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
   void dispose() {
     _playing.removeListener(_otherStarted);
     if (_playing.value == this) _playing.value = null;
+    _keepAwake(false);
     _player?.removeListener(_onPlayer);
     _player?.dispose();
     super.dispose();
