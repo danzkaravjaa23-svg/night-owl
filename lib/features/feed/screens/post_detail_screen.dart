@@ -282,7 +282,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     if (!mounted || !_isCurrent(request)) return;
     setState(() {
       _sending = false;
-      _replyTo = null;
+      if (result.error == null) _replyTo = null;
     });
 
     final err = result.error;
@@ -337,6 +337,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }
 
   Future<void> _deleteComment(Comment c) async {
+    // Asked here: the row is built anew when another answer comes in.
+    if (!await confirmDeleteComment(context, c) || !mounted) return;
     final request = _postRequest;
     final err = (await deleteMyComment(
             ProviderScope.containerOf(context, listen: false), c))
@@ -1303,12 +1305,7 @@ class _CommentTileState extends State<_CommentTile> {
                 const SizedBox(width: 8),
                 _Press(
                   scale: 0.95,
-                  onTap: () async {
-                    if (await confirmDeleteComment(context, comment) &&
-                        mounted) {
-                      widget.onDelete();
-                    }
-                  },
+                  onTap: widget.onDelete,
                   child: _TapTarget(
                     child: Text('Устгах',
                         style: AppTextStyles.bodyXs

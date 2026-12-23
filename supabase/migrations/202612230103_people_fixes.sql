@@ -88,7 +88,7 @@ begin
  insert into public.notifications(user_id,actor_id,actor_name,type,message,post_id)
  select t.id,new.user_id,name,'comment',coalesce(name,'Хэн нэгэн')||t.what,new.post_id
   from (values(answered,' таны сэтгэгдэлд хариуллаа'),(owner,' таны постод сэтгэгдэл бичлээ')) t(id,what)
-  where t.id<>new.user_id;
+  where t.id<>new.user_id and not public.social_pair_blocked(new.user_id,t.id);
  perform public.notify_mentioned(new.post_id,new.user_id,new.body,' таныг сэтгэгдэлдээ дурдлаа',
   array_remove(array[answered,owner],null));
  return new;

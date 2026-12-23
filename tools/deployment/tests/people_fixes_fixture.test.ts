@@ -80,7 +80,7 @@ Deno.test("whoever reads the post reads its comments, also those of a private pe
 });
 
 Deno.test("an answer tells the one answered, the author of the post and who is named", async () => {
-  const { say, told } = await open();
+  const { db, say, told } = await open();
   const first = await say(ANNA, "Сайхан байна");
   assertEquals(await told(), ["sara <- comment: anna таны постод сэтгэгдэл бичлээ"]);
   await say(BOLD, "@anna тийм ээ", first);
@@ -91,6 +91,10 @@ Deno.test("an answer tells the one answered, the author of the post and who is n
   // The author of the post answers; nobody hears of their own words.
   await say(SARA, "@anna @sara", first);
   assertEquals(await told(), ["anna <- comment: sara таны сэтгэгдэлд хариуллаа"]);
+  // Not from somebody Anna blocked, who still sees Sara's answer under hers.
+  await db.exec(`insert into public.blocks values ('${ANNA}','${BOLD}')`);
+  await say(BOLD, "@sara hello", first);
+  assertEquals(await told(), ["sara <- comment: bold.b таны постод сэтгэгдэл бичлээ"]);
 });
 
 Deno.test("names: who can open the post, once each, the first ten", async () => {

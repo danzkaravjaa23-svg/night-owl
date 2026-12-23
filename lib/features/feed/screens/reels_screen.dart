@@ -283,7 +283,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ref.invalidate(reelsProvider);
         ref.invalidate(followingReelsProvider);
         await _load();
-      } else if (mounted && route.startsWith('/creator/')) {
+      } else if (mounted) {
         // Perhaps followed there: the button on the reel has to know.
         _retryMetadata();
       }

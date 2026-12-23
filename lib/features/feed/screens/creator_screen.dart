@@ -402,6 +402,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       final result = await DiscoveryService()
           .follow(widget.creatorId, !(was || _followRequested));
       if (!_current(epoch)) return;
+      _loadGen++; // a refresh asked for before this tap is older than it
       // Шууд ±1 харуулаад, серверийн яг тоогоор солино (trigger аль хэдийн ажилласан)
       final c = (_profile?['followers_count'] as num?)?.toInt() ?? 0;
       setState(() {
