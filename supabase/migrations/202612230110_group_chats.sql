@@ -169,6 +169,7 @@ create table if not exists admin_private.group_push (
   message_id uuid primary key,
   created_at timestamptz not null default now()
 );
+alter table admin_private.group_push enable row level security;
 revoke all on admin_private.group_push from public, anon, authenticated;
 
 create or replace function public.push_claim_group(p_id uuid)
