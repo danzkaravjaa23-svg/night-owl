@@ -113,28 +113,46 @@ class MessageText extends StatelessWidget {
   final bool isMe;
   const MessageText(this.text, {super.key, required this.isMe});
 
+  static final _names = RegExp(r'(?<![\w.@])@[a-zA-Z0-9_.]{2,}');
+
   @override
   Widget build(BuildContext context) {
     final text = shownBody(this.text);
     final style = AppTextStyles.bodyMd
         .copyWith(color: isMe ? Colors.white : AppColors.textPrimary);
     final links = findLinks(text);
-    if (links.isEmpty) return Text(text, style: style);
+    if (links.isEmpty && !text.contains('@')) return Text(text, style: style);
     final linkStyle = TextStyle(
         color: isMe ? style.color : AppColors.accentText,
         fontWeight: FontWeight.w600,
         decoration: TextDecoration.underline,
         decorationColor: isMe ? style.color : AppColors.accentText);
     final spans = <InlineSpan>[];
+    // A name written with @ stands out from the words around it.
+    void words(String part) {
+      var from = 0;
+      for (final name in _names.allMatches(part)) {
+        spans
+          ..add(TextSpan(text: part.substring(from, name.start)))
+          ..add(TextSpan(
+              text: name[0],
+              style: TextStyle(
+                  color: isMe ? style.color : AppColors.accentText,
+                  fontWeight: FontWeight.w700)));
+        from = name.end;
+      }
+      if (from < part.length) spans.add(TextSpan(text: part.substring(from)));
+    }
+
     var at = 0;
     for (final link in links) {
       if (link.start > at) {
-        spans.add(TextSpan(text: text.substring(at, link.start)));
+        words(text.substring(at, link.start));
       }
       spans.add(TextSpan(text: link.text, style: linkStyle));
       at = link.end;
     }
-    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+    if (at < text.length) words(text.substring(at));
     return Text.rich(TextSpan(style: style, children: spans));
   }
 }

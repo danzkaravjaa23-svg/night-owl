@@ -1,6 +1,7 @@
 import '../../profile/widgets/block_report_sheet.dart';
 import 'dart:async';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -27,11 +28,13 @@ import '../../../core/constants/stickers.dart';
 import '../../../core/services/same_login.dart';
 import '../../../core/services/screen_cache.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../feed/widgets/tag_suggestions.dart';
 import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
 import '../services/chat_pages.dart';
+import '../services/chat_typing.dart';
 import '../services/group_invites.dart';
 import '../services/group_polls.dart';
 import '../services/group_states.dart';
@@ -41,9 +44,11 @@ import '../widgets/chat_tokens.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_emoji_panel.dart';
+import '../widgets/chat_forward.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_message_parts.dart';
 import '../widgets/chat_search.dart';
+import '../widgets/chat_shared.dart';
 import '../widgets/chat_video.dart';
 import '../widgets/group_poll.dart';
 import '../widgets/message_text.dart';
@@ -188,6 +193,23 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       : ((_profiles[id] ?? _others[id])?['username'] as String? ?? '…')
           .replaceAll('@', '');
 
+  Future<List<ChatRow>> _loadShared(
+      {required bool media, String? before}) async {
+    var q = SupabaseService.client
+        .from('group_messages')
+        .select('id, sender_id, body, media_path, created_at')
+        .eq('group_id', widget.groupId);
+    q = media
+        ? q.not('media_path', 'is', null)
+        : q.isFilter('media_path', null).ilike('body', '%.%');
+    if (before != null) q = q.lt('created_at', before);
+    final rows = await q
+        .order('created_at')
+        .limit(ChatSharedPage.size)
+        .timeout(const Duration(seconds: 15));
+    return rows;
+  }
+
   Future<void> _searchChat() async {
     final found = await showChatSearch(context,
         nameOf: (m) => _senderName(m['sender_id']),
@@ -250,6 +272,10 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   Map<String, dynamic>? _replyTo; // the message being answered
   final _reacting = <String>{}; // reactions of mine on their way
   Object? _readUpTo; // the newest message the server knows I have seen
+  Map<String, DateTime> _seen = const {}; // up to when each other has read
+  Timer? _seenSoon;
+  late final _typing = ChatTyping(
+      conversation: 'group:${widget.groupId}', me: _myId, onRead: _askSeen);
 
   String get _myId => widget.accountId;
   String? get _draftKey => ScreenCache.key(_myId, widget.groupId);
@@ -263,6 +289,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     _name = widget.groupName;
     _loadAbout();
     _ctrl.addListener(_syncCanSend);
+    _ctrl.addListener(_tellTyping);
     _scroll.addListener(_onScroll);
     _syncCanSend();
     _subscribe();
@@ -282,6 +309,14 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     // the return joins anew.
     if (state == AppLifecycleState.paused) _unsubscribe();
     if (state == AppLifecycleState.resumed && _sub == null) _subscribe();
+  }
+
+  String _typedWords = '';
+  void _tellTyping() {
+    // The cursor moves the controller too.
+    if (_ctrl.text == _typedWords) return;
+    _typedWords = _ctrl.text;
+    if (_typedWords.isNotEmpty) _typing.typed();
   }
 
   // Composer хоосон эсэхээс илгээх товчны төлөв хамаарна
@@ -414,8 +449,35 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     final newest = _msgs.lastOrNull?['id'];
     if (newest == null || newest == _readUpTo) return;
     _readUpTo = newest;
-    GroupService.read(widget.groupId);
+    GroupService.read(widget.groupId).then((_) {
+      if (_isCurrent) _typing.read();
+    });
+    if (_msgs.last['sender_id'] == _typing.writer.value) _typing.stopped();
+    _askSeen();
   }
+
+  /// Who has seen my last message. Several read at once, so it waits a moment.
+  void _askSeen() {
+    if (!_isCurrent || !_msgs.any((m) => m['sender_id'] == _myId)) return;
+    _seenSoon ??= Timer(const Duration(milliseconds: 700), () async {
+      _seenSoon = null;
+      try {
+        final seen = await GroupService.seen(widget.groupId);
+        if (_isCurrent) setState(() => _seen = seen);
+      } catch (_) {
+        // Said with the next message.
+      }
+    });
+  }
+
+  List<String> _seenBy(Map<String, dynamic> m) => [
+        for (final MapEntry(key: id, value: at) in _seen.entries)
+          if (!at.isBefore(ChatPages.at(m))) id
+      ];
+
+  void _showSeen(List<String> ids) => _showPeople(tr('Үзсэн'), {
+        for (final id in ids) id: null,
+      });
 
   static Map<String, dynamic> _reactionsOf(Map<String, dynamic> m) =>
       m['reactions'] is Map
@@ -471,18 +533,22 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   }
 
   /// Who gave which reaction.
-  void _showReactions(Map<String, dynamic> m) {
-    final given = _reactionsOf(m);
+  void _showReactions(Map<String, dynamic> m) =>
+      _showPeople(tr('Хариу үйлдэл'), _reactionsOf(m));
+
+  void _showPeople(String title, Map<String, dynamic> people) {
     showAppSheet<void>(
       context: context,
       builder: (_) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          AppSheetHeader(title: tr('Хариу үйлдэл')),
+          AppSheetHeader(title: title),
           Flexible(
               child: ListView(shrinkWrap: true, children: [
-            for (final MapEntry(key: id, value: emoji) in given.entries)
+            for (final MapEntry(key: id, value: emoji) in people.entries)
               _personTile(_profiles[id] ?? _others[id] ?? {'id': id},
-                  trailing: Text('$emoji', style: const TextStyle(fontSize: 22))),
+                  trailing: emoji == null
+                      ? null
+                      : Text('$emoji', style: const TextStyle(fontSize: 22))),
           ])),
         ]),
       ),
@@ -816,6 +882,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                   }),
               row('reply-message', Icons.reply_rounded, tr('Хариулах'),
                   () => _startReply(m)),
+              if (canForward(m))
+                row('forward-message', Icons.shortcut_rounded, tr('Дамжуулах'),
+                    () => showForwardSheet(context, m)),
               if (words.isNotEmpty)
                 row('copy-message', Icons.copy_rounded, tr('Хуулах'),
                     () => copyMessageWords(context, words)),
@@ -877,6 +946,17 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                       _memberTile(m, waiting: true),
                                 ]))),
                     Divider(height: 1, color: AppColors.hairline),
+                    ListTile(
+                        key: const ValueKey('group-shared'),
+                        leading: SculptedIcon(Icons.photo_library_outlined,
+                            color: AppColors.accentText, size: 22),
+                        title: Text(tr('Хуваалцсан зүйлс'),
+                            style: AppTextStyles.bodyMd
+                                .copyWith(color: AppColors.textPrimary)),
+                        onTap: () {
+                          Navigator.pop(sheetCtx);
+                          showChatShared(context, _loadShared);
+                        }),
                     Consumer(builder: (_, ref, __) {
                       final muted = ref
                               .watch(groupStatesProvider)
@@ -1078,6 +1158,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     WidgetsBinding.instance.removeObserver(this);
     _unsubscribe();
     _ctrl.removeListener(_syncCanSend);
+    _seenSoon?.cancel();
+    _typing.dispose();
     _ctrl.dispose();
     _canSend.dispose();
     _composerFocus.dispose();
@@ -1123,6 +1205,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         onBack: _back,
         onTapHeader: _showMembers,
         onSearch: _searchChat,
+        writer: _typing.writer,
+        nameOf: _senderName,
       ),
       body: Stack(children: [
         // ── Aurora glow backdrop ──
@@ -1168,6 +1252,12 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                         .where((x) => x['id'] == m['reply_to'])
                                         .firstOrNull;
                                     final given = _reactionsOf(m);
+                                    // Under my newest message only.
+                                    final seenBy = i ==
+                                            _msgs.lastIndexWhere((x) =>
+                                                x['sender_id'] == _myId)
+                                        ? _seenBy(m)
+                                        : const <String>[];
                                     final isMe = m['sender_id'] == _myId;
                                     final sender = _profiles[m['sender_id']] ??
                                         _others[m['sender_id']];
@@ -1301,6 +1391,39 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                 isMe: isMe,
                                                 onTap: () =>
                                                     _showReactions(m)),
+                                          if (seenBy.isNotEmpty)
+                                            Align(
+                                                alignment:
+                                                    Alignment.centerRight,
+                                                child: InkWell(
+                                                    key: const ValueKey(
+                                                        'group-seen'),
+                                                    borderRadius:
+                                                        AppRadii.pillR,
+                                                    onTap: () =>
+                                                        _showSeen(seenBy),
+                                                    child: Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .fromLTRB(
+                                                                12, 2, 6, 10),
+                                                        child: Text(
+                                                            seenBy.length == 1
+                                                                ? tr('{0} үзсэн', [
+                                                                    _senderName(
+                                                                        seenBy
+                                                                            .first)
+                                                                  ])
+                                                                : tr('{0} хүн үзсэн',
+                                                                    [seenBy.length]),
+                                                            style: AppTextStyles
+                                                                .bodyXs
+                                                                .copyWith(
+                                                                    color: AppColors
+                                                                        .accentText,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600))))),
                                         ]);
                                   }))),
               if (_msgs.isNotEmpty)
@@ -1329,6 +1452,11 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                   [_senderName(answered['sender_id'])]),
                           body: answered['body'] as String? ?? '',
                           onClose: () => setState(() => _replyTo = null)),
+                    TagSuggestions(
+                        controller: _ctrl,
+                        maxLength: 4000,
+                        among: () => _profiles.values.toList(),
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0)),
                     _voice
                       ? VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
                       : Padding(
@@ -1680,7 +1808,10 @@ class _GroupBubble extends StatelessWidget {
             ChatVideoTile(
                 videoUrl: url,
                 maxWidth: maxWidth * .85,
-                onTap: () => showChatVideo(context, url))
+                onTap: () => showChatVideo(context, url,
+                    onSave: savesMedia
+                        ? () => saveChatMedia(context, url)
+                        : null))
           else
             PhotoMessageTile(url: url, maxWidth: maxWidth * .85),
           if (text.isNotEmpty && text != label) ...[
@@ -1780,13 +1911,17 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onBack;
   final VoidCallback onTapHeader;
   final VoidCallback onSearch;
+  final ValueListenable<String?> writer;
+  final String Function(Object? id) nameOf;
   const _GroupGlassAppBar(
       {required this.height,
       required this.name,
       required this.memberCount,
       required this.onBack,
       required this.onTapHeader,
-      required this.onSearch});
+      required this.onSearch,
+      required this.writer,
+      required this.nameOf});
 
   @override
   Size get preferredSize => Size.fromHeight(height);
@@ -1839,16 +1974,23 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                                 style: AppTextStyles.h2.copyWith(height: 1.2)),
                             const SizedBox(height: 2),
                             // I am a member myself: none means not read yet.
-                            Text(
-                                memberCount == 0
-                                    ? tr('Гишүүд · харах')
-                                    : tr('{0} гишүүн · харах', [memberCount]),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.bodyXs.copyWith(
-                                    color: AppColors.textTertiary,
-                                    height: 1.2,
-                                    fontWeight: FontWeight.w600)),
+                            ValueListenableBuilder<String?>(
+                                valueListenable: writer,
+                                builder: (_, who, __) => Text(
+                                    who != null
+                                        ? tr('{0} бичиж байна…', [nameOf(who)])
+                                        : memberCount == 0
+                                            ? tr('Гишүүд · харах')
+                                            : tr('{0} гишүүн · харах',
+                                                [memberCount]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.bodyXs.copyWith(
+                                        color: who != null
+                                            ? AppColors.accentText
+                                            : AppColors.textTertiary,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.w600))),
                           ])),
                     ]))),
             const SizedBox(width: 4),

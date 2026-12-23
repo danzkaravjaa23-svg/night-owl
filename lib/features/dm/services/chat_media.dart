@@ -101,6 +101,24 @@ class ChatMediaPicker {
         await XFile(file.path).readAsBytes(), ownerId, extension, type);
   }
 
+  /// Copies a file of a chat I am in to my own folder, to send it on.
+  Future<String> copy(String from, String ownerId) async {
+    final path =
+        '$ownerId/${DateTime.now().microsecondsSinceEpoch}.${fileExtension(from)}';
+    final storage = SupabaseService.client.storage.from('chat');
+    await storage.copy(from, path).timeout(const Duration(minutes: 1));
+    if (isChatVideo(from)) {
+      try {
+        await storage
+            .copy('$from$chatPosterSuffix', '$path$chatPosterSuffix')
+            .timeout(const Duration(seconds: 30));
+      } catch (_) {
+        // Best effort, as when it was uploaded.
+      }
+    }
+    return path;
+  }
+
   static Future<String> _upload(
       Uint8List bytes, String ownerId, String extension, String type) async {
     final path = '$ownerId/${DateTime.now().microsecondsSinceEpoch}.$extension';

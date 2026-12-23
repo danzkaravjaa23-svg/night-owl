@@ -1,5 +1,6 @@
 import AVFoundation
 import Flutter
+import Photos
 import QuickLook
 import UIKit
 import UniformTypeIdentifiers
@@ -139,7 +140,31 @@ final class NightOwlFiles: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
     switch call.method {
     case "pick": pick(arguments?["extensions"] as? [String] ?? ["pdf"], result)
     case "open": open(arguments?["path"] as? String, result)
+    case "save":
+      save(arguments?["path"] as? String, video: arguments?["video"] as? Bool == true, result)
     default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  /// Adds a photo or video to the phone's library. Only adding is asked for:
+  /// the app sees nothing of what is there.
+  private func save(_ path: String?, video: Bool, _ result: @escaping FlutterResult) {
+    guard let path, FileManager.default.fileExists(atPath: path) else { return result(false) }
+    let file = URL(fileURLWithPath: path)
+    PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+      guard status == .authorized || status == .limited else {
+        DispatchQueue.main.async {
+          result(FlutterError(code: "denied", message: nil, details: nil))
+        }
+        return
+      }
+      PHPhotoLibrary.shared().performChanges({
+        PHAssetCreationRequest.forAsset().addResource(
+          with: video ? .video : .photo, fileURL: file, options: nil)
+      }) { done, _ in
+        try? FileManager.default.removeItem(at: file)
+        DispatchQueue.main.async { result(done) }
+      }
     }
   }
 

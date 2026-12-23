@@ -12,15 +12,46 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/chat_links.dart';
 import '../../../core/widgets/authorized_media.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/photo_viewer.dart';
 import '../../map/providers/venue_provider.dart';
 import '../../map/services/nearby_places.dart';
 import '../services/chat_attachments.dart';
+import '../services/chat_media.dart' show isChatVideo;
 import '../../../core/l10n/tr.dart';
 
 void _failed(BuildContext context, String message) =>
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+
+/// Whether a photo or video of a chat can be kept on this phone.
+bool get savesMedia => ChatFiles.instance.canSave;
+
+/// Puts a photo or video of a chat among the phone's own, and says so.
+Future<void> saveChatMedia(BuildContext context, String url) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final sign = ProviderScope.containerOf(context, listen: false)
+      .read(authorizedMediaSignerProvider);
+  var said = tr('Хадгалж чадсангүй. Дахин оролдоно уу.');
+  try {
+    final name = Uri.parse(url).pathSegments.last;
+    if (await ChatFiles.instance
+        .save(await sign(url), name, video: isChatVideo(url))) {
+      said = tr('Утсанд хадгаллаа');
+    }
+  } on PhotosNotAllowed {
+    messenger.showSnackBar(permissionHint(
+        tr('Зургийн санд нэмэх зөвшөөрлийг тохиргооноос нээнэ үү.')));
+    return;
+  } catch (error) {
+    debugPrint('saving failed: $error');
+  }
+  messenger.showSnackBar(SnackBar(content: Text(said)));
+}
+
+Future<void> showChatPhoto(BuildContext context, String url) =>
+    showPhotoViewer(context, url,
+        onSave: savesMedia ? () => saveChatMedia(context, url) : null);
 
 /// A photo in a chat; tap to see it whole.
 class PhotoMessageTile extends StatelessWidget {
@@ -36,7 +67,7 @@ class PhotoMessageTile extends StatelessWidget {
         image: true,
         label: tr('Зураг томруулж харах'),
         child: GestureDetector(
-          onTap: () => showPhotoViewer(context, url),
+          onTap: () => showChatPhoto(context, url),
           child: ClipRRect(
             borderRadius: AppRadii.mdR,
             child: ConstrainedBox(

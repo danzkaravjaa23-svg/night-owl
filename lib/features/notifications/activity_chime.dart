@@ -111,6 +111,11 @@ final _unreadDmServerCountProvider = FutureProvider<int?>((ref) async {
   }
 });
 
+/// The number on the app's icon: messages and notices, as the server counts
+/// them for a push (push_badge_count).
+final iconBadgeProvider = Provider<int>((ref) =>
+    ref.watch(unreadDmCountProvider) + ref.watch(unreadNotifCountProvider));
+
 /// Unread incoming messages for the Messages tab badge ("9+" above 9).
 final unreadDmCountProvider = Provider<int>((ref) {
   if (ref.watch(sessionUserIdProvider) == null) return 0;

@@ -133,6 +133,9 @@ class PushChannel {
           required String language}) =>
       _call<void>('replies', {'url': url, 'key': key, 'language': language});
 
+  /// The number on the app's icon.
+  Future<void> badge(int count) => _call<void>('badge', count);
+
   static final _buildNumber = RegExp(r'^[0-9]{1,12}$');
 
   /// CFBundleVersion of this install ("8"); null when it cannot be read.

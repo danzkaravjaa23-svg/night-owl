@@ -37,8 +37,9 @@ class _Chats extends ShareChats {
       const [ShareChat(id: _friend, name: 'friend_fixture')];
 
   @override
-  Future<void> send(String partnerId, String message) async {
-    sent[partnerId] = message;
+  Future<void> send(ShareChat chat, String message,
+      {String? mediaPath}) async {
+    sent[chat.id] = message;
   }
 }
 

@@ -6,12 +6,16 @@ import '../l10n/tr.dart';
 /// Full-screen photo with pinch-zoom; an optional action under it
 /// (for example "Профайл харах").
 Future<void> showPhotoViewer(BuildContext context, String url,
-        {String? actionLabel, VoidCallback? onAction}) =>
+        {String? actionLabel, VoidCallback? onAction, VoidCallback? onSave}) =>
     Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
       opaque: false,
       barrierColor: Colors.black,
       pageBuilder: (_, __, ___) =>
-          _PhotoViewer(url: url, actionLabel: actionLabel, onAction: onAction),
+          _PhotoViewer(
+              url: url,
+              actionLabel: actionLabel,
+              onAction: onAction,
+              onSave: onSave),
       transitionsBuilder: (_, a, __, child) =>
           FadeTransition(opacity: a, child: child),
     ));
@@ -19,8 +23,9 @@ Future<void> showPhotoViewer(BuildContext context, String url,
 class _PhotoViewer extends StatelessWidget {
   final String url;
   final String? actionLabel;
-  final VoidCallback? onAction;
-  const _PhotoViewer({required this.url, this.actionLabel, this.onAction});
+  final VoidCallback? onAction, onSave;
+  const _PhotoViewer(
+      {required this.url, this.actionLabel, this.onAction, this.onSave});
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +62,7 @@ class _PhotoViewer extends StatelessWidget {
                 const Icon(Icons.close_rounded, color: Colors.white, size: 28),
           ),
         ),
+        if (onSave != null) ViewerSaveButton(onSave: onSave!),
         if (actionLabel != null && onAction != null)
           Positioned(
             left: 24,
@@ -73,4 +79,23 @@ class _PhotoViewer extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Keeps the shown photo or video on the phone. A child of the viewer's
+/// [Stack], in the corner across from the cross.
+class ViewerSaveButton extends StatelessWidget {
+  final VoidCallback onSave;
+  const ViewerSaveButton({super.key, required this.onSave});
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+        top: MediaQuery.paddingOf(context).top + 8,
+        right: 8,
+        child: IconButton(
+            key: const ValueKey('viewer-save'),
+            tooltip: tr('Утсанд хадгалах'),
+            onPressed: onSave,
+            icon: const Icon(Icons.download_rounded,
+                color: Colors.white, size: 28)),
+      );
 }

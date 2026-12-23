@@ -26,6 +26,7 @@ import '../widgets/chat_emoji_panel.dart';
 import '../services/chat_typing.dart';
 import '../services/chat_pages.dart';
 import '../widgets/chat_search.dart';
+import '../widgets/chat_shared.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -43,6 +44,7 @@ import '../widgets/chat_attach_sheet.dart';
 import '../widgets/chat_attachment_tiles.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
+import '../widgets/chat_forward.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_message_parts.dart';
 import '../widgets/chat_video.dart';
@@ -782,6 +784,23 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     return true;
   }
 
+  Future<List<ChatRow>> _loadShared(
+      {required bool media, String? before}) async {
+    var q = SupabaseService.client
+        .from('messages')
+        .select('id, sender_id, body, media_path, created_at')
+        .eq('conversation_id', _conversation);
+    q = media
+        ? q.not('media_path', 'is', null)
+        : q.isFilter('media_path', null).ilike('body', '%.%');
+    if (before != null) q = q.lt('created_at', before);
+    final rows = await q
+        .order('created_at')
+        .limit(ChatSharedPage.size)
+        .timeout(const Duration(seconds: 15));
+    return rows;
+  }
+
   Future<void> _searchChat() async {
     final found = await showChatSearch(context,
         nameOf: (m) => m['sender_id'] == _myId
@@ -1065,6 +1084,16 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   _startReply(m);
                 },
               ),
+              if (canForward(m))
+                ListTile(
+                  key: const ValueKey('forward-message'),
+                  leading: const Icon(Icons.shortcut_rounded),
+                  title: Text(tr('Дамжуулах')),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    showForwardSheet(context, m);
+                  },
+                ),
               if (words.isNotEmpty)
                 ListTile(
                   key: const ValueKey('copy-message'),
@@ -1627,6 +1656,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     () => context.push('/creator/${widget.threadId}')),
                 row(AppIcons.search, tr('Чатаас хайх'), _searchChat,
                     key: 'thread-search'),
+                row(Icons.photo_library_outlined, tr('Хуваалцсан зүйлс'),
+                    () => showChatShared(context, _loadShared),
+                    key: 'thread-shared'),
                 row(
                     _pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
                     _pinned
@@ -1869,7 +1901,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         initial: initial,
         online: _partnerOnline,
         presenceLabel: _presenceLabel,
-        typing: _typing?.other,
+        typing: _typing?.writer,
         onBack: () => context.canPop() ? context.pop() : context.go('/dm'),
         onTapPeer: () => context.push('/creator/${widget.threadId}'),
         onCall: _relationship.dmState != 'accepted'
@@ -2122,7 +2154,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                     ? null
                                                                     : mediaUrl,
                                                                 videoUrl: isVideo ? mediaUrl : null,
-                                                                onPhotoTap: mediaUrl == null ? null : () => isVideo ? showChatVideo(context, mediaUrl) : showPhotoViewer(context, mediaUrl),
+                                                                onPhotoTap: mediaUrl == null ? null : () => isVideo ? showChatVideo(context, mediaUrl, onSave: savesMedia ? () => saveChatMedia(context, mediaUrl) : null) : showChatPhoto(context, mediaUrl),
                                                                 edited: m['edited_at'] != null,
                                                                 replyText: m['reply_to'] == null ? null : shownBody(_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? (_pages.complete ? tr('Мессеж устсан') : tr('Өмнөх мессеж'))),
                                                                 onReplyTap: m['reply_to'] == null ? null : () => _showMessage(m['reply_to'] as String),
@@ -2637,8 +2669,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   }
 }
 
-const _nobodyWrites = AlwaysStoppedAnimation<bool>(false);
-
 // ── Glass app bar (chevron back · neon-ring avatar w/ live dot · name + 'онлайн' · phone/video/more) ──
 /// What a chat showed last time (see [ScreenCache]).
 class _ThreadSeen {
@@ -2660,7 +2690,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String presenceLabel;
 
   /// Whether they are writing now; that is said instead of the presence.
-  final ValueListenable<bool>? typing;
+  final ValueListenable<String?>? typing;
   final VoidCallback onBack;
   final VoidCallback onTapPeer;
   final VoidCallback? onHoldAvatar;
@@ -2749,14 +2779,16 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                       const SizedBox(width: 6),
                     ],
                     Flexible(
-                        child: ValueListenableBuilder<bool>(
-                            valueListenable: typing ?? _nobodyWrites,
-                            builder: (_, writing, __) => Text(
-                                writing ? tr('бичиж байна…') : presenceLabel,
+                        child: ValueListenableBuilder<String?>(
+                            valueListenable: typing ?? nobodyWrites,
+                            builder: (_, writer, __) => Text(
+                                writer != null
+                                    ? tr('бичиж байна…')
+                                    : presenceLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.bodyXs.copyWith(
-                                    color: writing
+                                    color: writer != null
                                         ? AppColors.accentText
                                         : online
                                             ? AppColors.lime

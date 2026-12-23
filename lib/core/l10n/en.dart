@@ -212,6 +212,7 @@ const en = <String, String>{
       '{0} can see it once, at the top of Messages. It disappears after 24 hours.',
   '{0} Профайлынхаа "Өд" хэсгээс дахин бичиж болно.':
       '{0} You can do this later in "Feathers" on your profile.',
+  '{0} бичиж байна…': '{0} is typing…',
   '{0} газар': '{0} place|{0} places',
   '{0} газар{1} · Газруудыг харах':
       '{0} place{1} · View places|{0} places{1} · View places',
@@ -260,6 +261,7 @@ const en = <String, String>{
   '{0} цагийн өмнө': '{0}h ago',
   '{0} шинэ': '{0} new',
   '{0} эх сурвалж': '{0} source',
+  '{0} үзсэн': 'Seen by {0}',
   '{0} өд': '{0} feather|{0} feathers',
   '{0} өдрийн өмнө': '{0}d ago',
   '{0} өдөр': '{0}d',
@@ -726,6 +728,7 @@ const en = <String, String>{
   'Дагах хүсэлтүүд': 'Follow requests',
   'Дагахаа болиулж чадсангүй': 'Couldn\'t unfollow them',
   'Дагахын тулд нэвтэрнэ үү': 'Sign in to follow',
+  'Дамжуулах': 'Forward',
   'Дараагийн нийтлэлүүдийг ачаалах': 'Load more posts',
   'Дараагийн нийтлэлүүдийг ачаалж байна': 'Loading more posts',
   'Дарж барихад 2x': 'Hold for 2x',
@@ -900,6 +903,8 @@ const en = <String, String>{
   'Зураг хэт том байна. Дахин дарж үзнэ үү.':
       'The photo is too big. Take another one.',
   'Зураг##Photos': 'Photos',
+  'Зураг, бичлэг': 'Photos and videos',
+  'Зураг, бичлэг алга': 'No photos or videos',
   'Зураг, бичлэг илгээх': 'Send a photo or video',
   'Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.':
       'Couldn\'t open your photos and videos. Check the app\'s permissions.',
@@ -930,6 +935,8 @@ const en = <String, String>{
   'Зургийг хасах': 'Remove photo',
   'Зургийн сан': 'Photos',
   'Зургийн сангаас': 'Choose from gallery',
+  'Зургийн санд нэмэх зөвшөөрлийг тохиргооноос нээнэ үү.':
+      'Allow adding to Photos in Settings.',
   'Зургийн форматыг таньсангүй. JPG эсвэл PNG зураг сонгоно уу.':
       'This photo format isn\'t supported. Choose a JPG or PNG.',
   'Зөв имэйл хаяг оруулна уу': 'Enter a valid email',
@@ -1468,6 +1475,7 @@ const en = <String, String>{
   'Одоогоор илэрц алга': 'No results',
   'Одоогоор лайк алга байна': 'No likes yet',
   'Одоогоор хэн ч өд аваагүй байна.': 'No one has collected feathers yet.',
+  'Одоогоор чат алга': 'No chats yet',
   'Одоогоор шалгах боломжгүй байна.': 'Can\'t run the test right now.',
   'Одоохондоо нээж үзэх контент алга.': 'There\'s nothing to explore yet.',
   'Ойлголоо': 'Got it',
@@ -1862,6 +1870,8 @@ const en = <String, String>{
   'Устгах үйлчилгээ одоогоор бэлэн биш. Устгал амжилттай болсон гэж батлаагүй.':
       'Account deletion isn\'t available right now. We can\'t confirm that your account was deleted.',
   'Утас': 'Phone',
+  'Утсанд хадгалах': 'Save to phone',
+  'Утсанд хадгаллаа': 'Saved to your phone',
   'Файл': 'File',
   'Файл илгээж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t send the file. Try again.',
@@ -1872,6 +1882,8 @@ const en = <String, String>{
       'The file is empty or larger than 50 MB.',
   'Файл хэтэрхий том байна — сервер хүлээж авсангүй':
       'The file is too big for the server',
+  'Файл, холбоос': 'Files and links',
+  'Файл, холбоос алга': 'No files or links',
   'Файлыг нээж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t open the file. Try again.',
   'Флаш асаах': 'Turn on flash',
@@ -2008,6 +2020,7 @@ const en = <String, String>{
   'Хоёр хуруугаар томруулж, чирж тайрна': 'Pinch to zoom, drag to crop',
   'Хуваалцах': 'Share',
   'Хуваалцах ({0})': 'Share ({0})',
+  'Хуваалцсан зүйлс': 'Shared in this chat',
   'Хувийн болгох': 'Make private',
   'Хувийн мэдээлэл оруулахгүй. Аудитад хадгална.':
       'Don\'t include personal info. The reason is saved in the audit log.',

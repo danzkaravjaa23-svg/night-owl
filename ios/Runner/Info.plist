@@ -9,6 +9,8 @@
 	<string>Пост, story, чат, профайлын зураг, бичлэг авах, live хийх болон видео дуудлагад камер ашиглана.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Дуут болон видео дуудлага, live, дуут мессеж, пост, story, чатын бичлэгт микрофон ашиглана.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Таны хадгалахыг хүссэн зураг, бичлэгийг утасны тань зургийн санд нэмнэ.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Зураг, видео хуваалцахад зургийн сангаас сонгоно.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

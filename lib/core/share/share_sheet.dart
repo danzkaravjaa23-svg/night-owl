@@ -242,7 +242,7 @@ class _ChatRowState extends ConsumerState<_ChatRow> {
     var ok = true;
     var failed = shareChatFailedText;
     try {
-      await _chats.send(chat.id, widget.message);
+      await _chats.send(chat, widget.message);
     } catch (error) {
       ok = false;
       // It may still have arrived: a blind second tap would send it twice.
@@ -302,10 +302,15 @@ class _ChatMark extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.square(
         dimension: _markSize,
         child: Stack(clipBehavior: Clip.none, children: [
-          AppAvatar(
-              imageUrl: chat.avatarUrl,
-              initial: chat.name.isEmpty ? '?' : chat.name[0].toUpperCase(),
-              size: _markSize),
+          chat.isGroup
+              ? const CircleAvatar(
+                  radius: _markSize / 2,
+                  backgroundColor: AppColors.accentStart,
+                  child: Icon(Icons.groups_rounded, color: Colors.white))
+              : AppAvatar(
+                  imageUrl: chat.avatarUrl,
+                  initial: chat.name.isEmpty ? '?' : chat.name[0].toUpperCase(),
+                  size: _markSize),
           if (sending)
             const Positioned.fill(
               child: Padding(

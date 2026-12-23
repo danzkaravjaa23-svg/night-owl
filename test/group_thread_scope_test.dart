@@ -713,6 +713,46 @@ void main() {
           (r) => r.method == 'POST' && r.url.path.endsWith('/group_messages'))
       .map((r) => jsonDecode(r.body) as Map<String, dynamic>);
 
+  testWidgets('who has seen my message stands under it, and says who',
+      (tester) async {
+    intercept = (r) async {
+      if (r.url.path.endsWith('/rpc/group_seen')) {
+        return json(r, [
+          {'user_id': _peer, 'read_at': '2026-11-03T00:02:00Z'},
+          // Has not come back since before it was written.
+          {'user_id': _b, 'read_at': '2026-11-02T00:00:00Z'},
+        ]);
+      }
+      return r.url.path.endsWith('/group_messages') && r.method == 'GET'
+          ? json(r, [
+              message('Sugar', {'sender_id': _a}),
+            ])
+          : null;
+    };
+    await mount(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('private_member_$_a үзсэн'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('group-seen')));
+    await tester.pumpAndSettle();
+    expect(find.text('Үзсэн'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('@ offers the members of the group and nobody else',
+      (tester) async {
+    await mount(tester);
+    await tester.enterText(find.byType(TextField), 'hey @priv');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(requests.where((r) => r.url.path.contains('search')), isEmpty);
+    await tester.tap(find.textContaining('private_member_$_a').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'hey @private_member_$_a ');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a group message is answered, reacted to and taken back',
       (tester) async {
     const mine = '30000000-0000-4000-8000-000000000010';

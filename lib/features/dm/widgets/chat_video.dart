@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/photo_viewer.dart';
 import '../services/chat_media.dart' show chatPosterSuffix;
 import '../../../core/l10n/tr.dart';
 
@@ -114,18 +115,20 @@ class ChatVideoTile extends StatelessWidget {
 
 /// Plays a chat video full screen (whole frame, with sound); tap the cross
 /// or swipe down to close.
-Future<void> showChatVideo(BuildContext context, String url) =>
+Future<void> showChatVideo(BuildContext context, String url,
+        {VoidCallback? onSave}) =>
     Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
       opaque: false,
       barrierColor: Colors.black,
-      pageBuilder: (_, __, ___) => _ChatVideoViewer(url: url),
+      pageBuilder: (_, __, ___) => _ChatVideoViewer(url: url, onSave: onSave),
       transitionsBuilder: (_, a, __, child) =>
           FadeTransition(opacity: a, child: child),
     ));
 
 class _ChatVideoViewer extends StatelessWidget {
   final String url;
-  const _ChatVideoViewer({required this.url});
+  final VoidCallback? onSave;
+  const _ChatVideoViewer({required this.url, this.onSave});
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -155,6 +158,7 @@ class _ChatVideoViewer extends StatelessWidget {
                 icon: const Icon(Icons.close_rounded,
                     color: Colors.white, size: 28)),
           ),
+          if (onSave != null) ViewerSaveButton(onSave: onSave!),
         ]),
       );
 }

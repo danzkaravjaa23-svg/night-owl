@@ -22,9 +22,11 @@ import 'package:night_owl_ub/core/widgets/owl_sticker.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_media_preview.dart';
+import 'package:night_owl_ub/features/dm/widgets/chat_shared.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_video.dart';
 
 const _me = '10000000-0000-0000-0000-000000000001';
+const _friend = '10000000-0000-0000-0000-0000000000f1';
 const _peer = '10000000-0000-0000-0000-000000000003';
 const _old = '30000000-0000-0000-0000-000000000001';
 const _fresh = '30000000-0000-0000-0000-000000000002';
@@ -173,15 +175,25 @@ void main() {
       return json(request, {'dm_state': 'accepted', 'can_view': true});
     }
     if (path.endsWith('/messages') && request.method == 'GET') {
-      return json(request, messages());
+      final media = request.url.queryParameters['media_path'];
+      return json(request, [
+        for (final m in messages())
+          if (media == null || (m['media_path'] != null) == media.contains('not'))
+            m
+      ]);
     }
     if (path.contains('/rpc/')) {
       final name = path.split('/rpc/').last;
       final body = request.body.isEmpty
           ? <String, dynamic>{}
-          : jsonDecode(request.body) as Map<String, dynamic>;
+          : jsonDecode(request.body) as Map<String, dynamic>? ?? {};
       calls.putIfAbsent(name, () => []).add(body);
       if (name == 'my_chat_state') return json(request, const <Object>[]);
+      if (name == 'dm_conversations') {
+        return json(request, [
+          {'partner_id': _friend, 'partner_username': 'friend', 'last_at': '1'}
+        ]);
+      }
       if (name == 'conversation_reactions') return json(request, reactions);
       if (name == 'send_chat_message') {
         return json(request, '30000000-0000-0000-0000-0000000000aa');
@@ -680,6 +692,59 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a video is sent on to another chat as my own copy',
+      (tester) async {
+    await render(tester);
+    await tester.longPress(find.byType(ChatVideoTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('forward-message')));
+    await tester.pumpAndSettle();
+    final send = find.byKey(const ValueKey('forward-$_friend'));
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    // The file and its picture: the server lets me send only what is mine.
+    expect(storageUploads, ['copy', 'copy']);
+    final sent = calls['send_chat_message']!.single;
+    expect(sent['p_receiver'], _friend);
+    expect(sent['p_body'], chatVideoLabel);
+    expect(sent['p_media_path'], matches(RegExp('^$_me/\\d+\\.mp4\$')));
+    // Said on the button, which cannot be tapped a second time.
+    expect(send, findsNothing);
+    expect(find.text('Илгээсэн'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the pictures and the links of a chat stand on their own page',
+      (tester) async {
+    older = [
+      {
+        'id': '30000000-0000-0000-0000-0000000000d1',
+        'sender_id': _peer,
+        'receiver_id': _me,
+        'body': 'look https://example.org/menu now',
+        'created_at': '2026-10-19T04:00:00Z',
+      }
+    ];
+    await render(tester);
+    await tester.tap(find.byTooltip('Бусад'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('thread-shared')));
+    await tester.pumpAndSettle();
+    final page = find.byType(ChatSharedPage);
+    expect(find.descendant(of: page, matching: find.byType(ChatVideoTile)),
+        findsOneWidget);
+    await tester.tap(find.text('Файл, холбоос'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: page, matching: find.text('https://example.org/menu')),
+        findsOneWidget);
+    // Words without a link are not among them.
+    expect(find.descendant(of: page, matching: find.byType(ListTile)),
+        findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('the fixture picture is a real PNG', () {
     expect(_png, isA<Uint8List>());
     expect(_png.sublist(1, 4), [0x50, 0x4E, 0x47]);
@@ -751,13 +816,13 @@ void main() {
     typing.heard({
       'payload': {'user': _me}
     });
-    expect(typing.other.value, isFalse);
+    expect(typing.writer.value, isNull);
     typing.heard({
       'payload': {'user': _peer}
     });
-    expect(typing.other.value, isTrue);
+    expect(typing.writer.value, _peer);
     await tester.pump(const Duration(seconds: 6));
-    expect(typing.other.value, isFalse);
+    expect(typing.writer.value, isNull);
     typing.dispose();
     await tester.pump(const Duration(seconds: 11));
   });

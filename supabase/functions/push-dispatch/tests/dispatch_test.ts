@@ -516,14 +516,19 @@ Deno.test("a group message reaches every member's phone and opens the group", as
 
 Deno.test("a message can be answered on the notice, with each phone's own ticket", async () => {
   const tickets = ["11111111-1111-4111-8111-111111111111", "not a ticket", null];
-  const seen: { aps: { category?: string }; reply?: string }[] = [];
+  const seen: { aps: { category?: string; badge?: number }; reply?: string }[] = [];
   await handle(
     request({ kind: "message", id: ID }),
     deps({
       claim: () =>
         Promise.resolve({
           ...claim,
-          tokens: tickets.map((reply, i) => ({ token: `${i}`.repeat(64), environment: "production", reply })),
+          tokens: tickets.map((reply, i) => ({
+            token: `${i}`.repeat(64),
+            environment: "production",
+            reply,
+            badge: [3, 0, null][i],
+          })),
         }),
       send: (_token, _environment, payload) => {
         seen.push(payload as typeof seen[number]);
@@ -533,4 +538,6 @@ Deno.test("a message can be answered on the notice, with each phone's own ticket
   );
   assertEquals(seen.map((p) => p.reply), [tickets[0], undefined, undefined]);
   assertEquals(seen.map((p) => p.aps.category), ["NIGHT_OWL_MESSAGE", undefined, undefined]);
+  // Each phone's own number on the icon; none is said when it is not known.
+  assertEquals(seen.map((p) => p.aps.badge), [3, 0, undefined]);
 });

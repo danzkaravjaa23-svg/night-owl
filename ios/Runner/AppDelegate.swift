@@ -194,6 +194,14 @@ final class NightOwlPushHub: NSObject {
         UIApplication.shared.open(url)
       }
       result(nil)
+    case "badge":
+      let count = max(0, call.arguments as? Int ?? 0)
+      if #available(iOS 16.0, *) {
+        UNUserNotificationCenter.current().setBadgeCount(count)
+      } else {
+        UIApplication.shared.applicationIconBadgeNumber = count
+      }
+      result(nil)
     case "replies":
       // Kept for answers on a notice, which come while no Dart is running.
       let args = call.arguments as? [String: String]

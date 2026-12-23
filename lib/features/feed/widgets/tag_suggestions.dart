@@ -22,11 +22,15 @@ class TagSuggestions extends ConsumerStatefulWidget {
 
   /// The field's own limit; a choice that would break it is not offered.
   final int? maxLength;
+
+  /// The only people offered (the members of a group), and no hashtags.
+  final List<PersonRow> Function()? among;
   final EdgeInsets padding;
   const TagSuggestions(
       {super.key,
       required this.controller,
       this.maxLength,
+      this.among,
       this.padding = EdgeInsets.zero});
 
   @override
@@ -78,7 +82,11 @@ class _TagSuggestionsState extends ConsumerState<TagSuggestions> {
   Future<void> _load(String key, bool mention, String query) async {
     List<_Suggestion> found;
     try {
-      found = mention ? await _people(query) : await _tags(query);
+      found = mention
+          ? await _people(query)
+          : widget.among != null
+              ? const []
+              : await _tags(query);
     } catch (_) {
       found = const []; // typing goes on without help
     }
@@ -90,12 +98,19 @@ class _TagSuggestionsState extends ConsumerState<TagSuggestions> {
     final me = ref.read(sessionUserIdProvider);
     if (me == null) return const [];
     final people = ref.read(peopleServiceProvider);
-    final rows = query.isEmpty
-        ? await people.following(me, limit: 20)
-        : await people.search(query, me, limit: 20);
     final start = query.toLowerCase();
     String name(PersonRow row) =>
         (row['username'] as String? ?? '').replaceAll('@', '');
+    final among = widget.among?.call();
+    final rows = among != null
+        ? [
+            for (final row in among)
+              if (row['id'] != me && name(row).toLowerCase().contains(start))
+                row
+          ]
+        : query.isEmpty
+            ? await people.following(me, limit: 20)
+            : await people.search(query, me, limit: 20);
     final named = [
       for (final row in rows)
         if (name(row).isNotEmpty) row

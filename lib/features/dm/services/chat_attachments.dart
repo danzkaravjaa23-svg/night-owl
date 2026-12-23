@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:latlong2/latlong.dart';
@@ -109,6 +111,11 @@ class VoiceRecorder {
 
 // ── Files ──
 
+/// The phone does not let the app add to its photos.
+class PhotosNotAllowed implements Exception {
+  const PhotosNotAllowed();
+}
+
 /// A document chosen for a chat message.
 class ChatFile {
   final String path, name;
@@ -166,6 +173,25 @@ class ChatFiles {
     final path = await platform.downloadToTemporaryFile(url, name);
     if (path == null) return false;
     return await _channel.invokeMethod<bool>('open', {'path': path}) ?? false;
+  }
+
+  /// Whether [save] works here: only the iPhone side has it.
+  bool get canSave =>
+      isPhoneApp && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Puts the photo or video at the signed [url] among the phone's own.
+  /// Throws [PhotosNotAllowed] when the phone refuses.
+  Future<bool> save(String url, String name, {required bool video}) async {
+    final path = await platform.downloadToTemporaryFile(url, name);
+    if (path == null) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+              'save', {'path': path, 'video': video}) ??
+          false;
+    } on PlatformException catch (error) {
+      if (error.code == 'denied') throw const PhotosNotAllowed();
+      return false;
+    }
   }
 }
 

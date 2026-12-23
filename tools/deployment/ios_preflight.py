@@ -78,6 +78,7 @@ def source_checks(root):
     def permissions():
         info = plist("Info.plist")
         for key in ("NSCameraUsageDescription", "NSPhotoLibraryUsageDescription",
+                    "NSPhotoLibraryAddUsageDescription",
                     "NSLocationWhenInUseUsageDescription"):
             value = info.get(key)
             if not isinstance(value, str) or not value.strip():

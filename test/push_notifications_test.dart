@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:night_owl_ub/core/providers/user_settings_provider.dart';
 import 'package:night_owl_ub/core/services/push_service.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
+import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 import 'package:night_owl_ub/features/notifications/push_listener.dart';
 import 'package:night_owl_ub/features/notifications/push_nudge.dart';
 
@@ -60,6 +61,9 @@ class _FakePush extends PushChannel {
 
   @override
   Future<void> openSettings() async => calls.add('openSettings');
+  final badges = <int>[];
+  @override
+  Future<void> badge(int count) async => badges.add(count);
   @override
   Future<String?> build() async => build$;
   @override
@@ -131,16 +135,19 @@ Future<(_FakePush, _FakeRegistration, StateController<String?>)> _pump(
   addTearDown(router.dispose);
   addTearDown(push.events$.close);
   final userProvider = StateProvider<String?>((ref) => _me);
+  final unread = StateProvider<int>((ref) => 0);
   await tester.pumpWidget(ProviderScope(
       overrides: [
         sessionUserIdProvider.overrideWith((ref) => ref.watch(userProvider)),
         pushChannelProvider.overrideWithValue(push),
         pushRegistrationProvider.overrideWithValue(registration),
+        iconBadgeProvider.overrideWith((ref) => ref.watch(unread)),
       ],
       child: Consumer(builder: (context, ref, _) {
         // Expose the user switch to the test through the same scope.
         _container = ProviderScope.containerOf(context);
         _userSetter = (value) => ref.read(userProvider.notifier).state = value;
+        _unreadSetter = (value) => ref.read(unread.notifier).state = value;
         return MaterialApp.router(routerConfig: router);
       })));
   await tester.pumpAndSettle();
@@ -148,6 +155,7 @@ Future<(_FakePush, _FakeRegistration, StateController<String?>)> _pump(
 }
 
 void Function(String?)? _userSetter;
+void Function(int)? _unreadSetter;
 
 /// Ends the "launch": the next [_pump] gets a new listener state.
 Future<void> _quit(WidgetTester tester) async {
@@ -198,6 +206,16 @@ void main() {
     ]) {
       expect(pushRoutePattern.hasMatch(bad), isFalse, reason: bad);
     }
+  });
+
+  testWidgets('the number on the icon follows what is unread', (tester) async {
+    final (push, _, _) = await _pump(tester);
+    expect(push.badges, [0]);
+    _unreadSetter!(4);
+    await tester.pump();
+    _unreadSetter!(0);
+    await tester.pump();
+    expect(push.badges, [0, 4, 0]);
   });
 
   testWidgets(

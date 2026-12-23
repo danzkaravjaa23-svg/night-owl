@@ -204,6 +204,17 @@ class GroupService {
 
   static const _timeout = Duration(seconds: 20);
 
+  /// Up to when each other member has read the group.
+  static Future<Map<String, DateTime>> seen(String groupId) async {
+    final rows = await SupabaseService.client
+        .rpc('group_seen', params: {'p_group': groupId}).timeout(_timeout);
+    return {
+      for (final row in (rows as List).cast<Map>())
+        if (DateTime.tryParse('${row['read_at']}') case final at?)
+          row['user_id'] as String: at
+    };
+  }
+
   /// My reaction, or null to take it back. Answers with everybody's.
   static Future<Map<String, dynamic>> react(
           String messageId, String? emoji) async =>
