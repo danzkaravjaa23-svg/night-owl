@@ -308,8 +308,8 @@ void main() {
       expect(errors, isEmpty);
 
       // Back from a mail without a network: that is what has to be said.
-      // ignore: invalid_use_of_internal_member
       Supabase.instance.client.auth
+          // ignore: invalid_use_of_internal_member
           .notifyException(AuthRetryableFetchException());
       await Future<void>.delayed(Duration.zero);
       expect(messages.removeLast(), contains('Интернэтээ шалгаад'));

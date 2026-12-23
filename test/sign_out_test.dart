@@ -64,8 +64,8 @@ void main() {
     // that a sign-in link is bad.
     await tester.runAsync(() async {
       final events = SupabaseService.authStream.listen((_) {});
-      // ignore: invalid_use_of_internal_member
       Supabase.instance.client.auth
+          // ignore: invalid_use_of_internal_member
           .notifyException(AuthRetryableFetchException());
       await Future<void>.delayed(const Duration(milliseconds: 10));
       await events.cancel();
