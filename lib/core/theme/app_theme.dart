@@ -179,23 +179,23 @@ class AppTheme {
         filled: true,
         // Намуун дүүргэлттэй талбар — хүрээ зөвхөн фокус ба алдаанд гарна.
         fillColor: surface,
-        border: OutlineInputBorder(
+        border: _FieldBorder(
           borderRadius: AppRadii.mdR,
           borderSide: BorderSide.none,
         ),
-        enabledBorder: OutlineInputBorder(
+        enabledBorder: _FieldBorder(
           borderRadius: AppRadii.mdR,
           borderSide: BorderSide.none,
         ),
-        focusedBorder: OutlineInputBorder(
+        focusedBorder: _FieldBorder(
           borderRadius: AppRadii.mdR,
           borderSide: BorderSide(color: accentText, width: 1.4),
         ),
-        errorBorder: OutlineInputBorder(
+        errorBorder: _FieldBorder(
           borderRadius: AppRadii.mdR,
           borderSide: BorderSide(color: danger.withValues(alpha: 0.6)),
         ),
-        focusedErrorBorder: OutlineInputBorder(
+        focusedErrorBorder: _FieldBorder(
           borderRadius: AppRadii.mdR,
           borderSide: BorderSide(color: danger, width: 1.4),
         ),
@@ -534,4 +534,21 @@ class AppTheme {
       ),
     );
   }
+}
+
+/// The outline of a filled field. Its label rises to the top of the field, not
+/// onto the edge: there is no line for it to sit in, and it looked cut in two.
+class _FieldBorder extends OutlineInputBorder {
+  const _FieldBorder({super.borderRadius, super.borderSide});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  void paint(Canvas canvas, Rect rect,
+          {double? gapStart,
+          double gapExtent = 0,
+          double gapPercentage = 0,
+          TextDirection? textDirection}) =>
+      super.paint(canvas, rect, textDirection: textDirection);
 }

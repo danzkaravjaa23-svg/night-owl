@@ -276,7 +276,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                 TextInputAction.done,
                                             onFieldSubmitted: (_) => _signIn(),
                                             decoration: authInputDec(
-                                              hint: '••••••••',
+                                              hint: 'Нууц үгээ бичнэ үү',
                                               icon: Icons.lock_outline_rounded,
                                               suffix: IconButton(
                                                 tooltip: _showPw

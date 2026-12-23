@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../profile/widgets/suggested_people.dart' show followActionProvider;
+import '../../feed/providers/follow_refresh.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../feathers/services/feather_service.dart' show feathersProvider;
@@ -163,6 +165,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
         _error = false;
       });
       _loadThumbs(version);
+      _loadStrangers(version);
       // After this load has finished (it blocks other writes while running).
       Future.microtask(() => _markSeen(version));
     } catch (_) {
@@ -174,6 +177,46 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       if (_notifs.isNotEmpty) _showError('Шинэчлэхэд алдаа гарлаа');
     } finally {
       if (_active) setState(() => _loadInFlight = false);
+    }
+  }
+
+  /// Who follows me and I do not follow: their rows offer it. After a tap,
+  /// what the server made of it ('accepted' or 'requested').
+  Set<String> _strangers = const {};
+  final _followed = <String, String>{};
+
+  Future<void> _loadStrangers(int version) async {
+    final ids = {
+      for (final n in _notifs)
+        if (n['type'] == 'follow' && n['actor_id'] is String)
+          n['actor_id'] as String
+    };
+    final me = widget.ownerId;
+    if (ids.isEmpty || me == null) return;
+    try {
+      final data = await SupabaseService.client
+          .from('follows')
+          .select('following_id')
+          .eq('follower_id', me)
+          .inFilter('following_id', ids.toList());
+      if (!_active || version != _loadVersion) return;
+      setState(() => _strangers = ids.difference(
+          {for (final f in data as List) (f as Map)['following_id']}));
+    } catch (_) {/* The rows are complete without the button. */}
+  }
+
+  Future<void> _followBack(String id) async {
+    if (_followed.containsKey(id)) return;
+    setState(() => _followed[id] = 'accepted');
+    try {
+      final status = await ref.read(followActionProvider)(id, true);
+      if (!mounted || !_active) return;
+      setState(() => _followed[id] = status);
+      refreshAfterFollow(ref.invalidate);
+    } catch (_) {
+      if (!mounted || !_active) return;
+      setState(() => _followed.remove(id));
+      _showError('Дагаж чадсангүй. Дахин оролдоно уу.');
     }
   }
 
@@ -371,16 +414,16 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     }
     final out = <Object>[];
     if (today.isNotEmpty) {
-      out.add('ӨНӨӨДӨР');
-      out.addAll(today);
+      out.add('Өнөөдөр');
+      out.addAll(together(today));
     }
     if (week.isNotEmpty) {
-      out.add('ЭНЭ 7 ХОНОГ');
-      out.addAll(week);
+      out.add('Энэ 7 хоног');
+      out.addAll(together(week));
     }
     if (earlier.isNotEmpty) {
-      out.add('ӨМНӨХ');
-      out.addAll(earlier);
+      out.add('Өмнөх');
+      out.addAll(together(earlier));
     }
     return out;
   }
@@ -408,17 +451,12 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
               // (deep link) бол feed рүү.
               AppHeader.title(
                 title: 'Мэдэгдэл',
-                subtitle: 'Танд хамаатай шинэ мэдээ',
                 fallbackLocation: AppRoutes.feed,
                 actions: [
                   GlassIconButton(
                       icon: Icons.person_add_outlined,
                       tooltip: 'Дагах хүсэлтүүд',
                       onTap: () => context.push('/privacy')),
-                  GlassIconButton(
-                      icon: Icons.refresh_rounded,
-                      tooltip: 'Дахин ачаалах',
-                      onTap: _loadInFlight || _markingAll ? null : _load),
                 ],
               ),
               if (unread > 0)
@@ -492,16 +530,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
                                           20, 20, 20, 8),
                                       child: Row(children: [
                                         Text(e,
-                                            style: AppTextStyles.labelMd
-                                                .copyWith(
-                                                    color: AppColors
-                                                        .textSecondary,
-                                                    letterSpacing: .5)),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                            child: Divider(
-                                                color: AppColors.hairline,
-                                                height: 1)),
+                                            style: AppTextStyles.h3),
                                       ]),
                                     );
                                   }
@@ -512,6 +541,12 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
                                     thumbUrl: _thumbs[n['post_id']],
                                     onTap: () => _onTapNotif(n),
                                     opening: _openingIds.contains(n['id']),
+                                    follow: n['type'] != 'follow' ||
+                                            !_strangers.contains(n['actor_id'])
+                                        ? null
+                                        : _followed[n['actor_id']] ?? 'none',
+                                    onFollow: () =>
+                                        _followBack(n['actor_id'] as String),
                                   );
                                 },
                               )),
@@ -523,16 +558,61 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
   }
 }
 
+/// Several likes of one post, or several calls from one person, as one row:
+/// the newest of them with `others` more ([together] keeps the order).
+@visibleForTesting
+List<(int, Map<String, dynamic>)> together(
+    List<(int, Map<String, dynamic>)> rows) {
+  final at = <String, int>{};
+  final people = <String, Set<Object?>>{};
+  final out = <(int, Map<String, dynamic>)>[];
+  for (final (index, n) in rows) {
+    final key = switch (n['type']) {
+      'like' when n['post_id'] != null => 'like ${n['post_id']}',
+      'call' when n['actor_id'] != null => 'call ${n['actor_id']}',
+      _ => null,
+    };
+    final first = key == null ? null : at[key];
+    if (key == null || first == null) {
+      if (key != null) {
+        at[key] = out.length;
+        people[key] = {n['actor_id']};
+      }
+      out.add((index, n));
+      continue;
+    }
+    final (i, shown) = out[first];
+    final others = n['type'] == 'call'
+        ? (shown['others'] as int? ?? 0) + 1
+        : (people[key]!..add(n['actor_id'])).length - 1;
+    out[first] = (
+      i,
+      {
+        ...shown,
+        'others': others,
+        'is_read': shown['is_read'] == true && n['is_read'] == true
+      }
+    );
+  }
+  return out;
+}
+
 class _NotifTile extends StatelessWidget {
   final Map<String, dynamic> notif;
   final String? thumbUrl; // постын жинхэнэ зураг (байхгүй бол icon fallback)
   final VoidCallback onTap;
   final bool opening;
+
+  /// 'none' offers to follow back; null: nothing to offer.
+  final String? follow;
+  final VoidCallback? onFollow;
   const _NotifTile(
       {required this.notif,
       this.thumbUrl,
       required this.onTap,
-      this.opening = false});
+      this.opening = false,
+      this.follow,
+      this.onFollow});
 
   @override
   Widget build(BuildContext context) {
@@ -542,8 +622,11 @@ class _NotifTile extends StatelessWidget {
         profiles?['username'] as String?, profiles?['full_name'] as String?);
     final name = shown.isEmpty ? 'Хэрэглэгч' : shown;
     final avatarUrl = profiles?['avatar_url'] as String?;
-    final initial = name[0].toUpperCase();
-    final message = notificationText(notif['message'] as String? ?? '',
+    final initial = name.characters.first.toUpperCase();
+    final others = notif['others'] as int? ?? 0;
+    final message = type == 'call' && others > 0
+        ? 'танд ${others + 1} удаа залгалаа'
+        : notificationText(notif['message'] as String? ?? '',
         username: profiles?['username'] as String?,
         actorName: notif['actor_name'] as String?);
     final isRead = notif['is_read'] as bool? ?? false;
@@ -583,12 +666,12 @@ class _NotifTile extends StatelessWidget {
       enabled: !opening,
       label: isRead ? 'Уншсан мэдэгдэл' : 'Шинэ мэдэгдэл',
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+        // 8 + 12 inside: the picture stands on the page's own edge.
+        padding: const EdgeInsets.fromLTRB(8, 1, 8, 1),
         child: Material(
-          // Frameless: a read notice is a quiet card, an unread one is
-          // tinted with the accent.
+          // A read notice is a plain row, an unread one is tinted.
           color: isRead
-              ? AppColors.bgElevated
+              ? Colors.transparent
               : Color.alphaBlend(AppColors.accentStart.withValues(alpha: .13),
                   AppColors.bgElevated),
           shape: RoundedRectangleBorder(
@@ -598,9 +681,8 @@ class _NotifTile extends StatelessWidget {
           child: InkWell(
             onTap: opening ? null : onTap,
             child: Padding(
-              padding: const EdgeInsets.all(14),
-              child:
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              child: Row(children: [
                 Stack(children: [
                   AppAvatar(imageUrl: avatarUrl, initial: initial, size: 46),
                   Positioned(
@@ -613,7 +695,7 @@ class _NotifTile extends StatelessWidget {
                               shape: BoxShape.circle,
                               color: color,
                               border: Border.all(
-                                  color: AppColors.bgElevated, width: 2)),
+                                  color: AppColors.bgBase, width: 2)),
                           child: Icon(icon, size: 11, color: Colors.white))),
                 ]),
                 const SizedBox(width: 12),
@@ -628,20 +710,34 @@ class _NotifTile extends StatelessWidget {
                               style: TextStyle(
                                   color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w700)),
+                          if (type == 'like' && others > 0)
+                            TextSpan(text: 'болон бусад $others хүн '),
                           TextSpan(text: message),
                         ]),
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyMd.copyWith(
-                            color: AppColors.textSecondary, height: 1.45),
+                            color: AppColors.textSecondary, height: 1.35),
                       ),
-                      const SizedBox(height: 7),
+                      const SizedBox(height: 3),
                       Text(_ago(notif['created_at'] as String?),
                           style: AppTextStyles.bodyXs
                               .copyWith(color: AppColors.textTertiary)),
                     ])),
                 const SizedBox(width: 10),
-                Column(children: [
+                if (follow case final state?)
+                  state == 'none'
+                      ? GradientButton(
+                          label: 'Дагах',
+                          size: GradientButtonSize.sm,
+                          fullWidth: false,
+                          onPressed: onFollow)
+                      : OutlineButton(
+                          label: state == 'requested' ? 'Хүсэлттэй' : 'Дагасан',
+                          size: GradientButtonSize.sm,
+                          fullWidth: false,
+                          onPressed: null)
+                else Column(children: [
                   if (opening)
                     SizedBox(
                         width: 16,

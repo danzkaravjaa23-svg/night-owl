@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,7 +184,9 @@ void main() {
     expect(find.text('1 шинэ'), findsOneWidget);
 
     failConversations = true;
-    await tester.tap(find.byTooltip('Дахин ачаалах'));
+    unawaited(tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator).first)
+        .onRefresh());
     await tester.pumpAndSettle();
     expect(find.text('Previous conversation'), findsOneWidget);
     expect(find.text('Fixture group'), findsOneWidget);

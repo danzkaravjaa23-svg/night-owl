@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:night_owl_ub/features/dm/services/chat_typing.dart';
 import 'package:night_owl_ub/core/constants/stickers.dart';
 import 'package:night_owl_ub/core/utils/chat_links.dart';
 import 'package:night_owl_ub/core/widgets/owl_sticker.dart';
@@ -739,6 +740,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, [Uri.parse('https://instagram.com/p/xyz')]);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('only the other person is said to be writing, for five seconds',
+      (tester) async {
+    final typing = ChatTyping(conversation: '${_me}_$_peer', me: _me);
+    typing.heard({
+      'payload': {'user': _me}
+    });
+    expect(typing.other.value, isFalse);
+    typing.heard({
+      'payload': {'user': _peer}
+    });
+    expect(typing.other.value, isTrue);
+    await tester.pump(const Duration(seconds: 6));
+    expect(typing.other.value, isFalse);
+    typing.dispose();
+    await tester.pump(const Duration(seconds: 11));
   });
 
   testWidgets('an owl sticker shows as its picture and is sent from the tab',

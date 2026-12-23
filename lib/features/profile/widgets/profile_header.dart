@@ -95,7 +95,8 @@ class ProfileHeader extends StatelessWidget {
                         left: 0,
                         right: 0,
                         child: AppHeader.media(
-                            title: 'Миний профайл',
+                            title:
+                                username.isEmpty ? 'Миний профайл' : username,
                             centerTitle: true,
                             scrim: true,
                             leading: GlassIconButton(
@@ -175,14 +176,6 @@ class ProfileHeader extends StatelessWidget {
                                               size: 18))),
                                 ],
                               ]),
-                          if (name.isNotEmpty && username.isNotEmpty) ...[
-                            const SizedBox(height: 5),
-                            Text('@$username',
-                                style: AppTextStyles.bodyMd.copyWith(
-                                    color: AppColors.textSecondary,
-                                    fontWeight: FontWeight.w500,
-                                    height: 1.3)),
-                          ],
                           if (bio.isNotEmpty) ...[
                             const SizedBox(height: 10),
                             Text(bio,

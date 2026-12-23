@@ -11,7 +11,6 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
-import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/premium_surface.dart';
@@ -20,6 +19,8 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/services/legacy_rpc_fallback.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../notifications/activity_chime.dart';
+import '../../../core/services/screen_cache.dart';
+import '../widgets/chat_composer.dart';
 import '../widgets/notes_row.dart';
 import '../../instants/instants_row.dart';
 import '../../instants/instants_service.dart';
@@ -684,16 +685,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               _ActivityPill(
                   active: ref.watch(userSettingsProvider).activity,
                   onTap: _toggleActivity),
-            // Opened from the feed there is a back button too, and the title
-            // needs the room; pulling down refreshes as well.
-            if (!context.canPop())
-              IconButton(
-                  tooltip: 'Дахин ачаалах',
-                  onPressed: _load,
-                  icon: Icon(Icons.refresh_rounded,
-                      size: 22, color: AppColors.textSecondary)),
-            const ThemeToggleButton(),
-            const SizedBox(width: 4),
+            const SizedBox(width: 8),
             GlassIconButton(
                 icon: Icons.edit_square,
                 iconSize: 21,
@@ -1218,7 +1210,9 @@ class _ConvoTileState extends State<_ConvoTile> {
                                   ],
                                 ])),
                         const SizedBox(height: 5),
-                        Text('${isMe ? 'Та: ' : ''}$lastMsg',
+                        Text.rich(
+                            _lastWords(ScreenCache.key(ownerId, partnerId),
+                                '${isMe ? 'Та: ' : ''}$lastMsg'),
                             maxLines: 1,
                             style: AppTextStyles.bodySm.copyWith(
                                 color: isRead
@@ -1537,7 +1531,11 @@ class _GroupTileState extends State<_GroupTile> {
                     style: AppTextStyles.labelLg
                         .copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
-                Text(last ?? 'Группийн яриа эхлүүлээрэй',
+                Text.rich(
+                    _lastWords(
+                        ScreenCache.key(SupabaseService.currentUser?.id,
+                            group['id'] as String),
+                        last ?? 'Группийн яриа эхлүүлээрэй'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodySm
@@ -1550,6 +1548,20 @@ class _GroupTileState extends State<_GroupTile> {
       ),
     );
   }
+}
+
+/// What a chat's row says: words I wrote there and did not send, or [last].
+TextSpan _lastWords(String? chat, String last) {
+  final draft = chatDraft(chat)?.trim() ?? '';
+  return draft.isEmpty
+      ? TextSpan(text: last)
+      : TextSpan(children: [
+          TextSpan(
+              text: 'Ноорог: ',
+              style: TextStyle(
+                  color: AppColors.danger, fontWeight: FontWeight.w600)),
+          TextSpan(text: draft),
+        ]);
 }
 
 /// Shows and toggles my own active status.

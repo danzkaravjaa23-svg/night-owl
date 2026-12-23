@@ -1,5 +1,6 @@
 import '../../profile/widgets/block_report_sheet.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +10,6 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
-import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -17,8 +17,10 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/keyboard_dismiss_area.dart';
+import '../../../core/widgets/owl_sticker.dart';
 import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/constants/stickers.dart';
 import '../../../core/services/same_login.dart';
 import '../../../core/services/screen_cache.dart';
 import '../../../core/services/supabase_service.dart';
@@ -33,6 +35,7 @@ import '../widgets/chat_attachment_tiles.dart';
 import '../widgets/chat_tokens.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
+import '../widgets/chat_emoji_panel.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_video.dart';
 import '../widgets/group_poll.dart';
@@ -353,17 +356,19 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     });
   }
 
-  Future<void> _send() async {
-    final text = _ctrl.text.trim();
+  Future<void> _send([String? sticker]) async {
+    final text = sticker ?? _ctrl.text.trim();
     if (!_isCurrent || text.isEmpty || _sending) return;
     setState(() => _sending = true);
     final ok = await GroupService.sendMessage(widget.groupId, text)
         .then<bool?>((result) => result)
         .timeout(const Duration(seconds: 20), onTimeout: () => null);
-    if (!mounted && ok == true) dropSentDraft(_draftKey, text);
+    if (!mounted && ok == true && sticker == null) {
+      dropSentDraft(_draftKey, text);
+    }
     if (!mounted || !_isCurrent) return;
     if (ok == true) {
-      clearSentText(_ctrl, text);
+      if (sticker == null) clearSentText(_ctrl, text);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
@@ -819,12 +824,38 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     _ctrl.removeListener(_syncCanSend);
     _ctrl.dispose();
     _canSend.dispose();
+    _composerFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  final _composerFocus = FocusNode();
+  bool _showEmoji = false;
+
+  /// The panel stands where the keyboard stands, never above it.
+  void _toggleEmoji() {
+    final open = !_showEmoji;
+    setState(() => _showEmoji = open);
+    open ? closeKeyboard() : _composerFocus.requestFocus();
+  }
+
+  void _addEmoji(String e) {
+    _ctrl.text += e;
+    _ctrl.selection = TextSelection.collapsed(offset: _ctrl.text.length);
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+        // Android's back button closes the open panel first.
+        canPop: !_showEmoji || defaultTargetPlatform != TargetPlatform.android,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) setState(() => _showEmoji = false);
+        },
+        child: _page(context));
+  }
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       extendBodyBehindAppBar: true,
@@ -978,7 +1009,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                   boxShadow: AppColors.shadowDock),
               child: SafeArea(
                   top: false,
-                  child: _voice
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    _voice
                       ? VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
                       : Padding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -1003,11 +1035,11 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                 tooltip: 'Нэмэх',
                                                 style: IconButton.styleFrom(
                                                     backgroundColor:
-                                                        AppColors.bgSurface),
+                                                        AppColors.accentStart),
                                                 onPressed: _attach,
-                                                icon: Icon(Icons.add_rounded,
-                                                    color: AppColors
-                                                        .textPrimary)))),
+                                                icon: const Icon(
+                                                    Icons.add_rounded,
+                                                    color: Colors.white)))),
                                 const SizedBox(width: AppSpacing.x2),
                                 // Шилэн pill — текст сунадаг, хүрээгүй TextField
                                 Expanded(
@@ -1017,11 +1049,34 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                         decoration: BoxDecoration(
                                             color: AppColors.bgSurface,
                                             borderRadius: AppRadii.lgR),
-                                        child: Row(children: [
-                                          const SizedBox(width: 18),
+                                        child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                          const SizedBox(width: 4),
+                                          IconButton(
+                                              onPressed: _toggleEmoji,
+                                              tooltip: 'Emoji / Sticker',
+                                              icon: SculptedIcon(
+                                                  _showEmoji
+                                                      ? Icons.keyboard_outlined
+                                                      : Icons
+                                                          .emoji_emotions_outlined,
+                                                  size: 22,
+                                                  color: _showEmoji
+                                                      ? AppColors.neonCyan
+                                                      : AppColors
+                                                          .textSecondary)),
                                           Expanded(
                                               child: TextField(
                                                   controller: _ctrl,
+                                                  focusNode: _composerFocus,
+                                                  onTap: () {
+                                                    if (_showEmoji) {
+                                                      setState(() =>
+                                                          _showEmoji = false);
+                                                    }
+                                                  },
                                                   minLines: 1,
                                                   maxLines:
                                                       chatComposerMaxLines,
@@ -1057,7 +1112,27 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                           InputBorder.none,
                                                       focusedBorder:
                                                           InputBorder.none))),
-                                          const SizedBox(width: 14),
+                                          ValueListenableBuilder<bool>(
+                                              valueListenable: _canSend,
+                                              builder: (_, written, __) => written
+                                                  ? const SizedBox(width: 8)
+                                                  : IconButton(
+                                                      key: const ValueKey(
+                                                          'chat-photo'),
+                                                      onPressed: _attaching
+                                                          ? null
+                                                          : () => _pickMedia(
+                                                              ChatMediaPicker
+                                                                  .instance
+                                                                  .gallery),
+                                                      tooltip:
+                                                          'Зураг, бичлэг илгээх',
+                                                      icon: SculptedIcon(
+                                                          Icons.image_outlined,
+                                                          size: 22,
+                                                          color: AppColors
+                                                              .textSecondary))),
+                                          const SizedBox(width: 6),
                                         ]))),
                                 const SizedBox(width: 10),
                                 // SEND — gradient circle FAB 44 + glow.
@@ -1126,7 +1201,12 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                             : SculptedIcon(AppIcons.send, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
                                                   )));
                                         })),
-                              ])))),
+                              ])),
+                    if (_showEmoji && !_voice)
+                      ChatEmojiPanel(
+                          onEmoji: _addEmoji,
+                          onSticker: (s) => _send(s)),
+                  ]))),
         ]),
       ]),
     );
@@ -1229,7 +1309,14 @@ class _GroupBubble extends StatelessWidget {
           at: place, name: placeNameIn(text), maxWidth: maxWidth);
     }
     final path = mediaPath;
-    if (path == null || path.isEmpty) return _words(maxWidth);
+    if (path == null || path.isEmpty) {
+      if (isOwlSticker(text)) {
+        return OwlSticker(text, size: 148, animated: true);
+      }
+      return isEmojiOnly(text)
+          ? Text(text, style: const TextStyle(fontSize: 46))
+          : _words(maxWidth);
+    }
     final url = chatMediaUrl(path);
     final kind = chatMediaKind(path);
     if (kind == ChatMediaKind.voice) {
@@ -1414,8 +1501,6 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                                     fontWeight: FontWeight.w600)),
                           ])),
                     ]))),
-            const SizedBox(width: 4),
-            const ThemeToggleButton(),
             const SizedBox(width: 4),
             GlassIconButton(
                 icon: Icons.people_alt_outlined,

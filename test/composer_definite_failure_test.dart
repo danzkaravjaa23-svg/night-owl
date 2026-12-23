@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as image;
+import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
@@ -159,17 +160,17 @@ void main() {
     await tester.ensureVisible(captionField);
     await tester.pumpAndSettle();
     await tester.enterText(captionField, 'refused caption');
-    await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+    await tester.tap(find.byKey(const ValueKey('post-publish')));
     await tester.pumpAndSettle();
 
     expect(find.text(_refused), findsOneWidget);
     expect(find.text('Дахин шалгах'), findsNothing);
-    expect(find.widgetWithText(TextButton, 'Хуваалцах'), findsOneWidget);
+    expect(find.widgetWithText(GradientButton, 'Хуваалцах'), findsOneWidget);
     expect((await caption(tester)).enabled, isTrue);
 
     await tester.enterText(find.byType(TextField).first, 'fixed caption');
     publisher.failure = null;
-    await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+    await tester.tap(find.byKey(const ValueKey('post-publish')));
     await tester.pumpAndSettle();
 
     expect(publisher.rows, hasLength(2));
@@ -185,16 +186,16 @@ void main() {
       (tester) async {
     publisher.failure = const PublicationFailure(_unanswered);
     await pumpPost(tester);
-    await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+    await tester.tap(find.byKey(const ValueKey('post-publish')));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, 'Дахин шалгах'), findsOneWidget);
+    expect(find.widgetWithText(GradientButton, 'Дахин шалгах'), findsOneWidget);
 
     // The first insert may have committed, so this refusal proves nothing.
     publisher.failure = const PublicationRejected();
-    await tester.tap(find.widgetWithText(TextButton, 'Дахин шалгах'));
+    await tester.tap(find.widgetWithText(GradientButton, 'Дахин шалгах'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(TextButton, 'Дахин шалгах'), findsOneWidget);
+    expect(find.widgetWithText(GradientButton, 'Дахин шалгах'), findsOneWidget);
     expect(find.text(_unanswered), findsOneWidget);
     expect(find.text(_refused), findsNothing);
     expect((await caption(tester)).enabled, isFalse);

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/router/app_router.dart';
@@ -170,18 +171,36 @@ class _MainShellState extends ConsumerState<MainShell>
 class _BottomNav extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final index = _indexFromLocation(GoRouterState.of(context).uri.path);
+    final path = GoRouterState.of(context).uri.path;
+    final index = _indexFromLocation(path);
+    // Under a short video the dock is dark by day too: a white one glared.
+    if (path == AppRoutes.reels &&
+        Theme.of(context).brightness == Brightness.light) {
+      return Theme(
+          data: AppTheme.dark,
+          child: Builder(builder: (context) => _dock(context, ref, index)));
+    }
+    return _dock(context, ref, index);
+  }
+
+  /// The [color] on a dock that may be darker than the app.
+  static Color _on(BuildContext context, Color color) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? AppColors.toDark(color)!
+          : color;
+
+  Widget _dock(BuildContext context, WidgetRef ref, int index) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final unread = ref.watch(unreadDmCountProvider);
     return ColoredBox(
-      color: AppColors.bgBase,
+      color: _on(context, AppColors.bgBase),
       child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: AppColors.control,
+              color: _on(context, AppColors.control),
               borderRadius: BorderRadius.circular(36),
               // Хүрээгүй: док зөөлөн сүүдэр дээрээ хөвнө.
               boxShadow: [
@@ -271,7 +290,7 @@ class _BottomNav extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const AppSheetHeader(
-                title: 'Шинээр үүсгэх', padding: EdgeInsets.only(bottom: 20)),
+                title: 'Шинээр үүсгэх', padding: EdgeInsets.only(bottom: 12)),
 
             // Нийтлэл
             _CreateOption(
@@ -284,7 +303,7 @@ class _BottomNav extends ConsumerWidget {
                 context.push(AppRoutes.createPost);
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             _CreateOption(
               icon: Icons.add_circle_outline_rounded,
@@ -296,7 +315,7 @@ class _BottomNav extends ConsumerWidget {
                 context.push(AppRoutes.createStory);
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             // Богино видео (зөвхөн venue эзэд)
             _CreateOption(
@@ -309,7 +328,7 @@ class _BottomNav extends ConsumerWidget {
                 context.push(AppRoutes.createReel);
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             // Live (100+ followers; the screen says so otherwise)
             _CreateOption(
@@ -322,7 +341,7 @@ class _BottomNav extends ConsumerWidget {
                 context.push(AppRoutes.goLive);
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             // Эвент
             _CreateOption(
@@ -335,7 +354,7 @@ class _BottomNav extends ConsumerWidget {
                 context.push(AppRoutes.createEvent);
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             // Газар
             _CreateOption(
@@ -402,9 +421,11 @@ class _NavItem extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 4, vertical: 4),
                         minimumSize: const Size(48, 64),
-                        foregroundColor: isActive
-                            ? AppColors.silver
-                            : AppColors.textTertiary,
+                        foregroundColor: _BottomNav._on(
+                            context,
+                            isActive
+                                ? AppColors.silver
+                                : AppColors.textTertiary),
                         shape: const RoundedRectangleBorder(),
                       ),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -541,19 +562,19 @@ class _CreateOption extends StatelessWidget {
         child: PressFeedback(
             pressedScale: .985,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(children: [
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                       gradient: gradient,
                       borderRadius: BorderRadius.circular(16)),
                   child: Center(
                       child: SculptedIcon(icon,
-                          color: Colors.white, size: 26, onDark: true)),
+                          color: Colors.white, size: 22, onDark: true)),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

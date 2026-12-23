@@ -11,6 +11,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/features/dm/widgets/chat_composer.dart';
+import 'package:night_owl_ub/core/services/screen_cache.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/core/theme/app_text_styles.dart';
@@ -411,7 +413,6 @@ void main() {
     await mount(tester, const NotificationsScreen(),
         size: const Size(320, 640), scale: 2);
     expect(find.text('Бүгдийг уншсан').hitTestable(), findsOneWidget);
-    expect(find.byTooltip('Дахин ачаалах').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -514,7 +515,9 @@ void main() {
     intercept = (r) async => r.url.path == '/rest/v1/group_members'
         ? _reply(r, {'message': 'unavailable'}, 403)
         : null;
-    await tester.tap(find.byTooltip('Дахин ачаалах'));
+    unawaited(tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator).first)
+        .onRefresh());
     await tester.pumpAndSettle();
     expect(find.text('A private message'), findsOneWidget);
     expect(find.text('Шинэчилж чадсангүй'), findsOneWidget);
@@ -791,6 +794,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('@account_a_result'), findsNothing);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a search whose result was opened is offered again',
+      (tester) async {
+    intercept = (r) async => r.url.queryParameters.containsKey('or')
+        ? _reply(r, [_person('bolor')])
+        : null;
+    final router = await mount(tester, const SearchScreen());
+    expect(find.text('Сүүлд хайсан'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'bol');
+    await tester.pumpAndSettle(const Duration(milliseconds: 350));
+    await tester.tap(find.text('@bolor'));
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Цэвэрлэх'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('recent-bol')), findsOneWidget);
+    await tester.tap(find.byTooltip('Хасах'));
+    await tester.pumpAndSettle();
+    expect(find.text('Сүүлд хайсан'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('who follows me can be followed from the notice', (tester) async {
+    notices[_a] = [
+      {
+        ...notices[_a]!.first,
+        'type': 'follow',
+        'post_id': null,
+        'actor_id': _partner,
+        'message': 'таныг дагалаа'
+      }
+    ];
+    intercept = (r) async => r.url.path == '/rest/v1/rpc/set_follow'
+        ? _reply(r, 'requested')
+        : r.url.path == '/rest/v1/follows'
+            ? _reply(r, [])
+            : null;
+    await mount(tester, const NotificationsScreen());
+    await tester.tap(find.text('Дагах'));
+    await tester.pumpAndSettle();
+    expect(find.text('Хүсэлттэй'), findsOneWidget);
+    expect(
+        requests
+            .where((r) => r.url.path == '/rest/v1/rpc/set_follow')
+            .map((r) => jsonDecode(r.body)),
+        [
+          {'p_target': _partner, 'p_follow': true}
+        ]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a chat with unsent words says so in the list', (tester) async {
+    final chat = ScreenCache.key(_a, _partner);
+    keepChatDraft(chat, 'маргааш уулзах уу');
+    addTearDown(() => keepChatDraft(chat, ''));
+    await mount(tester, const DmListScreen());
+    expect(find.text('Ноорог: маргааш уулзах уу', findRichText: true),
+        findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

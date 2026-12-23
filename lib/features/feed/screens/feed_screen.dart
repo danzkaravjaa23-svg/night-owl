@@ -492,7 +492,7 @@ class _FeedEventsSheet extends ConsumerWidget {
   }
 }
 
-// ─── Брэндийн толгой: мэдэгдэл ба мессежийн товчтой (DS-06 AppHeader) ───
+// ─── Брэндийн толгой: мэдэгдлийн товчтой (DS-06 AppHeader). Мессеж доод самбарт ───
 // Theme toggle өмнөх байрандаа (эхний үйлдэл). Уншаагүй мэдэгдлийн тоог
 // GlassIconButton-ийн badge харуулна; дэлгэц уншигч "Мэдэгдэл, N шинэ".
 class _FeedTopBar extends ConsumerWidget {
@@ -508,12 +508,6 @@ class _FeedTopBar extends ConsumerWidget {
           tooltip: 'Мэдэгдэл',
           badgeCount: unread,
           onTap: () => context.push(AppRoutes.notifications),
-        ),
-        // Instagram Direct шиг цаасан онгоц.
-        GlassIconButton(
-          icon: Icons.send_rounded,
-          tooltip: 'Мессеж',
-          onTap: () => context.push(AppRoutes.dmList),
         ),
       ],
     );

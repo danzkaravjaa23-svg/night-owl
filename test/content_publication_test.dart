@@ -573,8 +573,7 @@ void main() {
     }
 
     // The primary publish button is pinned under the scrolling form, so it
-    // is always on screen without scrolling (the app bar keeps its own
-    // "Хуваалцах" too, as in Instagram).
+    // is always on screen without scrolling.
     Finder publishButton() => find.byKey(const ValueKey('post-publish'));
 
     void expectOnScreen(WidgetTester tester, Finder finder) {
@@ -1131,8 +1130,8 @@ void main() {
         'a post of words only publishes the drawn card and keeps the keyboard',
         (tester) async {
       await pumpRouted(tester);
-      TextButton share() => tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'Хуваалцах'));
+      GradientButton share() => tester
+          .widget<GradientButton>(find.byKey(const ValueKey('post-publish')));
       // Nothing chosen and nothing written: there is nothing to share yet.
       expect(share().onPressed, isNull);
       expect(find.byKey(const ValueKey('text-post-card')), findsNothing);
@@ -1156,7 +1155,7 @@ void main() {
       await tester.pump();
       await tester.tap(style);
       await tester.pump();
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('post-publish')));
       await tester.pumpAndSettle();
 
       expect(publisher.textPosts, [('Сайн уу, шөнийн шувууд!', 2)]);
@@ -1185,7 +1184,7 @@ void main() {
       await tester.tap(pick);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('text-post-card')), findsNothing);
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('post-publish')));
       await tester.pumpAndSettle();
       // An ordinary photo post: the text is its caption again.
       expect(publisher.textPosts, isEmpty);
@@ -1204,7 +1203,7 @@ void main() {
       expect(find.text('400MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'),
           findsOneWidget);
       final share = tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'Хуваалцах'));
+          .widget<GradientButton>(find.byKey(const ValueKey('post-publish')));
       expect(share.onPressed, isNull);
       expect(publisher.uploads, 0);
       expect(publisher.rows, isEmpty);
@@ -1237,7 +1236,7 @@ void main() {
       // All three kept: two videos and a photo, not just the first video.
       expect(find.text('1/3'), findsOneWidget);
       expect(find.textContaining('алгаслаа'), findsNothing);
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('post-publish')));
       await tester.pumpAndSettle();
       expect(publisher.uploadContentTypes.where((type) => type != 'image/jpeg'),
           ['video/mp4', 'video/mp4']);
@@ -1272,7 +1271,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('post-song-4')));
       await tester.pumpAndSettle();
       expect(find.text('Хотын гэрэл · Night Owl'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('post-publish')));
       await tester.pumpAndSettle();
       expect(publisher.rows.single['music_title'], 'Хотын гэрэл');
       expect(publisher.rows.single['music_artist'], 'Night Owl');
@@ -1326,7 +1325,7 @@ void main() {
               publicationService: publisher,
               mediaPicker: ({bool multiple = true}) async => [video]));
       await pickReel(tester);
-      await tester.tap(find.widgetWithText(TextButton, 'Хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('post-publish')));
       await tester.pump();
       expect(publisher.uploads, 1);
       expect(publisher.uploadPaths.single, startsWith('$owner/'));
@@ -1364,7 +1363,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('video-filter-1')));
       await tester.pumpAndSettle();
-      final share = find.widgetWithText(TextButton, 'Хуваалцах');
+      final share = find.byKey(const ValueKey('post-publish'));
       await tester.tap(share);
       await tester.pumpAndSettle();
       // The plain video never goes out in place of the chosen look.
@@ -1406,7 +1405,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'Original Reel');
       await choosePostVenue(tester, 'Газрын зураг дахь газар');
       expect(find.textContaining('7 хоног тооцогдоно'), findsOneWidget);
-      final share = find.widgetWithText(TextButton, 'Хуваалцах');
+      final share = find.byKey(const ValueKey('post-publish'));
       await tester.tap(share);
       await tester.tap(share);
       await tester.pump();
@@ -1426,7 +1425,7 @@ void main() {
       publisher.pendingPublish!.complete();
       await tester.pumpAndSettle();
       publisher.failure = null;
-      await tester.tap(find.widgetWithText(TextButton, 'Дахин шалгах'));
+      await tester.tap(find.widgetWithText(GradientButton, 'Дахин шалгах'));
       await tester.pumpAndSettle();
       expect(publisher.uploads, 1);
       expect(publisher.rows, hasLength(2));

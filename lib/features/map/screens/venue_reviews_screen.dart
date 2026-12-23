@@ -1,4 +1,5 @@
 import '../../profile/widgets/block_report_sheet.dart';
+import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,14 +60,7 @@ Widget _starsRow(int n, {double size = 14}) =>
       for (int i = 1; i <= 5; i++)
         Icon(i <= n ? Icons.star_rounded : Icons.star_border_rounded,
             color: AppColors.rating,
-            size: size,
-            shadows: i <= n
-                ? [
-                    Shadow(
-                        color: AppColors.rating.withValues(alpha: 0.5),
-                        blurRadius: 8)
-                  ]
-                : null)
+            size: size)
     ]);
 
 class VenueDetailScreen extends ConsumerStatefulWidget {
@@ -238,7 +232,8 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: SizedBox(
+                    child: DarkSystemUi(
+                        child: SizedBox(
                         height: 280,
                         child: Stack(fit: StackFit.expand, children: [
                           cover != null
@@ -268,7 +263,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                                               AppColors.bgBaseLight
                                                   .withValues(alpha: 0.9)
                                             ]))),
-                        ]))),
+                        ])))),
                 // ── Контент — 240-с эхэлж info card hero дээр 40px давхарлана ──
                 Padding(
                   padding: const EdgeInsets.only(top: 240),
@@ -289,6 +284,8 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                     left: 0,
                     right: 0,
                     child: AppHeader.media(
+                        // A light photo hid the white buttons.
+                        scrim: true,
                         fallbackLocation: AppRoutes.explore,
                         actions: [
                           GlassIconButton(

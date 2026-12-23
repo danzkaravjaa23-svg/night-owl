@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
@@ -26,7 +27,7 @@ import '../../map/providers/venue_bookmarks_provider.dart';
 import '../../map/providers/venue_provider.dart';
 import '../../map/widgets/place_reviews_sheet.dart';
 import '../../map/widgets/venue_information_sheet.dart'
-    show venuePhoneUrl, venueRecordedHours;
+    show openHoursInWords, venuePhoneUrl, venueRecordedHours;
 import '../../map/widgets/venue_operating_review.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 
@@ -145,6 +146,14 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
     }
   }
 
+  Widget _sourceLink(String label, Uri uri) => TextButton(
+      onPressed: () => _open(uri),
+      style: TextButton.styleFrom(
+          foregroundColor: AppColors.textSecondary,
+          textStyle: AppTextStyles.caption,
+          padding: const EdgeInsets.only(right: AppSpacing.x3)),
+      child: Text(label));
+
   @override
   Widget build(BuildContext context) {
     final refs = ref.watch(placeRefsProvider(widget.venueRef));
@@ -191,8 +200,10 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
               }
               final owned = venue['venues'] as JsonRow?;
               final about = (owned?['description'] as String? ?? '').trim();
-              final hours = venue['hours'] as String? ??
-                  venueRecordedHours(
+              final sourceHours = venue['hours'] as String?;
+              final hours = sourceHours != null
+                  ? openHoursInWords(sourceHours)
+                  : venueRecordedHours(
                       Venue.fromJson({'id': widget.venueRef, ...?owned}));
               final phone = venuePhoneUrl(venue['phone'] as String?);
               return RefreshIndicator(
@@ -243,6 +254,9 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                             ? 'OpenStreetMap-д бүртгэсэн цаг'
                                             : 'Бүртгэсэн ажиллах цаг')),
                                   const SizedBox(height: AppSpacing.x3),
+                                  // A place its owner registered here is
+                                  // not only a point on somebody's map.
+                                  if (venue['venue_id'] == null)
                                   VenueOperatingReview(
                                     venueRefs: [
                                       ...refs,
@@ -267,72 +281,53 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                       ]),
                                   PartnerPlaceCard(venueRef: widget.venueRef),
                                   const SizedBox(height: AppSpacing.x4),
-                                  Wrap(
-                                      spacing: AppSpacing.x2,
-                                      runSpacing: AppSpacing.x2,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        GradientButton(
-                                            size: GradientButtonSize.md,
-                                            fullWidth: false,
-                                            icon: const Icon(
-                                                Icons.directions_outlined),
-                                            label: 'Чиглэл авах',
-                                            onPressed: () =>
-                                                _directions(venue)),
-                                        OutlineButton(
-                                            size: GradientButtonSize.md,
-                                            fullWidth: false,
-                                            icon: Icon(bookmarks.hasError
-                                                ? Icons.refresh_rounded
-                                                : saved
-                                                    ? AppIcons.saveActive
-                                                    : AppIcons.save),
-                                            label: bookmarks.hasError
-                                                ? 'Хадгалалтыг дахин шалгах'
-                                                : saved
-                                                    ? 'Хадгалсан'
-                                                    : 'Хадгалах',
-                                            onPressed: _busy ||
-                                                    bookmarks.isLoading
-                                                ? null
-                                                : () => _toggleSaved(
-                                                    retry: bookmarks.hasError)),
-                                        if (phone != null)
-                                          OutlineButton(
-                                              size: GradientButtonSize.md,
-                                              fullWidth: false,
-                                              icon: const Icon(
-                                                  Icons.call_outlined),
-                                              label: 'Залгах',
-                                              onPressed: () => _open(phone)),
-                                        if (venue['menu_url'] != null)
-                                          OutlineButton(
-                                              size: GradientButtonSize.md,
-                                              fullWidth: false,
-                                              icon: const Icon(
-                                                  Icons.restaurant_menu),
-                                              label: 'Меню',
-                                              onPressed: () => _open(Uri.parse(
-                                                  venue['menu_url']
-                                                      as String))),
-                                        if (venue['venue_id'] != null)
-                                          TextButton(
-                                              onPressed: () => context.push(
-                                                  '/venue/reviews/${venue['venue_id']}'),
-                                              child:
-                                                  const Text('Үнэлгээ, эвент'))
-                                        else if (widget.venueRef
-                                            .startsWith('osm:'))
-                                          TextButton(
-                                              onPressed: () => showPlaceReviews(
-                                                  context,
-                                                  place: (id: widget.venueRef),
-                                                  name:
-                                                      venue['name'] as String),
-                                              child: const Text('Сэтгэгдэл')),
-                                      ]),
+                                  GradientButton(
+                                      icon:
+                                          const Icon(Icons.directions_outlined),
+                                      label: 'Чиглэл авах',
+                                      onPressed: () => _directions(venue)),
+                                  const SizedBox(height: AppSpacing.x2),
+                                  Row(children: [
+                                    _PlaceAction(
+                                        icon: bookmarks.hasError
+                                            ? Icons.refresh_rounded
+                                            : saved
+                                                ? AppIcons.saveActive
+                                                : AppIcons.save,
+                                        label: bookmarks.hasError
+                                            ? 'Дахин шалгах'
+                                            : saved
+                                                ? 'Хадгалсан'
+                                                : 'Хадгалах',
+                                        onTap: _busy || bookmarks.isLoading
+                                            ? null
+                                            : () => _toggleSaved(
+                                                retry: bookmarks.hasError)),
+                                    if (phone != null)
+                                      _PlaceAction(
+                                          icon: Icons.call_outlined,
+                                          label: 'Залгах',
+                                          onTap: () => _open(phone)),
+                                    if (venue['menu_url'] != null)
+                                      _PlaceAction(
+                                          icon: Icons.restaurant_menu,
+                                          label: 'Меню',
+                                          onTap: () => _open(Uri.parse(
+                                              venue['menu_url'] as String))),
+                                    if (venue['venue_id'] != null)
+                                      _PlaceAction(
+                                          icon: Icons.star_outline_rounded,
+                                          label: 'Үнэлгээ',
+                                          onTap: () => context.push(
+                                              '/venue/reviews/${venue['venue_id']}'))
+                                    else if (widget.venueRef.startsWith('osm:'))
+                                      _PlaceAction(
+                                          icon: Icons.star_outline_rounded,
+                                          label: 'Сэтгэгдэл',
+                                          onTap: () => showPlaceReviews(context,
+                                              place: (id: widget.venueRef),
+                                              name: venue['name'] as String)),
+                                  ]),
                                   if (venue['reviewed_at'] != null)
                                     ListTile(
                                         contentPadding: EdgeInsets.zero,
@@ -343,19 +338,23 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                         subtitle: Text('${venue['reviewed_at']}'
                                             .split('T')
                                             .first)),
-                                  if (venue['source_url'] != null)
-                                    TextButton(
-                                        onPressed: () => _open(Uri.parse(
-                                            venue['source_url'] as String)),
-                                        child: Text(
-                                            '${venue['source_label'] ?? 'Мэдээллийн'} эх сурвалж')),
-                                  if (venue['source_label'] == 'OpenStreetMap')
-                                    TextButton(
-                                        onPressed: () => _open(Uri.https(
-                                            'www.openstreetmap.org',
-                                            '/copyright')),
-                                        child: const Text(
-                                            '© OpenStreetMap contributors · ODbL')),
+                                  // The map's licence asks for the names; they
+                                  // need no more room than a caption.
+                                  if (venue['source_url'] != null ||
+                                      venue['source_label'] == 'OpenStreetMap')
+                                    Wrap(children: [
+                                      if (venue['source_url'] != null)
+                                        _sourceLink(
+                                            'Эх сурвалж: ${venue['source_label'] ?? 'холбоос'}',
+                                            Uri.parse(
+                                                venue['source_url'] as String)),
+                                      if (venue['source_label'] ==
+                                          'OpenStreetMap')
+                                        _sourceLink(
+                                            '© OpenStreetMap contributors · ODbL',
+                                            Uri.https('www.openstreetmap.org',
+                                                '/copyright')),
+                                    ]),
                                   const SizedBox(height: AppSpacing.page),
                                   Text('Эндээс хуваалцсан',
                                       style: AppTextStyles.title),
@@ -397,4 +396,29 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                       ]));
             }));
   }
+}
+
+/// One of the things to do with a place, in a row of equal ones.
+class _PlaceAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  const _PlaceAction({required this.icon, required this.label, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+      child: TextButton(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+              foregroundColor: AppColors.textPrimary,
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.x2),
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.mdR)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 24, color: AppColors.accentText),
+            const SizedBox(height: AppSpacing.x1),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.labelMd),
+          ])));
 }

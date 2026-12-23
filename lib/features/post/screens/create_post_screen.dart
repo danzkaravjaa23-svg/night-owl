@@ -610,33 +610,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               icon: const Icon(AppIcons.close)),
           title: Text(widget.videoOnly ? 'Богино видео' : 'Шинэ пост',
               style: AppTextStyles.title),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: TextButton(
-                onPressed: (_loading || _picking || !_canShare) ? null : _post,
-                style: TextButton.styleFrom(
-                  backgroundColor:
-                      _canShare ? AppColors.accentStart : AppColors.bgSurface,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadii.sm)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                ),
-                child: _loading
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
-                    : Text(_pendingRow == null ? 'Хуваалцах' : 'Дахин шалгах',
-                        style: AppTextStyles.labelMd.copyWith(
-                            color: _canShare
-                                ? Colors.white
-                                : AppColors.textTertiary)),
-              ),
-            ),
-          ],
         ),
         body: Column(children: [
           Expanded(
@@ -939,8 +912,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           ),
           // "Хуваалцах" гүйлгэх хэсгийн гадна, доор нь бэхлэгдсэн: жижиг
           // дэлгэц, гар нээлттэй үед ч харагдана. Алдааны мэдэгдэл товчны
-          // дээр, хэрэглэгчийн харж буй газарт гарна. (Дээд мөрний
-          // "Хуваалцах" мөн хэвээр.)
+          // дээр, хэрэглэгчийн харж буй газарт гарна.
           SafeArea(
             top: false,
             child: Padding(

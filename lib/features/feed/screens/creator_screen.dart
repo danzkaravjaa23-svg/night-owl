@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/authorized_media.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -205,6 +206,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
   /// [silent] — дахин ачааллахад алдааны toast гаргахгүй (буцаж ирэх үед).
   Future<void> _load({bool silent = false}) async {
     _loadStories();
+    _loadCollections();
     final epoch = _scopeEpoch;
     final gen = ++_loadGen;
     final me = SupabaseService.currentUser?.id;
@@ -274,6 +276,20 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
   }
 
   /// The ring of the picture. Without an answer it stays as it is.
+  /// Whether they have places to show: a button to an empty page helps nobody.
+  bool _hasCollections = false;
+
+  Future<void> _loadCollections() async {
+    final epoch = _scopeEpoch;
+    try {
+      final count = await SupabaseService.client
+          .from('place_collections')
+          .count()
+          .eq('user_id', widget.creatorId);
+      if (_current(epoch)) setState(() => _hasCollections = count > 0);
+    } catch (_) {}
+  }
+
   Future<void> _loadStories() async {
     final epoch = _scopeEpoch;
     try {
@@ -605,7 +621,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                       // not feel a tap outside of this box.
                       Padding(
                           padding: const EdgeInsets.only(bottom: 48),
-                          child: _CreatorCover(url: coverUrl)),
+                          child: DarkSystemUi(child: _CreatorCover(url: coverUrl))),
                       // Дээд толгой (DS-06) — буцах + options, cover дээгүүр
                       // медиа горимын шилэн товч; status bar-ыг өөрөө тооцно
                       Positioned(
@@ -613,6 +629,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                         left: 0,
                         right: 0,
                         child: AppHeader.media(
+                          scrim: true,
                           onBack: _goBack,
                           actions: [
                             if (!isMe && !_isBlocked)
@@ -738,7 +755,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                             child: Row(children: [
                               Expanded(
                                   child:
-                                      _Stat(label: 'ПОСТ', value: postsCount)),
+                                      _Stat(label: 'Пост', value: postsCount)),
                               Container(
                                   width: 1,
                                   height: 36,
@@ -759,7 +776,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                       if (mounted) _refreshCounts();
                                     },
                                     child: _Stat(
-                                        label: 'ДАГАГЧ',
+                                        label: 'Дагагч',
                                         value: followers,
                                         gradient: true)),
                               ))),
@@ -780,7 +797,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                       if (mounted) _refreshCounts();
                                     },
                                     child: _Stat(
-                                        label: 'ДАГАЖ БУЙ', value: following)),
+                                        label: 'Дагаж буй', value: following)),
                               ))),
                             ]),
                           ),
@@ -844,6 +861,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                           // Above the tabs, as on my own profile: under
                           // them it read as part of the grid.
                           // Secondary pill (DS-03), Мессеж товчтой ижил өндөр.
+                          if (isMe || _hasCollections) ...[
                           const SizedBox(height: 12),
                           OutlineButton(
                               label: 'Газрын цуглуулга',
@@ -851,6 +869,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                               icon: const Icon(AppIcons.collection, size: 16),
                               onPressed: () => context
                                   .push('/collections/${widget.creatorId}')),
+                          ],
                           const SizedBox(height: 20),
                           if (_canView || isMe)
                             HighlightsRow(
@@ -1311,8 +1330,7 @@ class _Stat extends StatelessWidget {
       numWidget,
       const SizedBox(height: 6),
       Text(label,
-          style: AppTextStyles.labelSm.copyWith(
-              color: AppColors.textTertiary, fontSize: 10, letterSpacing: 1.2)),
+          style: AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
     ]);
   }
 

@@ -1,3 +1,4 @@
+import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -920,21 +921,26 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
       return PinchZoom(child: NetworkVideo(url: post.mediaUrl!));
     }
     return PinchZoom(
-        child: AuthorizedImage(
-      imageUrl: post.mediaUrl!,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      memCacheWidth: 1440,
-      placeholder: (_, __) =>
-          Container(height: 360, color: AppColors.bgSurface),
-      errorWidget: (_, __, ___) => Container(
-        height: 300,
-        color: AppColors.bgSurface,
-        child: Center(
-            child: Icon(AppIcons.imageBroken,
-                size: 34, color: AppColors.textTertiary)),
-      ),
-    ));
+        child: ConstrainedBox(
+            // A tall photo is cut at 3:4, as in the feeds people know, so its
+            // buttons and words are on the first screen too.
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).width * 4 / 3),
+            child: AuthorizedImage(
+              imageUrl: post.mediaUrl!,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              memCacheWidth: 1440,
+              placeholder: (_, __) =>
+                  Container(height: 360, color: AppColors.bgSurface),
+              errorWidget: (_, __, ___) => Container(
+                height: 300,
+                color: AppColors.bgSurface,
+                child: Center(
+                    child: Icon(AppIcons.imageBroken,
+                        size: 34, color: AppColors.textTertiary)),
+              ),
+            )));
   }
 
   @override
@@ -947,7 +953,9 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // ── Media full-bleed + sheet булангийн давхарга ──
       if (hasMedia)
-        Stack(children: [
+        // The clock lies on the picture, white in both themes.
+        DarkSystemUi(
+            child: Stack(children: [
           // Music plays with the feed's sound switch (the song's name below
           // turns it on or off).
           if (song == null)
@@ -972,7 +980,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
                               end: Alignment.bottomCenter,
                               colors: [Colors.black54, Colors.transparent]))))),
           const Positioned(left: 0, right: 0, bottom: 0, child: _SheetCap()),
-        ])
+        ]))
       else
         // Медиагүй пост — хөвөгч back товчны зай
         const SizedBox(height: 64),

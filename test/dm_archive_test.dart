@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -159,7 +160,9 @@ void main() {
       (tester) async {
     await _pumpDm(tester);
     stateFails = true;
-    await tester.tap(find.byTooltip('Дахин ачаалах'));
+    unawaited(tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator).first)
+        .onRefresh());
     await tester.pumpAndSettle();
     expect(find.text('bold'), findsOneWidget);
     expect(find.text('anna'), findsNothing);

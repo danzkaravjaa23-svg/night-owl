@@ -70,6 +70,34 @@ String? venueRecordedHours(Venue venue) {
       : null;
 }
 
+/// The hours of an OpenStreetMap record ("Mo-Su 11:00-00:00; PH off") in
+/// words; what is not known stays as it was written.
+String openHoursInWords(String raw) {
+  const words = {
+    'Mo': 'Да',
+    'Tu': 'Мя',
+    'We': 'Лх',
+    'Th': 'Пү',
+    'Fr': 'Ба',
+    'Sa': 'Бя',
+    'Su': 'Ня',
+    'PH': 'Баярын өдөр',
+    'off': 'амарна',
+    'closed': 'амарна',
+  };
+  return raw
+      .split(';')
+      .map((part) => part
+          .trim()
+          .replaceAll('24/7', 'Өдөр бүр, 24 цаг')
+          .replaceAll(RegExp(r'\bMo\s*-\s*Su\b'), 'Өдөр бүр')
+          .replaceAllMapped(RegExp(r'\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|off|closed)\b'),
+              (m) => words[m[1]]!)
+          .replaceAll('-', '–'))
+      .where((part) => part.isNotEmpty)
+      .join('\n');
+}
+
 /// Supplemental catalog places expose public information and directions.
 /// They do not call community RPCs until a real backend venue has been matched.
 class VenueInformationSheet extends StatefulWidget {
@@ -119,7 +147,9 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
     final phone = venuePhoneUrl(venue.phone);
     final source = venueWebsiteUrl(venue.sourceUrl ?? venue.locationSourceUrl);
     final ownedHours = venueRecordedHours(venue);
-    final hours = ownedHours ?? venue.sourceOpeningHours?.trim();
+    final sourceHours = venue.sourceOpeningHours?.trim();
+    final hours = ownedHours ??
+        (sourceHours == null ? null : openHoursInWords(sourceHours));
     // Shown with showAppSheet: the theme draws the one drag handle above this
     // content, so the sheet starts directly with its title row (DS-02).
     return SafeArea(

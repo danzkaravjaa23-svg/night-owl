@@ -447,7 +447,7 @@ void main() {
             isNotNull);
         expect(tester.widget<GradientButton>(submit()).onPressed, isNotNull);
         // "ЭСВЭЛ" нь имэйл ба Google-ийг тусгаарладаг тул хэвээр үлдэнэ.
-        if (route != '/auth') expect(find.text('ЭСВЭЛ'), findsOneWidget);
+        if (route != '/auth') expect(find.text('эсвэл'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     });

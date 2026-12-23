@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/core/constants/stickers.dart';
 import 'package:night_owl_ub/core/utils/chat_links.dart';
 import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
@@ -900,6 +901,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('poll-send')));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a group has the emoji, the stickers and the photos of a chat',
+      (tester) async {
+    await mount(tester);
+    expect(find.byKey(const ValueKey('chat-photo')), findsOneWidget);
+    await tester.tap(find.byTooltip('Emoji / Sticker'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('😀'));
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text, '😀');
+    await tester.tap(find.text('Owl'));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(ValueKey('owl-sticker-${kOwlStickers.first}')));
+    await tester.pumpAndSettle();
+    final sent = requests.lastWhere((r) =>
+        r.method == 'POST' && r.url.path.endsWith('/group_messages'));
+    expect(jsonDecode(sent.body)['body'], kOwlStickers.first);
+    // The words being written are not touched by a sticker.
+    expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text, '😀');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a poll that could not be sent comes back as it was written',
       (tester) async {

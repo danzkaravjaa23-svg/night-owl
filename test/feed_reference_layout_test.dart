@@ -199,11 +199,6 @@ void main() {
     expect(find.text('destination /notifications'), findsOneWidget);
     router.go('/feed');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Мессеж'));
-    await tester.pumpAndSettle();
-    expect(find.text('destination /dm'), findsOneWidget);
-    router.go('/feed');
-    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(AppIcons.add));
     await tester.pumpAndSettle();
     expect(find.text('destination /story/create'), findsOneWidget);

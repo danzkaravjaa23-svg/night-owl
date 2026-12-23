@@ -73,14 +73,13 @@ void main() {
                                         ])))))))));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('@actual_username'), findsOneWidget);
-        expect(tester.widget<Text>(find.text('@actual_username')).style?.color,
-            AppColors.textSecondary);
+        // The name to be found by is the page's title.
+        expect(find.text('actual_username'), findsOneWidget);
         expect(
             tester.widget<Text>(find.text('Actual profile name')).style?.color,
             AppColors.textPrimary);
         expect(tester.getRect(find.text('Actual profile name')).top,
-            lessThan(tester.getRect(find.text('@actual_username')).top));
+            greaterThan(tester.getRect(find.text('actual_username')).bottom));
         expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
             AppColors.bgBase);
         // Controls over the cover stay legible in either theme; body controls adapt.
@@ -192,7 +191,7 @@ void main() {
         _identityFixture(profile, scale: 2, onEditCover: () => coverEdits++));
     await tester.pumpAndSettle();
     expect(find.text(profile.name!), findsOneWidget);
-    expect(find.text('@${profile.username}'), findsOneWidget);
+    expect(find.text(profile.username!), findsOneWidget);
     expect(find.text(profile.bio!), findsOneWidget);
     expect(find.byTooltip('Баталгаажсан профайл'), findsOneWidget);
     expect(tester.takeException(), isNull);

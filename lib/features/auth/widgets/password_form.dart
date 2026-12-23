@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
@@ -40,10 +41,11 @@ class AuthFormScaffold extends StatelessWidget {
                   child: Column(children: [
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        onPressed: onBack,
+                      child: GlassIconButton(
+                        icon: AppIcons.back,
+                        iconSize: 24,
+                        onTap: onBack,
                         tooltip: 'Буцах',
-                        icon: const Icon(AppIcons.back),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -139,7 +141,7 @@ class _PasswordFormState extends State<PasswordForm> {
                     textInputAction: TextInputAction.next,
                     onFieldSubmitted: (_) => _confirmFocus.requestFocus(),
                     decoration: authInputDec(
-                      hint: '••••••••',
+                      hint: 'Шинэ нууц үг',
                       icon: Icons.lock_outline_rounded,
                       suffix: IconButton(
                         tooltip: _visible
@@ -177,7 +179,8 @@ class _PasswordFormState extends State<PasswordForm> {
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => _submit(),
                     decoration: authInputDec(
-                        hint: '••••••••', icon: Icons.lock_outline_rounded),
+                        hint: 'Дахин бичнэ үү',
+                        icon: Icons.lock_outline_rounded),
                     validator: (value) =>
                         Validators.confirmPassword(value, _password.text),
                   )),

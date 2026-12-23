@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kIsWeb, mapEquals;
+    show defaultTargetPlatform, kIsWeb, mapEquals, ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +9,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
-import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -18,11 +17,13 @@ import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/constants/stickers.dart';
-import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/owl_sticker.dart';
 import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/providers/user_settings_provider.dart';
 import '../widgets/chat_tokens.dart';
+import '../widgets/chat_emoji_panel.dart';
+import '../services/chat_typing.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -1102,13 +1103,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       true; // stream-ийн анхны emission эсэх (анх нээхэд уншсан болгоно)
   bool _markedUnread =
       false; // хэрэглэгч гараар "уншаагүй" болгосон — авто-read түр зогсооно
-  String _emojiTab = 'emoji'; // 'emoji' | 'sticker'
 
   StreamSubscription? _sub;
   StreamSubscription? _authSub;
   Timer? _rejoin; // set while the live channel is lost
   bool _reading = false; // the messages were asked for and have not come yet
   String? _pendingNote; // note-д хариулж байгаа эсэх
+  ChatTyping? _typing; // once we may write to each other
 
   String get _myId => widget.accountId;
   bool get _isCurrent =>
@@ -1212,8 +1213,30 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   }
 
   // Composer хоосон эсэхээс илгээх товчны төлөв хамаарна
-  void _syncCanSend() => _canSend.value =
-      _isCurrent && _relationship.canSend && _ctrl.text.trim().isNotEmpty;
+  void _syncCanSend() {
+    final written = _ctrl.text.trim().isNotEmpty;
+    _canSend.value = _isCurrent && _relationship.canSend && written;
+    // Not told by somebody who hides when they are here.
+    if (written &&
+        _composerFocus.hasFocus &&
+        _editing == null &&
+        ProviderScope.containerOf(context, listen: false)
+            .read(userSettingsProvider)
+            .activity) {
+      _typing?.typed();
+    }
+  }
+
+  void _syncTyping() {
+    if (_relationship.dmState != 'accepted' || _relationship.blocked) {
+      _typing?.dispose();
+      _typing = null;
+    } else {
+      _typing ??= ChatTyping(
+          conversation: ([_myId, widget.threadId]..sort()).join('_'),
+          me: _myId);
+    }
+  }
 
   Future<void> _loadPartner({bool force = false}) async {
     final pending = _relationshipRequest;
@@ -1267,6 +1290,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           });
         }
         _syncCanSend();
+        _syncTyping();
         _markRead();
         if (wasBlocked && !relation.blocked) _retrySubscribe();
       }
@@ -1337,7 +1361,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           final newestMine = msgs.isNotEmpty && msgs.last['sender_id'] == me;
           final incomingNew = grew && !newestMine; // партнёроос ШИНЭ мессеж
           // Партнёроос шинэ мессеж ирвэл "уншаагүй" төлөв дуусна
-          if (incomingNew) _markedUnread = false;
+          if (incomingNew) {
+            _markedUnread = false;
+            _typing?.stopped();
+          }
           // Sent before the chat was left and opened again: it has arrived.
           if (grew &&
               newestMine &&
@@ -1437,9 +1464,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     if (t == null) return 'офлайн';
     final d = DateTime.now().toUtc().difference(t.toUtc());
     if (d.inMinutes < 2) return 'онлайн';
-    if (d.inMinutes < 60) return 'сүүлд идэвхтэй ${d.inMinutes}м өмнө';
-    if (d.inHours < 24) return 'сүүлд идэвхтэй ${d.inHours}ц өмнө';
-    return 'сүүлд идэвхтэй ${d.inDays}ө өмнө';
+    if (d.inMinutes < 60) return '${d.inMinutes} минутын өмнө';
+    if (d.inHours < 24) return '${d.inHours} цагийн өмнө';
+    return '${d.inDays} өдрийн өмнө';
   }
 
   // Партнёроос ирсэн мессежийг "уншсан" болгож тэмдэглэнэ. A request that
@@ -1744,15 +1771,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
-  void _onEmojiTap(String e) {
+  void _addEmoji(String e) {
     if (_sending || !_isCurrent) return;
-    if (_emojiTab == 'sticker' || _emojiTab == 'owl') {
-      _sendText(e); // sticker → шууд илгээх
-    } else {
-      _ctrl.text += e; // emoji → текстэд нэмэх
-      _ctrl.selection =
-          TextSelection.fromPosition(TextPosition(offset: _ctrl.text.length));
-    }
+    _ctrl.text += e;
+    _ctrl.selection =
+        TextSelection.fromPosition(TextPosition(offset: _ctrl.text.length));
+  }
+
+  void _sendSticker(String s) {
+    if (!_sending && _isCurrent) _sendText(s);
   }
 
   @override
@@ -1766,6 +1793,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     CallScreen.history.removeListener(_onCallHistory);
     _relationshipTimer?.cancel();
     _unsubscribe();
+    _typing?.dispose();
     _authSub?.cancel();
     _ctrl.removeListener(_syncCanSend);
     _ctrl.dispose();
@@ -1814,6 +1842,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         initial: initial,
         online: _partnerOnline,
         presenceLabel: _presenceLabel,
+        typing: _typing?.other,
         onBack: () => context.canPop() ? context.pop() : context.go('/dm'),
         onTapPeer: () => context.push('/creator/${widget.threadId}'),
         onCall: _relationship.dmState != 'accepted'
@@ -2590,7 +2619,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 })),
                           ]),
                     ),
-                    if (_showEmoji) _buildEmojiPanel(),
+                    if (_showEmoji)
+                      ChatEmojiPanel(
+                          onEmoji: _addEmoji, onSticker: _sendSticker),
                   ]))),
         ]),
       ]),
@@ -2640,94 +2671,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final m = d.minute.toString().padLeft(2, '0');
     return '$h:$m';
   }
-
-  Widget _buildEmojiPanel() {
-    final isSticker = _emojiTab == 'sticker';
-    final isOwl = _emojiTab == 'owl';
-    final items = isSticker ? _kStickers : _kEmojis;
-    return Container(
-      height: 240,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      decoration: BoxDecoration(
-          color: AppColors.bgSurface, borderRadius: AppRadii.lgR),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        Row(children: [
-          _emojiTabBtn('emoji', 'Emoji'),
-          _emojiTabBtn('sticker', 'Sticker'),
-          // The app's own owl, not the system emoji.
-          _emojiTabBtn('owl', 'Owl',
-              icon: const OwlEmotion(mood: OwlMood.wink, size: 20)),
-        ]),
-        Divider(height: 1, color: AppColors.hairline),
-        Expanded(
-            child: isOwl
-                ? GridView.count(
-                    crossAxisCount: 4,
-                    padding: const EdgeInsets.all(8),
-                    mainAxisSpacing: 6,
-                    crossAxisSpacing: 6,
-                    children: [
-                      for (final s in kOwlStickers)
-                        _ScaleTap(
-                          key: ValueKey('owl-sticker-$s'),
-                          onTap: () => _onEmojiTap(s),
-                          child: OwlSticker(s),
-                        ),
-                    ],
-                  )
-                : GridView.count(
-                    crossAxisCount: isSticker ? 5 : 8,
-                    padding: const EdgeInsets.all(8),
-                    children: [
-                      for (final e in items)
-                        _ScaleTap(
-                          onTap: () => _onEmojiTap(e),
-                          child: Center(
-                              child: Text(e,
-                                  style: TextStyle(
-                                      fontSize: isSticker ? 40 : 26))),
-                        ),
-                    ],
-                  )),
-      ]),
-    );
-  }
-
-  Widget _emojiTabBtn(String key, String label, {Widget? icon}) {
-    final active = _emojiTab == key;
-    return Expanded(
-        // Read out as a tab that is chosen or not, and never lower than a
-        // finger.
-        child: Semantics(
-            button: true,
-            selected: active,
-            child: GestureDetector(
-            onTap: () => setState(() => _emojiTab = key),
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              decoration: BoxDecoration(
-                  border: Border(
-                      bottom: BorderSide(
-                          color:
-                              active ? AppColors.neonCyan : Colors.transparent,
-                          width: 2))),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (icon != null) ...[icon, const SizedBox(width: 6)],
-                Text(label,
-                    style: AppTextStyles.bodyMd.copyWith(
-                        color: active
-                            ? AppColors.textPrimary
-                            : AppColors.textSecondary,
-                        fontWeight:
-                            active ? FontWeight.w700 : FontWeight.w500)),
-              ]),
-            ))));
-  }
 }
+
+const _nobodyWrites = AlwaysStoppedAnimation<bool>(false);
 
 // ── Glass app bar (chevron back · neon-ring avatar w/ live dot · name + 'онлайн' · phone/video/more) ──
 /// What a chat showed last time (see [ScreenCache]).
@@ -2748,6 +2694,9 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String initial;
   final bool online;
   final String presenceLabel;
+
+  /// Whether they are writing now; that is said instead of the presence.
+  final ValueListenable<bool>? typing;
   final VoidCallback onBack;
   final VoidCallback onTapPeer;
   final VoidCallback? onHoldAvatar;
@@ -2761,6 +2710,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.initial,
     required this.online,
     required this.presenceLabel,
+    this.typing,
     required this.onBack,
     required this.onTapPeer,
     this.onHoldAvatar,
@@ -2834,15 +2784,20 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                       const SizedBox(width: 6),
                     ],
                     Flexible(
-                        child: Text(presenceLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodyXs.copyWith(
-                                color: online
-                                    ? AppColors.lime
-                                    : AppColors.textTertiary,
-                                fontWeight: FontWeight.w600,
-                                height: 1.2))),
+                        child: ValueListenableBuilder<bool>(
+                            valueListenable: typing ?? _nobodyWrites,
+                            builder: (_, writing, __) => Text(
+                                writing ? 'бичиж байна…' : presenceLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodyXs.copyWith(
+                                    color: writing
+                                        ? AppColors.accentText
+                                        : online
+                                            ? AppColors.lime
+                                            : AppColors.textTertiary,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.2)))),
                   ]),
                 ]),
           )),
@@ -2863,8 +2818,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 tooltip: 'Видео дуудлага',
                 onTap: onVideoCall!),
             const SizedBox(width: 4),
-          ] else
-            const ThemeToggleButton(),
+          ],
           const SizedBox(width: 4),
           GlassIconButton(
               icon: AppIcons.more,
@@ -3018,114 +2972,6 @@ class _DateChip extends StatelessWidget {
               AppTextStyles.labelSm.copyWith(color: AppColors.textSecondary)),
     );
   }
-}
-
-// Эмодзи / стикер жагсаалт (UB шөнийн амьдралын сэдэвт тохируулсан)
-const _kEmojis = [
-  '😀',
-  '😁',
-  '😂',
-  '🤣',
-  '😊',
-  '😍',
-  '😘',
-  '😎',
-  '🤩',
-  '🥳',
-  '😜',
-  '😏',
-  '😢',
-  '😭',
-  '😡',
-  '😴',
-  '🤔',
-  '😅',
-  '🙄',
-  '😱',
-  '🥰',
-  '😋',
-  '🤤',
-  '🤗',
-  '👍',
-  '👎',
-  '👏',
-  '🙏',
-  '💪',
-  '🙌',
-  '🤙',
-  '✌️',
-  '👌',
-  '🤝',
-  '🫶',
-  '👀',
-  '🔥',
-  '✨',
-  '🎉',
-  '💯',
-  '❤️',
-  '🧡',
-  '💛',
-  '💚',
-  '💙',
-  '💜',
-  '🖤',
-  '💔',
-  '🍻',
-  '🍺',
-  '🍷',
-  '🍸',
-  '🍹',
-  '🥂',
-  '🍾',
-  '🎶',
-  '🎵',
-  '🎤',
-  '🎧',
-  '🎸',
-  '🕺',
-  '💃',
-  '🌃',
-  '🌙',
-  '⭐',
-  '🎂',
-  '🎁',
-  '📸',
-  '💋',
-  '💎',
-  '🚬',
-  '🥃',
-];
-const _kStickers = [
-  '🎉',
-  '🔥',
-  '❤️',
-  '😂',
-  '👍',
-  '🥳',
-  '🍻',
-  '🌃',
-  '🎶',
-  '💃',
-  '🕺',
-  '💯',
-  '😍',
-  '🙌',
-  '✨',
-  '😎',
-  '💋',
-  '🥂',
-  '🤩',
-  '🫶',
-];
-
-// Зөвхөн эмодзиос бүрдсэн богино мессежийг том (sticker) хэлбэрээр харуулна.
-// Any Unicode letter or digit (Cyrillic 'За', 'Тийм' included) makes it text.
-final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
-
-bool _isEmojiOnly(String s) {
-  final t = s.trim();
-  if (t.isEmpty || t.runes.length > 8) return false;
-  return !_letterOrDigit.hasMatch(t);
 }
 
 class _Bubble extends StatelessWidget {
@@ -3422,7 +3268,7 @@ class _Bubble extends StatelessWidget {
       return OwlSticker(text, size: 148, animated: true);
     }
     // Sticker / emoji-only → дэвсгэргүй, том хэмжээгээр
-    if (_isEmojiOnly(text)) {
+    if (isEmojiOnly(text)) {
       return Text(text, style: const TextStyle(fontSize: 46));
     }
     // Энгийн текст bubble

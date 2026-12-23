@@ -93,6 +93,8 @@ Widget test-үүд жинхэнэ Inter-ээр хэмждэг: `test/flutter_tes
 - Буцах товч нь `GlassIconButton(AppIcons.back)`, tooltip "Буцах". Анхдагч үйлдэл нь `AppHeader.goBack(context, fallbackLocation: …)`: pop хийж чадвал `maybePop`, чадахгүй бол (deep link, refresh) `GoRouter.go(fallbackLocation ?? AppRoutes.feed)`. Хуучин `canPop ? pop : go(X)` загварыг `fallbackLocation: X` болгоно. `onBack`-ийг зөвхөн guard-д хэрэглэнэ (ж: хадгалж байх үед буцахыг хориглох).
 - Tab ч, push хийсэн хуудас ч болдог дэлгэцэд `showBack: ModalRoute.canPopOf(context) ?? false` гэж бич. `Navigator.of(context).canPop()` бүү хэрэглэ: sheet, dialog нээлттэй үед true болдог.
 - `actions`-д хооронд нь зай нэмэлгүй `GlassIconButton`-ууд өг; зайг толгой өөрөө тавина. Үйлдэл бүр монгол `tooltip`-тэй байна: энэ нь дэлгэц уншигчийн нэр болох ба тестүүд tooltip-оор дардаг. Theme toggle (`ThemeToggleButton`, `EclipseThemeToggle`) одоогийн байрандаа үлдэнэ.
+- Өдөр/шөнийн унтраалга зөвхөн Feed ба Тохиргоонд, "Дахин ачаалах" товч толгойд байхгүй: доош татаж шинэчилнэ (2026-12-23).
+- Медиа дээрх толгойн доорх зургийг `DarkSystemUi`-д ороо: өдрийн горимд ч цаг, батарей цагаан байна. Цайвар зурган дээр `scrim: true`.
 - Badge: `GlassIconButton(badgeCount: n)` нь `dangerFill` дээр тоо харуулна (99-өөс дээш бол "99+"), `showBadgeDot: true` нь тоогүй цэг. Дэлгэц уншигч "<tooltip>, N шинэ" гэж уншина.
 - `_TopIconBtn`, `_GlassCircleButton`, `_GlassIconButton`, `_GlassBackBtn` зэрэг private толгойн товч класс шинээр бүү үүсгэ (ratchet hard zero).
 

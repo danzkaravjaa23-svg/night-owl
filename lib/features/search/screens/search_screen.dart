@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
@@ -14,7 +15,6 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/gradient_button.dart';
-import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/services/supabase_service.dart';
 // Хайлтын талбар нь DM-тэй нэг л хувилбар байхаар хуваалцсан widget
@@ -80,11 +80,37 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
 
   String get _myId => widget.ownerId ?? '';
 
+  /// What this account looked for last, newest first; on this phone only.
+  List<String> _recent = [];
+  String get _recentKey => 'search.recent.$_myId';
+
+  Future<void> _loadRecent() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() => _recent = prefs.getStringList(_recentKey) ?? []);
+    }
+  }
+
+  /// Kept once a result of it was opened: half-typed words are not.
+  void _remember() {
+    final q = _q.trim();
+    if (q.isEmpty) return;
+    _saveRecent([q, ..._recent.where((r) => r != q)].take(8).toList());
+  }
+
+  void _saveRecent(List<String> recent) {
+    setState(() => _recent = recent);
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setStringList(_recentKey, recent))
+        .ignore();
+  }
+
   @override
   void initState() {
     super.initState();
     _loadExplore();
     _loadPopularTags();
+    _loadRecent();
   }
 
   Future<void> _loadPopularTags() async {
@@ -240,7 +266,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
       body: SafeArea(
           top: false,
           child: Column(children: [
-        // ── Header — AppHeader.title: буцах + "Хайх" + theme toggle (DS-06).
+        // ── Header — AppHeader.title: буцах + "Хайх" (DS-06).
         // Deep link-ээр шууд орж ирсэн үед pop хийх юмгүй — feed рүү буцна.
         // Гар нээлттэй үед дэд мөрийг нууж зай хэмнэнэ.
         AppHeader.title(
@@ -249,7 +275,6 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
               ? 'Хүн, газар, шинэ мэдрэмж'
               : null,
           atmosphere: true,
-          actions: const [ThemeToggleButton()],
         ),
 
         // ── Search — апп даяарх нэгдсэн шилэн pill талбар (48) ──
@@ -302,6 +327,33 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
         SliverToBoxAdapter(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (_recent.isNotEmpty) ...[
+            Row(children: [
+              Expanded(child: _sectionLabel('Сүүлд хайсан')),
+              TextButton(
+                  onPressed: () => _saveRecent([]),
+                  child: const Text('Цэвэрлэх')),
+              const SizedBox(width: 8),
+            ]),
+            for (final q in _recent)
+              ListTile(
+                  key: ValueKey('recent-$q'),
+                  dense: true,
+                  contentPadding: const EdgeInsets.only(left: 20, right: 8),
+                  leading: Icon(Icons.history_rounded,
+                      size: 20, color: AppColors.textSecondary),
+                  title: Text(q,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyMd),
+                  trailing: IconButton(
+                      tooltip: 'Хасах',
+                      onPressed: () => _saveRecent(
+                          _recent.where((r) => r != q).toList()),
+                      icon: Icon(AppIcons.close,
+                          size: 18, color: AppColors.textTertiary)),
+                  onTap: () => _applyTrend(q)),
+          ],
           _sectionLabel('Санал болгох хайлт'),
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -372,7 +424,10 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
       subtitle: Text('${tag.posts} пост',
           style:
               AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
-      onTap: () => _openHashtag(tag.tag));
+      onTap: () {
+        _remember();
+        _openHashtag(tag.tag);
+      });
 
   Widget _results() {
     // A new query owns its rows; old results cannot be tapped while loading.
@@ -440,25 +495,18 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
     );
   }
 
-  // Хэсгийн гарчиг — uppercase sectionLabel + сунгасан hairline (нэгдсэн хэв)
   Widget _sectionLabel(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-      child: Row(children: [
-        Expanded(child: Text(t, style: AppTextStyles.h3)),
-        const SizedBox(width: 12),
-        Container(
-            width: 26,
-            height: 3,
-            decoration: BoxDecoration(
-                color: AppColors.neonCyan.withValues(alpha: .45),
-                borderRadius: BorderRadius.circular(2))),
-      ]));
+      child: Text(t, style: AppTextStyles.h3));
 
   // Мөрүүд — DM жагсаалтын мөртэй ижил хэмнэлтэй (20/12, avatar 46)
   Widget _userTile(Map<String, dynamic> u) {
     final uname = (u['username'] as String? ?? 'User').replaceAll('@', '');
     return InkWell(
-      onTap: () => context.push('/creator/${u['id']}'),
+      onTap: () {
+        _remember();
+        context.push('/creator/${u['id']}');
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(children: [
@@ -502,8 +550,10 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
   }
 
   Widget _venueTile(Map<String, dynamic> v) => InkWell(
-        onTap: () =>
-            context.push('/place/${Uri.encodeComponent(v['id'] as String)}'),
+        onTap: () {
+          _remember();
+          context.push('/place/${Uri.encodeComponent(v['id'] as String)}');
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           child: Row(children: [

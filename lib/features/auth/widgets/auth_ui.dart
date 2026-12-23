@@ -246,12 +246,12 @@ class OrDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final line = onDark ? AppColors.hairlineDark : AppColors.hairline;
-    final label = AppTextStyles.monoSm.copyWith(letterSpacing: 2);
+    final label = AppTextStyles.caption;
     return Row(children: [
       Expanded(child: Divider(color: line)),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text('ЭСВЭЛ', style: onDark ? label.onDark : label),
+        child: Text('эсвэл', style: onDark ? label.onDark : label),
       ),
       Expanded(child: Divider(color: line)),
     ]);

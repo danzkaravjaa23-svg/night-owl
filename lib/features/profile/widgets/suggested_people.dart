@@ -36,7 +36,11 @@ class SuggestedPeople extends ConsumerStatefulWidget {
   /// The title folds the row away and brings it back, and the phone
   /// remembers which: on a profile it stands above the posts.
   final bool foldable;
-  const SuggestedPeople({super.key, this.foldable = false});
+
+  /// Folded until the phone remembers something else.
+  final bool folded;
+  const SuggestedPeople(
+      {super.key, this.foldable = false, this.folded = false});
 
   @override
   ConsumerState<SuggestedPeople> createState() => _SuggestedPeopleState();
@@ -47,16 +51,15 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
   static final _dismissed = <String>{};
 
   static const _foldedKey = 'suggested_people.folded';
-  bool _folded = false;
+  late bool _folded = widget.foldable && widget.folded;
 
   @override
   void initState() {
     super.initState();
     if (!widget.foldable) return;
     SharedPreferences.getInstance().then((prefs) {
-      if (mounted && (prefs.getBool(_foldedKey) ?? false)) {
-        setState(() => _folded = true);
-      }
+      final kept = prefs.getBool(_foldedKey);
+      if (mounted && kept != null) setState(() => _folded = kept);
     }, onError: (_) {});
   }
 

@@ -1726,9 +1726,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Шалгалтын газар'), findsOneWidget);
     expect(find.text('Чиглэл авах'), findsOneWidget);
-    expect(find.text('Хадгалалтыг дахин шалгах'), findsOneWidget);
+    expect(find.text('Дахин шалгах'), findsOneWidget);
     offline = false;
-    await tester.tap(find.text('Хадгалалтыг дахин шалгах'));
+    await tester.tap(find.text('Дахин шалгах'));
     await tester.pumpAndSettle();
     expect(find.text('Хадгалах'), findsOneWidget);
     expect(tester.takeException(), isNull);

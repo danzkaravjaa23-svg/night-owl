@@ -376,7 +376,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _register(),
                         decoration: authInputDec(
-                          hint: '••••••••',
+                          hint: 'Дор хаяж 8 тэмдэгт',
                           icon: Icons.lock_outline_rounded,
                           suffix: IconButton(
                             tooltip: _showPw

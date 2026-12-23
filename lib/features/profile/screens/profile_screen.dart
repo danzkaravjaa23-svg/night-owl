@@ -30,9 +30,10 @@ import '../../feed/providers/feed_provider.dart';
 import '../../feed/screens/feed_viewer_screen.dart';
 import '../../../models/post.dart';
 import '../../feed/providers/stories_provider.dart';
-import '../../feathers/screens/feathers_screen.dart' show FeatherCard;
 import '../../feed/widgets/highlights_row.dart';
-import '../../feathers/services/feather_service.dart' show feathersProvider;
+import '../../feathers/services/feather_service.dart'
+    show featherCount, feathersProvider;
+import '../../../core/widgets/feather_icon.dart';
 import '../../feed/screens/story_viewer_screen.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/supabase_service.dart';
@@ -315,22 +316,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                               SliverToBoxAdapter(
                                   child: HighlightsRow(
                                       person: profile, mine: true)),
-                              const SliverToBoxAdapter(
-                                  child: FeatherCard(
-                                      padding: EdgeInsets.fromLTRB(
-                                          AppSpacing.page,
-                                          0,
-                                          AppSpacing.page,
-                                          AppSpacing.x3))),
                               SliverToBoxAdapter(
-                                  child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                          20, 0, 20, 20),
-                                      child: _ProfileLibraryLink(
-                                          onPressed: () => context.push(
-                                              '/collections/${profile.id}')))),
-                              const SliverToBoxAdapter(
-                                  child: SuggestedPeople(foldable: true)),
+                                  child: _ProfileShortcuts(userId: profile.id)),
+                              SliverToBoxAdapter(
+                                  child: SuggestedPeople(
+                                      foldable: true,
+                                      folded: profile.postsCount > 0)),
                               SliverToBoxAdapter(
                                   child: Padding(
                                       padding: EdgeInsets.zero,
@@ -1331,35 +1322,61 @@ class _RepostsGridState extends State<RepostsGrid> {
       );
 }
 
-class _ProfileLibraryLink extends StatelessWidget {
-  final VoidCallback onPressed;
-  const _ProfileLibraryLink({required this.onPressed});
+/// My feathers and my place collections, side by side: two cards one above
+/// the other pushed my own posts off the first screen.
+class _ProfileShortcuts extends ConsumerWidget {
+  final String userId;
+  const _ProfileShortcuts({required this.userId});
+
+  Widget _tile(Key key, Widget icon, String label, VoidCallback onTap) =>
+      Expanded(
+          child: Material(
+              color: AppColors.bgElevated,
+              borderRadius: AppRadii.mdR,
+              child: InkWell(
+                  key: key,
+                  onTap: onTap,
+                  borderRadius: AppRadii.mdR,
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.x3,
+                              vertical: AppSpacing.x2),
+                          child: Row(children: [
+                            icon,
+                            const SizedBox(width: AppSpacing.x2),
+                            Expanded(
+                                child: Text(label,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.labelLg)),
+                          ]))))));
 
   @override
-  Widget build(BuildContext context) => Material(
-      color: AppColors.bgElevated,
-      borderRadius: BorderRadius.circular(AppRadii.md),
-      child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                SculptedIcon(Icons.collections_bookmark_outlined,
-                    size: 24, color: AppColors.silver),
-                const SizedBox(width: 14),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text('Газрын цуглуулга', style: AppTextStyles.labelLg),
-                      const SizedBox(height: 4),
-                      Text('Дуртай газруудаа нэг дор',
-                          style: AppTextStyles.bodySm),
-                    ])),
-                const SizedBox(width: 8),
-                Icon(AppIcons.forward, color: AppColors.textTertiary, size: 22),
-              ]))));
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Null when the server has no feathers, or did not answer.
+    final feathers = ref.watch(feathersProvider).valueOrNull;
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page, 0, AppSpacing.page, AppSpacing.x4),
+        child: Row(children: [
+          if (feathers != null) ...[
+            _tile(
+                const ValueKey('feather-card'),
+                FeatherIcon(size: 20, color: AppColors.accentText),
+                '${featherCount(feathers.total)} өд',
+                () => context.push(AppRoutes.feathers)),
+            const SizedBox(width: AppSpacing.x2),
+          ],
+          _tile(
+              const ValueKey('profile-collections'),
+              SculptedIcon(Icons.collections_bookmark_outlined,
+                  size: 20, color: AppColors.silver),
+              'Цуглуулга',
+              () => context.push('/collections/$userId')),
+        ]));
+  }
 }
 
 class ProfileEmptyContent extends StatelessWidget {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,9 +132,10 @@ void main() {
       final field = find.byType(TextField).first;
       await tester.enterText(field, 'draft search');
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip(mode == ThemeMode.dark
-          ? 'Өдрийн горимд шилжих'
-          : 'Шөнийн горимд шилжих'));
+      unawaited(ProviderScope.containerOf(
+              tester.element(find.byType(Scaffold).first))
+          .read(themeModeProvider.notifier)
+          .setMode(mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(field).controller?.text, 'draft search');
       expect(
@@ -178,9 +180,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.enterText(find.byType(TextField).first, 'Unsent draft');
-        await tester.tap(find.byTooltip(mode == ThemeMode.dark
-            ? 'Өдрийн горимд шилжих'
-            : 'Шөнийн горимд шилжих'));
+        unawaited(ProviderScope.containerOf(
+                tester.element(find.byType(Scaffold).first))
+            .read(themeModeProvider.notifier)
+            .setMode(
+                mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark));
         await tester.pumpAndSettle();
         expect(
             tester
