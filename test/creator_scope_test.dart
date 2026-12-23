@@ -13,12 +13,16 @@ import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/feed/screens/creator_screen.dart';
+import 'package:night_owl_ub/features/profile/screens/profile_screen.dart';
 import 'package:night_owl_ub/features/profile/utils/app_links.dart';
 
 const _owner = '10000000-0000-0000-0000-000000000001';
 const _creator = '10000000-0000-0000-0000-000000000002';
 const _friend = '10000000-0000-0000-0000-000000000003';
 const _post = '20000000-0000-4000-8000-000000000001';
+const _pinned = '20000000-0000-4000-8000-000000000002';
+const _hidden = '20000000-0000-4000-8000-000000000003';
+const _reposted = '20000000-0000-4000-8000-000000000004';
 final _viewer = StateProvider<String?>((ref) => _owner);
 
 /// The share sheet's chats; keeps what was sent to whom.
@@ -41,12 +45,21 @@ void main() {
   var readable = true;
   var posted = true;
   var username = 'creator_fixture';
+  // An old post pinned to the top, a video kept out of the grid, a repost.
+  var arranged = false;
   Completer<http.Response>? oldPage;
   var capturePage = false;
   late ProviderContainer container;
   late _Chats chats;
   http.Response response(Object data) => http.Response(jsonEncode(data), 200,
       headers: {'content-type': 'application/json'});
+  Map<String, Object?> row(String id, String day) => {
+        'id': id,
+        'media_url': null,
+        'media_type': 'image',
+        'likes_count': 1,
+        'created_at': '${day}T00:00:00Z'
+      };
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -76,17 +89,22 @@ void main() {
                 capturePage = false;
                 return oldPage!.future;
               }
-              return response(readable && posted
-                  ? [
-                      {
-                        'id': _post,
-                        'media_url': null,
-                        'media_type': 'image',
-                        'likes_count': 1,
-                        'created_at': '2026-11-03T00:00:00Z'
-                      }
-                    ]
-                  : []);
+              if (request.url.queryParameters.containsKey('id')) {
+                return response([row(_pinned, '2026-01-01')]);
+              }
+              return response([
+                if (readable && posted) row(_post, '2026-11-03'),
+                if (arranged) row(_hidden, '2026-11-02'),
+              ]);
+            }
+            if (path == '/rest/v1/rpc/pinned_post_ids') {
+              return response([if (arranged) _pinned]);
+            }
+            if (path == '/rest/v1/rpc/grid_hidden_post_ids') {
+              return response([if (arranged) _hidden]);
+            }
+            if (path == '/rest/v1/rpc/reposts_of') {
+              return response([if (arranged) row(_reposted, '2026-11-01')]);
             }
             if (path == '/rest/v1/rpc/get_relationship') {
               return response({
@@ -106,6 +124,7 @@ void main() {
     readable = true;
     posted = true;
     username = 'creator_fixture';
+    arranged = false;
     capturePage = false;
     oldPage = null;
     final payload = base64Url
@@ -217,6 +236,38 @@ void main() {
     expect(selected(posts), isFalse);
     expect(tester.takeException(), isNull);
     semantics.dispose();
+  });
+
+  testWidgets('a visitor sees the pins and the reposts, no hidden video',
+      (tester) async {
+    arranged = true;
+    await render(tester);
+    await flush(tester); // the pinned post is asked for after the page
+    Finder tile(String id) => find.byKey(ValueKey('creator-post-$id'));
+    await tester.scrollUntilVisible(tile(_pinned), 250,
+        scrollable: find.byType(Scrollable).first);
+    // Older than everything on the page, and still the first.
+    expect(tester.getTopLeft(tile(_pinned)).dx,
+        lessThan(tester.getTopLeft(tile(_post)).dx));
+    expect(
+        find.descendant(
+            of: tile(_pinned), matching: find.byIcon(Icons.push_pin_rounded)),
+        findsOneWidget);
+    expect(tile(_hidden), findsNothing);
+
+    Future<void> openTab(String label) async {
+      await tester.ensureVisible(find.bySemanticsLabel(label));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel(label));
+      await flush(tester);
+    }
+
+    await openTab('Бичлэг');
+    expect(tile(_hidden), findsOneWidget);
+    await openTab('Repost');
+    expect(find.byType(RepostsGrid), findsOneWidget);
+    expect(find.bySemanticsLabel('Пост нээх'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('creator private grid clears after logout on the same route',

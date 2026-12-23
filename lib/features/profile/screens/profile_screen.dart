@@ -47,6 +47,7 @@ import '../utils/app_links.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/services/media_access.dart' show postThumbnailUrl;
 import '../../../core/share/share_sheet.dart';
+import '../../feed/services/profile_grid.dart';
 import '../../feed/services/saved_collections_service.dart';
 import '../../feed/widgets/saved_collections_widgets.dart';
 
@@ -346,7 +347,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                               SliverPadding(
                                   padding: const EdgeInsets.only(top: 2),
                                   sliver: _tab == 3
-                                      ? _RepostsGrid(userId: profile.id)
+                                      ? RepostsGrid(userId: profile.id)
                                       : _PostsGrid(
                                           key: _gridKey,
                                           userId: profile.id,
@@ -575,32 +576,6 @@ class _PostsGridState extends State<_PostsGrid> {
   /// Videos the owner keeps only in the Reels tab (Instagram's
   /// "Show in main profile grid" switched off).
   Set<String> _gridHidden = const {};
-
-  Future<Set<String>> _loadGridHidden(String userId) async {
-    try {
-      final rows = await SupabaseService.client.rpc('grid_hidden_post_ids',
-          params: {'p_user': userId}).timeout(const Duration(seconds: 8));
-      return {
-        for (final row in (rows is List ? rows : const []))
-          if (row is String) row
-      };
-    } catch (_) {
-      return const {}; // older backends have no grid setting
-    }
-  }
-
-  Future<List<String>> _loadPinnedIds(String userId) async {
-    try {
-      final rows = await SupabaseService.client.rpc('pinned_post_ids',
-          params: {'p_user': userId}).timeout(const Duration(seconds: 8));
-      return [
-        for (final row in (rows is List ? rows : const []))
-          if (row is String) row
-      ];
-    } catch (_) {
-      return const []; // older backends have no pins
-    }
-  }
 
   /// Long press on my own post: pin / unpin, or delete.
   Future<void> _tileMenu(String id, {bool isVideo = false}) async {
@@ -837,33 +812,10 @@ class _PostsGridState extends State<_PostsGrid> {
           ? null
           : DateTime.tryParse(rows.last['created_at'] as String? ?? '');
       if (cursor == null) {
-        _gridHidden = await _loadGridHidden(userId);
-        _pinnedIds = await _loadPinnedIds(userId);
-        if (_pinnedIds.isNotEmpty) {
-          // Pinned posts lead the grid even when they are older than page 1.
-          final missing = _pinnedIds
-              .where((id) => !rows.any((row) => row['id'] == id))
-              .toList();
-          var extra = <Map<String, dynamic>>[];
-          if (missing.isNotEmpty) {
-            try {
-              extra = ((await SupabaseService.client
-                      .from('posts')
-                      .select(columns)
-                      .inFilter('id', missing)) as List)
-                  .cast<Map<String, dynamic>>();
-            } catch (_) {}
-          }
-          final byId = {
-            for (final row in [...rows, ...extra]) row['id']: row
-          };
-          rows = [
-            for (final id in _pinnedIds)
-              if (byId[id] != null) byId[id]!,
-            for (final row in rows)
-              if (!_pinnedIds.contains(row['id'])) row,
-          ];
-        }
+        final grid = await ProfileGrid.of(userId);
+        _gridHidden = grid.hidden;
+        _pinnedIds = grid.pinned;
+        rows = await grid.pinnedFirst(rows, columns);
       } else if (_pinnedIds.isNotEmpty) {
         rows = [
           for (final row in rows)
@@ -1271,15 +1223,16 @@ class _PostsGridState extends State<_PostsGrid> {
 
 enum ProfileContentKind { posts, saved, videos }
 
-/// Posts this account reposted (Instagram's Reposts tab).
-class _RepostsGrid extends StatefulWidget {
+/// Posts [userId] reposted (Instagram's Reposts tab), on my own profile and
+/// on theirs.
+class RepostsGrid extends StatefulWidget {
   final String userId;
-  const _RepostsGrid({required this.userId});
+  const RepostsGrid({super.key, required this.userId});
   @override
-  State<_RepostsGrid> createState() => _RepostsGridState();
+  State<RepostsGrid> createState() => _RepostsGridState();
 }
 
-class _RepostsGridState extends State<_RepostsGrid> {
+class _RepostsGridState extends State<RepostsGrid> {
   late Future<List<Map<String, dynamic>>> _rows =
       RepostService.of(widget.userId);
 
@@ -1311,13 +1264,16 @@ class _RepostsGridState extends State<_RepostsGrid> {
                         : 'Repost хийсэн пост алга',
                     style: AppTextStyles.labelLg),
                 const SizedBox(height: 6),
-                Text(
-                    snap.hasError
-                        ? 'Доош татаж дахин оролдоно уу.'
-                        : 'Нийтлэл дээрх ⟲ товчоор таалагдсан постоо энд хуваалцана.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodySm
-                        .copyWith(color: AppColors.textSecondary)),
+                // How to repost: only on my own profile.
+                if (snap.hasError ||
+                    widget.userId == SupabaseService.currentUser?.id)
+                  Text(
+                      snap.hasError
+                          ? 'Доош татаж дахин оролдоно уу.'
+                          : 'Нийтлэл дээрх ⟲ товчоор таалагдсан постоо энд хуваалцана.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.textSecondary)),
                 if (snap.hasError)
                   TextButton(
                       onPressed: () => setState(

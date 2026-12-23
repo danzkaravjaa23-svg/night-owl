@@ -24,10 +24,12 @@ import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../auth/providers/auth_provider.dart'
     show currentProfileProvider, sessionUserIdProvider;
 import '../../post/services/content_publication.dart';
+import '../../profile/screens/profile_screen.dart' show RepostsGrid;
 import '../../profile/services/block_report_service.dart';
 import '../../profile/utils/app_links.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../providers/feed_provider.dart';
+import '../services/profile_grid.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../models/user_profile.dart';
@@ -62,7 +64,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
   bool _unblocking = false;
   late (String?, int, String) _scope;
   int _scopeEpoch = 0;
-  int _tab = 0; // 0 = Posts, 1 = Reels (профайлтай ижил icon таб)
+  int _tab = 0; // 0 = Posts, 1 = Reels, 2 = Reposts (профайлтай ижил icon таб)
 
   // Таб тус бүр өөрийн cursor хуудаслалттай (Reels нь анх нээхэд л татагдана)
   final _postsPager = _Pager();
@@ -293,11 +295,20 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     pg.loading = true;
     pg.error = false;
     try {
+      // Asked for along with the page, so the profile opens as fast as before.
+      final arranged = pg.reelsOnly ? null : ProfileGrid.of(widget.creatorId);
       final rows = await _fetchPage(pg, null);
+      final grid = await arranged;
+      final shown = await grid?.pinnedFirst(rows, _cols) ?? rows;
       if (!_current(epoch) || gen != pg.gen) return;
+      pg.hidden = grid?.hidden ?? const {};
       pg.items
         ..clear()
-        ..addAll(rows);
+        ..addAll([
+          for (final row in shown)
+            if (!pg.hidden.contains(row['id']))
+              {...row, 'pinned': grid?.pinned.contains(row['id'])}
+        ]);
       pg.cursor = rows.isNotEmpty ? rows.last['created_at'] as String? : null;
       pg.hasMore = rows.length == _pageSize;
     } catch (_) {
@@ -323,7 +334,10 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       if (!_current(epoch) || gen != pg.gen) return;
       if (rows.isNotEmpty) pg.cursor = rows.last['created_at'] as String?;
       pg.hasMore = rows.length == _pageSize;
-      pg.items.addAll(rows);
+      // A pinned post is in front already.
+      final have = {for (final p in pg.items) p['id']};
+      pg.items.addAll(rows.where((row) =>
+          !have.contains(row['id']) && !pg.hidden.contains(row['id'])));
     } catch (_) {
       // Түр алдааг "дууссан" мэт харуулахгүй — footer-т retry
       if (_current(epoch) && gen == pg.gen) pg.error = true;
@@ -529,10 +543,10 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
         onRefresh: () => _load(),
         color: AppColors.accentText,
         backgroundColor: AppColors.bgElevated,
-        // Pulling sideways goes between the posts and the videos.
+        // Pulling sideways goes between the tabs below.
         child: TabSwipe(
           index: _tab,
-          count: 2,
+          count: 3,
           onChanged: (tab) => setState(() => _tab = tab),
           child: CustomScrollView(
             // Агуулга богино үед ч pull-to-refresh ажиллана
@@ -799,7 +813,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                   label: 'Нийтлэл',
                                   selected: _tab == 0,
                                   onTap: () => setState(() => _tab = 0)),
-                              const SizedBox(width: 40),
+                              const SizedBox(width: AppSpacing.x8),
                               // Богино видео: идэвхгүй = outline, идэвхтэй = filled
                               _IconTab(
                                   icon: _tab == 1
@@ -808,6 +822,12 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                   label: 'Бичлэг',
                                   selected: _tab == 1,
                                   onTap: () => setState(() => _tab = 1)),
+                              const SizedBox(width: AppSpacing.x8),
+                              _IconTab(
+                                  icon: Icons.repeat_rounded,
+                                  label: 'Repost',
+                                  selected: _tab == 2,
+                                  onTap: () => setState(() => _tab = 2)),
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -839,6 +859,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
   }
 
   List<Widget> _gridSlivers(bool isMe) {
+    if (_tab == 2) return [RepostsGrid(userId: widget.creatorId)];
     final pg = _tab == 1 ? _reelsPager : _postsPager;
     final shown = pg.items;
 
@@ -969,6 +990,17 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                           Container(color: AppColors.bgSurface)))
             else
               Container(color: AppColors.bgSurface),
+            if (p['pinned'] == true)
+              const Positioned(
+                top: 6,
+                left: 6,
+                child: IgnorePointer(
+                  child: Icon(Icons.push_pin_rounded,
+                      color: Colors.white,
+                      size: 16,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 6)]),
+                ),
+              ),
             // Видео badge — баруун дээд (профайлтай ижил)
             // Медиа дээр тул горимоос үл хамааран харанхуй
             if (isVid)
@@ -1041,6 +1073,7 @@ class _Pager {
   _Pager({this.reelsOnly = false});
 
   final List<Map<String, dynamic>> items = [];
+  Set<String> hidden = const {}; // эзэн нь зөвхөн Reels табд үлдээсэн бичлэг
   String? cursor; // сүүлийн мөрийн created_at
   bool hasMore = true;
   bool loading = false;
