@@ -2,6 +2,8 @@
 import { PGlite } from "npm:@electric-sql/pglite@0.2.17";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 const MIGRATION = new URL("../../../supabase/migrations/202612100001_chat_upgrades.sql", import.meta.url);
+// send_chat_message was written anew since; the test holds its present form.
+const FIXES = new URL("../../../supabase/migrations/202612230003_chat_fixes.sql", import.meta.url);
 const A = "00000000-0000-4000-8000-00000000000a", B = "00000000-0000-4000-8000-00000000000b", C = "00000000-0000-4000-8000-00000000000c";
 const S1 = "00000000-0000-4000-8000-0000000000d1";
 const BASE = `
@@ -20,13 +22,14 @@ create table public.stories(id uuid primary key, user_id uuid);
 create table public.story_views(id uuid primary key default gen_random_uuid(), story_id uuid, viewer_id uuid, viewed_at timestamptz default now());
 create function public.social_active() returns boolean language sql stable as $$ select true $$;
 create function public.get_relationship(p uuid) returns jsonb language sql stable as $$
-  select jsonb_build_object('dm_state', case when p = '${C}' then 'blocked' else 'accepted' end) $$;
+  select jsonb_build_object('dm_state', case when p = '${C}' then 'blocked' else 'accepted' end, 'can_message', p <> '${C}') $$;
 insert into public.profiles(id, username) values ('${A}','a'),('${B}','b'),('${C}','c');
 insert into public.stories values ('${S1}', '${A}');
 insert into public.story_views(story_id, viewer_id) values ('${S1}','${B}'),('${S1}','${B}'),('${S1}','${A}');
 grant usage on schema public to anon, authenticated;`;
 Deno.test("photos, replies, chat state and story viewers", async () => {
   const db = new PGlite(); await db.exec(BASE); await db.exec(await Deno.readTextFile(MIGRATION));
+  await db.exec((await Deno.readTextFile(FIXES)).match(/create or replace function public\.send_chat_message[\s\S]*?\$\$;/)![0]);
   const as = async <T>(u: string, fn: () => Promise<T>) => {
     await db.exec("set role authenticated"); await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [u]);
     try { return await fn(); } finally { await db.exec("reset role"); }
@@ -48,7 +51,7 @@ Deno.test("photos, replies, chat state and story viewers", async () => {
   assertEquals((await db.query<{ r: string }>("select reply_to as r from public.messages where id=$1", [reply])).rows[0].r, photo);
   await assertRejects(() => send(B, C, "x"), Error, "Message unavailable");
   await assertRejects(() => send(A, B, "x", null, "00000000-0000-4000-8000-0000000000ff"), Error, "Reply unavailable");
-  // Pin (max 3) and hide; a new message un-hides for the receiver.
+  // Pin (max 3) and hide; a new message does not bring the older ones back.
   await as(B, () => db.query("select public.set_chat_state($1::uuid, true)", [A]));
   let st = (await as(B, () => db.query<{ pinned_at: string; hidden_at: string }>("select * from public.my_chat_state()"))).rows;
   assertEquals(st.length, 1);
@@ -56,7 +59,7 @@ Deno.test("photos, replies, chat state and story viewers", async () => {
   st = (await as(B, () => db.query<{ pinned_at: string; hidden_at: string }>("select * from public.my_chat_state()"))).rows;
   assertEquals([st[0].pinned_at, st[0].hidden_at !== null], [null, true]);
   await send(A, B, "hello again");
-  assertEquals((await as(B, () => db.query("select * from public.my_chat_state()"))).rows.length, 0);
+  assertEquals((await as(B, () => db.query<{ hidden_at: string }>("select * from public.my_chat_state()"))).rows[0].hidden_at, st[0].hidden_at);
   // Story viewers: owner only, deduplicated, without the owner.
   const viewers = (await as(A, () => db.query<{ username: string }>("select * from public.story_viewers($1::uuid)", [S1]))).rows;
   assertEquals(viewers.map((v) => v.username), ["b"]);
