@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/push_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../live/screens/live_host_screen.dart' show GoLiveScreen;
 import '../../live/services/media_service.dart';
 import '../screens/call_screen.dart';
 import '../services/call_kit.dart';
@@ -325,10 +326,12 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
     }
   }
 
+  /// In a call or live: another call rings out and shows as missed.
+  bool get _taken => CallScreen.open > 0 || GoLiveScreen.onAir.isNotEmpty;
+
   Future<void> _ring(CallInfo call) async {
     if (!mounted ||
-        // Already in a call: this one rings out and shows as missed.
-        CallScreen.open > 0 ||
+        _taken ||
         call.status != 'ringing' ||
         call.calleeId != _me ||
         !_shown.add(call.id) ||
@@ -340,10 +343,10 @@ class _IncomingCallWatcherState extends ConsumerState<IncomingCallWatcher>
     if (_voipReady && await _callKit.waitForReport(call.id, callKitWait)) {
       return;
     }
-    if (!mounted || CallScreen.open > 0) return;
+    if (!mounted || _taken) return;
     final caller = await _media.callerProfile(call.callerId);
     // Another call may have been answered while the name was read.
-    if (!mounted || CallScreen.open > 0) return;
+    if (!mounted || _taken) return;
     ref.read(callLayerProvider.notifier).open(CallArgs(
         callId: call.id,
         partnerId: call.callerId,

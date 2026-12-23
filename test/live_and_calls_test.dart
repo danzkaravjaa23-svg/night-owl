@@ -509,8 +509,9 @@ void main() {
   group('a live that is on', () {
     late _Camera camera;
     late _Room room;
+    late int cameras;
     Future<void> preview(WidgetTester tester,
-        {Future<lk.Room> Function()? open}) async {
+        {Future<lk.Room> Function()? open, bool microphone = true}) async {
       media
         ..allowedLive = true
         ..grantError = null
@@ -518,9 +519,15 @@ void main() {
           ..complete(const MediaGrant(url: 'wss://example.test', token: 't')));
       camera = _Camera();
       room = _Room();
+      cameras = 0;
       await pump(tester, const GoLiveScreen(), overrides: [
-        cameraOpenerProvider
-            .overrideWithValue(({required front}) async => camera),
+        cameraOpenerProvider.overrideWithValue(({required front}) async {
+          cameras++;
+          return camera;
+        }),
+        microphoneAskerProvider.overrideWithValue(() async {
+          if (!microphone) throw StateError('microphone refused');
+        }),
         cameraViewProvider.overrideWithValue(
             (camera, {required mirror}) => const Text('camera')),
         liveRoomOpenerProvider.overrideWithValue(
@@ -569,6 +576,65 @@ void main() {
       expect(find.text('Live эхлүүлж чадсангүй. Дахин оролдоно уу.'),
           findsOneWidget);
       expect(find.text('Live эхлүүлэх'), findsOneWidget);
+      // LiveKit stops the camera of a room that fails: another try needs one.
+      expect(cameras, 2);
+    });
+
+    testWidgets('without the microphone nobody is told of a live',
+        (tester) async {
+      await preview(tester, microphone: false);
+      await start(tester);
+      expect(media.calls, isEmpty);
+      expect(find.textContaining('Микрофон асаж чадсангүй'), findsOneWidget);
+      expect(find.text('Live эхлүүлэх'), findsOneWidget);
+    });
+
+    testWidgets('a call that is taken ends the live', (tester) async {
+      await preview(tester);
+      await start(tester);
+      expect(GoLiveScreen.onAir, isNotEmpty);
+      _layerOver(tester, GoLiveScreen).open(_ringsIn);
+      await tester.pump();
+      expect(media.calls.last, 'end live $_live');
+      expect(room.log, ['disconnect', 'dispose']);
+      expect(GoLiveScreen.onAir, isEmpty);
+    });
+
+    testWidgets('before it starts, a call borrows the camera', (tester) async {
+      await preview(tester);
+      final layer = _layerOver(tester, GoLiveScreen)..open(_ringsIn);
+      await tester.pump();
+      expect(camera.stopped, 1);
+      expect(find.text('Дуудлагын үеэр live хийх боломжгүй.'), findsOneWidget);
+      layer.close(_call);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Live эхлүүлэх'), findsOneWidget);
+      expect(cameras, 2);
+      expect(media.calls, isEmpty);
+    });
+
+    testWidgets('a host in another app is not sent, and is not live for long',
+        (tester) async {
+      await preview(tester);
+      final me = _Me()..cameraAllowed = true;
+      room.me = me;
+      await start(tester);
+      _leaveApp(tester);
+      await tester.pump();
+      expect(me.on, isFalse);
+      expect(me.cameraAsked, [false]);
+      _backInApp(tester);
+      await tester.pump(const Duration(seconds: 61));
+      expect(me.on, isTrue);
+      expect(me.cameraAsked, [false, true]);
+      expect(media.calls.last, 'grant live_host $_live');
+      _leaveApp(tester);
+      await tester.pump(const Duration(seconds: 61));
+      expect(media.calls.last, 'end live $_live');
+      _backInApp(tester);
+      await tester.pump();
+      expect(find.text('Live дууслаа'), findsOneWidget);
     });
 
     testWidgets('the keyboard comes over the picture and lifts the comments',
@@ -632,6 +698,43 @@ void main() {
     expect(find.text('Сүлжээ тасарлаа.'), findsOneWidget);
     expect(retry, findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a live stops for a call and behind another app, and goes on after',
+      (tester) async {
+    media.grantHold = Completer()
+      ..complete(const MediaGrant(url: 'wss://example.test', token: 't'));
+    final rooms = <_Room>[];
+    await pump(tester, const LiveViewerScreen(liveId: _live), overrides: [
+      roomConnectorProvider.overrideWithValue(
+          (grant, {required camera, microphone = true}) async {
+        rooms.add(_Room());
+        return rooms.last;
+      }),
+    ]);
+    const left = ['disconnect', 'dispose'];
+    _leaveApp(tester);
+    await tester.pump();
+    expect(rooms.single.log, left);
+    _backInApp(tester);
+    await tester.pump();
+    expect(rooms, hasLength(2));
+    expect(rooms.last.log, isEmpty);
+    final layer = _layerOver(tester, LiveViewerScreen)..open(_ringsIn);
+    await tester.pump();
+    expect(rooms.last.log, left);
+    expect(find.text('Дуудлагын үеэр live үзэх боломжгүй.'), findsOneWidget);
+    // Back in the app while the call is still on: not joined yet.
+    _leaveApp(tester);
+    _backInApp(tester);
+    await tester.pump();
+    expect(rooms, hasLength(2));
+    layer.close(_call);
+    await tester.pump();
+    expect(rooms, hasLength(3));
+    expect(rooms.last.log, isEmpty);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a viewer who writes a comment sees the picture keep its place',
@@ -1593,6 +1696,16 @@ void main() {
       media.onIncoming!(_ringingMe());
       await tester.pumpAndSettle();
       expect(find.text('call screen $_call false'), findsOneWidget);
+    });
+
+    testWidgets('no call rings in the app while I am live', (tester) async {
+      GoLiveScreen.onAir.add('my live');
+      addTearDown(GoLiveScreen.onAir.clear);
+      await watch(tester);
+      media.channelStatus!(RealtimeSubscribeStatus.subscribed);
+      media.onIncoming!(_ringingMe());
+      await tester.pumpAndSettle();
+      expect(find.textContaining('call screen'), findsNothing);
     });
 
     testWidgets('a call push while the app is open shows the ringing call',

@@ -98,6 +98,9 @@ Future<lk.Room> connectLiveKitRoom(MediaGrant grant,
     {required bool camera, bool microphone = true}) async {
   final room = lk.Room(
       roomOptions: const lk.RoomOptions(adaptiveStream: true, dynacast: true));
+  // Somebody who only listens hears it loud: LiveKit keeps the last choice for
+  // the whole app, and a voice call leaves the earpiece.
+  if (!microphone) await lk.Hardware.instance.setSpeakerphoneOn(true);
   await room.connect(grant.url, grant.token);
   // A call answered on the lock screen cannot use the camera (and may not
   // be allowed the microphone yet): it still connects, and they can be

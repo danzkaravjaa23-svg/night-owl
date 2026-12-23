@@ -11,6 +11,7 @@ import '../../../core/services/screen_awake.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../calls/screens/call_screen.dart' show callLayerProvider;
 import '../../calls/services/camera_switch.dart';
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
@@ -25,6 +26,16 @@ Future<lk.LocalVideoTrack> openCamera({required bool front}) =>
             front ? lk.CameraPosition.front : lk.CameraPosition.back));
 
 final cameraOpenerProvider = Provider<CameraOpener>((_) => openCamera);
+
+/// Asks for the microphone and lets it go again; throws when it is refused.
+Future<void> askMicrophone() async {
+  final track = await lk.LocalAudioTrack.create();
+  await track.stop();
+}
+
+/// Replaced in tests, which have no WebRTC.
+final microphoneAskerProvider =
+    Provider<Future<void> Function()>((_) => askMicrophone);
 
 /// Connects the host and sends [camera] and the microphone. Replaced in tests.
 typedef LiveRoomOpener = Future<lk.Room> Function(
@@ -63,11 +74,17 @@ enum _Stage { checking, notAllowed, preview, starting, live, ended }
 /// Going live (accounts with 100+ followers; the server checks too).
 class GoLiveScreen extends ConsumerStatefulWidget {
   const GoLiveScreen({super.key});
+
+  /// The screens whose live is on: no call rings in the app then.
+  static final onAir = <Object>{};
   @override
   ConsumerState<GoLiveScreen> createState() => _GoLiveScreenState();
 }
 
-class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
+class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
+    with WidgetsBindingObserver {
+  /// How long a live waits for a host who left the app.
+  static const awayFor = Duration(minutes: 1);
   _Stage _stage = _Stage.checking;
   int _followers = 0, _viewers = 0, _peak = 0;
   String? _error, _liveId;
@@ -75,7 +92,10 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   lk.LocalVideoTrack? _camera;
   lk.Room? _room;
   lk.EventsListener<lk.RoomEvent>? _events;
-  Timer? _beat;
+  Timer? _beat, _awayTimer;
+
+  /// Since when the host is in another app, or the screen is dark.
+  DateTime? _awaySince;
 
   /// Read once: they are also needed while the screen is being disposed,
   /// when `ref` no longer answers.
@@ -85,13 +105,73 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // The host's screen must not lock: that would stop the camera.
     _awake.hold();
     _media;
     _check();
   }
 
+  /// Still at it: the screen was not left, and no call came in between.
+  bool _still(_Stage stage) => mounted && _stage == stage;
+
+  /// A call and a live never run together: both want the camera and the
+  /// microphone, and the viewers must not hear the call.
+  void _giveWay() {
+    if (GoLiveScreen.onAir.contains(this)) {
+      _end();
+    } else if (_stage != _Stage.ended) {
+      unawaited(_camera?.stop());
+      _camera = null;
+      _check();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final since = _awaySince;
+    if (state == AppLifecycleState.paused && since == null) {
+      _awaySince = DateTime.now();
+      if (_stage == _Stage.live) _leftApp();
+    } else if (state == AppLifecycleState.resumed && since != null) {
+      final away = DateTime.now().difference(since);
+      _awaySince = null;
+      _awayTimer?.cancel();
+      if (_stage != _Stage.live) return;
+      // The phone may have stopped the app, and the timer with it.
+      if (away < awayFor) {
+        unawaited(_send(true));
+      } else {
+        _end();
+      }
+    }
+  }
+
+  /// The host is not seen or heard from another app, and does not stay live
+  /// there.
+  void _leftApp() {
+    _awayTimer = Timer(awayFor, _end);
+    unawaited(_send(false));
+  }
+
+  /// Sends the sound and the picture, or neither.
+  Future<void> _send(bool on) async {
+    final me = _room?.localParticipant;
+    try {
+      await me?.setMicrophoneEnabled(on);
+    } catch (_) {}
+    try {
+      await me?.setCameraEnabled(on);
+    } catch (_) {}
+  }
+
   Future<void> _check() async {
+    final calling = ref.read(callLayerProvider) != null;
+    setState(() {
+      _stage = calling ? _Stage.notAllowed : _Stage.checking;
+      _error = calling ? 'Дуудлагын үеэр live хийх боломжгүй.' : null;
+    });
+    if (calling) return; // Checked again once the call is over.
     final me = ref.read(sessionUserIdProvider);
     if (me == null) {
       setState(() {
@@ -103,7 +183,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     try {
       if (!await _media.canGoLive()) {
         final followers = await _media.followerCount(me);
-        if (!mounted) return;
+        if (!_still(_Stage.checking)) return;
         setState(() {
           _followers = followers;
           _stage = _Stage.notAllowed;
@@ -111,9 +191,9 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
         return;
       }
       await _openCamera();
-      if (mounted) setState(() => _stage = _Stage.preview);
+      if (_still(_Stage.checking)) setState(() => _stage = _Stage.preview);
     } catch (error) {
-      if (!mounted) return;
+      if (!_still(_Stage.checking)) return;
       setState(() {
         _stage = _Stage.notAllowed;
         _error = error is MediaFailure ? error.message : 'Шалгаж чадсангүй.';
@@ -123,14 +203,14 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
 
   Future<void> _openCamera() async {
     try {
-      final old = _camera;
       final opened = await ref.read(cameraOpenerProvider)(front: _front);
-      if (!mounted) {
-        // Left while the camera was opening: nobody would close it, and it
-        // would stay on behind the app.
+      if (!mounted || ref.read(callLayerProvider) != null) {
+        // Left, or a call came in, while the camera was opening: nobody would
+        // close it, and it would stay on behind the app.
         await opened.stop();
         return;
       }
+      final old = _camera;
       _camera = opened;
       await old?.stop();
       _error = null;
@@ -166,21 +246,37 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
 
   Future<void> _start() async {
     final camera = _camera;
-    if (camera == null || _stage != _Stage.preview) return;
+    // A camera that is just being turned is stopped a moment later.
+    if (camera == null || _flipping || _stage != _Stage.preview) return;
     setState(() {
       _stage = _Stage.starting;
       _error = null;
     });
+    try {
+      // First of all: there is no live without it, and the server tells the
+      // followers as soon as one starts.
+      await ref.read(microphoneAskerProvider)();
+    } catch (_) {
+      if (!_still(_Stage.starting)) return;
+      setState(() {
+        _stage = _Stage.preview;
+        _error = 'Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
+            'зөвшөөрлийг шалгана уу.';
+      });
+      return;
+    }
+    if (!_still(_Stage.starting)) return;
+    GoLiveScreen.onAir.add(this);
     lk.Room? room;
     try {
       final id = await _media.startLive();
       _liveId = id;
       // Left meanwhile: nobody would end this live any more.
-      if (!mounted) return _abandon(room);
+      if (!_still(_Stage.starting)) return _abandon(room);
       final grant = await _media.grant('live_host', id);
-      if (!mounted) return _abandon(room);
+      if (!_still(_Stage.starting)) return _abandon(room);
       room = await ref.read(liveRoomOpenerProvider)(grant, camera);
-      if (!mounted) return _abandon(room);
+      if (!_still(_Stage.starting)) return _abandon(room);
       _room = room;
       room.addListener(_onRoom);
       // The connection was lost for good, or the live was closed elsewhere.
@@ -188,12 +284,17 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
         ..on<lk.RoomDisconnectedEvent>((_) => _end());
       _beat = Timer.periodic(const Duration(seconds: 15), (_) => _heartbeat());
       setState(() => _stage = _Stage.live);
+      if (_awaySince != null) _leftApp();
     } catch (error) {
       _abandon(room);
-      if (!mounted) return;
+      if (!_still(_Stage.starting)) return;
+      GoLiveScreen.onAir.remove(this);
+      // A room that fails stops the camera it was given.
+      await _openCamera();
+      if (!_still(_Stage.starting)) return;
       setState(() {
         _stage = _Stage.preview;
-        _error = error is MediaFailure
+        _error ??= error is MediaFailure
             ? error.message
             : 'Live эхлүүлж чадсангүй. Дахин оролдоно уу.';
       });
@@ -263,7 +364,9 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
 
   /// Closes the live, the connection and the camera.
   Future<void> _tearDown() async {
+    GoLiveScreen.onAir.remove(this);
     _beat?.cancel();
+    _awayTimer?.cancel();
     final events = _events, room = _room, camera = _camera;
     _events = null;
     _room = null;
@@ -279,6 +382,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _awake.release();
     unawaited(_tearDown());
     super.dispose();
@@ -308,6 +412,13 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(callLayerProvider, (before, call) {
+      if (call == null) {
+        if (_stage == _Stage.notAllowed) _check();
+      } else if (before == null) {
+        _giveWay();
+      }
+    });
     final camera = _camera;
     final body = switch (_stage) {
       // White on the black page, as on the viewer's side: the theme's accent

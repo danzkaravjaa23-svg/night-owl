@@ -13,7 +13,8 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/glass_icon_button.dart';
-import '../../calls/screens/call_screen.dart' show roomConnectorProvider;
+import '../../calls/screens/call_screen.dart'
+    show callLayerProvider, roomConnectorProvider;
 import '../../../models/user_profile.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../services/media_service.dart';
@@ -29,11 +30,18 @@ class LiveViewerScreen extends ConsumerStatefulWidget {
   ConsumerState<LiveViewerScreen> createState() => _LiveViewerScreenState();
 }
 
-class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
+class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
+    with WidgetsBindingObserver {
   _Stage _stage = _Stage.connecting;
   String? _hostId, _hostName, _hostUsername, _hostAvatar, _error;
   lk.Room? _room;
   lk.EventsListener<lk.RoomEvent>? _events;
+
+  /// Which join counts: leaving makes one that is still on its way void.
+  int _turn = 0;
+
+  /// In another app, or the screen is dark.
+  bool _away = false;
 
   /// Read once: it is also needed while the screen is being disposed.
   late final ScreenAwake _awake = ref.read(screenAwakeProvider);
@@ -41,10 +49,22 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // A live is watched without touching the screen: it must not lock.
     _awake.hold();
     _loadHost();
     _join();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _away = true;
+      setState(_leave);
+    } else if (state == AppLifecycleState.resumed && _away) {
+      _away = false;
+      _rejoin();
+    }
   }
 
   Future<void> _loadHost() async {
@@ -74,21 +94,24 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   }
 
   Future<void> _join() async {
+    // A live is not heard behind another app, nor together with a call.
+    if (_away || ref.read(callLayerProvider) != null) return;
+    final turn = ++_turn;
+    bool current() => mounted && turn == _turn;
     try {
       final grant = await ref
           .read(mediaServiceProvider)
           .grant('live_view', widget.liveId);
-      if (!mounted) return;
+      if (!current()) return;
       // A viewer only watches: the token cannot publish anyway.
       final room = await ref.read(roomConnectorProvider)(grant,
           camera: false, microphone: false);
-      if (!mounted) {
+      if (!current()) {
         await room.disconnect();
+        await room.dispose();
         return;
       }
       _room = room;
-      // The live was already over when the answer came.
-      if (_stage == _Stage.ended) return _leave();
       room.addListener(_onRoom);
       _events = room.createListener()
         ..on<lk.ParticipantDisconnectedEvent>((event) {
@@ -97,7 +120,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ..on<lk.RoomDisconnectedEvent>((_) => _ended());
       setState(() => _stage = _Stage.watching);
     } catch (error) {
-      if (!mounted || _stage == _Stage.ended) return;
+      if (!current()) return;
       setState(() {
         _stage = _Stage.failed;
         _error =
@@ -118,6 +141,13 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     _join();
   }
 
+  /// After a call, or back in the app: the live may be over by now.
+  void _rejoin() {
+    if (_stage == _Stage.ended) return;
+    _loadHost();
+    _join();
+  }
+
   void _onRoom() {
     if (mounted) setState(() {});
   }
@@ -129,6 +159,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   }
 
   void _leave() {
+    _turn++;
     final room = _room;
     _room = null;
     _events?.dispose();
@@ -141,6 +172,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _awake.release();
     _leave();
     super.dispose();
@@ -172,6 +204,14 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(callLayerProvider, (before, call) {
+      if (call == null) {
+        _rejoin();
+      } else if (before == null) {
+        setState(_leave);
+      }
+    });
+    final calling = ref.watch(callLayerProvider) != null;
     final video = _hostVideo;
     final watchers = (_room?.remoteParticipants.length ?? 1);
     final name = (_hostName ?? '').replaceAll('@', '');
@@ -192,7 +232,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(32),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      if (_stage == _Stage.connecting)
+                      if (_stage == _Stage.connecting && !calling)
                         const CircularProgressIndicator(color: Colors.white)
                       else
                         Icon(
@@ -204,6 +244,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                       const SizedBox(height: 14),
                       Text(
                           switch (_stage) {
+                            _Stage.connecting ||
+                            _Stage.watching when calling =>
+                              'Дуудлагын үеэр live үзэх боломжгүй.',
                             _Stage.connecting => 'Холбогдож байна…',
                             _Stage.watching => 'Видео ачаалж байна…',
                             _Stage.ended => 'Live дууслаа',
