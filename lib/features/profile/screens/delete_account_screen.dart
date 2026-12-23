@@ -238,9 +238,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       final cleared = await service.clearDeletedSession(_owner!);
       // Opened from the settings, this page goes with the session: the word
       // that the account is gone has to outlive it.
-      if (!mounted && cleared) {
+      if (cleared) {
         messenger.showSnackBar(const SnackBar(
-            content: Text('Бүртгэл устгагдлаа.'),
+            content: Text('Таны бүртгэл устгагдлаа.'),
             duration: Duration(seconds: 6)));
       }
       if (!mounted || _scopeChanged || epoch != _epoch) return;

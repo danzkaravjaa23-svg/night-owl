@@ -51,6 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _aLoading = false;
   bool get _authBusy => _loading || _gLoading || _aLoading;
   String? _error;
+  bool _unconfirmed = false; // the address: its mail can be sent again
 
   @override
   void dispose() {
@@ -78,6 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _unconfirmed = false;
     });
 
     try {
@@ -107,6 +109,7 @@ class _LoginScreenState extends State<LoginScreen> {
           _error = 'Имэйл эсвэл нууц үг буруу байна.';
         } else if (m.contains('email not confirmed') || m.contains('confirm')) {
           _error = 'Имэйл хаягаа баталгаажуулаагүй байна.';
+          _unconfirmed = true;
         } else if (m.contains('rate limit') || m.contains('too many')) {
           _error = 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.';
         } else {
@@ -123,12 +126,27 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _sendMailAgain() async {
+    if (_authBusy) return;
+    setState(() => _loading = true);
+    var said = 'Захидлыг дахин илгээлээ. Спам хавтсаа ч шалгаарай.';
+    try {
+      await signUpWithEmail(_emailCtrl.text, _pwCtrl.text);
+    } catch (_) {
+      said = 'Илгээж чадсангүй. Минутын дараа дахин оролдоно уу.';
+    }
+    if (!mounted) return;
+    setState(() => _loading = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(said)));
+  }
+
   // Google OAuth — web дээр бүтэн хуудас redirect хийнэ
   Future<void> _googleSignIn() async {
     if (_authBusy) return;
     setState(() {
       _gLoading = true;
       _error = null;
+      _unconfirmed = false;
     });
     try {
       await signInWithGoogle(settings: AuthProviderSettingsScope.of(context));
@@ -287,6 +305,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                       const SizedBox(height: 16),
                                       AuthErrorBox(_error!),
                                     ],
+                                    if (_unconfirmed)
+                                      TextButton(
+                                        key: const ValueKey(
+                                            'resend-confirmation'),
+                                        onPressed:
+                                            _authBusy ? null : _sendMailAgain,
+                                        child: const Text(
+                                            'Баталгаажуулах захидлыг дахин авах'),
+                                      ),
 
                                     const SizedBox(height: 6),
                                     AuthEntrance(

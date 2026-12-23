@@ -190,7 +190,7 @@ void main() {
           AuthException('Code verifier could not be found in local storage.');
       expect(authCallbackCode(missing), 'bad_code_verifier');
       expect(oauthCallbackErrorMessage(authCallbackCode(missing)),
-          contains('баталгаажсан'));
+          contains('шинэ холбоос аваад'));
       expect(oauthCallbackErrorMessage('flow_state_not_found'),
           contains('нууц үгээрээ'));
       expect(authCallbackCode(StateError('x')), isNull);
@@ -200,7 +200,7 @@ void main() {
       const used = AuthException('Email link is invalid or has expired',
           statusCode: 'otp_expired', code: 'access_denied');
       expect(oauthCallbackErrorMessage(authCallbackCode(used)),
-          contains('хугацаа нь дууссан'));
+          contains('шинэ холбоос аваад'));
     });
   });
 
@@ -307,12 +307,12 @@ void main() {
       expect(authCallbackError.value, isNull);
       expect(errors, isEmpty);
 
-      // A key that could not be renewed without a network says nothing.
+      // Back from a mail without a network: that is what has to be said.
       // ignore: invalid_use_of_internal_member
       Supabase.instance.client.auth
           .notifyException(AuthRetryableFetchException());
       await Future<void>.delayed(Duration.zero);
-      expect(messages, hasLength(1));
+      expect(messages.removeLast(), contains('Интернэтээ шалгаад'));
       expect(errors, isEmpty);
 
       // No user is signed in. The SDK emits this event locally and never

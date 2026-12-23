@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/policy_links.dart';
-import '../../../core/utils/auth_callback.dart';
 import '../../../core/constants/community_rules.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
@@ -72,7 +71,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _register() async {
     // Enter дарж давхар илгээхээс сэргийлнэ
     if (_authBusy) return;
-    if (!_formKey.currentState!.validate()) return;
+    final again = _sent; // the form is not on the page any more
+    if (!again && !_formKey.currentState!.validate()) return;
     if (!_agreedTos) {
       setState(() =>
           _error =
@@ -85,16 +85,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      final res = await Supabase.instance.client.auth.signUp(
-        email: _emailCtrl.text.trim(),
-        password: _pwCtrl.text,
-        // The confirmation link opens the app, which finishes sign-in.
-        emailRedirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
-        data: {
-          'full_name': _nameCtrl.text.trim(),
-          ...CommunityRules.acceptance(DateTime.now()),
-        },
-      );
+      final res = await signUpWithEmail(_emailCtrl.text, _pwCtrl.text, data: {
+        'full_name': _nameCtrl.text.trim(),
+        ...CommunityRules.acceptance(DateTime.now()),
+      });
       if (!mounted) return;
       if (res.user == null ||
           (res.session == null &&
@@ -106,6 +100,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       } else if (res.session == null) {
         // Имэйл баталгаажуулалт идэвхтэй — нэвтрээгүй тул setup руу оруулахгүй
         setState(() => _sent = true);
+        if (again) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Захидлыг дахин илгээлээ.')));
+        }
       } else {
         context.go(AppRoutes.setup);
       }
@@ -281,14 +279,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 12),
               Text(
                   '${_emailCtrl.text.trim()} хаяг руу баталгаажуулах холбоос илгээлээ. '
-                  'Холбоос дээр дараад бүртгэлээ баталгаажуулна уу.',
+                  'Холбоос дээр дараад бүртгэлээ баталгаажуулна уу. '
+                  'Захидал ирэхгүй бол спам хавтсаа шалгаарай.',
                   style: AppTextStyles.bodyMd
                       .copyWith(color: AppColors.textSecondary, height: 1.5),
                   textAlign: TextAlign.center),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.x4),
+                AuthErrorBox(_error!),
+              ],
               const SizedBox(height: 36),
               GradientButton(
                 label: 'Нэвтрэх рүү очих',
                 onPressed: _toLogin,
+              ),
+              const SizedBox(height: AppSpacing.x2),
+              TextButton(
+                key: const ValueKey('resend-confirmation'),
+                onPressed: _authBusy ? null : _register,
+                child: Text(
+                    _loading ? 'Илгээж байна…' : 'Захидлыг дахин илгээх'),
               ),
             ],
           ),

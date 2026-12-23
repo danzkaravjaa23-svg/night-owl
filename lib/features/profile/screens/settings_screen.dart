@@ -25,6 +25,9 @@ import '../../auth/services/account_metadata_service.dart';
 import '../../../core/services/push_service.dart';
 import '../../notifications/push_nudge.dart';
 
+/// The commit of an Android test build (tools/deployment/build_android.ps1).
+const _buildLabel = String.fromEnvironment('BUILD_LABEL');
+
 class SettingsScreen extends ConsumerStatefulWidget {
   final AccountMetadataService? metadataService;
   const SettingsScreen({super.key, this.metadataService});
@@ -454,7 +457,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           key: const ValueKey('settings-version'),
                           icon: Icons.account_tree_outlined,
                           title: 'Хувилбар · Үнэгүй',
-                          value: build == null ? '1.0.0' : '1.0.0 ($build)',
+                          value: '1.0.0${switch (build?.toString() ?? _buildLabel) {
+                            '' => '',
+                            final which => ' ($which)'
+                          }}',
                           monospaceValue: true),
                     ]),
                     const SizedBox(height: 28),

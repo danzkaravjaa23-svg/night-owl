@@ -124,11 +124,17 @@ class SupabaseService {
       _lastAuthStreamError = null;
       _authStream =
           activeClient.auth.onAuthStateChange.handleError((Object error) {
-        // The key could not be renewed without a network: the person stays
-        // signed in and the SDK tries again. That is no bad sign-in link.
-        if (error is AuthRetryableFetchException) return;
         if (identical(error, _lastAuthStreamError)) return;
         _lastAuthStreamError = error;
+        if (error is AuthRetryableFetchException) {
+          // No network. A signed-in person stays signed in and the SDK tries
+          // again; one who comes back from a mail or Google has to know.
+          if (activeClient.auth.currentUser == null) {
+            authCallbackError.value =
+                'Холболт тасарлаа. Интернэтээ шалгаад дахин оролдоно уу.';
+          }
+          return;
+        }
         authCallbackError.value =
             oauthCallbackErrorMessage(authCallbackCode(error));
       });

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:night_owl_ub/core/router/app_router.dart';
+import 'package:night_owl_ub/core/services/supabase_service.dart';
 import 'package:night_owl_ub/core/utils/auth_return.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/profile/screens/settings_screen.dart';
@@ -59,6 +60,17 @@ void main() {
       }));
     });
     addTearDown(() => Supabase.instance.dispose());
+    // The key could not be renewed: somebody who is signed in is not told
+    // that a sign-in link is bad.
+    await tester.runAsync(() async {
+      final events = SupabaseService.authStream.listen((_) {});
+      // ignore: invalid_use_of_internal_member
+      Supabase.instance.client.auth
+          .notifyException(AuthRetryableFetchException());
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await events.cancel();
+    });
+    expect(authCallbackError.value, isNull);
     final router = GoRouter(initialLocation: '/settings', routes: [
       GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
       GoRoute(

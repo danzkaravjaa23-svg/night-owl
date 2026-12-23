@@ -77,7 +77,8 @@ subprojects {
 
 # ── The build ──
 $arguments = @('build', $(if ($play) { 'appbundle' } else { 'apk' }), '--release',
-    "--dart-define-from-file=$Defines", '--dart-define=DEVICE_PREVIEW=false')
+    "--dart-define-from-file=$Defines", '--dart-define=DEVICE_PREVIEW=false',
+    "--dart-define=BUILD_LABEL=$commit")
 if ($play) {
     $arguments += "--build-name=$version", "--build-number=$Build",
         "--android-project-arg=signingProperties=$("$Keys\key.properties" -replace '\\', '/')"

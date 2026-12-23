@@ -256,6 +256,45 @@ void main() {
     });
   }
 
+  testWidgets('the confirmation mail can be sent again from both pages',
+      (tester) async {
+    final again = find.byKey(const ValueKey('resend-confirmation'));
+    await render(tester, '/auth/register');
+    await fill(tester);
+    await tap(tester, agreement());
+    reply = (request) async => response(request, registeredUser());
+    await tap(tester, submit());
+    await waitForRequest(tester);
+    await tester.pumpAndSettle();
+    requests.clear();
+    await tap(tester, again);
+    await waitForRequest(tester);
+    await tester.pumpAndSettle();
+    expect(requests.single.url.path, '/auth/v1/signup');
+    expect((jsonDecode(requests.single.body) as Map)['email'],
+        'fixture@example.test');
+    expect(find.text('Захидлыг дахин илгээлээ.'), findsOneWidget);
+
+    await render(tester, '/auth/login');
+    expect(again, findsNothing);
+    await fill(tester, register: false);
+    reply = (request) async => request.url.path.endsWith('/token')
+        ? response(request,
+            {'error_code': 'email_not_confirmed', 'msg': 'Email not confirmed'},
+            400)
+        : response(request, registeredUser());
+    requests.clear();
+    await tap(tester, submit());
+    await waitForRequest(tester);
+    await tester.pumpAndSettle();
+    requests.clear();
+    await tap(tester, again);
+    await waitForRequest(tester);
+    await tester.pumpAndSettle();
+    expect(requests.single.url.path, '/auth/v1/signup');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('an address that has an account is not promised a mail',
       (tester) async {
     await render(tester, '/auth/register');

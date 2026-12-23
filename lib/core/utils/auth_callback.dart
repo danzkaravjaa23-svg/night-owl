@@ -59,12 +59,14 @@ String? authCallbackCode(Object error) {
 }
 
 String oauthCallbackErrorMessage(String? code) => switch (code) {
-      // The e-mail link was already verified by the server before it
-      // redirected here; only the automatic sign-in failed.
+      // Opened on another phone, too late or twice. It can be the mail of a
+      // sign-up (the address counts as confirmed) or of a forgotten password.
       'bad_code_verifier' ||
       'flow_state_not_found' ||
-      'flow_state_expired' =>
-        'Имэйл тань баталгаажсан. Одоо имэйл, нууц үгээрээ нэвтэрнэ үү.',
+      'flow_state_expired' ||
+      'otp_expired' =>
+        'Холбоосоор нэвтэрч чадсангүй. Имэйл, нууц үгээрээ нэвтэрнэ үү. '
+            'Нууц үгээ мартсан бол шинэ холбоос аваад, энэ утсан дээрээ нээгээрэй.',
       'access_denied' =>
         'Нэвтрэлт цуцлагдлаа. Дахин оролдох эсвэл өөр аргаар нэвтэрнэ үү.',
       'provider_disabled' =>

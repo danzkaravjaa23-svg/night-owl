@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -65,14 +64,30 @@ Future<void> signInWithGoogle(
     redirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
   );
   if (!opened) throw StateError('Unable to open Google sign-in');
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-    // The iPhone shows that page as a sheet of the app and leaves it there.
-    unawaited(auth.onAuthStateChange
-        .firstWhere((state) => state.event == AuthChangeEvent.signedIn)
-        .then<void>((_) => closeInAppWebView())
-        .catchError((Object _) {}));
+}
+
+/// The iPhone shows Google's page as a sheet of the app and leaves it there
+/// when the answer has come. Does nothing when there is no sheet.
+Future<void> closeSignInSheet() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+  try {
+    await closeInAppWebView();
+  } catch (_) {
+    // The person can still close it by hand.
   }
 }
+
+/// Signs up with e-mail. For an address that is not confirmed yet the server
+/// only sends its mail again, so this is also "send it again".
+Future<AuthResponse> signUpWithEmail(String email, String password,
+        {Map<String, dynamic>? data}) =>
+    Supabase.instance.client.auth.signUp(
+      email: email.trim(),
+      password: password,
+      // The confirmation link opens the app, which finishes sign-in.
+      emailRedirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
+      data: data,
+    );
 
 /// Талбарт бичигдэх текстийн нэгдсэн хэв маяг — бүх auth талбар үүнийг
 /// хэрэглэнэ (өмнө нь талбар бүр түүхий TextStyle дамжуулж, төрлийн
