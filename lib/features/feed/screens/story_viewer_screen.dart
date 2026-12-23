@@ -27,9 +27,9 @@ import '../providers/stories_provider.dart';
 import '../widgets/highlights_row.dart' show addToHighlight;
 import '../widgets/mention_picker.dart' show maxStoryMentions;
 import '../widgets/story_edit_sheet.dart';
+import '../widgets/story_overlays.dart';
 import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
-import '../widgets/tagged_text.dart';
 import '../../map/providers/venue_story_activity_provider.dart';
 import '../../../core/constants/story_music.dart';
 import '../../../core/widgets/owl_sticker.dart';
@@ -1093,43 +1093,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     musicTitle: story.musicTitle,
                     musicArtist: story.musicArtist) !=
                 null)
-              Positioned(
-                top: MediaQuery.of(context).padding.top + 66,
-                left: 12,
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(5, 5, 14, 5),
-                  decoration: BoxDecoration(
-                      color: AppColors.bgElevatedDark.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                      boxShadow: AppColors.shadowCard),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    // Градиент нот диск — аудио мөрийн дохио
-                    Container(
-                        width: 22,
-                        height: 22,
-                        decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: AppColors.accentGradient),
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.music_note_rounded,
-                            color: Colors.white, size: 13)),
-                    const SizedBox(width: 7),
-                    ConstrainedBox(
-                        constraints: BoxConstraints(
-                            maxWidth: MediaQuery.of(context).size.width * 0.6),
-                        child: Text(
-                            [story.musicTitle, story.musicArtist]
-                                .where((e) => e != null && e.isNotEmpty)
-                                .join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600))),
-                  ]),
-                ),
-              ),
+              StoryMusicLabel(
+                  title: story.musicTitle, artist: story.musicArtist),
 
             // ── Доод хэсэг: venue/mention + caption + reply ──
             Positioned(
@@ -1219,20 +1184,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         if (caption.words.isNotEmpty)
-                                          TaggedText(caption.words,
-                                              textAlign: TextAlign.center,
-                                              tagColor: Colors.white,
-                                              onOpen: _openOver,
-                                              style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w500,
-                                                  height: 1.4,
-                                                  shadows: [
-                                                    Shadow(
-                                                        blurRadius: 8,
-                                                        color: Colors.black54)
-                                                  ])),
+                                          StoryWords(caption.words,
+                                              onOpen: _openOver),
                                         if (caption.sticker != null &&
                                             stickers.isEmpty)
                                           OwlSticker(caption.sticker!,

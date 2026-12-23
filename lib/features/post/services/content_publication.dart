@@ -130,7 +130,8 @@ class ContentPublicationService {
 
   Future<Object> preparePostImage(PickedMediaFile media) =>
       resizeImageForUpload(media);
-  Future<Uint8List> prepareStoryImage(Uint8List bytes) => compressToJpeg(bytes);
+  Future<Uint8List> prepareStoryImage(Uint8List bytes, {int maxDim = 1440}) =>
+      compressToJpeg(bytes, maxDim: maxDim);
 
   /// The small grid picture for a post's first file; null to skip it.
   Future<Uint8List?> preparePostThumbnail(PickedMediaFile media, Object blob) =>

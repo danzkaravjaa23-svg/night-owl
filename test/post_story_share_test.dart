@@ -81,7 +81,9 @@ class _Publisher extends ContentPublicationService {
   @override
   PublicationSession captureSession() => _Session();
   @override
-  Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  Future<Uint8List> prepareStoryImage(Uint8List bytes,
+          {int maxDim = 1440}) async =>
+      bytes;
   @override
   Future<String> uploadStory(PublicationSession session, Uint8List bytes,
           {required String path, required String contentType}) async =>

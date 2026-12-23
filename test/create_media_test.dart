@@ -10,6 +10,7 @@ import 'package:image/image.dart' as image;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
+import 'package:night_owl_ub/features/feed/widgets/story_video.dart';
 import 'package:night_owl_ub/features/post/screens/create_post_screen.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
 // ignore: depend_on_referenced_packages
@@ -251,6 +252,36 @@ void main() {
     await work(tester, until: find.text('Story-д хуваалцах'));
     expect(find.text('Story-д хуваалцах'), findsOneWidget);
     expect(made, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a story video is heard and written on as others will see it',
+      (tester) async {
+    picker.answers.add([file('clip.mp4')]);
+    await open(tester, CreateStoryScreen(publicationService: _Publisher()));
+    await tester.tap(find.text('Зураг, видео'));
+    await work(tester, until: find.text('Story-д хуваалцах'));
+    bool muted() => tester
+        .widget<StoryVideoView>(find.byType(StoryVideoView))
+        .muted!
+        .value;
+    expect(muted(), isFalse);
+    await tester.tap(find.byTooltip('Дуу хаах'));
+    await tester.pump();
+    expect(muted(), isTrue);
+
+    // Its words are not drawn into it: the viewer writes them at the bottom.
+    await tester.tap(find.byIcon(Icons.text_fields_rounded));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), 'Өнөө орой');
+    await tester.tap(find.text('Болсон'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final words = tester.getRect(find.text('Өнөө орой'));
+    expect(words.top, greaterThan(844 / 2));
+    expect(words.bottom,
+        lessThan(tester.getTopLeft(find.text('Story-д хуваалцах')).dy));
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 

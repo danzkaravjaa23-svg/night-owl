@@ -26,10 +26,16 @@ class _Session extends PublicationSession {
 class _Publisher extends ContentPublicationService {
   final uploads = <Uint8List>[];
   final rows = <Map<String, dynamic>>[];
+  int? longSide;
   @override
   PublicationSession captureSession() => _Session();
   @override
-  Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  Future<Uint8List> prepareStoryImage(Uint8List bytes,
+      {int maxDim = 1440}) async {
+    longSide = maxDim;
+    return bytes;
+  }
+
   @override
   Future<String> uploadStory(PublicationSession session, Uint8List bytes,
       {required String path, required String contentType}) async {
@@ -59,6 +65,12 @@ void main() {
       await tester.pump();
     }
     expect(done(), isTrue);
+  }
+
+  /// Width and height, from the header of a PNG.
+  List<int> sizeOf(Uint8List png) {
+    final header = ByteData.sublistView(png);
+    return [header.getUint32(16), header.getUint32(20)];
   }
 
   Uint8List background(WidgetTester tester) => (tester
@@ -94,10 +106,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Өнөө орой уулзъя'), findsOneWidget);
 
-    // A whole story picture: the PNG header holds its width and height.
+    // A whole story picture.
     final first = background(tester);
-    final header = ByteData.sublistView(first);
-    expect([header.getUint32(16), header.getUint32(20)], [1080, 1920]);
+    expect(sizeOf(first), [1080, 1920]);
     await tester.tap(find.byTooltip('Дэвсгэр солих'));
     await waitFor(tester, () => !identical(background(tester), first));
     await tester.pumpAndSettle();
@@ -111,6 +122,9 @@ void main() {
     // The words are drawn into the uploaded picture, not sent beside it.
     expect(row['caption'], isNull);
     expect(publisher.uploads.single, isNot(same(background(tester))));
+    // As sharp as the screen shows it, and not made smaller after that.
+    expect(sizeOf(publisher.uploads.single), [1080, 1920]);
+    expect(publisher.longSide, 1920);
     expect(tester.takeException(), isNull);
   });
 

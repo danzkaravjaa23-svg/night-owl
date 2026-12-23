@@ -71,7 +71,9 @@ class ComposerService extends ContentPublicationService {
           PickedMediaFile media, Object blob) async =>
       null;
   @override
-  Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  Future<Uint8List> prepareStoryImage(Uint8List bytes,
+          {int maxDim = 1440}) async =>
+      bytes;
   final textPosts = <(String, int)>[];
   @override
   Future<Uint8List> prepareTextPost(String text, int style) async {

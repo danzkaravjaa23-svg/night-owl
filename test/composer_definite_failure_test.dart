@@ -47,7 +47,9 @@ class _Publisher extends ContentPublicationService {
           PickedMediaFile media, Object blob) async =>
       null;
   @override
-  Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  Future<Uint8List> prepareStoryImage(Uint8List bytes,
+          {int maxDim = 1440}) async =>
+      bytes;
   @override
   Future<String> uploadPost(PublicationSession session, Object blob,
       {required String path,

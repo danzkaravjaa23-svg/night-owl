@@ -519,13 +519,31 @@ void main() {
       expect(drafts.kept, isEmpty);
     });
 
-    testWidgets('is not kept when thrown away', (tester) async {
+    testWidgets('is not kept when thrown away: the camera is there again',
+        (tester) async {
+      Future<void> throwAway() async {
+        await tester.tap(find.byTooltip('Хаах').first);
+        await work(tester);
+        await tester.tap(key('story-discard'));
+        await work(tester);
+        expect(editor, findsNothing);
+        expect(key('camera-picture'), findsOneWidget);
+      }
+
       await words(tester);
+      await throwAway();
+      expect(drafts.kept, isEmpty);
+      // Nothing of it is in the next story.
+      await tester.tap(key('story-camera-text'));
+      final field = find.byType(TextField);
+      await until(tester, () => field.evaluate().isNotEmpty);
+      expect(tester.widget<TextField>(field.first).controller!.text, isEmpty);
+      await tester.tap(find.text('Болих'));
+      await work(tester);
+      await throwAway();
+      // X on the camera closes the page.
       await tester.tap(find.byTooltip('Хаах').first);
       await work(tester);
-      await tester.tap(key('story-discard'));
-      await work(tester);
-      expect(drafts.kept, isEmpty);
       expect(find.byType(CreateStoryScreen), findsNothing);
     });
 

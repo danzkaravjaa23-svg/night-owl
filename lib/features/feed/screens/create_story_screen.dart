@@ -43,6 +43,7 @@ import '../../post/services/content_publication.dart';
 import '../../post/widgets/text_post_card.dart'
     show paintTextCard, textCardBackgrounds;
 import '../services/post_story_card.dart' show postStoryCardSize;
+import '../widgets/story_overlays.dart';
 import '../widgets/story_sticker.dart';
 import '../widgets/story_video.dart';
 import '../widgets/tag_suggestions.dart';
@@ -217,6 +218,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   String? _videoPreviewUrl; // blob URL — сонгосон видеог урьдчилан харах
   int _videoDurationSecs = 5; // видеоны бодит урт (metadata-аас)
 
+  /// The video is heard as it will be published. Browsers start only a silent
+  /// one by themselves.
+  final _videoMuted = ValueNotifier<bool>(kIsWeb);
+
+  /// False while a call or another page covers the editor: nothing plays.
+  bool _onstage = true;
+
   // Текст overlay
   String _text = '';
   Offset? _textPos;
@@ -275,7 +283,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   String? _songTitle;
   String? _songArtist;
   String? _songUrl;
-  Offset? _songPos;
   final WebAudio _previewPlayer = WebAudio();
 
   // Зураас (draw)
@@ -342,7 +349,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         'songTitle': _songTitle,
         'songArtist': _songArtist,
         'songUrl': _songUrl,
-        'songPos': _offsetJson(_songPos),
         'strokes': [for (final stroke in _strokes) stroke.toJson()],
         'frame': _photoFrame.value.storage,
       };
@@ -429,7 +435,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           _songTitle = state['songTitle'] as String?;
           _songArtist = state['songArtist'] as String?;
           _songUrl = state['songUrl'] as String?;
-          _songPos = _offsetFrom(state['songPos']);
           _strokes
             ..clear()
             ..addAll([
@@ -608,6 +613,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                 ],
               ));
       if (!mounted || keep == null) return;
+      // A shot thrown away is taken again; X on the camera closes the page.
+      if (!keep && _onePicker && widget.initialImage == null) {
+        return _startOver();
+      }
       if (keep && !await _saveDraft()) return;
       if (!mounted) return;
       if (keep) _toast('Ноорогт хадгаллаа');
@@ -640,6 +649,28 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     });
   }
 
+  /// The editor is empty again, which brings the camera back.
+  void _startOver() => setState(() {
+        _bytes = null;
+        _isVideo = false;
+        _clearVideoPreview();
+        _clearSong();
+        _text = '';
+        _textPos = null;
+        _textCard = null;
+        _stickers.clear();
+        _stickerPicked = null;
+        _strokes.clear();
+        _drawMode = false;
+        _font = _color = _filter = 0;
+        _filterBar = false;
+        _photoFrame.value = Matrix4.identity();
+        _venueId = _venueRef = _venueName = _sharedPostId = null;
+        _mentions.clear();
+        _closeFriends = false;
+        _draftId = _error = null;
+      });
+
   Future<void> _acceptImage(Uint8List? bytes, {int? textCard}) async {
     if (bytes == null || !mounted || !_session.isCurrent) return;
     if (bytes.isEmpty || bytes.length > 25 * 1024 * 1024) {
@@ -662,9 +693,19 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onstage = TickerMode.valuesOf(context).enabled;
+    if (onstage == _onstage) return;
+    _onstage = onstage;
+    onstage ? _previewPlayer.resume() : _previewPlayer.pause();
+  }
+
+  @override
   void dispose() {
     _session.close();
     _previewPlayer.dispose();
+    _videoMuted.dispose();
     _photoFrame.dispose();
     if (_videoPreviewUrl != null) revokeBlobUrl(_videoPreviewUrl!);
     super.dispose();
@@ -1130,7 +1171,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     _songTitle = null;
     _songArtist = null;
     _songUrl = null;
-    _songPos = null;
   }
 
   // Сонгосон дууг давталттайгаар тоглуулж сонсгоно
@@ -1224,7 +1264,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                   'Засвартай зургийг бэлдэж чадсангүй. Ноорог хэвээр байна.');
             }
             final image = await boundary
-                .toImage(pixelRatio: 2)
+                .toImage(pixelRatio: 1080 / boundary.size.width)
                 .timeout(const Duration(seconds: 8));
             try {
               final data =
@@ -1238,7 +1278,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               image.dispose();
             }
           }
-          output = await _publisher.prepareStoryImage(output);
+          output = await _publisher.prepareStoryImage(output, maxDim: 1920);
           final type = ContentPublicationService.imageType(output);
           ext = type.ext;
           mime = type.mime;
@@ -1360,12 +1400,15 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         // ── Preview ──
         if (_isVideo)
           _videoPreviewUrl != null
-              // Сонгосон видеог шууд урьдчилан харуулна (muted, loop)
+              // Сонгосон видеог шууд урьдчилан харуулна (дуутай, loop)
               ? Positioned.fill(
                   child: FilteredColours(
                       index: _filter,
                       child: StoryVideoView(
-                          url: _videoPreviewUrl!, loop: true)))
+                          url: _videoPreviewUrl!,
+                          loop: true,
+                          active: _onstage,
+                          muted: _videoMuted)))
               : Container(
                   color: Colors.black,
                   child: const Center(
@@ -1453,57 +1496,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                     )),
                             ]),
                           ),
-                          // Хөгжмийн sticker (чирэгддэг) — bake-д ОРОХГҮЙ:
-                          // viewer DB-ийн music_title/artist-аас өөрөө харуулдаг тул
-                          // зурагт бас baked байвал давхардана
-                          if (_songTitle != null)
-                            Positioned(
-                                left:
-                                    (_songPos ?? Offset(w * 0.16, h * 0.8)).dx,
-                                top: (_songPos ?? Offset(w * 0.16, h * 0.8)).dy,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onPanUpdate: (!_canEdit || _drawMode)
-                                      ? null
-                                      : (d) => setState(() {
-                                            final cur = _songPos ??
-                                                Offset(w * 0.16, h * 0.8);
-                                            _songPos = cur + d.delta;
-                                          }),
-                                  onTap: (!_canEdit || _drawMode)
-                                      ? null
-                                      : _musicSheet,
-                                  child: Container(
-                                    padding:
-                                        const EdgeInsets.fromLTRB(10, 7, 14, 7),
-                                    decoration: BoxDecoration(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.55),
-                                        borderRadius: BorderRadius.circular(AppRadii.lg),
-                                        border:
-                                            Border.all(color: Colors.white24)),
-                                    child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.music_note_rounded,
-                                              color: Colors.white, size: 16),
-                                          const SizedBox(width: 6),
-                                          ConstrainedBox(
-                                              constraints: BoxConstraints(
-                                                  maxWidth: w * 0.6),
-                                              child: Text(
-                                                  '$_songTitle · $_songArtist',
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w600))),
-                                        ]),
-                                  ),
-                                )),
                           // Зурах горимын gesture overlay (хамгийн дээр)
                           if (_drawMode)
                             Positioned.fill(
@@ -1523,17 +1515,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                         ]);
                       })))),
 
-        // Caption (видеоны үед — bake хийхгүй тул overlay)
-        if (_isVideo && hasText)
-          IgnorePointer(
-              child: Center(
-                  child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(_text,
-                          textAlign: TextAlign.center,
-                          style: _textStyle(28).copyWith(shadows: const [
-                            Shadow(blurRadius: 12, color: Colors.black)
-                          ]))))),
         // On the whole screen, as the viewer shows them.
         if (_isVideo && _stickers.isNotEmpty)
           Positioned.fill(
@@ -1560,6 +1541,20 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               0.62,
               1
             ])))),
+
+        // Neither is drawn into the picture: the viewer adds them by itself,
+        // so they stand where and as it will show them.
+        if (_isVideo && hasText)
+          Positioned(
+              left: 14,
+              right: 14,
+              bottom: MediaQuery.paddingOf(context).bottom +
+                  _bottomPanelHeight +
+                  AppSpacing.x3,
+              child: IgnorePointer(child: StoryWords(_text.trim()))),
+        if (_songTitle != null && !_drawMode)
+          StoryMusicLabel(
+              title: _songTitle, artist: _songArtist, onTap: _musicSheet),
 
         // Дээд: хаах (шууд URL-ээр орсон бол feed рүү)
         SafeArea(
@@ -1590,6 +1585,16 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                             0.0, safe.maxHeight - 8 - _bottomPanelHeight - 8)),
                     child: SingleChildScrollView(
                         child: Column(children: [
+                      if (_isVideo && _videoPreviewUrl != null)
+                        Tooltip(
+                            message:
+                                _videoMuted.value ? 'Дуу асаах' : 'Дуу хаах',
+                            child: _toolBtn(
+                                _videoMuted.value
+                                    ? Icons.volume_off_rounded
+                                    : Icons.volume_up_rounded,
+                                () => setState(() =>
+                                    _videoMuted.value = !_videoMuted.value))),
                       _toolBtn(Icons.text_fields_rounded, _editText),
                       if (hasText && !_isVideo) ...[
                         _toolBtnChild(

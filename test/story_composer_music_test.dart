@@ -11,6 +11,7 @@ import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
+import 'package:night_owl_ub/features/feed/widgets/story_overlays.dart';
 import 'package:night_owl_ub/features/profile/services/people_service.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
 // ignore: depend_on_referenced_packages
@@ -36,7 +37,9 @@ class _Publisher extends ContentPublicationService {
   @override
   PublicationSession captureSession() => _Session();
   @override
-  Future<Uint8List> prepareStoryImage(Uint8List bytes) async => bytes;
+  Future<Uint8List> prepareStoryImage(Uint8List bytes,
+          {int maxDim = 1440}) async =>
+      bytes;
   @override
   Future<String> uploadStory(PublicationSession session, Uint8List bytes,
           {required String path, required String contentType}) async =>
@@ -247,6 +250,23 @@ void main() {
       expect(row['music_artist'], kNightOwlMusicArtist);
       expect(row.containsKey('music_url'), isFalse);
       expect(row['duration'], 15);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the label of the track stands where the story shows it',
+        (tester) async {
+      await openPhotoEditor(tester);
+      await pickTrack(tester, song.title);
+      final label = find.descendant(
+          of: find.byType(StoryMusicLabel),
+          matching: find.textContaining(song.title));
+      final at = tester.getTopLeft(label);
+      expect(at.dx, lessThan(60));
+      expect(at.dy, inInclusiveRange(66, 100));
+      // It cannot be put anywhere else: that would not be kept.
+      await tester.drag(label, const Offset(120, 200));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(label), at);
       expect(tester.takeException(), isNull);
     });
 
