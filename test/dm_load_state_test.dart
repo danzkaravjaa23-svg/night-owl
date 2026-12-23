@@ -116,6 +116,10 @@ void main() {
                     {'code': '42501', 'message': 'Fixture unavailable'}, 403)
                 : _reply(request, conversations);
           }
+          // Read with every load; without it the load has failed.
+          if (path == '/rest/v1/rpc/my_chat_state') {
+            return _reply(request, const <Object>[]);
+          }
           expect(request.method, 'GET',
               reason: 'Message state fixtures must never send or change data');
           if (path == '/rest/v1/group_members' && hasGroup) {

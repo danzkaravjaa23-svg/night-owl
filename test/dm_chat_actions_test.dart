@@ -679,5 +679,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('meet at nine'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+
+    // Deleted from the list meanwhile: nothing of it is left in memory.
+    DmThreadScreen.forget(_me, _peer);
+    await tester.pumpWidget(chat);
+    expect(find.text('meet at nine'), findsNothing);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
   });
 }

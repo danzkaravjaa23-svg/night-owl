@@ -33,6 +33,7 @@ import '../services/chat_unread.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
 import '../services/chat_mutes.dart';
+import '../services/chat_states.dart';
 import '../../../core/utils/chat_links.dart';
 import '../../../core/services/screen_cache.dart';
 import '../widgets/chat_attach_sheet.dart';
@@ -54,6 +55,11 @@ class DmThreadScreen extends ConsumerStatefulWidget {
   final String threadId; // partner's user_id
   final String? replyNote; // note-д хариулж байгаа бол түүний текст
   const DmThreadScreen({super.key, required this.threadId, this.replyNote});
+
+  /// A deleted chat must not come back from memory when it is opened again.
+  static void forget(String me, String partner) =>
+      _DmThreadScreenState._seen.remove(ScreenCache.key(me, partner));
+
   @override
   ConsumerState<DmThreadScreen> createState() => _DmThreadScopeState();
 }
@@ -235,30 +241,30 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   static const photoLabel = chatPhotoLabel;
 
+  bool _chatStateKnown = false;
+
   Future<void> _loadChatState() async {
     try {
-      final rows = await SupabaseService.client
-          .rpc('my_chat_state')
-          .timeout(const Duration(seconds: 10));
-      if (!mounted) return;
-      ProviderScope.containerOf(context, listen: false)
-          .read(mutedChatsProvider.notifier)
-          .absorb(rows);
-      for (final r in (rows as List).cast<Map<String, dynamic>>()) {
-        if (r['partner_id'] != widget.threadId) continue;
-        final hidden = DateTime.tryParse(r['hidden_at'] as String? ?? '');
+      final states = await loadChatStates(_myId, (rows) {
         if (!mounted) return;
-        setState(() {
-          _hiddenAt = hidden;
-          _pinned = r['pinned_at'] != null;
-          _archived = r['archived_at'] != null;
-          _muted = r['muted_at'] != null;
-          if (hidden != null) {
-            _msgs = _msgs.where(_visibleAfterHide).toList();
-          }
-        });
-      }
-    } catch (_) {/* older backend: nothing hidden or pinned */}
+        ProviderScope.containerOf(context, listen: false)
+            .read(mutedChatsProvider.notifier)
+            .absorb(rows);
+      });
+      if (mounted) setState(() => _applyChatState(states));
+    } catch (_) {
+      // What is known stays; when nothing is, the periodic check asks again.
+    }
+  }
+
+  void _applyChatState(ChatStates states) {
+    final state = states[widget.threadId];
+    _chatStateKnown = true;
+    _hiddenAt = DateTime.tryParse(state?['hidden_at'] as String? ?? '');
+    _pinned = state?['pinned_at'] != null;
+    _archived = state?['archived_at'] != null;
+    _muted = state?['muted_at'] != null;
+    if (_hiddenAt != null) _msgs = _msgs.where(_visibleAfterHide).toList();
   }
 
   bool _visibleAfterHide(Map<String, dynamic> m) {
@@ -275,11 +281,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         'p_pinned': pinned,
         'p_hide': hide,
       }).timeout(const Duration(seconds: 10));
+      noteChatState(_myId, widget.threadId, pinned: pinned, hide: hide);
+      if (hide) DmThreadScreen.forget(_myId, widget.threadId);
       if (!mounted) return;
       if (hide) {
-        // A deleted chat must not come back from memory when reopened.
-        _forgotten = true;
-        _seen.remove(_seenKey);
+        _forgotten = true; // nor kept when this page closes
         context.canPop() ? context.pop() : context.go('/dm');
         return;
       }
@@ -306,6 +312,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         'p_partner': widget.threadId,
         'p_archived': archived,
       }).timeout(const Duration(seconds: 10));
+      noteChatState(_myId, widget.threadId, archived: archived);
       if (!mounted) return;
       setState(() {
         _archived = archived;
@@ -1170,6 +1177,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       // A renewal that failed on a weak signal: the person is still signed in.
     }, onError: (Object _) {});
     _restoreSeen();
+    final states = knownChatStates(_myId); // from the list of chats
+    if (states != null) _applyChatState(states);
     _loadPartner();
     _subscribe();
     _loadChatState();
@@ -1184,6 +1193,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           ModalRoute.of(context)?.isCurrent == true) {
         _loadPartner();
         _loadPinnedMessage();
+        if (!_chatStateKnown) _loadChatState();
       }
     });
   }

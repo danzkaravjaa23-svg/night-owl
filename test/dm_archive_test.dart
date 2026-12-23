@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/core/services/screen_cache.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:night_owl_ub/features/notifications/activity_chime.dart';
@@ -48,6 +49,7 @@ Future<void> _pumpDm(WidgetTester tester) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Set<String> archived;
+  late bool stateFails;
   late List<Map<String, dynamic>> archiveCalls;
   late List<Map<String, dynamic>> muteCalls;
 
@@ -66,6 +68,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
     archived = {_anna};
+    stateFails = false;
     archiveCalls = [];
     muteCalls = [];
     await Supabase.initialize(
@@ -104,6 +107,7 @@ void main() {
             ]);
           }
           if (path == '/rest/v1/rpc/my_chat_state') {
+            if (stateFails) return _reply(request, {'message': 'offline'}, 503);
             return _reply(request, [
               for (final id in archived)
                 {
@@ -148,6 +152,31 @@ void main() {
     // One archived chat, and one of them has unread messages.
     expect(
         find.descendant(of: entry, matching: find.text('1')), findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a weak signal does not bring an archived chat back',
+      (tester) async {
+    await _pumpDm(tester);
+    stateFails = true;
+    await tester.tap(find.byTooltip('Дахин ачаалах'));
+    await tester.pumpAndSettle();
+    expect(find.text('bold'), findsOneWidget);
+    expect(find.text('anna'), findsNothing);
+    // Archived just now: the reload after it cannot ask the server either.
+    await tester.longPress(find.text('bold'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-archive')));
+    await tester.pumpAndSettle();
+    expect(find.text('bold'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    // Never asked with success: the list says so instead of showing them all.
+    ScreenCache.clearAll();
+    await _pumpDm(tester);
+    expect(find.text('Ачаалж чадсангүй'), findsOneWidget);
+    expect(find.text('anna'), findsNothing);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 

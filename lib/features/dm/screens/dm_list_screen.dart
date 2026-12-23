@@ -31,6 +31,8 @@ import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
 import '../services/chat_unread.dart';
 import '../services/chat_mutes.dart';
+import '../services/chat_states.dart';
+import 'dm_thread_screen.dart' show DmThreadScreen;
 import '../../../core/widgets/tab_stack.dart';
 import '../../../models/user_profile.dart';
 import '../../../core/providers/user_settings_provider.dart';
@@ -389,40 +391,42 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     }
     // Pinned chats first; a chat deleted for me stays hidden until a newer
     // message arrives.
+    ChatStates state;
     try {
-      final rows = await SupabaseService.client
-          .rpc('my_chat_state')
-          .timeout(const Duration(seconds: 8));
-      if (_active) ref.read(mutedChatsProvider.notifier).absorb(rows);
-      final state = {
-        for (final r in (rows as List).cast<Map<String, dynamic>>())
-          r['partner_id']: r
-      };
-      conversations = [
-        for (final c in conversations)
-          if (() {
-            final hidden = DateTime.tryParse(
-                state[c['partner_id']]?['hidden_at'] as String? ?? '');
-            final last = DateTime.tryParse(c['created_at'] as String? ?? '');
-            return hidden == null || last == null || last.isAfter(hidden);
-          }())
-            {
-              ...c,
-              'pinned': state[c['partner_id']]?['pinned_at'] != null,
-              'archived': state[c['partner_id']]?['archived_at'] != null,
-            },
-      ];
-      final pinned = [
-        for (final c in conversations)
-          if (c['pinned'] == true) c
-      ];
-      conversations = [
-        ...pinned,
-        for (final c in conversations)
-          if (c['pinned'] != true) c,
-      ];
-    } catch (_) {/* older backend: no pins or hidden chats */}
+      state = await loadChatStates(ownerId, (rows) {
+        if (_active) ref.read(mutedChatsProvider.notifier).absorb(rows);
+      });
+    } catch (_) {
+      // As it was last. When it was never known the load has failed: deleted
+      // and archived chats would stand among the others.
+      final last = knownChatStates(ownerId);
+      if (last == null) rethrow;
+      state = last;
+    }
     if (!_active) return;
+    conversations = [
+      for (final c in conversations)
+        if (() {
+          final hidden = DateTime.tryParse(
+              state[c['partner_id']]?['hidden_at'] as String? ?? '');
+          final last = DateTime.tryParse(c['created_at'] as String? ?? '');
+          return hidden == null || last == null || last.isAfter(hidden);
+        }())
+          {
+            ...c,
+            'pinned': state[c['partner_id']]?['pinned_at'] != null,
+            'archived': state[c['partner_id']]?['archived_at'] != null,
+          },
+    ];
+    final pinned = [
+      for (final c in conversations)
+        if (c['pinned'] == true) c
+    ];
+    conversations = [
+      ...pinned,
+      for (final c in conversations)
+        if (c['pinned'] != true) c,
+    ];
     final archived = [
       for (final c in conversations)
         if (c['archived'] == true) c
@@ -886,6 +890,8 @@ class _ConvoTileState extends State<_ConvoTile> {
         'p_pinned': pinned,
         'p_hide': hide,
       }).timeout(const Duration(seconds: 10));
+      noteChatState(ownerId, partnerId, pinned: pinned, hide: hide);
+      if (hide) DmThreadScreen.forget(ownerId, partnerId);
       if (!_active) return;
       widget.onLocalState?.call(partnerId, pinned: pinned, hide: hide);
       onChanged();
@@ -908,6 +914,7 @@ class _ConvoTileState extends State<_ConvoTile> {
         'p_partner': partnerId,
         'p_archived': archived,
       }).timeout(const Duration(seconds: 10));
+      noteChatState(ownerId, partnerId, archived: archived);
       if (!_active) return;
       widget.onLocalState?.call(partnerId, archived: archived);
       onChanged();
