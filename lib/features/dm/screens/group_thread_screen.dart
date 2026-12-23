@@ -34,6 +34,7 @@ import '../widgets/chat_dates.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_video.dart';
 import '../widgets/group_poll.dart';
+import '../widgets/message_text.dart';
 import '../widgets/search_field.dart';
 import '../widgets/voice_message.dart';
 
@@ -522,6 +523,40 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     }
   }
 
+  void _report(String messageId) => showReportSheet(context,
+      targetType: 'group_message', targetId: messageId);
+
+  /// Holding a message: its words can be copied, and somebody else's message
+  /// reported (at once when there are no words).
+  void _messageMenu(String messageId, String words, {required bool isMe}) {
+    if (words.isEmpty) return _report(messageId);
+    showAppSheet<void>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            key: const ValueKey('copy-message'),
+            leading: const Icon(Icons.copy_rounded),
+            title: const Text('Хуулах'),
+            onTap: () {
+              Navigator.pop(sheet);
+              copyMessageWords(context, words);
+            },
+          ),
+          if (!isMe)
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Мессежийг мэдээлэх'),
+              onTap: () {
+                Navigator.pop(sheet);
+                _report(messageId);
+              },
+            ),
+        ]),
+      ),
+    );
+  }
+
   // Гишүүдийн жагсаалт — нэмэх / гарах үйлдэлтэй
   void _showMembers() {
     if (!_isCurrent || _memberActionBusy) return;
@@ -759,6 +794,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                   itemBuilder: (_, fromNewest) {
                                     final i = _msgs.length - 1 - fromNewest;
                                     final m = _msgs[i];
+                                    final id = m['id'] as String;
+                                    final text = m['body'] as String? ?? '';
+                                    final words = messageWords(m);
                                     final isMe = m['sender_id'] == _myId;
                                     final sender = _profiles[m['sender_id']];
                                     final uname =
@@ -801,35 +839,27 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                           Tooltip(
                                               message: isMe
                                                   ? ''
-                                                  : 'Удаан дараад мессежийг мэдээлэх',
+                                                  : 'Удаан дараад хуулах эсвэл мэдээлэх',
                                               child: Semantics(
                                                   customSemanticsActions: isMe
                                                       ? null
                                                       : {
                                                           const CustomSemanticsAction(
-                                                              label:
-                                                                  'Мессежийг мэдээлэх'): () =>
-                                                              showReportSheet(
-                                                                  context,
-                                                                  targetType:
-                                                                      'group_message',
-                                                                  targetId: m[
-                                                                          'id']
-                                                                      as String),
+                                                                  label:
+                                                                      'Мессежийг мэдээлэх'):
+                                                              () => _report(id),
                                                         },
                                                   child: GestureDetector(
-                                                      onLongPress: isMe
+                                                      onTap: linkTap(
+                                                          context, text),
+                                                      onLongPress: isMe &&
+                                                              words.isEmpty
                                                           ? null
-                                                          : () => showReportSheet(
-                                                              context,
-                                                              targetType:
-                                                                  'group_message',
-                                                              targetId: m['id']
-                                                                  as String),
+                                                          : () => _messageMenu(
+                                                              id, words,
+                                                              isMe: isMe),
                                                       child: _GroupBubble(
-                                                        text: m['body']
-                                                                as String? ??
-                                                            '',
+                                                        text: text,
                                                         isMe: isMe,
                                                         mediaPath:
                                                             m['media_path']
@@ -1103,9 +1133,7 @@ class _GroupBubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints: BoxConstraints(maxWidth: maxWidth),
         decoration: _decoration,
-        child: Text(text,
-            style: AppTextStyles.bodyMd
-                .copyWith(color: isMe ? Colors.white : AppColors.textPrimary)),
+        child: MessageText(text, isMe: isMe),
       );
 
   /// What was sent: words, or a poll, place, photo, video, voice message or

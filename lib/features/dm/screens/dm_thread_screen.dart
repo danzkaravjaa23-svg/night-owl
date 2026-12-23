@@ -34,7 +34,6 @@ import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
 import '../services/chat_mutes.dart';
 import '../services/chat_states.dart';
-import '../../../core/utils/chat_links.dart';
 import '../../../core/services/screen_cache.dart';
 import '../widgets/chat_attach_sheet.dart';
 import '../widgets/chat_attachment_tiles.dart';
@@ -42,6 +41,7 @@ import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_video.dart';
+import '../widgets/message_text.dart';
 import '../widgets/voice_message.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -329,56 +329,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               style: TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
-  }
-
-  /// Tapping a message with a link opens it (several links: pick one).
-  VoidCallback? _linkTap(String text) {
-    final links = findLinks(text);
-    if (links.isEmpty) return null;
-    return () => _openLinks(links);
-  }
-
-  void _openLinks(List<TextLink> links) {
-    if (links.length == 1) {
-      _openLink(links.first.uri);
-      return;
-    }
-    showAppSheet<void>(
-      context: context,
-      builder: (sheetCtx) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const AppSheetHeader(title: 'Холбоос нээх'),
-        for (final link in links)
-          ListTile(
-              leading: Icon(Icons.link_rounded, color: AppColors.textSecondary),
-              title: Text(link.text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.bodyMd
-                      .copyWith(color: AppColors.textPrimary)),
-              onTap: () {
-                Navigator.pop(sheetCtx);
-                _openLink(link.uri);
-              }),
-      ])),
-    );
-  }
-
-  /// Night Owl's own profile, post and place links open in the app; any
-  /// other link opens in the site's app or the browser.
-  Future<void> _openLink(Uri uri) async {
-    final route = appRouteForLink(uri);
-    if (route != null) {
-      context.push(route);
-      return;
-    }
-    var opened = false;
-    try {
-      opened = await openExternalLink(uri);
-    } catch (_) {}
-    if (opened || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Холбоосыг нээж чадсангүй')));
   }
 
   /// Turns this chat's message notifications off or on again.
@@ -1001,23 +951,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
-  Future<void> _copyText(String text) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Хуулагдлаа'), duration: Duration(seconds: 2)));
-  }
-
   Future<void> _messageMenu(String messageId, bool isMe) async {
     final mine = _reactions[messageId]?[_myId];
     final m = _msgs.where((x) => x['id'] == messageId).firstOrNull;
     if (m == null) return;
-    final body = (m['body'] as String? ?? '').trim();
-    final copyable = body.isNotEmpty &&
-        !(_photoUrl(m) != null &&
-            (body == chatPhotoLabel ||
-                body == chatVideoLabel ||
-                _fileKind(m) != null));
+    final words = messageWords(m);
     final editable = _canEdit(m);
     // showAppSheet (DS-02): root navigator; the theme draws the handle.
     await showAppSheet<void>(
@@ -1068,14 +1006,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   _startReply(m);
                 },
               ),
-              if (copyable)
+              if (words.isNotEmpty)
                 ListTile(
                   key: const ValueKey('copy-message'),
                   leading: const Icon(Icons.copy_rounded),
                   title: const Text('Хуулах'),
                   onTap: () {
                     Navigator.pop(sheet);
-                    _copyText(body);
+                    copyMessageWords(context, words);
                   },
                 ),
               if (editable)
@@ -2064,7 +2002,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                             onTap: sharedPost != null
                                                                 ? () => context.push(
                                                                     '/post/$sharedPost')
-                                                                : _linkTap(
+                                                                : linkTap(
+                                                                    context,
                                                                     text),
                                                             onHorizontalDragEnd:
                                                                 (d) {
@@ -3396,8 +3335,7 @@ class _Bubble extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               constraints: BoxConstraints(maxWidth: maxW),
               decoration: isMe ? _meGrad : _themGlass,
-              child: _messageText(AppTextStyles.bodyMd.copyWith(
-                  color: isMe ? Colors.white : AppColors.textPrimary)),
+              child: MessageText(text, isMe: isMe),
             ),
           ]);
     }
@@ -3438,8 +3376,7 @@ class _Bubble extends StatelessWidget {
                       left: BorderSide(
                           color: isMe ? Colors.white54 : AppColors.neonCyan,
                           width: 3))),
-              child: _messageText(AppTextStyles.bodyMd.copyWith(
-                  color: isMe ? Colors.white : AppColors.textPrimary)),
+              child: MessageText(text, isMe: isMe),
             ),
           ]);
     }
@@ -3456,31 +3393,7 @@ class _Bubble extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       constraints: BoxConstraints(maxWidth: maxW),
       decoration: isMe ? _meGrad : _themGlass,
-      child: _messageText(AppTextStyles.bodyMd
-          .copyWith(color: isMe ? Colors.white : AppColors.textPrimary)),
+      child: MessageText(text, isMe: isMe),
     );
-  }
-
-  /// The message text with its links underlined (the whole bubble is the
-  /// tap target, see `_linkTap`).
-  Widget _messageText(TextStyle style) {
-    final links = findLinks(text);
-    if (links.isEmpty) return Text(text, style: style);
-    final linkStyle = TextStyle(
-        color: isMe ? style.color : AppColors.accentText,
-        fontWeight: FontWeight.w600,
-        decoration: TextDecoration.underline,
-        decorationColor: isMe ? style.color : AppColors.accentText);
-    final spans = <InlineSpan>[];
-    var at = 0;
-    for (final link in links) {
-      if (link.start > at) {
-        spans.add(TextSpan(text: text.substring(at, link.start)));
-      }
-      spans.add(TextSpan(text: link.text, style: linkStyle));
-      at = link.end;
-    }
-    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
-    return Text.rich(TextSpan(style: style, children: spans));
   }
 }

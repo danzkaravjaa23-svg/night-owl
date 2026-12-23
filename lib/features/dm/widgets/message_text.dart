@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/chat_links.dart';
+import '../../../core/widgets/app_sheet.dart';
+import '../services/chat_attachments.dart';
+import '../services/chat_media.dart';
+
+/// Tapping a message with a link opens it (several links: pick one).
+VoidCallback? linkTap(BuildContext context, String text) {
+  final links = findLinks(text);
+  if (links.isEmpty) return null;
+  return () => _openLinks(context, links);
+}
+
+void _openLinks(BuildContext context, List<TextLink> links) {
+  if (links.length == 1) {
+    _openLink(context, links.first.uri);
+    return;
+  }
+  showAppSheet<void>(
+    context: context,
+    builder: (sheetCtx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const AppSheetHeader(title: 'Холбоос нээх'),
+      for (final link in links)
+        ListTile(
+            leading: Icon(Icons.link_rounded, color: AppColors.textSecondary),
+            title: Text(link.text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodyMd
+                    .copyWith(color: AppColors.textPrimary)),
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              _openLink(context, link.uri);
+            }),
+    ])),
+  );
+}
+
+/// Night Owl's own profile, post and place links open in the app; any
+/// other link opens in the site's app or the browser.
+Future<void> _openLink(BuildContext context, Uri uri) async {
+  final route = appRouteForLink(uri);
+  if (route != null) {
+    context.push(route);
+    return;
+  }
+  var opened = false;
+  try {
+    opened = await openExternalLink(uri);
+  } catch (_) {}
+  if (opened || !context.mounted) return;
+  ScaffoldMessenger.of(context)
+      .showSnackBar(const SnackBar(content: Text('Холбоосыг нээж чадсангүй')));
+}
+
+/// The words of a message that can be copied. Empty when its text only says
+/// what was sent ("📷 Зураг", a voice message, a file).
+String messageWords(Map<String, dynamic> message) {
+  final body = (message['body'] as String? ?? '').trim();
+  final path = message['media_path'] as String? ?? '';
+  if (path.isEmpty) return body;
+  final kind = chatMediaKind(path);
+  return kind == ChatMediaKind.voice ||
+          kind == ChatMediaKind.file ||
+          body == chatPhotoLabel ||
+          body == chatVideoLabel
+      ? ''
+      : body;
+}
+
+Future<void> copyMessageWords(BuildContext context, String words) async {
+  await Clipboard.setData(ClipboardData(text: words));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Хуулагдлаа'), duration: Duration(seconds: 2)));
+}
+
+/// The message text with its links underlined (the whole bubble is the tap
+/// target, see [linkTap]).
+class MessageText extends StatelessWidget {
+  final String text;
+  final bool isMe;
+  const MessageText(this.text, {super.key, required this.isMe});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTextStyles.bodyMd
+        .copyWith(color: isMe ? Colors.white : AppColors.textPrimary);
+    final links = findLinks(text);
+    if (links.isEmpty) return Text(text, style: style);
+    final linkStyle = TextStyle(
+        color: isMe ? style.color : AppColors.accentText,
+        fontWeight: FontWeight.w600,
+        decoration: TextDecoration.underline,
+        decorationColor: isMe ? style.color : AppColors.accentText);
+    final spans = <InlineSpan>[];
+    var at = 0;
+    for (final link in links) {
+      if (link.start > at) {
+        spans.add(TextSpan(text: text.substring(at, link.start)));
+      }
+      spans.add(TextSpan(text: link.text, style: linkStyle));
+      at = link.end;
+    }
+    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(TextSpan(style: style, children: spans));
+  }
+}

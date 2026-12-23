@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/core/utils/chat_links.dart';
 import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
@@ -643,6 +645,58 @@ void main() {
       .where(
           (r) => r.method == 'POST' && r.url.path.endsWith('/group_messages'))
       .map((r) => jsonDecode(r.body) as Map<String, dynamic>);
+
+  testWidgets('a link opens with a tap; words are copied from a small menu',
+      (tester) async {
+    final opened = <Uri>[];
+    final before = openExternalLink;
+    openExternalLink = (uri) async {
+      opened.add(uri);
+      return true;
+    };
+    addTearDown(() => openExternalLink = before);
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    intercept = (r) async =>
+        r.url.path.endsWith('/group_messages') && r.method == 'GET'
+            ? json(r, [
+                message('look instagram.com/p/xyz', {}),
+                message('my own words', {
+                  'id': '30000000-0000-4000-8000-000000000010',
+                  'sender_id': _a,
+                  'created_at': '2026-11-03T00:01:00Z'
+                }),
+              ])
+            : null;
+    await mount(tester);
+    final link =
+        find.textContaining('instagram.com/p/xyz', findRichText: true);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(opened, [Uri.parse('https://instagram.com/p/xyz')]);
+
+    // My own message: copied, nothing to report.
+    await tester.longPress(find.text('my own words'));
+    await tester.pumpAndSettle();
+    expect(find.text('Мессежийг мэдээлэх'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('copy-message')));
+    await tester.pumpAndSettle();
+    expect(copied, 'my own words');
+
+    await tester.longPress(link);
+    await tester.pumpAndSettle();
+    expect(find.text('Хуулах'), findsOneWidget);
+    expect(find.text('Мессежийг мэдээлэх'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a poll shows its votes; mine is counted and taken back',
       (tester) async {
