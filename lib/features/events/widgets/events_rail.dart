@@ -3,6 +3,7 @@ import '../../profile/widgets/block_report_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -502,6 +503,10 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
     final ready = !state.isLoading && !state.hasError && current != null;
     final disabled = !ready || _busy;
     final e = widget.event;
+    // A place without a name is hidden from this person: nothing to open.
+    final venueId = e.venueName == null
+        ? null
+        : ref.watch(eventVenueProvider(e.id)).valueOrNull;
     // SafeArea-ийн доод зайг (док/nav bar) хасна — урт sheet дэлгэцийн оройд тулахгүй
     final maxH = (MediaQuery.of(context).size.height * 0.85 -
             MediaQuery.paddingOf(context).bottom)
@@ -532,7 +537,13 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
                               icon: const Icon(Icons.flag_outlined, size: 18),
                               label: const Text('Эвентийн агуулгыг мэдээлэх')),
                           const SizedBox(height: 8),
-                          _line(AppIcons.venue, e.venueName ?? '—'),
+                          _line(AppIcons.venue, e.venueName ?? '—',
+                              onTap: venueId == null
+                                  ? null
+                                  : () {
+                                      Navigator.of(context).pop();
+                                      context.push('/place/$venueId');
+                                    }),
                           _line(
                               Icons.schedule, _EventCard._dateStr(e.startsAt)),
                           _line(
@@ -648,14 +659,29 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
         ),
       );
 
-  Widget _line(IconData i, String t) => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(children: [
-        Icon(i, size: 16, color: AppColors.accentText),
-        const SizedBox(width: 8),
-        Expanded(
-            child: Text(t,
-                style: AppTextStyles.bodyMd
-                    .copyWith(color: AppColors.textPrimary))),
-      ]));
+  Widget _line(IconData i, String t, {VoidCallback? onTap}) {
+    final row = Row(children: [
+      Icon(i, size: 16, color: AppColors.accentText),
+      const SizedBox(width: 8),
+      Expanded(
+          child: Text(t,
+              style: AppTextStyles.bodyMd.copyWith(
+                  color: onTap == null
+                      ? AppColors.textPrimary
+                      : AppColors.accentText))),
+      if (onTap != null)
+        Icon(AppIcons.forward, size: 18, color: AppColors.accentText),
+    ]);
+    if (onTap == null) {
+      return Padding(padding: const EdgeInsets.only(bottom: 6), child: row);
+    }
+    return Semantics(
+        button: true,
+        child: InkWell(
+            key: const ValueKey('event-place'),
+            onTap: onTap,
+            borderRadius: AppRadii.mdR,
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44), child: row)));
+  }
 }

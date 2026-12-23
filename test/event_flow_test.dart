@@ -67,6 +67,8 @@ class FakeEventService extends EventService {
   String? savedStatus = 'pending';
   @override
   Future<String?> publishedStatus(String eventId) async => savedStatus;
+  @override
+  Future<String?> venueOf(String eventId) async => venueId;
   int generation = 0;
   final rows = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> venues = [
@@ -648,6 +650,40 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('an event leads to the page of its place', (tester) async {
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (context, _) => Scaffold(
+              body: TextButton(
+                  onPressed: () => showEventDetailSheet(
+                      context,
+                      EventItem(
+                          id: eventId,
+                          title: 'Fixture event',
+                          venueName: 'Fixture venue',
+                          startsAt: DateTime.utc(2027))),
+                  child: const Text('Open')))),
+      GoRoute(
+          path: '/place/:ref',
+          builder: (_, state) =>
+              Scaffold(body: Text('Page of ${state.pathParameters['ref']}'))),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(overrides: [
+      eventServiceProvider.overrideWithValue(FakeEventService()),
+      sessionUserIdProvider.overrideWithValue(owner),
+    ], child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fixture venue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Page of $venueId'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('RSVP failure exposes retry without invented zero counts',
       (tester) async {

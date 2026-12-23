@@ -55,6 +55,11 @@ final eventRsvpProvider =
   return service.loadRsvp(eventId, session: session);
 });
 
+/// The id of the place an event is at. Asked for when its window opens: the
+/// team's selection (get_featured_events) comes without it.
+final eventVenueProvider = FutureProvider.autoDispose.family<String?, String>(
+    (ref, eventId) => ref.watch(eventServiceProvider).venueOf(eventId));
+
 /// Validated, immutable form snapshot. Retrying keeps the original ID/payload.
 Map<String, dynamic> eventDraft({
   required String id,
@@ -181,6 +186,15 @@ class EventService extends ContentPublicationService {
               attendeeCount: (r['attendee_count'] as num?)?.toInt() ?? 0,
             ))
         .toList();
+  }
+
+  Future<String?> venueOf(String eventId) async {
+    final row = await client
+        .from('events')
+        .select('venue_id')
+        .eq('id', eventId)
+        .maybeSingle();
+    return row?['venue_id'] as String?;
   }
 
   Future<List<Map<String, dynamic>>> ownedVenues(
