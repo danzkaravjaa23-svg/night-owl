@@ -1,0 +1,25 @@
+Build 31 - faster, and calls that always ring
+
+Faster
+1. The app opens quicker: the first pictures come in about half the time.
+2. Chats, notifications and pictures load quicker. Most of this is on the server, so build 30 feels it too.
+
+Fixed
+3. Some calls and messages never reached the phone, because Apple refused the notification. They should always ring now.
+4. Story camera: with the flash on, turning to the front camera closed the camera.
+5. The phone no longer locks while you record a story.
+6. In a call, tapping the camera button quickly several times no longer confuses it.
+7. Undoing a mute, a hidden story or a block and leaving the page at once no longer says that it failed.
+
+From build 30, please try these if you have not yet
+8. "Story" opens the camera at once: tap for a photo, hold for a video, "Filter" before you take it. "Сан" is the gallery, "Текст" a story of words.
+9. Drafts: close a story you have not shared and choose "Хадгалах"; it waits under "Ноорог".
+10. Close friends: Тохиргоо > Нууцлал > "Ойрын найзууд", then "Бүгдэд" in the story editor.
+11. Highlights: the plus on your profile, or "⋯" on your own story.
+12. A camera button in a voice call.
+
+Please check on a real phone
+- Call each other with the app closed and the phone locked, several times in a row: does it ring every time? Do you both hear each other at once?
+- Send messages to somebody whose app is closed: does every notification arrive?
+- Story camera: photo and video, front and back, with the flash on and off. Does the video have sound?
+- Open the app, a long chat and a profile with many pictures: does it feel quicker than before?
