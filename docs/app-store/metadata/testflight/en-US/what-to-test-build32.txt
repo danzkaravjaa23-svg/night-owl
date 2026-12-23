@@ -1,0 +1,27 @@
+Build 32 - every place of the city, and many small faults fixed
+
+New
+1. 924 places of Ulaanbaatar can now be saved, reviewed and tagged in posts and stories, not only the few registered ones.
+2. New first pages: one evening over the city.
+3. When the camera, microphone or location was refused, a button now opens the phone's settings.
+4. The confirmation mail can be sent again when you sign up.
+
+Fixed
+5. A photo, video, file or poll sent on a weak signal is no longer sent twice: the app asks you to look at the chat first.
+6. Words you typed but did not send wait in the chat.
+7. Chats stay open and readable when the signal is lost for a moment.
+8. Photos no longer carry the place where they were taken.
+9. Every story gets its full time; one video that cannot load no longer stops the rest.
+10. A story recording is kept when you leave the app in the middle of it.
+11. "Яг Одоо": a photo stays until it is sent, and is deleted from the server after its day.
+12. A live and a call never run at the same time.
+13. Pinned posts and reposts are seen by visitors of a profile.
+14. Comments: at most 30 a minute, so nobody can flood you with notifications.
+
+Please check on a real phone
+- Places: open one you know, save it, tag it in a post or a story.
+- Turn flight mode on and off inside an open chat and a group.
+- Sign in with Google: does the browser page close by itself?
+- Post a video from the gallery: does it look right?
+- Answer a video call on the lock screen: does your camera turn on by itself?
+- Leave the app in the middle of a story recording and come back.
