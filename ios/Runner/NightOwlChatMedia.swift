@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage.CIFilterBuiltins
 import Flutter
 import Photos
 import QuickLook
@@ -123,6 +124,7 @@ final class NightOwlVoice: NSObject, FlutterPlugin {
 /// "pick" opens the Files app's picker and answers {path, name, size} of a
 /// copy in the temporary folder, or nil when they back out. "open" shows the
 /// file at {path} with Quick Look, which also shares and saves it.
+/// "save" adds a photo or video to the phone's library; "qr" draws a code.
 final class NightOwlFiles: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
   QLPreviewControllerDataSource
 {
@@ -142,8 +144,21 @@ final class NightOwlFiles: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
     case "open": open(arguments?["path"] as? String, result)
     case "save":
       save(arguments?["path"] as? String, video: arguments?["video"] as? Bool == true, result)
+    case "qr": result(qr(arguments?["text"] as? String ?? ""))
     default: result(FlutterMethodNotImplemented)
     }
+  }
+
+  /// [text] as a black and white PNG, with room for the owl in the middle.
+  private func qr(_ text: String) -> FlutterStandardTypedData? {
+    let code = CIFilter.qrCodeGenerator()
+    code.message = Data(text.utf8)
+    code.correctionLevel = "H"
+    guard let image = code.outputImage?.transformed(by: CGAffineTransform(scaleX: 12, y: 12)),
+      let drawn = CIContext().createCGImage(image, from: image.extent),
+      let png = UIImage(cgImage: drawn).pngData()
+    else { return nil }
+    return FlutterStandardTypedData(bytes: png)
   }
 
   /// Adds a photo or video to the phone's library. Only adding is asked for:

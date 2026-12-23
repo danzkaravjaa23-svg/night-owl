@@ -150,6 +150,7 @@ const en = <String, String>{
   'Push мэдэгдэл унтраалттай': 'Push notifications are off',
   'Push одоогоор идэвхгүй байна.':
       'Push notifications aren\'t available right now.',
+  'QR код': 'QR code',
   'Reel хуваалцах': 'Share video',
   'Reels': 'Videos',
   'Repost хийж чадсангүй. Дахин оролдоно уу.': 'Couldn\'t repost. Try again.',
@@ -1462,6 +1463,8 @@ const en = <String, String>{
   'Нүүр зураг хадгалж чадсангүй': 'Couldn\'t save the cover photo',
   'Нүүр зургийг хадгалж байна': 'Saving cover photo',
   'Нүүр рүү буцах': 'Back to home',
+  'Нөгөө утасны камерыг ойртуулахад нээгдэнэ':
+      'Point the other phone\'s camera here to open it',
   'Нөгөө хүнд хэвээр харагдана': 'The other person can still see it',
   'ОНЦЛОХ': 'FEATURED',
   'Огноо · цаг сонгох': 'Choose date · time',

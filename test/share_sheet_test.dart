@@ -387,6 +387,25 @@ void main() {
       expect(calls.copied, isEmpty);
     });
 
+    testWidgets('an iPhone shows the link as a QR code', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      const files = MethodChannel('night_owl/files');
+      final asked = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(files, (call) async {
+          asked.add((call.method, (call.arguments as Map)['text']));
+          return _png;
+        });
+      await open(tester, platform: TargetPlatform.iOS);
+      await tester.tap(find.byKey(const ValueKey('share-qr')));
+      await tester.pumpAndSettle();
+      expect(asked, [('qr', _content.url)]);
+      expect(find.byKey(const ValueKey('qr-picture')), findsOneWidget);
+      expect(find.text('Хуваалцах'), findsNothing);
+      messenger.setMockMethodCallHandler(files, null);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets('only a phone share sheet that did not open copies the link',
         (tester) async {
       final calls = await open(tester);

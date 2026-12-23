@@ -11,6 +11,7 @@ import '../theme/app_text_styles.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/app_sheet.dart';
 import 'app_share.dart';
+import 'qr_sheet.dart';
 import 'share_chats.dart';
 import '../l10n/tr.dart';
 
@@ -187,6 +188,17 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
                 mark: const _ActionMark(AppIcons.link),
                 onTap: _copy,
               ),
+              if (canShowQr)
+                _ShareTarget(
+                  key: const ValueKey('share-qr'),
+                  label: tr('QR код'),
+                  mark: const _ActionMark(Icons.qr_code_rounded),
+                  onTap: () {
+                    final navigator = Navigator.of(context);
+                    navigator.pop();
+                    showQrSheet(navigator.context, widget.content);
+                  },
+                ),
               if (_share.systemShareAvailable)
                 Builder(
                   builder: (target) => _ShareTarget(
