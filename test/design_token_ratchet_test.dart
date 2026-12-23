@@ -65,7 +65,7 @@ const _hardZeros = [
         'story font picker load google_fonts',
     allowed: [
       'lib/core/theme/',
-      'lib/features/feed/screens/create_story_screen.dart',
+      'lib/features/feed/widgets/story_overlays.dart',
     ],
   ),
   _HardZero(

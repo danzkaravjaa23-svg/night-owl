@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
@@ -8,23 +9,53 @@ import '../../../core/l10n/tr.dart';
 // Shown over a story, not drawn into its picture. The viewer and the editor
 // both use these, so the author sees what others will.
 
-/// The words of a video story, small above the bar at the bottom.
+const storyTextColors = [
+  Colors.white,
+  Colors.black,
+  Color(0xFFFF3B7B),
+  Color(0xFFFFD60A),
+  Color(0xFF32D6FF),
+  Color(0xFF7CFF6B),
+];
+
+/// The words on a story in one of the four fonts and six colours.
+TextStyle storyTextStyle(int font, int color, double size) {
+  final c = storyTextColors[color];
+  return switch (font) {
+    1 => GoogleFonts.playfairDisplay(
+        fontSize: size, color: c, fontWeight: FontWeight.w700),
+    2 => GoogleFonts.pacifico(fontSize: size * 0.92, color: c),
+    3 => GoogleFonts.jetBrainsMono(fontSize: size * 0.92, color: c),
+    _ => GoogleFonts.manrope(
+        fontSize: size, color: c, fontWeight: FontWeight.w800),
+  }
+      .copyWith(shadows: const [Shadow(blurRadius: 12, color: Colors.black54)]);
+}
+
+/// Done once the fonts asked for with [storyTextStyle] have come: words are
+/// measured, and drawn into a photo, only then as they will look.
+Future<void> storyFontsReady() => GoogleFonts.pendingFonts();
+
+/// The words of a video story: where the author put them ([style]), or small
+/// above the bar at the bottom, as builds before 34 published them.
 class StoryWords extends StatelessWidget {
   final String text;
+  final TextStyle? style;
   final void Function(String location)? onOpen;
-  const StoryWords(this.text, {super.key, this.onOpen});
+  const StoryWords(this.text, {super.key, this.onOpen, this.style});
 
   @override
   Widget build(BuildContext context) => TaggedText(text,
       textAlign: TextAlign.center,
-      tagColor: Colors.white,
+      tagColor: style?.color ?? Colors.white,
       onOpen: onOpen,
-      style: const TextStyle(
-          color: Colors.white,
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-          height: 1.4,
-          shadows: [Shadow(blurRadius: 8, color: Colors.black54)]));
+      style: style ??
+          const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              height: 1.4,
+              shadows: [Shadow(blurRadius: 8, color: Colors.black54)]));
 }
 
 /// The track of a photo story, under the author at the top left. A child of

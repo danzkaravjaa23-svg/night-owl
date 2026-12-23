@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/stickers.dart';
 import '../../../core/widgets/owl_sticker.dart';
+import 'story_overlays.dart';
 import '../../../core/l10n/tr.dart';
 
 /// The words and the owl sticker of a video story travel together in its
@@ -74,6 +75,132 @@ class StorySticker {
       width * (isOwlSticker(text) ? 0.42 : 0.22) * scale;
 }
 
+/// Where the words of a story stand, with their font and colour. For a video
+/// this travels among its stickers, while the words stay in the caption: there
+/// they are checked and searched, and older builds show them at the bottom.
+class StoryWordsPlace extends StorySticker {
+  int font, color;
+  StoryWordsPlace(
+      {super.center = const Offset(0.5, 0.45),
+      super.scale,
+      super.angle,
+      this.font = 0,
+      this.color = 0})
+      : super(_mark);
+
+  /// Has letters, so [StorySticker.listFrom] of every build leaves it out.
+  static const _mark = '#words';
+
+  @override
+  Map<String, dynamic> toJson() => {...super.toJson(), 'f': font, 'c': color};
+
+  static StoryWordsPlace? from(Object? json) {
+    if (json is! List) return null;
+    for (final row in json) {
+      if (row
+          case {
+            't': _mark,
+            'x': final num x,
+            'y': final num y,
+            's': final num scale,
+            'a': final num angle
+          }) {
+        final font = row['f'], color = row['c'];
+        return StoryWordsPlace(
+            center: Offset(
+                x.toDouble().clamp(0.0, 1.0), y.toDouble().clamp(0.0, 1.0)),
+            scale: scale
+                .toDouble()
+                .clamp(StorySticker.minScale, StorySticker.maxScale),
+            angle: angle.toDouble(),
+            font: font is int ? font.clamp(0, 3) : 0,
+            color: color is int
+                ? color.clamp(0, storyTextColors.length - 1)
+                : 0);
+      }
+    }
+    return null;
+  }
+
+  static double _width(Size canvas) => canvas.width * 0.8;
+  static double _letters(Size canvas) => canvas.width / 13;
+
+  /// How much room [words] take on [canvas].
+  Size sizeOn(Size canvas, String words) {
+    final painter = TextPainter(
+        text: TextSpan(
+            text: words, style: storyTextStyle(font, color, _letters(canvas))),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr)
+      ..layout(maxWidth: _width(canvas));
+    final size = painter.size * scale;
+    painter.dispose();
+    return size;
+  }
+
+  /// The words themselves, to be put into a box of [sizeOn]. The phone's text
+  /// size does not count: everybody sees them as the author did.
+  Widget picture(Size canvas, String words,
+          {void Function(String location)? onOpen}) =>
+      FittedBox(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: _width(canvas)),
+          child: MediaQuery.withNoTextScaling(
+            child: StoryWords(words,
+                onOpen: onOpen,
+                style: storyTextStyle(font, color, _letters(canvas))),
+          ),
+        ),
+      );
+}
+
+/// The words of a published video story, where their author put them.
+class StoryWordsLayer extends StatefulWidget {
+  final StoryWordsPlace place;
+  final String words;
+  final void Function(String location)? onOpen;
+  const StoryWordsLayer(
+      {super.key, required this.place, required this.words, this.onOpen});
+
+  @override
+  State<StoryWordsLayer> createState() => _StoryWordsLayerState();
+}
+
+class _StoryWordsLayerState extends State<StoryWordsLayer> {
+  @override
+  void initState() {
+    super.initState();
+    // Measured anew once the font itself has come.
+    storyTextStyle(widget.place.font, widget.place.color, 20);
+    storyFontsReady().then((_) {
+      if (mounted) setState(() {});
+    }, onError: (Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final StoryWordsLayer(:place, :words, :onOpen) = widget;
+    return IgnorePointer(
+        // A tap goes to the next story, unless there is a name or tag to open.
+        ignoring: !words.contains(RegExp('[@#]')),
+        child: LayoutBuilder(builder: (_, box) {
+          final canvas = box.biggest, size = place.sizeOn(canvas, words);
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned(
+              left: place.center.dx * canvas.width - size.width / 2,
+              top: place.center.dy * canvas.height - size.height / 2,
+              width: size.width,
+              height: size.height,
+              child: Transform.rotate(
+                  angle: place.angle,
+                  child: place.picture(canvas, words, onOpen: onOpen)),
+            ),
+          ]);
+        }),
+      );
+  }
+}
+
 /// The stickers of a published video story, where its author put them.
 class StoryStickersLayer extends StatelessWidget {
   final List<StorySticker> stickers;
@@ -114,8 +241,12 @@ class StoryStickerView extends StatefulWidget {
   final Size canvas;
   final bool enabled, selected;
   final VoidCallback onSelect, onChanged, onRemove;
+
+  /// Words are drawn by their owner, and a tap on them edits them.
+  final ({Size size, Widget child, VoidCallback onTap})? words;
   const StoryStickerView(
       {super.key,
+      this.words,
       required this.sticker,
       required this.canvas,
       required this.enabled,
@@ -137,27 +268,34 @@ class _StoryStickerViewState extends State<StoryStickerView> {
   @override
   Widget build(BuildContext context) {
     final sticker = widget.sticker, canvas = widget.canvas;
-    final side = sticker.side(canvas.width);
+    final words = widget.words;
+    final size = words?.size ?? Size.square(sticker.side(canvas.width));
+    // Turned words need another room than they do lying flat.
+    final turned = words == null ? 0.0 : sticker.angle;
+    final sin = math.sin(turned).abs(), cos = math.cos(turned).abs();
     // Room around it for a finger and for the button.
     const margin = 22.0;
-    final box = side + margin * 2;
-    final left = sticker.center.dx * canvas.width - box / 2;
-    final top = sticker.center.dy * canvas.height - box / 2;
+    final box = Size(size.width * cos + size.height * sin + margin * 2,
+        size.width * sin + size.height * cos + margin * 2);
+    final left = sticker.center.dx * canvas.width - box.width / 2;
+    final top = sticker.center.dy * canvas.height - box.height / 2;
     // The button stays on the canvas, where a finger can reach it, also
     // when a large sticker hangs over the edge.
     const button = 44.0;
-    final buttonLeft = math.min(box - button, canvas.width - left - button);
+    final buttonLeft =
+        math.min(box.width - button, canvas.width - left - button);
     final buttonTop = math.max(0.0, -top);
-    final cornerTop = math.min(box - button, canvas.height - top - button);
+    final cornerTop =
+        math.min(box.height - button, canvas.height - top - button);
     return Positioned(
       left: left,
       top: top,
-      width: box,
-      height: box,
+      width: box.width,
+      height: box.height,
       child: Stack(children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.enabled ? widget.onSelect : null,
+          onTap: widget.enabled ? words?.onTap ?? widget.onSelect : null,
           onScaleStart: !widget.enabled
               ? null
               : (_) {
@@ -182,7 +320,9 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                   }
                   widget.onChanged();
                 },
-          child: Center(
+          child: OverflowBox(
+            maxWidth: double.infinity,
+            maxHeight: double.infinity,
             child: Transform.rotate(
               angle: sticker.angle,
               child: DecoratedBox(
@@ -192,8 +332,8 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                         color: widget.selected
                             ? Colors.white70
                             : Colors.transparent)),
-                child: SizedBox.square(
-                    dimension: side, child: _picture(sticker.text)),
+                child: SizedBox.fromSize(
+                    size: size, child: words?.child ?? _picture(sticker.text)),
               ),
             ),
           ),
@@ -224,8 +364,8 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                 onPanStart: (_) {
                   _scale = sticker.scale;
                   _corner = _cornerFrom = Offset(
-                      buttonLeft + button / 2 - box / 2,
-                      cornerTop + button / 2 - box / 2);
+                      buttonLeft + button / 2 - box.width / 2,
+                      cornerTop + button / 2 - box.height / 2);
                 },
                 onPanUpdate: (drag) {
                   _corner += drag.delta;

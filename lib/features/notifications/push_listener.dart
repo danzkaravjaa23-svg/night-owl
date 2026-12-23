@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/constants/app_constants.dart';
+import '../../core/l10n/language_provider.dart';
 import '../../core/providers/user_settings_provider.dart';
 import '../../core/services/push_service.dart';
 import '../../core/theme/app_colors.dart';
@@ -82,8 +84,14 @@ class _PushNotificationsListenerState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _openPendingRoute();
       _sync();
+      _allowReplies();
     });
   }
+
+  void _allowReplies() => _push.allowReplies(
+      url: AppConstants.backendUrl,
+      key: AppConstants.backendPublicKey,
+      language: appLanguage);
 
   @override
   void dispose() {
@@ -325,6 +333,7 @@ class _PushNotificationsListenerState
       }
     });
     ref.listen(pushSyncRequestProvider, (_, __) => _syncNow());
+    ref.listen(languageProvider, (_, __) => _allowReplies());
     return widget.child;
   }
 }

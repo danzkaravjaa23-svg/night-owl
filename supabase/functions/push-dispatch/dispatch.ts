@@ -30,7 +30,8 @@ export interface Claim {
   body: string;
   route: string;
   thread: string;
-  tokens: { token: string; environment: ApnsEnvironment }[];
+  /** [reply] is this phone's ticket for one answer on the notice itself. */
+  tokens: { token: string; environment: ApnsEnvironment; reply?: string | null }[];
   /** VoIP tokens for a call that still rings (with [call]). */
   voip?: { token: string; environment: ApnsEnvironment }[];
   call?: { id: string; caller: string; caller_id: string; video: boolean } | null;
@@ -75,14 +76,18 @@ export function json(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-export function apnsPayload(claim: Claim) {
+/** With [reply], iOS offers to answer on the notice (AppDelegate.swift). */
+export function apnsPayload(claim: Claim, reply?: string | null) {
+  const answerable = typeof reply === "string" && UUID.test(reply);
   return {
     aps: {
       alert: { title: claim.title.slice(0, 80), body: claim.body.slice(0, 200) },
       // Copied into Library/Sounds by the app on launch (AppDelegate.swift).
       sound: "night_owl_chime.wav",
       "thread-id": claim.thread.slice(0, 120),
+      ...(answerable ? { category: "NIGHT_OWL_MESSAGE" } : {}),
     },
+    ...(answerable ? { reply } : {}),
     route: ROUTE.test(claim.route) ? claim.route : "/notifications",
   };
 }
@@ -147,7 +152,6 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
     return accepted();
   }
 
-  const payload = apnsPayload(claim);
   const callPayload = call ? voipPayload(call) : null;
   // VoIP results first: the log keeps 10 rows per push, and the call matters most.
   const results = await Promise.all([
@@ -155,7 +159,9 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
       const result = await deliver(deps, token, environment, callPayload, "voip");
       return { ...result, reason: `voip_${result.reason ?? "ok"}`.slice(0, 64) };
     }),
-    ...alerts.slice(0, kind === "group_message" ? MAX_GROUP_PHONES : 10).map(({ token, environment }) => deliver(deps, token, environment, payload)),
+    ...alerts.slice(0, kind === "group_message" ? MAX_GROUP_PHONES : 10).map(({ token, environment, reply }) =>
+      deliver(deps, token, environment, apnsPayload(claim, reply))
+    ),
   ]);
   let recorded = true;
   try {

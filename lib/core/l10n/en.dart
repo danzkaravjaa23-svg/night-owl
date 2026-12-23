@@ -366,6 +366,7 @@ const en = <String, String>{
   'Баасан': 'Friday',
   'Баасан гараг': 'Friday',
   'Багийн сонголт · Газруудын бичлэг': 'Team picks · Videos from places',
+  'Байгаа газраасаа сонгоно': 'Choose from where you are',
   'Байршил': 'Location',
   'Байршил авч чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t get your location. Try again.',
@@ -543,6 +544,7 @@ const en = <String, String>{
   'Бүртгүүлсэн: {0}': 'Joined: {0}',
   'Бүртгүүлэх': 'Sign up',
   'Бүх {0} сэтгэгдлийг харах': 'View all {0} comments',
+  'Бүх газар': 'All places',
   'Бүх газрыг жагсаалтаар харах': 'View all places as a list',
   'Бүх газрыг харах': 'Show all places',
   'Бүх газрыг үзэх': 'See all places',
@@ -1470,6 +1472,7 @@ const en = <String, String>{
   'Одоохондоо нээж үзэх контент алга.': 'There\'s nothing to explore yet.',
   'Ойлголоо': 'Got it',
   'Ойр байгаа газруудыг харахад': 'To see places near you',
+  'Ойролцоох газрууд': 'Places nearby',
   'Ойрын найзууд': 'Close friends',
   'Ойрын найзуудаа сонгох': 'Choose close friends',
   'Ойрын найзуудын story': 'Close friends story',

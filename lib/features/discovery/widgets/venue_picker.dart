@@ -4,8 +4,14 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/owl_loading.dart';
+import '../../map/services/location_service.dart';
+import '../../map/services/nearby_places.dart';
 import '../services/discovery_service.dart';
 import '../../../core/l10n/tr.dart';
+
+/// The places around a point, the nearest first, each with its `metres`.
+typedef VenueNearLoader = Future<List<JsonRow>> Function(
+    double lat, double lng);
 
 typedef VenueCatalogLoader = Future<List<JsonRow>> Function({
   required String query,
@@ -24,6 +30,7 @@ Future<JsonRow?> pickDiscoveryVenue(
   String? title,
   String? helperText,
   VenueCatalogLoader? loader,
+  VenueNearLoader? near,
   bool dark = false,
 }) =>
     showAppSheet<JsonRow>(
@@ -33,7 +40,8 @@ Future<JsonRow?> pickDiscoveryVenue(
             selectedRef: selectedRef,
             title: title,
             helperText: helperText,
-            loader: loader));
+            loader: loader,
+            near: near));
 
 /// Only server catalog rows may be attached to content. Bundled map records
 /// alone do not establish a valid venue_ref foreign key.
@@ -42,8 +50,13 @@ class DiscoveryVenuePicker extends StatefulWidget {
   final String? title;
   final String? helperText;
   final VenueCatalogLoader? loader;
+
+  /// Tests that bring their own [loader] have nothing nearby unless they
+  /// bring this too.
+  final VenueNearLoader? near;
   const DiscoveryVenuePicker({
     super.key,
+    this.near,
     this.selectedRef,
     this.title,
     this.helperText,
@@ -66,10 +79,44 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
   int _nextOffset = 0;
   int _requestId = 0;
 
+  /// The places around the phone; null until its place is known.
+  List<JsonRow>? _near;
+  bool _nearLoading = false;
+  String? _nearError;
+  late final VenueNearLoader? _nearLoader =
+      widget.near ?? (widget.loader == null ? DiscoveryService().near : null);
+
   @override
   void initState() {
     super.initState();
     _loadPage(sequence: ++_requestId);
+    if (_nearLoader != null) _loadNear();
+  }
+
+  /// What is close by, first in the list: somebody posts from where they are,
+  /// and nine hundred names in the order of the alphabet hid that place.
+  /// [ask]: the person tapped the row for it, so the phone may ask.
+  Future<void> _loadNear({bool ask = false}) async {
+    setState(() {
+      _nearLoading = true;
+      _nearError = null;
+    });
+    try {
+      final at = ask
+          ? await LocationService.current()
+          : await LocationService.ifAllowed();
+      final near = at == null
+          ? null
+          : await _nearLoader!(at.latitude, at.longitude)
+              .timeout(const Duration(seconds: 15));
+      if (mounted) setState(() => _near = near);
+    } on LocationFailure catch (error) {
+      if (mounted) setState(() => _nearError = error.message);
+    } catch (error) {
+      if (mounted && ask) setState(() => _nearError = discoveryError(error));
+    } finally {
+      if (mounted) setState(() => _nearLoading = false);
+    }
   }
 
   @override
@@ -172,10 +219,14 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
               child: Text(tr('Газар олдсонгүй. Өөр нэрээр хайгаарай.'),
                   textAlign: TextAlign.center)));
     }
+    final near = _query.isEmpty ? _nearRows() : const <Widget>[];
     return ListView.builder(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        itemCount: _rows.length + (_hasMore || _error != null ? 1 : 0),
-        itemBuilder: (context, index) {
+        itemCount:
+            near.length + _rows.length + (_hasMore || _error != null ? 1 : 0),
+        itemBuilder: (context, at) {
+          if (at < near.length) return near[at];
+          final index = at - near.length;
           if (index == _rows.length) {
             if (_error != null) return _retry(more: true);
             return Padding(
@@ -187,37 +238,73 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
                         icon: const Icon(Icons.expand_more_rounded),
                         label: Text(tr('Илүү олон газар'))));
           }
-          final row = _rows[index];
-          final selected = row['ref'] == widget.selectedRef;
-          final address = (row['address'] as String?)?.trim();
-          final description = address?.isNotEmpty == true
-              ? address!
-              : (row['district'] as String?)?.trim() ??
-                  (row['venue_type'] as String?)?.trim() ??
-                  '';
-          return ListTile(
-              selected: selected,
-              leading: Icon(
-                  selected ? Icons.check_circle_rounded : AppIcons.venue),
-              title: Text(row['name'] as String,
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: !selected && description.isEmpty
-                  ? null
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                          if (selected)
-                            Text(tr('Сонгосон'),
-                                style: const TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.w700)),
-                          if (description.isNotEmpty)
-                            Text(description,
-                                maxLines: 2, overflow: TextOverflow.ellipsis),
-                        ]),
-              // The sheet sits on the root navigator: pop with this (sheet)
-              // context, never with the page that opened it.
-              onTap: () => Navigator.of(context).pop(row));
+          return _row(_rows[index]);
         });
+  }
+
+  /// Above all places: the close ones, or a row that asks where the phone is.
+  List<Widget> _nearRows() {
+    if (_nearLoader == null) return const [];
+    final near = _near;
+    if (near == null) {
+      return [
+        ListTile(
+            key: const ValueKey('venues-near-ask'),
+            leading: _nearLoading
+                ? const OwlLoading(compact: true, size: 24)
+                : const Icon(Icons.near_me_outlined),
+            title: Text(tr('Ойролцоох газрууд')),
+            subtitle: Text(_nearError ?? tr('Байгаа газраасаа сонгоно')),
+            onTap: _nearLoading ? null : () => _loadNear(ask: true)),
+      ];
+    }
+    if (near.isEmpty) return const [];
+    return [
+      _heading(tr('Ойролцоох газрууд')),
+      for (final row in near) _row(row),
+      _heading(tr('Бүх газар')),
+    ];
+  }
+
+  Widget _heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.x4, AppSpacing.x3, AppSpacing.x4, AppSpacing.x1),
+      child: Text(text, style: Theme.of(context).textTheme.labelLarge));
+
+  Widget _row(JsonRow row) {
+    final selected = row['ref'] == widget.selectedRef;
+    final address = (row['address'] as String?)?.trim();
+    final description = address?.isNotEmpty == true
+        ? address!
+        : (row['district'] as String?)?.trim() ??
+            (row['venue_type'] as String?)?.trim() ??
+            '';
+    return ListTile(
+        selected: selected,
+        leading: Icon(
+            selected ? Icons.check_circle_rounded : AppIcons.venue),
+        trailing: row['metres'] is double
+              ? Text(distanceLabel(row['metres'] as double),
+                  style: Theme.of(context).textTheme.bodySmall)
+              : null,
+          title: Text(row['name'] as String,
+            maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: !selected && description.isEmpty
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                    if (selected)
+                      Text(tr('Сонгосон'),
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700)),
+                    if (description.isNotEmpty)
+                      Text(description,
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ]),
+        // The sheet sits on the root navigator: pop with this (sheet)
+        // context, never with the page that opened it.
+        onTap: () => Navigator.of(context).pop(row));
   }
 
   @override

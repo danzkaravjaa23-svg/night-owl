@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:latlong2/latlong.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
@@ -190,6 +192,34 @@ class DiscoveryService {
         .order('name', ascending: true)
         .order('ref', ascending: true)
         .range(offset, offset + limit - 1));
+  }
+
+  /// The twenty places nearest to a point, within a kilometre or so of it.
+  /// Each row carries how far it is, in metres.
+  Future<List<JsonRow>> near(double lat, double lng) async {
+    const km = 1.2;
+    final up = km / 111, across = km / (111 * math.cos(lat * math.pi / 180));
+    final at = LatLng(lat, lng);
+    const distance = Distance(calculator: Haversine());
+    final rows = _rows(await client
+        .from('venue_catalog')
+        .select()
+        .gte('lat', lat - up)
+        .lte('lat', lat + up)
+        .gte('lng', lng - across)
+        .lte('lng', lng + across)
+        .limit(1000));
+    return ([
+      for (final row in rows)
+        {
+          ...row,
+          'metres': distance.distance(at,
+              LatLng((row['lat'] as num).toDouble(), (row['lng'] as num).toDouble()))
+        }
+    ]..sort((a, b) =>
+            (a['metres'] as double).compareTo(b['metres'] as double)))
+        .take(20)
+        .toList();
   }
 
   Future<Set<String>> savedVenues() async {

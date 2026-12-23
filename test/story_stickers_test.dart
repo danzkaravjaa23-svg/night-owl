@@ -97,4 +97,91 @@ void main() {
                 ])))));
     expect(tester.getCenter(find.text('🔥')), const Offset(100, 450));
   });
+
+  test('the place of the words travels among the stickers', () {
+    final place = StoryWordsPlace(
+        center: const Offset(0.2, 0.7),
+        scale: 1.8,
+        angle: 0.3,
+        font: 2,
+        color: 4);
+    final saved = [StorySticker('🔥').toJson(), place.toJson()];
+    final back = StoryWordsPlace.from(saved)!;
+    expect(back.center, const Offset(0.2, 0.7));
+    expect((back.scale, back.angle, back.font, back.color), (1.8, 0.3, 2, 4));
+    // Builds that know only stickers do not take it for one.
+    expect(StorySticker.listFrom(saved).map((s) => s.text), ['🔥']);
+    expect(StoryWordsPlace.from([StorySticker('🔥').toJson()]), isNull);
+    expect(StoryWordsPlace.from(null), isNull);
+    final odd = StoryWordsPlace.from([
+      {...place.toJson(), 'x': 7, 's': 90, 'f': 12, 'c': 'red'}
+    ])!;
+    expect((odd.center.dx, odd.scale, odd.font, odd.color),
+        (1, StorySticker.maxScale, 3, 0));
+  });
+
+  testWidgets('words are dragged, and pinched to another size', (tester) async {
+    final place = StoryWordsPlace();
+    var edited = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+                width: 400,
+                height: 600,
+                child: StatefulBuilder(builder: (_, setState) {
+                  const canvas = Size(400, 600);
+                  return Stack(children: [
+                    StoryStickerView(
+                        sticker: place,
+                        canvas: canvas,
+                        enabled: true,
+                        selected: true,
+                        words: (
+                          size: place.sizeOn(canvas, 'Сайн уу'),
+                          child: place.picture(canvas, 'Сайн уу'),
+                          onTap: () => edited++
+                        ),
+                        onSelect: () {},
+                        onChanged: () => setState(() {}),
+                        onRemove: () {})
+                  ]);
+                })))));
+    final words = find.text('Сайн уу', findRichText: true);
+    expect(tester.getCenter(words).dx, closeTo(200, 1));
+    await tester.tap(words);
+    expect(edited, 1);
+    await tester.drag(words, const Offset(-60, 120));
+    await tester.pump();
+    expect(place.center.dy, greaterThan(0.6));
+    expect(place.center.dx, lessThan(0.4));
+    final small = tester.getRect(find.byType(FittedBox)).width;
+    final at = tester.getCenter(words);
+    final one = await tester.startGesture(at - const Offset(12, 0));
+    final two = await tester.startGesture(at + const Offset(12, 0));
+    await one.moveBy(const Offset(-30, 0));
+    await two.moveBy(const Offset(30, 0));
+    await tester.pump();
+    await one.up();
+    await two.up();
+    expect(place.scale, greaterThan(1.2));
+    expect(tester.getRect(find.byType(FittedBox)).width, greaterThan(small));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a published video story shows its words where they were put',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+                width: 400,
+                height: 600,
+                child: StoryWordsLayer(
+                    place: StoryWordsPlace(center: const Offset(0.5, 0.25)),
+                    words: 'Сайн уу')))));
+    final at = tester.getCenter(find.text('Сайн уу', findRichText: true));
+    expect(at.dx, closeTo(200, 1));
+    expect(at.dy, closeTo(150, 1));
+  });
 }

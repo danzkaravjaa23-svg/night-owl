@@ -842,6 +842,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final stickers = isVideo
         ? StorySticker.listFrom(story.stickers)
         : const <StorySticker>[];
+    // Null for the stories of builds before 34: words at the bottom.
+    final words = isVideo && caption.words.isNotEmpty
+        ? StoryWordsPlace.from(story.stickers)
+        : null;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1000,6 +1004,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               Positioned.fill(
                   key: const ValueKey('story-stickers'),
                   child: StoryStickersLayer(stickers: stickers)),
+            if (words != null)
+              Positioned.fill(
+                  key: const ValueKey('story-words'),
+                  child: StoryWordsLayer(
+                      place: words, words: caption.words, onOpen: _openOver)),
 
             // ── Progress bars ──
             Positioned(
@@ -1272,14 +1281,15 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                   Icons.people_outline_rounded,
                                                   '+${story.mentionNames.length - _taggedShown}')),
                                       ])),
-                            if (caption.words.isNotEmpty ||
+                            if ((caption.words.isNotEmpty && words == null) ||
                                 (caption.sticker != null && stickers.isEmpty))
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        if (caption.words.isNotEmpty)
+                                        if (caption.words.isNotEmpty &&
+                                            words == null)
                                           StoryWords(caption.words,
                                               onOpen: _openOver),
                                         if (caption.sticker != null &&

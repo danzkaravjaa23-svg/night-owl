@@ -11,7 +11,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
@@ -83,15 +82,6 @@ const _kStoryEmojis = [
   '🫶',
 ];
 
-const _kTextColors = [
-  Colors.white,
-  Colors.black,
-  Color(0xFFFF3B7B),
-  Color(0xFFFFD60A),
-  Color(0xFF32D6FF),
-  Color(0xFF7CFF6B),
-];
-
 // Зурсан зураасны нэг шугам (өнгө + цэгүүд)
 class _Stroke {
   final Color color;
@@ -116,12 +106,6 @@ class _Stroke {
       ]);
   }
 }
-
-List<double>? _offsetJson(Offset? at) => at == null ? null : [at.dx, at.dy];
-
-Offset? _offsetFrom(Object? json) => json is List && json.length == 2
-    ? Offset((json[0] as num).toDouble(), (json[1] as num).toDouble())
-    : null;
 
 class _DrawPainter extends CustomPainter {
   final List<_Stroke> strokes;
@@ -229,7 +213,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   // Текст overlay
   String _text = '';
-  Offset? _textPos;
+  /// Where they stand, how large and turned; font and colour are below.
+  var _words = StoryWordsPlace();
 
   /// The text-post background of a words-only story; null for a photo or
   /// video.
@@ -336,7 +321,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         'video': _isVideo,
         if (_isVideo) 'ext': _videoExt,
         'text': _text,
-        'textPos': _offsetJson(_textPos),
+        'words': _words.toJson(),
         'textCard': _textCard,
         'stickers': [for (final sticker in _stickers) sticker.toJson()],
         'font': _font,
@@ -416,13 +401,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         setState(() {
           _draftId = draft.id;
           _text = '${state['text'] ?? ''}';
-          _textPos = _offsetFrom(state['textPos']);
+          _words = StoryWordsPlace.from([state['words']]) ?? StoryWordsPlace();
           _stickers
             ..clear()
             ..addAll(StorySticker.listFrom(state['stickers']));
           _font = (state['font'] as int? ?? 0).clamp(0, 3);
           _color = (state['color'] as int? ?? 0)
-              .clamp(0, _kTextColors.length - 1);
+              .clamp(0, storyTextColors.length - 1);
           _filter = (state['filter'] as int? ?? 0)
               .clamp(0, kPhotoFilters.length - 1);
           _venueId = state['venueId'] as String?;
@@ -658,7 +643,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         _clearVideoPreview();
         _clearSong();
         _text = '';
-        _textPos = null;
+        _words = StoryWordsPlace();
         _textCard = null;
         _stickers.clear();
         _stickerPicked = null;
@@ -874,22 +859,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     return ColorFiltered(colorFilter: ColorFilter.matrix(m), child: child);
   }
 
-  TextStyle _textStyle(double size) {
-    final c = _kTextColors[_color];
-    switch (_font) {
-      case 1:
-        return GoogleFonts.playfairDisplay(
-            fontSize: size, color: c, fontWeight: FontWeight.w700);
-      case 2:
-        return GoogleFonts.pacifico(fontSize: size * 0.92, color: c);
-      case 3:
-        return GoogleFonts.jetBrainsMono(fontSize: size * 0.92, color: c);
-      default:
-        return GoogleFonts.manrope(
-            fontSize: size, color: c, fontWeight: FontWeight.w800);
-    }
-  }
-
   Future<void> _editText() async {
     if (!_canEdit) return;
     final ctrl = TextEditingController(text: _text);
@@ -930,7 +899,15 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       ),
     );
     if (res == null || !mounted || !_canEdit) return;
-    setState(() => _text = res);
+    setState(() {
+      _text = res;
+      // Its corner and frame say at once that it can be moved and resized.
+      _stickerPicked = res.trim().isEmpty ? null : _words;
+    });
+    // Measured anew once the font itself has come.
+    unawaited(storyFontsReady().then((_) {
+      if (mounted) setState(() {});
+    }, onError: (Object _) {}));
     await _tagNamed(res);
   }
 
@@ -991,7 +968,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     );
     if (e == null || !mounted || !_canEdit) return;
     setState(() {
-      if (_isVideo && _stickers.length >= 20) return; // what a story keeps
+      // What a story keeps, one of them for the place of the words.
+      if (_isVideo && _stickers.length >= 19) return;
       // Each new one starts a little lower, not on top of the last.
       final sticker = StorySticker(e,
           center: Offset(0.5, 0.28 + 0.12 * (_stickers.length % 4)));
@@ -1225,8 +1203,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       if (_venueId != null) 'venue_id': _venueId,
       if (_venueRef != null) 'venue_ref': _venueRef,
       if (_sharedPostId != null) 'shared_post_id': _sharedPostId,
-      if (video && _stickers.isNotEmpty)
-        'stickers': [for (final sticker in _stickers) sticker.toJson()],
+      if (video && (_stickers.isNotEmpty || _text.trim().isNotEmpty))
+        'stickers': [
+          for (final sticker in _stickers) sticker.toJson(),
+          if (_text.trim().isNotEmpty)
+            {..._words.toJson(), 'f': _font, 'c': _color},
+        ],
       if (_mentions.isNotEmpty)
         'mentions': _mentions.keys.toList(growable: false),
       if (_closeFriends) 'close_friends': true,
@@ -1265,7 +1247,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               !_photoFrame.value.isIdentity();
           if (hasOverlay) {
             await WidgetsBinding.instance.endOfFrame;
-            await GoogleFonts.pendingFonts()
+            await storyFontsReady()
                 .timeout(const Duration(seconds: 10));
             _session.check();
             if (!mounted) return;
@@ -1401,7 +1383,32 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     _stickers.remove(sticker);
                     _stickerPicked = null;
                   })),
+        if (_text.trim().isNotEmpty) _wordsView(canvas),
       ];
+
+  Widget _wordsView(Size canvas) {
+    final words = _text.trim();
+    _words
+      ..font = _font
+      ..color = _color;
+    return StoryStickerView(
+        key: const ValueKey('story-words-view'),
+        sticker: _words,
+        canvas: canvas,
+        enabled: _canEdit && !_drawMode,
+        selected: _stickerPicked == _words,
+        words: (
+          size: _words.sizeOn(canvas, words),
+          child: _words.picture(canvas, words),
+          onTap: _editText
+        ),
+        onSelect: () => setState(() => _stickerPicked = _words),
+        onChanged: () => setState(() {}),
+        onRemove: () => setState(() {
+              _text = '';
+              _stickerPicked = null;
+            }));
+  }
 
   Widget _editorScreen() {
     final hasText = _text.trim().isNotEmpty;
@@ -1439,7 +1446,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       aspectRatio: 9 / 16,
                       child: LayoutBuilder(builder: (ctx, cons) {
                         final w = cons.maxWidth, h = cons.maxHeight;
-                        final pos = _textPos ?? Offset(w * 0.1, h * 0.42);
                         return Stack(fit: StackFit.expand, children: [
                           RepaintBoundary(
                             key: _boundaryKey,
@@ -1478,33 +1484,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                         child: CustomPaint(
                                             painter: _DrawPainter(_strokes)))),
                               ..._stickerViews(Size(w, h)),
-                              if (hasText)
-                                Positioned(
-                                    left: pos.dx,
-                                    top: pos.dy,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onPanUpdate: (!_canEdit || _drawMode)
-                                          ? null
-                                          : (d) => setState(() {
-                                                final cur = _textPos ??
-                                                    Offset(w * 0.1, h * 0.42);
-                                                _textPos = cur + d.delta;
-                                              }),
-                                      onTap: (!_canEdit || _drawMode)
-                                          ? null
-                                          : _editText,
-                                      child: SizedBox(
-                                          width: w * 0.8,
-                                          child: Text(_text,
-                                                  textAlign: TextAlign.center,
-                                                  style: _textStyle(30)
-                                                      .copyWith(shadows: const [
-                                                    Shadow(
-                                                        blurRadius: 12,
-                                                        color: Colors.black54)
-                                                  ]))),
-                                    )),
                             ]),
                           ),
                           // Зурах горимын gesture overlay (хамгийн дээр)
@@ -1513,7 +1492,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                 child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onPanStart: (d) => setState(() {
-                                final s = _Stroke(_kTextColors[_drawColor], 5);
+                                final s = _Stroke(storyTextColors[_drawColor], 5);
                                 s.points.add(d.localPosition);
                                 _strokes.add(s);
                               }),
@@ -1527,7 +1506,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       })))),
 
         // On the whole screen, as the viewer shows them.
-        if (_isVideo && _stickers.isNotEmpty)
+        if (_isVideo && (_stickers.isNotEmpty || hasText))
           Positioned.fill(
               key: const ValueKey('story-video-stickers'),
               child: LayoutBuilder(
@@ -1553,16 +1532,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               1
             ])))),
 
-        // Neither is drawn into the picture: the viewer adds them by itself,
-        // so they stand where and as it will show them.
-        if (_isVideo && hasText)
-          Positioned(
-              left: 14,
-              right: 14,
-              bottom: MediaQuery.paddingOf(context).bottom +
-                  _bottomPanelHeight +
-                  AppSpacing.x3,
-              child: IgnorePointer(child: StoryWords(_text.trim()))),
+        // Not drawn into the picture: the viewer adds it by itself, so it
+        // stands where and as it will show it.
         if (_songTitle != null && !_drawMode)
           StoryMusicLabel(
               title: _songTitle, artist: _songArtist, onTap: _musicSheet),
@@ -1609,11 +1580,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                           message: tr('Текст'),
                           child: _toolBtn(
                               Icons.text_fields_rounded, _editText)),
-                      if (hasText && !_isVideo) ...[
+                      if (hasText) ...[
                         _toolBtnChild(
                             Text('Aa',
-                                style: _textStyle(15)
-                                    .copyWith(color: Colors.white)),
+                                style: storyTextStyle(_font, 0, 15)),
                             () => setState(() => _font = (_font + 1) % 4)),
                         _toolBtnChild(
                             Container(
@@ -1621,10 +1591,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                 height: 18,
                                 decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: _kTextColors[_color],
+                                    color: storyTextColors[_color],
                                     border: Border.all(color: Colors.white54))),
                             () => setState(() =>
-                                _color = (_color + 1) % _kTextColors.length)),
+                                _color = (_color + 1) % storyTextColors.length)),
                       ],
                       if (_textCard != null)
                         Tooltip(
@@ -1689,7 +1659,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                             borderRadius: BorderRadius.circular(AppRadii.lg)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           // Өнгө сонгох
-                          for (var i = 0; i < _kTextColors.length; i++)
+                          for (var i = 0; i < storyTextColors.length; i++)
                             GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () => setState(() => _drawColor = i),
@@ -1701,7 +1671,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                         height: 24,
                                         decoration: BoxDecoration(
                                             shape: BoxShape.circle,
-                                            color: _kTextColors[i],
+                                            color: storyTextColors[i],
                                             border: Border.all(
                                                 color: _drawColor == i
                                                     ? Colors.white

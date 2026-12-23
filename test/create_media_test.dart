@@ -270,17 +270,19 @@ void main() {
     await tester.pump();
     expect(muted(), isTrue);
 
-    // Its words are not drawn into it: the viewer writes them at the bottom.
+    // Its words are not drawn into it: the viewer writes them where the
+    // author put them, in the middle at first.
     await tester.tap(find.byIcon(Icons.text_fields_rounded));
     await tester.pump(const Duration(seconds: 1));
     await tester.enterText(find.byType(TextField), 'Өнөө орой');
     await tester.tap(find.text('Болсон'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    final words = tester.getRect(find.text('Өнөө орой'));
-    expect(words.top, greaterThan(844 / 2));
-    expect(words.bottom,
-        lessThan(tester.getTopLeft(find.text('Story-д хуваалцах')).dy));
+    final words = find.text('Өнөө орой', findRichText: true);
+    expect(tester.getCenter(words).dy, closeTo(844 * 0.45, 2));
+    await tester.drag(words, const Offset(0, 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getCenter(words).dy, greaterThan(844 * 0.45 + 60));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

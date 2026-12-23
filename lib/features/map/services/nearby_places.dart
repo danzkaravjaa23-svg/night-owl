@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/l10n/tr.dart';
 import '../../../models/venue.dart';
 
 /// A place of the catalog and how far it is, in metres.
@@ -41,6 +42,13 @@ List<NearbyPlace> placesNear(Iterable<Venue> venues, LatLng at,
           : 1);
   return near.take(limit).toList();
 }
+
+/// "350 м", "1.2 км".
+String distanceLabel(double meters) => meters < 950
+    ? tr('{0} м', [(meters / 50).round() * 50])
+    : meters < 9950
+        ? tr('{0} км', [(meters / 1000).toStringAsFixed(1)])
+        : tr('{0} км', [(meters / 1000).round()]);
 
 /// The place the person is most likely at, or null when none is that close.
 Venue? placeAt(List<NearbyPlace> near) =>

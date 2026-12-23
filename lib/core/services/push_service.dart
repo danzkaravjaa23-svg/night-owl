@@ -96,10 +96,10 @@ class PushChannel {
     return _events.stream;
   }
 
-  Future<T?> _call<T>(String method) async {
+  Future<T?> _call<T>(String method, [Object? arguments]) async {
     if (!supported) return null;
     try {
-      return await channel.invokeMethod<T>(method);
+      return await channel.invokeMethod<T>(method, arguments);
     } on PlatformException {
       return null;
     } on MissingPluginException {
@@ -124,6 +124,14 @@ class PushChannel {
   }
 
   Future<void> openSettings() => _call<void>('openSettings');
+
+  /// What the phone needs to send an answer typed on a notice while the app
+  /// is closed: the server, its public key and the language of the box.
+  Future<void> allowReplies(
+          {required String url,
+          required String key,
+          required String language}) =>
+      _call<void>('replies', {'url': url, 'key': key, 'language': language});
 
   static final _buildNumber = RegExp(r'^[0-9]{1,12}$');
 

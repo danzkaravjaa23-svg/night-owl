@@ -34,6 +34,7 @@ import '../providers/venue_bookmarks_provider.dart';
 import '../providers/venue_story_activity_provider.dart';
 import '../providers/venue_story_activity_resolver.dart';
 import '../services/location_service.dart';
+import '../services/nearby_places.dart';
 import '../widgets/google_map_view.dart';
 import '../widgets/map_controller.dart';
 import '../widgets/venue_information_sheet.dart';
@@ -133,12 +134,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     return _metersOf[venue] ??=
         _distance.distance(me, LatLng(venue.lat!, venue.lng!));
   }
-
-  static String _distanceLabel(double meters) => meters < 950
-      ? tr('{0} м', [(meters / 50).round() * 50])
-      : meters < 9950
-          ? tr('{0} км', [(meters / 1000).toStringAsFixed(1)])
-          : tr('{0} км', [(meters / 1000).round()]);
 
   int _nearbyCount(Iterable<Venue> venues, [double? radius]) => venues
       .where((venue) =>
@@ -1187,7 +1182,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                           [
                                             venue.typeLabel,
                                             if (_metersFromMe(venue) != null)
-                                              _distanceLabel(
+                                              distanceLabel(
                                                   _metersFromMe(venue)!)
                                           ].join(' · '),
                                           style: AppTextStyles.bodySm
@@ -1353,7 +1348,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                                           if (_metersFromMe(
                                                                   venue) !=
                                                               null)
-                                                            _distanceLabel(
+                                                            distanceLabel(
                                                                 _metersFromMe(
                                                                     venue)!),
                                                           if (venue.district

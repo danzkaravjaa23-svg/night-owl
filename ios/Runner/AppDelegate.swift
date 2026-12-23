@@ -16,6 +16,7 @@ import livekit_client
     // Set before launch finishes so a tap that cold-starts the app is delivered.
     UNUserNotificationCenter.current().delegate = self
     NightOwlPushHub.shared.installNotificationSound()
+    NightOwlPushHub.shared.offerReplies()
     // PushKit must be ready before launch finishes: a call push may be what
     // launched the app.
     NightOwlCalls.shared.start()
@@ -108,6 +109,12 @@ import livekit_client
     didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
+    if let typed = response as? UNTextInputNotificationResponse {
+      NightOwlPushHub.shared.reply(typed.userText, to: response.notification.request.content) {
+        completionHandler()
+      }
+      return
+    }
     NightOwlPushHub.shared.opened(userInfo: response.notification.request.content.userInfo)
     completionHandler()
   }
@@ -187,6 +194,14 @@ final class NightOwlPushHub: NSObject {
         UIApplication.shared.open(url)
       }
       result(nil)
+    case "replies":
+      // Kept for answers on a notice, which come while no Dart is running.
+      let args = call.arguments as? [String: String]
+      for key in ["url", "key", "language"] {
+        UserDefaults.standard.set(args?[key], forKey: "night_owl.reply.\(key)")
+      }
+      offerReplies()
+      result(nil)
     case "build":
       result(Bundle.main.infoDictionary?["CFBundleVersion"] as? String)
     default:
@@ -211,6 +226,76 @@ final class NightOwlPushHub: NSObject {
 
   func registrationFailed() {
     channel?.invokeMethod("onTokenError", arguments: nil)
+  }
+
+  private static func words(_ mongolian: String, _ english: String) -> String {
+    UserDefaults.standard.string(forKey: "night_owl.reply.language") == "en" ? english : mongolian
+  }
+
+  /// A notice of a message has a box to answer in. On a locked phone iOS asks
+  /// for its owner first.
+  func offerReplies() {
+    let reply = UNTextInputNotificationAction(
+      identifier: "reply", title: Self.words("Хариулах", "Reply"),
+      options: [.authenticationRequired],
+      textInputButtonTitle: Self.words("Илгээх", "Send"),
+      textInputPlaceholder: Self.words("Мессеж бичих…", "Message…"))
+    UNUserNotificationCenter.current().setNotificationCategories([
+      UNNotificationCategory(
+        identifier: "NIGHT_OWL_MESSAGE", actions: [reply], intentIdentifiers: [])
+    ])
+  }
+
+  /// Sends what was typed on a notice, with the ticket the notice brought
+  /// (reply_from_push). The app stays closed. The server takes a ticket once,
+  /// so asking again after a lost answer cannot send it twice.
+  func reply(
+    _ text: String, to notice: UNNotificationContent, done: @escaping () -> Void
+  ) {
+    let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let kept = UserDefaults.standard
+    guard !words.isEmpty else { return done() }
+    guard let ticket = notice.userInfo["reply"] as? String,
+      let base = kept.string(forKey: "night_owl.reply.url"),
+      let key = kept.string(forKey: "night_owl.reply.key"),
+      let url = URL(string: "\(base)/rest/v1/rpc/reply_from_push"),
+      let body = try? JSONSerialization.data(withJSONObject: [
+        "p_ticket": ticket, "p_body": String(words.prefix(4000)),
+      ])
+    else {
+      replyFailed(words, notice: notice)
+      return done()
+    }
+    var request = URLRequest(url: url, timeoutInterval: 10)
+    request.httpMethod = "POST"
+    request.httpBody = body
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue(key, forHTTPHeaderField: "apikey")
+    let task = UIApplication.shared.beginBackgroundTask(withName: "reply")
+    func attempt(_ left: Int) {
+      URLSession.shared.dataTask(with: request) { [weak self] _, response, _ in
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // No answer or a busy server: once more. A refusal stays one.
+        if (status == 0 || status >= 500) && left > 0 { return attempt(left - 1) }
+        DispatchQueue.main.async {
+          if !(200..<300).contains(status) { self?.replyFailed(words, notice: notice) }
+          done()
+          UIApplication.shared.endBackgroundTask(task)
+        }
+      }.resume()
+    }
+    attempt(1)
+  }
+
+  /// Says so, with the words that would be lost; a tap opens the chat.
+  private func replyFailed(_ words: String, notice: UNNotificationContent) {
+    let content = UNMutableNotificationContent()
+    content.title = Self.words("Хариу илгээгдсэнгүй", "Your reply was not sent")
+    content.body = words
+    content.threadIdentifier = notice.threadIdentifier
+    if let route = notice.userInfo["route"] { content.userInfo = ["route": route] }
+    UNUserNotificationCenter.current().add(
+      UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
   }
 
   func callPushed() {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:night_owl_ub/features/map/services/location_service.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/discovery/widgets/venue_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -293,5 +294,61 @@ void main() {
     expect(Theme.of(tester.element(find.text('Нээх'))).brightness,
         Brightness.light);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the places around the phone come first, with how far they are',
+      (tester) async {
+    LocationService.ifAllowedOverride =
+        () async => (latitude: 47.92, longitude: 106.91);
+    addTearDown(() => LocationService.ifAllowedOverride = null);
+    final asked = <(double, double)>[];
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: DiscoveryVenuePicker(
+                near: (lat, lng) async {
+                  asked.add((lat, lng));
+                  return [
+                    {'ref': 'near', 'name': 'Хажуугийн бар', 'metres': 103.0}
+                  ];
+                },
+                loader: (
+                        {required query, required offset, required limit}) async =>
+                    [
+                      {'ref': 'a', 'name': 'А газар'}
+                    ]))));
+    await tester.pumpAndSettle();
+    expect(asked, [(47.92, 106.91)]);
+    expect(find.text('100 м'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Хажуугийн бар')).dy,
+        lessThan(tester.getTopLeft(find.text('А газар')).dy));
+    // A search is for a name, wherever the place is.
+    await tester.enterText(find.byType(TextField), 'А');
+    await tester.pumpAndSettle();
+    expect(find.text('Хажуугийн бар'), findsNothing);
+    expect(find.text('А газар'), findsOneWidget);
+  });
+
+  testWidgets('without the phone\'s place a row asks for it', (tester) async {
+    LocationService.ifAllowedOverride = () async => null;
+    LocationService.currentOverride =
+        () async => throw const LocationFailure('Зөвшөөрөл алга');
+    addTearDown(() {
+      LocationService.ifAllowedOverride = null;
+      LocationService.currentOverride = null;
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: DiscoveryVenuePicker(
+                near: (_, __) async => const [],
+                loader: (
+                        {required query, required offset, required limit}) async =>
+                    [
+                      {'ref': 'a', 'name': 'А газар'}
+                    ]))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('venues-near-ask')));
+    await tester.pumpAndSettle();
+    expect(find.text('Зөвшөөрөл алга'), findsOneWidget);
+    expect(find.text('А газар'), findsOneWidget);
   });
 }
