@@ -388,6 +388,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a slow answer is waited for although the live channel is lost',
+      (tester) async {
+    intercept = (r) async {
+      if (r.method == 'GET' && r.url.path.endsWith('/group_messages')) {
+        await Future<void>.delayed(const Duration(seconds: 20));
+      }
+      return null;
+    };
+    await mount(tester);
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    expect(find.textContaining('History $_a'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  });
+
   testWidgets('reused group route cannot reuse another group draft or history',
       (tester) async {
     final group = StateProvider<String>((_) => _group);

@@ -187,6 +187,75 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a slow answer is waited for although the live channel is lost',
+      (tester) async {
+    respond = (r) async {
+      if (r.method == 'GET' && r.url.path.endsWith('/messages')) {
+        await Future<void>.delayed(const Duration(seconds: 20));
+      }
+      return reply(r);
+    };
+    await render(tester, StateProvider<String>((ref) => _peer));
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    expect(find.text('private history for $_me'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('a chat without messages keeps its greeting on a weak signal',
+      (tester) async {
+    respond = (r) async =>
+        r.method == 'GET' && r.url.path.endsWith('/messages')
+            ? json(r, [])
+            : reply(r);
+    await render(tester, StateProvider<String>((ref) => _peer));
+    expect(find.text('Яриа эхлүүлээрэй!'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11)); // the join is given up
+    expect(find.text('Яриа эхлүүлээрэй!'), findsOneWidget);
+    expect(find.text('Мессеж ачаалж чадсангүй'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('words that arrived after the chat was left do not come back',
+      (tester) async {
+    final answer = Completer<void>();
+    var arrived = false;
+    respond = (r) async {
+      if (r.url.path.endsWith('/send_direct_message')) {
+        await answer.future;
+        return json(r, null);
+      }
+      if (arrived && r.method == 'GET' && r.url.path.endsWith('/messages')) {
+        return json(r, [
+          ...jsonDecode(reply(r).body) as List,
+          {
+            'id': '30000000-0000-0000-0000-000000000002',
+            'sender_id': _me,
+            'receiver_id': _peer,
+            'body': 'on my way',
+            'created_at': '2026-10-20T00:01:00Z',
+          }
+        ]);
+      }
+      return reply(r);
+    };
+    final peer = StateProvider<String>((ref) => _peer);
+    await render(tester, peer);
+    await tester.enterText(find.byType(TextField).first, 'on my way');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Мессеж илгээх'));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox()); // left while it is on its way
+    arrived = true;
+    await render(tester, peer);
+    expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        isEmpty);
+    answer.complete();
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a reused thread route starts with its own partner and draft',
       (tester) async {
     final peer = StateProvider<String>((ref) => _peer);

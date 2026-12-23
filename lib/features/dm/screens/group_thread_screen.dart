@@ -148,6 +148,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   String? _ownerId; // who made the group: only they can add members
   StreamSubscription? _sub;
   Timer? _rejoin; // set while the live channel is lost
+  bool _reading = false; // the messages were asked for and have not come yet
   int _subscriptionVersion = 0;
   bool _memberActionBusy = false;
   bool _attaching = false; // a photo, video, voice message or file is going
@@ -275,6 +276,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     _unsubscribe();
     if (!_isCurrent) return;
     if (_profiles.isEmpty) _loadMembers();
+    _reading = true;
     final version = _subscriptionVersion;
     _sub = SupabaseService.client
         .from('group_messages')
@@ -283,10 +285,18 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         .order('created_at')
         .listen((data) {
           if (!_isCurrent || version != _subscriptionVersion) return;
+          _reading = false;
           final msgs = data.cast<Map<String, dynamic>>().toList()
             ..sort((a, b) => (a['created_at'] as String? ?? '')
                 .compareTo(b['created_at'] as String? ?? ''));
           final grew = msgs.length > _msgs.length;
+          // Sent before the group was left and opened again: it has arrived.
+          if (grew &&
+              !_sending &&
+              msgs.last['sender_id'] == _myId &&
+              msgs.last['body'] == _ctrl.text.trim()) {
+            _ctrl.clear();
+          }
           final wasNearBottom = _isNearBottom();
           setState(() {
             _msgs = msgs;
@@ -299,21 +309,26 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           if (grew && wasNearBottom) _scrollToBottom();
         },
             onError: (Object _) => _streamLost(version),
-            onDone: () => _streamLost(version));
+            onDone: () => _streamLost(version, ended: true));
   }
 
   /// The signal is gone, or the channel was refused with an old sign-in. The
   /// messages stay readable and it is joined again quietly; only a chat with
   /// nothing to show says that it could not load.
-  void _streamLost(int version) {
+  void _streamLost(int version, {bool ended = false}) {
     if (!_isCurrent || version != _subscriptionVersion) return;
-    if (_loading || _msgs.isEmpty) {
+    if (ended) _reading = false; // refused, or no network
+    if (_loading) {
       setState(() {
         _loading = false;
         _streamError = _msgs.isEmpty;
       });
     }
-    _rejoin ??= Timer(const Duration(seconds: 5), _subscribe);
+    // An answer still on its way is waited for, 40 s at most: joining anew
+    // drops it, and on a slow signal none would ever arrive.
+    _rejoin ??= Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (!_reading || timer.tick >= 8) _subscribe();
+    });
   }
 
   void _retrySubscribe() {

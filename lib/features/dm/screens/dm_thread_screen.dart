@@ -1133,6 +1133,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   StreamSubscription? _sub;
   StreamSubscription? _authSub;
   Timer? _rejoin; // set while the live channel is lost
+  bool _reading = false; // the messages were asked for and have not come yet
   String? _pendingNote; // note-д хариулж байгаа эсэх
 
   String get _myId => widget.accountId;
@@ -1332,6 +1333,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   void _subscribe() {
     _unsubscribe();
     if (!_isCurrent) return;
+    _reading = true;
     final me = _myId;
     // conversation_id-р scope — бүх messages хүснэгтийг sub хийхгүй
     final cid = ([me, widget.threadId]..sort()).join('_');
@@ -1341,6 +1343,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         .eq('conversation_id', cid)
         .order('created_at')
         .listen((data) {
+          _reading = false;
           if (!_isCurrent) return;
           final msgs = (_relationship.blocked
               ? <Map<String, dynamic>>[]
@@ -1361,6 +1364,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           final incomingNew = grew && !newestMine; // партнёроос ШИНЭ мессеж
           // Партнёроос шинэ мессеж ирвэл "уншаагүй" төлөв дуусна
           if (incomingNew) _markedUnread = false;
+          // Sent before the chat was left and opened again: it has arrived.
+          if (grew &&
+              newestMine &&
+              !_sending &&
+              _editing == null &&
+              msgs.last['body'] == _ctrl.text.trim()) {
+            _ctrl.clear();
+          }
           setState(() {
             _msgs = msgs;
             _loading = false;
@@ -1387,7 +1398,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           // байсныг зогсоов (шинэ мессеж иртэл, эсвэл дахин нээх хүртэл хэвээр).
           if (!_markedUnread && (_firstLoad || incomingNew)) _markRead();
           _firstLoad = false;
-        }, onError: (Object _) => _streamLost(), onDone: _streamLost);
+        }, onError: (Object _) => _streamLost(), onDone: () {
+          _reading = false; // refused, or no network
+          _streamLost();
+        });
   }
 
   /// The signal is gone, or the channel was refused with an old sign-in. The
@@ -1395,13 +1409,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   /// nothing to show says that it could not load.
   void _streamLost() {
     if (!_isCurrent) return;
-    if (_loading || _msgs.isEmpty) {
+    if (_loading) {
       setState(() {
         _loading = false;
         _streamError = _msgs.isEmpty;
       });
     }
-    _rejoin ??= Timer(const Duration(seconds: 5), _subscribe);
+    // An answer still on its way is waited for, 40 s at most: joining anew
+    // drops it, and on a slow signal none would ever arrive.
+    _rejoin ??= Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (!_reading || timer.tick >= 8) _subscribe();
+    });
   }
 
   void _retrySubscribe() {
