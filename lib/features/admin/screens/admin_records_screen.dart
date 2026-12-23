@@ -12,6 +12,9 @@ import '../../../core/widgets/network_video.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../discovery/services/discovery_service.dart';
+import '../../dm/services/chat_attachments.dart';
+import '../../dm/widgets/chat_attachment_tiles.dart';
+import '../../dm/widgets/voice_message.dart';
 import '../providers/admin_console_provider.dart';
 import '../widgets/admin_widgets.dart';
 
@@ -260,9 +263,13 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
     final target = adminText(row, 'target_id');
     final author = adminText(row, 'target_author_id');
     final pending = row['status'] == 'pending';
-    // A reported chat photo or video lives in the private chat bucket; a
-    // moderator may read it once it is reported.
+    // A reported chat photo, video, voice message or file lives in the private
+    // chat bucket; a moderator may read it once it is reported.
     final chatMedia = adminText(row, 'target_chat_media');
+    final sent = chatMediaKind(chatMedia);
+    final excerpt = adminText(row, 'target_excerpt');
+    final tile = BoxDecoration(
+        color: AppColors.bgSurface, borderRadius: AppRadii.lgR);
     final media = adminText(row, 'target_media_url').isNotEmpty
         ? adminText(row, 'target_media_url')
         : chatMedia.isEmpty
@@ -332,6 +339,19 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
         if (isVideoUrl(media))
           NetworkVideo(
               url: media, height: 240, autoplay: false, showControls: true)
+        else if (sent == ChatMediaKind.voice)
+          VoiceMessageTile(
+              url: media,
+              length: voiceLengthIn(excerpt),
+              isMe: false,
+              decoration: tile)
+        else if (sent == ChatMediaKind.file)
+          FileMessageTile(
+              url: media,
+              name: fileNameIn(excerpt, chatMedia),
+              isMe: false,
+              decoration: tile,
+              maxWidth: double.infinity)
         else
           AuthorizedImage(
               imageUrl: media,

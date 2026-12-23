@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/features/admin/providers/admin_console_provider.dart';
@@ -13,6 +15,8 @@ import 'package:night_owl_ub/features/admin/screens/admin_audit_screen.dart';
 import 'package:night_owl_ub/features/admin/screens/admin_content_screen.dart';
 import 'package:night_owl_ub/features/admin/services/admin_console_service.dart';
 import 'package:night_owl_ub/features/admin/widgets/admin_gate.dart';
+import 'package:night_owl_ub/features/dm/widgets/chat_attachment_tiles.dart';
+import 'package:night_owl_ub/features/dm/widgets/voice_message.dart';
 import 'admin_console_fixture.dart';
 
 void main() {
@@ -318,6 +322,43 @@ void main() {
     expect(find.textContaining('Шалгах шинэ нийтлэл'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
     expect(service.reviewDecisions, isEmpty);
+  });
+
+  group('a reported chat message', () {
+    // The address of the file comes from the storage client.
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await Supabase.initialize(
+          url: 'https://fixture.example.test',
+          anonKey: 'fixture-public-key',
+          debug: false,
+          authOptions: const FlutterAuthClientOptions(
+              autoRefreshToken: false,
+              detectSessionInUri: false,
+              localStorage: EmptyLocalStorage()));
+    });
+    tearDown(() async => Supabase.instance.dispose());
+
+    for (final (words, path, tile) in [
+      ('🎤 Дуут мессеж · 0:12', 'user-2/1.m4a', VoiceMessageTile),
+      ('📎 гэрээ.pdf', 'user-2/2.pdf', FileMessageTile),
+    ]) {
+      testWidgets('$path is no broken picture for the moderator',
+          (tester) async {
+        service.rows['reports'] = [
+          {
+            ...service.rows['reports']!.first,
+            'target_type': 'group_message',
+            'target_excerpt': words,
+            'target_chat_media': path,
+          }
+        ];
+        await render(tester, const AdminReportsScreen());
+        await tester.pumpAndSettle();
+        expect(find.byType(tile), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('records controller', () {
