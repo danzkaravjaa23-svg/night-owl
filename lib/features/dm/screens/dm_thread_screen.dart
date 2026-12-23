@@ -1296,7 +1296,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           });
         }
         _syncCanSend();
-        if (relation.dmState == 'accepted') _markRead();
+        _markRead();
         if (wasBlocked && !relation.blocked) _retrySubscribe();
       }
     } catch (_) {
@@ -1457,11 +1457,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     return 'сүүлд идэвхтэй ${d.inDays}ө өмнө';
   }
 
-  // Партнёроос ирсэн мессежийг "уншсан" болгож тэмдэглэнэ
+  // Партнёроос ирсэн мессежийг "уншсан" болгож тэмдэглэнэ. A request that
+  // still waits for a yes is not read by looking at it.
   Future<void> _markRead() async {
     if (!_isCurrent ||
         _markedUnread ||
-        _relationship.dmState != 'accepted' ||
+        const {'incoming', 'requested', 'blocked'}
+            .contains(_relationship.dmState) ||
         ModalRoute.of(context)?.isCurrent != true ||
         (WidgetsBinding.instance.lifecycleState != null &&
             WidgetsBinding.instance.lifecycleState !=

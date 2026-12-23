@@ -257,6 +257,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('messages are read before I have ever answered', (tester) async {
+    respond = (r) async => r.url.path.endsWith('/get_relationship')
+        ? json(r, {'dm_state': 'new', 'can_view': true, 'can_message': true})
+        : reply(r);
+    await render(tester, StateProvider<String>((ref) => _peer));
+    expect(
+        requests
+            .where(
+                (r) => r.method == 'PATCH' && r.url.path.endsWith('/messages'))
+            .any((r) => jsonDecode(r.body)['is_read'] == true),
+        isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('late profile response cannot bring the old peer back',
       (tester) async {
     final held = Completer<http.Response>();
