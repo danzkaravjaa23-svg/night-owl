@@ -42,6 +42,9 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
   late Future<(JsonRow?, List<JsonRow>)> _data;
   late (String?, String, int) _requestKey;
   bool _busy = false;
+
+  /// Only the place's other ids arrived: what is shown stays meanwhile.
+  bool _stay = false;
   @override
   void initState() {
     super.initState();
@@ -150,7 +153,12 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
       refs.join(' '),
       ref.watch(socialVersionProvider)
     );
-    if (requestKey != _requestKey) _reload();
+    if (requestKey != _requestKey) {
+      _stay = requestKey.$1 == _requestKey.$1 &&
+          requestKey.$3 == _requestKey.$3 &&
+          requestKey.$2.startsWith(_requestKey.$2);
+      _reload();
+    }
     final bookmarks = ref.watch(venueBookmarksProvider);
     final saved = bookmarks.valueOrNull?.any(refs.contains) ?? false;
     return Scaffold(
@@ -171,8 +179,9 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                 return DiscoveryProblem(
                     error: snapshot.error!, retry: () => setState(_reload));
               }
-              if (snapshot.connectionState != ConnectionState.done ||
-                  !snapshot.hasData) {
+              if (!snapshot.hasData ||
+                  (snapshot.connectionState != ConnectionState.done &&
+                      !_stay)) {
                 return const Center(child: OwlLoading());
               }
               final (venue, posts) = snapshot.data!;

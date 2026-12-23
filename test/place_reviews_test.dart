@@ -270,6 +270,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a review that a moderator refused never looks published',
+      (tester) async {
+    final service = await open(tester, [
+      PlaceReview(
+          id: 'mine',
+          userId: _me,
+          rating: 2,
+          comment: 'Утас 88110000',
+          photos: const [],
+          createdAt: DateTime.now(),
+          username: 'me',
+          moderationStatus: 'rejected')
+    ]);
+    final refused = find.textContaining('Зөвшөөрөөгүй');
+    expect(refused, findsOneWidget);
+    service.status = 'rejected'; // saved without a change
+    await tester.tap(find.byKey(const ValueKey('place-review-write')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-submit')));
+    await tester.pumpAndSettle();
+    expect(refused, findsWidgets);
+    expect(find.text('Сэтгэгдэл нийтлэгдлээ.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a chosen photo is taken off again by the mark in its corner',
       (tester) async {
     final previous = pickReviewPhotos;

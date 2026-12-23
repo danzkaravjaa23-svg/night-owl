@@ -1268,15 +1268,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         _dark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
     final source = venueWebsiteUrl(venue.sourceUrl ?? venue.locationSourceUrl);
     final website = venueWebsiteUrl(venue.websiteUrl);
-    // The server rates what was written under this id, not the reviews from
-    // before the place was registered.
-    final rating = venue.rating > 0
-        ? venue.rating
-        : ref
-                .watch(placeReviewsProvider((id: venue.id)))
-                .valueOrNull
-                ?.average ??
-            0.0;
+    // The number of the reviews button: also what was written before the place
+    // was registered, which the server's own rating leaves out.
+    final reviews =
+        ref.watch(placeReviewsProvider((id: venue.id))).valueOrNull;
+    final rating = reviews != null && reviews.count > 0
+        ? reviews.average
+        : venue.rating;
     final card = DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(

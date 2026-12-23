@@ -9,6 +9,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
+import '../../../core/widgets/content_review_notice.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../services/place_reviews.dart';
@@ -74,11 +75,12 @@ class _PlaceReviewsSheetState extends ConsumerState<PlaceReviewsSheet> {
                 place: widget.place, name: widget.name, existing: mine)));
     if (status == null || !mounted) return;
     ref.invalidate(placeReviewsProvider(widget.place));
-    setState(() => _answer = status == 'pending'
-        ? 'Шалгалтад илгээлээ. Баталсны дараа бусдад харагдана.'
-        : status == 'deleted'
-            ? 'Сэтгэгдлийг устгалаа.'
-            : 'Сэтгэгдэл нийтлэгдлээ.');
+    setState(() => _answer = switch (status) {
+          'pending' => 'Шалгалтад илгээлээ. Баталсны дараа бусдад харагдана.',
+          'deleted' => 'Сэтгэгдлийг устгалаа.',
+          'rejected' => ContentReviewStrings.mn.rejected,
+          _ => 'Сэтгэгдэл нийтлэгдлээ.',
+        });
   }
 
   @override
@@ -214,17 +216,6 @@ class _ReviewTile extends StatelessWidget {
                     Text(_ago(review.createdAt),
                         style: AppTextStyles.bodyXs
                             .copyWith(color: AppColors.textTertiary)),
-                    if (mine && review.moderationStatus == 'pending') ...[
-                      const SizedBox(width: 6),
-                      // Gives way on a narrow phone or with large text.
-                      Flexible(
-                        child: Text('· шалгагдаж байна',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodyXs
-                                .copyWith(color: AppColors.textTertiary)),
-                      ),
-                    ],
                   ]),
                 ])),
             IconButton(
@@ -238,6 +229,8 @@ class _ReviewTile extends StatelessWidget {
                 icon: Icon(mine ? Icons.edit_outlined : Icons.flag_outlined,
                     size: 19, color: AppColors.textSecondary)),
           ]),
+          // Nobody else sees it: held, or refused by a moderator.
+          if (mine) ContentReviewNotice(status: review.moderationStatus),
           if (review.comment.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(review.comment,

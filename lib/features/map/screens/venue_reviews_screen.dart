@@ -197,6 +197,9 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Asked for together with the place: later they would push the events down.
+    final reviews =
+        ref.watch(placeReviewsProvider((id: widget.venueId))).valueOrNull;
     // Skeleton only on the first load: a refresh keeps the loaded page (and
     // its scroll offset / RefreshIndicator spinner) mounted until it settles.
     if (_loading && _venue == null) return _skeleton();
@@ -207,8 +210,6 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
     final district = _venue?['district'] as String?;
     final desc = _venue?['description'] as String?;
     final cover = _venue?['cover_url'] as String?;
-    final reviews =
-        ref.watch(placeReviewsProvider((id: widget.venueId))).valueOrNull;
     // The server rates what was written under this id; the list also has the
     // reviews from before the place was registered.
     final rated = _venue?['review_count'] as int? ?? 0;

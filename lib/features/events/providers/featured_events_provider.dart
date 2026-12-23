@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../discovery/services/discovery_service.dart'
+    show socialVersionProvider;
 import 'event_provider.dart';
 
 /// An explicit server-side selection, never a property supplied by an event's
@@ -27,9 +29,10 @@ final eventFeatureServiceProvider = Provider<EventFeatureService>(
   (ref) => EventFeatureService(client: SupabaseService.client),
 );
 
-final featuredEventsProvider = FutureProvider<List<EventItem>>(
-  (ref) => ref.watch(eventFeatureServiceProvider).loadFeatured(),
-);
+final featuredEventsProvider = FutureProvider<List<EventItem>>((ref) {
+  ref.watch(socialVersionProvider);
+  return ref.watch(eventFeatureServiceProvider).loadFeatured();
+});
 
 final adminFeaturedEventsProvider =
     FutureProvider<List<FeaturedEventSelection>>(

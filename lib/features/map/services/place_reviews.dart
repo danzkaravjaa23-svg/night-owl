@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/image_compress.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../discovery/services/discovery_service.dart'
+    show socialVersionProvider;
 import '../providers/venue_provider.dart';
 
 /// A place that can be reviewed: a registered venue (its id) or a place
@@ -205,6 +207,7 @@ final placeReviewServiceProvider =
 final placeReviewsProvider =
     FutureProvider.autoDispose.family<PlaceReviews, PlaceKey>((ref, place) {
   ref.watch(sessionUserIdProvider);
+  ref.watch(socialVersionProvider);
   return ref
       .watch(placeReviewServiceProvider)
       .load(place, refs: ref.watch(placeRefsProvider(place.id)));

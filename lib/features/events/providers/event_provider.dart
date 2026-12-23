@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/utils/validators.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../discovery/services/discovery_service.dart'
+    show socialVersionProvider;
 import '../../post/services/content_publication.dart';
 
 class EventItem {
@@ -41,6 +43,7 @@ String upcomingSince(DateTime now) =>
 
 final upcomingEventsProvider = FutureProvider<List<EventItem>>((ref) {
   ref.watch(sessionUserIdProvider);
+  ref.watch(socialVersionProvider); // a blocked person's events go at once
   return ref.watch(eventServiceProvider).loadUpcoming();
 });
 
