@@ -19,6 +19,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/phone_app.dart';
 import '../../../core/widgets/camera_choice.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/photo_edit_screen.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../auth/providers/auth_provider.dart';
@@ -229,7 +230,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       await _acceptMedia(taken, append: append);
     } catch (_) {
       if (mounted) {
-        _fail('Камер нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.');
+        ScaffoldMessenger.of(context).showSnackBar(permissionHint(
+            'Камер нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.'));
       }
     } finally {
       if (mounted) setState(() => _picking = false);

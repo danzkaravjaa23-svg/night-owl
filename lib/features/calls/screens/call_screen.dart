@@ -13,6 +13,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/keyboard_dismiss_area.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../live/services/media_service.dart';
 import '../services/call_kit.dart';
 import '../services/call_sounds.dart';
@@ -649,9 +650,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     // service without the microphone permission.
     if (on) _awake.inCall(true);
     if (!on && tell) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
-              'зөвшөөрлийг шалгана уу.')));
+      ScaffoldMessenger.of(context).showSnackBar(permissionHint(
+          'Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
+          'зөвшөөрлийг шалгана уу.'));
     }
   }
 
@@ -684,9 +685,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _cameraRefused = _cameraTrackId == null;
     if (_cameraRefused) {
       setState(() => _cameraOn = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Камер асаж чадсангүй. Тохиргоонд камерын '
-              'зөвшөөрлийг шалгана уу.')));
+      ScaffoldMessenger.of(context).showSnackBar(permissionHint(
+          'Камер асаж чадсангүй. Тохиргоонд камерын '
+          'зөвшөөрлийг шалгана уу.'));
     } else if (!_video) {
       // Only once it really runs: a voice call stays one when the camera is
       // refused.

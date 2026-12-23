@@ -13,6 +13,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../calls/screens/call_screen.dart' show callLayerProvider;
 import '../services/chat_attachments.dart';
 
@@ -81,8 +82,11 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
     try {
       await VoiceRecorder.instance.start();
     } on VoiceNotAllowed {
-      return _close(
-          'Микрофоны зөвшөөрөл алга. Утасны тохиргооноос Night Owl-д зөвшөөрнө үү.');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(permissionHint(
+            'Микрофоны зөвшөөрөл алга. Утасны тохиргооноос Night Owl-д зөвшөөрнө үү.'));
+      }
+      return _close();
     } catch (_) {
       return _close('Дуу бичиж чадсангүй. Дахин оролдоно уу.');
     }

@@ -10,6 +10,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/services/screen_awake.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../calls/screens/call_screen.dart' show callLayerProvider;
 import '../../calls/services/camera_switch.dart';
@@ -88,6 +89,9 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
   _Stage _stage = _Stage.checking;
   int _followers = 0, _viewers = 0, _peak = 0;
   String? _error, _liveId;
+
+  /// The microphone was refused: the way to the settings stands under the words.
+  bool _micRefused = false;
   bool _front = true;
   lk.LocalVideoTrack? _camera;
   lk.Room? _room;
@@ -251,6 +255,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
     setState(() {
       _stage = _Stage.starting;
       _error = null;
+      _micRefused = false;
     });
     try {
       // First of all: there is no live without it, and the server tells the
@@ -262,6 +267,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
         _stage = _Stage.preview;
         _error = 'Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
             'зөвшөөрлийг шалгана уу.';
+        _micRefused = true;
       });
       return;
     }
@@ -447,7 +453,9 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
               child: camera != null
                   ? ref.watch(cameraViewProvider)(camera, mirror: _front)
                   : _message(Icons.no_photography_outlined, 'Камер алга',
-                      _error ?? '')),
+                      _error ?? '',
+                      action:
+                          _error == null ? null : const PhoneSettingsButton())),
           if (_stage == _Stage.live)
             Positioned(
                 left: 14,
@@ -466,6 +474,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
                       child: Text(_error!,
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.white))),
+                if (_micRefused) const PhoneSettingsButton(),
                 const Text(
                     'Таныг дагадаг хүмүүсийн story мөрөнд LIVE гэж харагдана.',
                     textAlign: TextAlign.center,

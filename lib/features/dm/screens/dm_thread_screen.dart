@@ -20,6 +20,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/constants/stickers.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/owl_sticker.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../widgets/chat_tokens.dart';
 import '../../discovery/services/discovery_service.dart';
@@ -434,8 +435,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _messenger = ScaffoldMessenger.of(context);
   }
 
-  void _mediaFailed(String message) {
+  void _mediaFailed(String message, {bool settings = false}) {
     if (!_messenger.mounted || SupabaseService.currentUser?.id != _myId) return;
+    if (settings) {
+      _messenger.showSnackBar(permissionHint(message));
+      return;
+    }
     // dangerFill дээр цагаан текст (DS-01).
     _messenger.showSnackBar(SnackBar(
         content: Text(message, style: const TextStyle(color: Colors.white)),
@@ -529,14 +534,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
-  Future<void> _pick(
-      Future<ChatMediaPick?> Function() source, String failure) async {
+  Future<void> _pick(Future<ChatMediaPick?> Function() source, String failure,
+      {bool settings = false}) async {
     if (_sendingPhoto || !_relationship.canSend) return;
     ChatMediaPick? pick;
     try {
       pick = await source();
     } catch (_) {
-      _mediaFailed(failure);
+      _mediaFailed(failure, settings: settings);
       return;
     }
     if (pick != null) await _previewAndSend(pick);
@@ -630,9 +635,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         'Камер нээж чадсангүй. Тохиргооноос камерын зөвшөөрлөө шалгана уу.';
     switch (what) {
       case ChatAttachment.cameraPhoto:
-        await _pick(ChatMediaPicker.instance.cameraPhoto, camera);
+        await _pick(ChatMediaPicker.instance.cameraPhoto, camera,
+            settings: true);
       case ChatAttachment.cameraVideo:
-        await _pick(ChatMediaPicker.instance.cameraVideo, camera);
+        await _pick(ChatMediaPicker.instance.cameraVideo, camera,
+            settings: true);
       case ChatAttachment.gallery:
         await _pickPhoto();
       case ChatAttachment.file:

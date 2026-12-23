@@ -3,7 +3,10 @@ import 'package:geolocator/geolocator.dart';
 
 class LocationFailure implements Exception {
   final String message;
-  const LocationFailure(this.message);
+
+  /// Refused for good: the phone does not ask again, only its settings help.
+  final bool refused;
+  const LocationFailure(this.message, {this.refused = false});
 }
 
 /// Where the person is, as far as they have allowed it.
@@ -32,7 +35,8 @@ class LocationService {
     }
     if (permission == LocationPermission.deniedForever) {
       throw const LocationFailure(
-          'Тохиргооноос Night Owl-ийн байршлын зөвшөөрлийг нээнэ үү.');
+          'Тохиргооноос Night Owl-ийн байршлын зөвшөөрлийг нээнэ үү.',
+          refused: true);
     }
     if (permission == LocationPermission.denied) {
       throw const LocationFailure(

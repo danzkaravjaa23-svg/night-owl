@@ -586,6 +586,7 @@ void main() {
       await start(tester);
       expect(media.calls, isEmpty);
       expect(find.textContaining('Микрофон асаж чадсангүй'), findsOneWidget);
+      expect(find.text('Тохиргоо нээх'), findsOneWidget);
       expect(find.text('Live эхлүүлэх'), findsOneWidget);
     });
 

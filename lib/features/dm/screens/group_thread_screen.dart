@@ -17,6 +17,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/keyboard_dismiss_area.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/same_login.dart';
 import '../../../core/services/screen_cache.dart';
@@ -369,8 +370,12 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     _messenger = ScaffoldMessenger.of(context);
   }
 
-  void _failed(String message) {
+  void _failed(String message, {bool settings = false}) {
     if (!_messenger.mounted || SupabaseService.currentUser?.id != _myId) return;
+    if (settings) {
+      _messenger.showSnackBar(permissionHint(message));
+      return;
+    }
     _messenger.showSnackBar(SnackBar(
         content: Text(message, style: const TextStyle(color: Colors.white)),
         backgroundColor: AppColors.dangerFill));
@@ -448,7 +453,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       pick = await source();
     } catch (_) {
       return _failed(
-          'Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.');
+          'Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.',
+          settings: true);
     }
     final picker = ChatMediaPicker.instance;
     var words = '';

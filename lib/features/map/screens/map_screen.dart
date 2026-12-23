@@ -23,6 +23,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/premium_surface.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../models/venue.dart';
 import '../../../models/venue_story_activity.dart';
@@ -309,7 +310,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             'Газрын зургийг жижигрүүлж бусад газрыг үзээрэй.');
       }
     } on LocationFailure catch (error) {
-      if (mounted) _message(error.message);
+      if (!mounted) return;
+      error.refused
+          ? ScaffoldMessenger.of(context)
+              .showSnackBar(permissionHint(error.message))
+          : _message(error.message);
     } catch (_) {
       if (mounted) _message('Байршил авч чадсангүй. Дахин оролдоно уу.');
     } finally {

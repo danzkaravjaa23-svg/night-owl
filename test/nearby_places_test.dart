@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,6 +156,33 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Зөвшөөрөл алга'), findsOneWidget);
+      expect(find.text('Тохиргоо'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('refused for good, one tap opens the settings of the phone',
+        (tester) async {
+      final asked = <String>[];
+      const phone = MethodChannel('flutter.baseflow.com/geolocator');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(phone, (call) async {
+        asked.add(call.method);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(phone, null));
+      LocationService.currentOverride = () async =>
+          throw const LocationFailure('Зөвшөөрөл алга', refused: true);
+      await open(tester, here: null);
+      await tester.tap(find.byKey(const ValueKey('location-picker-recenter')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 750));
+      await tester.tap(find.text('Тохиргоо'));
+      await tester.pump();
+      expect(asked, ['openAppSettings']);
+      // It goes by itself: a bar with a button would stay otherwise.
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(find.text('Зөвшөөрөл алга'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

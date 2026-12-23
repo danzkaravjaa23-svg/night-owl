@@ -11,6 +11,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../../models/venue.dart';
 import '../providers/venue_provider.dart';
 import '../services/location_service.dart';
@@ -139,8 +140,9 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       _map.move(here, _map.camera.zoom < 16 ? 16 : _map.camera.zoom);
     } on LocationFailure catch (failure) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(failure.message)));
+      ScaffoldMessenger.of(context).showSnackBar(failure.refused
+          ? permissionHint(failure.message)
+          : SnackBar(content: Text(failure.message)));
     } finally {
       if (mounted) setState(() => _locating = false);
     }

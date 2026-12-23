@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../map/services/location_service.dart';
 import '../../map/widgets/location_picker.dart';
 import '../services/chat_attachments.dart';
@@ -62,8 +63,9 @@ Future<PickedPlace?> chooseChatLocation(BuildContext context) async {
   } on LocationFailure catch (failure) {
     if (!context.mounted) return null;
     // The place can still be pointed at on the map.
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(failure.message)));
+    ScaffoldMessenger.of(context).showSnackBar(failure.refused
+        ? permissionHint(failure.message)
+        : SnackBar(content: Text(failure.message)));
   }
   if (!context.mounted) return null;
   return pickPlace(context,
