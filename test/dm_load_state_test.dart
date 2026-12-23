@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/features/dm/services/group_states.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/features/notifications/activity_chime.dart';
@@ -34,7 +35,8 @@ http.Response _reply(http.Request request, Object? body, [int status = 200]) =>
         headers: {'content-type': 'application/json; charset=utf-8'});
 
 Future<void> _pumpDm(WidgetTester tester,
-    {Size size = const Size(390, 1000),
+    {Stream<Map<String, GroupState>> groups = const Stream.empty(),
+    Size size = const Size(390, 1000),
     double textScale = 1,
     List<GoRoute> more = const []}) async {
   tester.view.physicalSize = size;
@@ -55,7 +57,8 @@ Future<void> _pumpDm(WidgetTester tester,
       overrides: [
         instantInboxProvider.overrideWith((_) async => const []),
         myInstantsProvider.overrideWith((_) async => null),
-        incomingMessagesProvider.overrideWith((_) => const Stream.empty())
+        incomingMessagesProvider.overrideWith((_) => const Stream.empty()),
+        groupStatesProvider.overrideWith((_) => groups)
       ],
       child: MaterialApp.router(
           routerConfig: router,
@@ -209,7 +212,9 @@ void main() {
 
   testWidgets('A group opens once however fast it is tapped', (tester) async {
     hasGroup = true;
-    await _pumpDm(tester, more: [
+    final states = StreamController<Map<String, GroupState>>();
+    addTearDown(states.close);
+    await _pumpDm(tester, groups: states.stream, more: [
       GoRoute(
           path: '/group/:id',
           builder: (context, __) => Scaffold(
@@ -217,6 +222,17 @@ void main() {
                   onPressed: () => context.pop(),
                   child: const Text('Fixture group page')))),
     ]);
+    // Somebody wrote there: the row says how many.
+    states.add({_group: (unread: 3, muted: false)});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('group-unread-$_group')), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
+    states.add({_group: (unread: 0, muted: true)});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('group-unread-$_group')), findsNothing);
+    expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
+
     final pages = find.text('Fixture group page', skipOffstage: false);
     await tester.tap(find.text('Fixture group'));
     await tester.tap(find.text('Fixture group'), warnIfMissed: false);

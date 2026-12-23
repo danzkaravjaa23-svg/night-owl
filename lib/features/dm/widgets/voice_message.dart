@@ -310,6 +310,9 @@ class VoiceMessageTile extends StatefulWidget {
 
 class _VoiceMessageTileState extends State<VoiceMessageTile> {
   static final _playing = ValueNotifier<Object?>(null);
+
+  /// Kept for every voice message until the app is closed.
+  static double _speed = 1;
   VideoPlayerController? _player;
   bool _loading = false;
 
@@ -341,6 +344,7 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
     if (player != null) {
       if (player.value.isPlaying) return player.pause();
       _playing.value = this;
+      await player.setPlaybackSpeed(_speed);
       return player.play();
     }
     setState(() => _loading = true);
@@ -355,6 +359,7 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
       _player = next;
       _playing.value = this;
       setState(() => _loading = false);
+      await next.setPlaybackSpeed(_speed);
       await next.play();
     } catch (error) {
       debugPrint('voice message failed: $error');
@@ -364,6 +369,15 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('Дуут мессежийг тоглуулж чадсангүй'))));
     }
+  }
+
+  void _faster() {
+    setState(() => _speed = _speed == 1
+        ? 1.5
+        : _speed == 1.5
+            ? 2
+            : 1);
+    _player?.setPlaybackSpeed(_speed);
   }
 
   void _onPlayer() {
@@ -426,8 +440,24 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
           ),
         ),
         const SizedBox(width: AppSpacing.x3),
-        Text(clockOf(position > Duration.zero ? position : length),
-            style: AppTextStyles.labelSm.copyWith(color: ink)),
+        // While it plays: how fast. The length stands there otherwise.
+        if (playing)
+          Semantics(
+              button: true,
+              label: tr('Сонсох хурд'),
+              child: InkWell(
+                  key: const ValueKey('voice-speed'),
+                  borderRadius: AppRadii.pillR,
+                  onTap: _faster,
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.x2, vertical: AppSpacing.x3),
+                      child: Text('${_speed == 1.5 ? '1.5' : _speed.toInt()}×',
+                          style: AppTextStyles.labelMd.copyWith(
+                              color: ink, fontWeight: FontWeight.w700)))))
+        else
+          Text(clockOf(position > Duration.zero ? position : length),
+              style: AppTextStyles.labelSm.copyWith(color: ink)),
       ]),
     );
   }

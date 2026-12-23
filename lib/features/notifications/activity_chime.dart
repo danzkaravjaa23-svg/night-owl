@@ -8,6 +8,7 @@ import '../../core/services/notification_sound.dart';
 import '../../core/services/supabase_service.dart';
 import '../auth/providers/auth_provider.dart';
 import '../dm/services/chat_mutes.dart';
+import '../dm/services/group_states.dart';
 import 'providers/notification_provider.dart';
 
 /// Decides when new activity deserves a chime. Every stream's first snapshot
@@ -120,14 +121,15 @@ final unreadDmCountProvider = Provider<int>((ref) {
   final server = ref.watch(_unreadDmServerCountProvider);
   // While the RPC runs its previous value may belong to older rows.
   final serverCount = server.isLoading ? null : server.valueOrNull;
-  return serverCount ??
-      rows.requireValue.where((row) => row['is_read'] == false).length;
+  return (serverCount ??
+          rows.requireValue.where((row) => row['is_read'] == false).length) +
+      ref.watch(unreadGroupCountProvider);
 });
 
-final _threadPath = RegExp(r'^/dm/([0-9a-fA-F-]{36})$');
+final _threadPath = RegExp(r'^/(?:dm|group)/([0-9a-fA-F-]{36})$');
 
-/// The partner whose direct thread is the top-most screen of [router], or
-/// null. Threads are opened with `push`, which keeps the base tab's uri, so
+/// The partner (or the group) whose thread is the top-most screen of
+/// [router], or null. Threads are opened with `push`, which keeps the base tab's uri, so
 /// the top-most match (not the uri) names the screen in front.
 String? openThreadPartnerId(GoRouter router) {
   final top = router.routerDelegate.currentConfiguration.lastOrNull;
@@ -196,6 +198,17 @@ class _ActivityChimeListenerState extends ConsumerState<ActivityChimeListener> {
         if (sender != null && ref.read(mutedChatsProvider).contains(sender)) {
           return;
         }
+        _chimeIfAllowed(message: true);
+      }
+    });
+    ref.listen(groupStatesProvider, (previous, next) {
+      final before = previous?.valueOrNull, now = next.valueOrNull;
+      if (before == null || now == null || next.isLoading) return;
+      final open = _openThreadPartner();
+      if (now.entries.any((group) =>
+          !group.value.muted &&
+          group.key != open &&
+          group.value.unread > (before[group.key]?.unread ?? 0))) {
         _chimeIfAllowed(message: true);
       }
     });

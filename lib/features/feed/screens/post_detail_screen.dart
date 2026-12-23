@@ -388,6 +388,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             key: ValueKey('comment-${comment.id}'),
             comment: comment,
             isOwn: comment.userId == me,
+            canDelete: comment.userId == me ||
+                (me != null && _post?.userId == me),
             isReply: isReply,
             onDelete: () => _deleteComment(comment),
             onReply: () => _startReply(comment),
@@ -1191,7 +1193,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
 // ─── Comment tile ─────────────────────────────────────────────────────────────
 class _CommentTile extends StatefulWidget {
   final Comment comment;
-  final bool isOwn;
+  final bool isOwn, canDelete;
   final bool isReply;
   final VoidCallback onDelete;
   final VoidCallback onReply;
@@ -1199,6 +1201,7 @@ class _CommentTile extends StatefulWidget {
     super.key,
     required this.comment,
     required this.isOwn,
+    required this.canDelete,
     this.isReply = false,
     required this.onDelete,
     required this.onReply,
@@ -1315,7 +1318,7 @@ class _CommentTileState extends State<_CommentTile> {
                         authorName: comment.author?.username),
                     icon: const Icon(Icons.flag_outlined, size: 16),
                     label: Text(tr('Мэдээлэх'))),
-              if (widget.isOwn) ...[
+              if (widget.canDelete) ...[
                 const SizedBox(width: 8),
                 _Press(
                   scale: 0.95,

@@ -44,6 +44,7 @@ import '../widgets/chat_attachment_tiles.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_media_preview.dart';
+import '../widgets/chat_message_parts.dart';
 import '../widgets/chat_video.dart';
 import '../widgets/message_text.dart';
 import '../widgets/voice_message.dart';
@@ -249,7 +250,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   int _reactionsFor = -1; // how many messages there were at the last answer
   int _reactionsAsked = 0; // only the answer to the newest question counts
   int _reacting = 0; // reactions of mine on their way to the server
-  static const _reactionChoices = ['❤️', '😂', '😮', '😢', '😡', '👍'];
 
   Future<void> _loadReactions() async {
     // Before my own reaction has arrived the answer would lack it.
@@ -1050,37 +1050,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               maxHeight: MediaQuery.sizeOf(context).height * 0.8),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      for (final emoji in _reactionChoices)
-                        Semantics(
-                          button: true,
-                          selected: mine == emoji,
-                          label: tr('Хариу үйлдэл {0}', [emoji]),
-                          child: InkWell(
-                            key: ValueKey('reaction-$emoji'),
-                            borderRadius: BorderRadius.circular(AppRadii.lg),
-                            onTap: () {
-                              Navigator.pop(sheet);
-                              _react(messageId, emoji);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: mine == emoji
-                                      ? AppColors.silver.withValues(alpha: .18)
-                                      : Colors.transparent),
-                              child: Text(emoji,
-                                  style: const TextStyle(fontSize: 28)),
-                            ),
-                          ),
-                        ),
-                    ]),
-              ),
+              ReactionChoices(
+                  mine: mine,
+                  onPick: (emoji) {
+                    Navigator.pop(sheet);
+                    _react(messageId, emoji);
+                  }),
               ListTile(
                 key: const ValueKey('reply-message'),
                 leading: const Icon(Icons.reply_rounded),
@@ -2115,21 +2090,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                             m['id']
                                                                                 as String),
                                                                   },
-                                                        child: GestureDetector(
+                                                        child: SwipeToReply(
+                                                            onReply: () => _startReply(m),
+                                                            child: GestureDetector(
                                                             onTap: sharedPost != null
                                                                 ? () => context.push(
                                                                     '/post/$sharedPost')
                                                                 : linkTap(
                                                                     context,
                                                                     text),
-                                                            onHorizontalDragEnd:
-                                                                (d) {
-                                                              if ((d.primaryVelocity ??
-                                                                      0) >
-                                                                  250) {
-                                                                _startReply(m);
-                                                              }
-                                                            },
                                                             onDoubleTap: () =>
                                                                 _react(
                                                                     m['id']
@@ -2165,48 +2134,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                 isLastInGroup: !nextSame,
                                                                 avatarUrl: avatarUrl,
                                                                 onAvatarTap: () => context.push('/creator/${widget.threadId}'),
-                                                                senderInitial: initial)))),
-                                                if ((_reactions[m['id']] ??
-                                                        const {})
-                                                    .isNotEmpty)
-                                                  Align(
-                                                    alignment: isMe
-                                                        ? Alignment.centerRight
-                                                        : Alignment.centerLeft,
-                                                    child: Padding(
-                                                      padding: EdgeInsets.only(
-                                                          left: isMe ? 0 : 44,
-                                                          right: isMe ? 8 : 0,
-                                                          bottom: 6),
-                                                      child: Container(
-                                                        key: ValueKey(
-                                                            'reactions-${m['id']}'),
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                                horizontal: 7,
-                                                                vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                            color: AppColors
-                                                                .bgSurface,
-                                                            borderRadius:
-                                                                AppRadii.pillR,
-                                                            border: Border.all(
-                                                                color: AppColors
-                                                                    .bgBase,
-                                                                width: 2)),
-                                                        child: Text(
-                                                            _reactions[m['id']]!
-                                                                .values
-                                                                .toSet()
-                                                                .join(' '),
-                                                            style:
-                                                                const TextStyle(
-                                                                    fontSize:
-                                                                        13)),
-                                                      ),
-                                                    ),
-                                                  ),
+                                                                senderInitial: initial))))),
+                                                if (_reactions[m['id']]
+                                                    case final given?
+                                                    when given.isNotEmpty)
+                                                  ReactionPill(
+                                                      key: ValueKey(
+                                                          'reactions-${m['id']}'),
+                                                      given: given.values,
+                                                      isMe: isMe),
                                                 // "Үзсэн" — зөвхөн өөрийн сүүлийн мессеж уншигдсан үед
                                                 if (isMe &&
                                                     i == lastMineIdx &&
@@ -2254,6 +2190,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                   duration: const Duration(milliseconds: 180),
                                   child:
                                       _DateChip(label: _scrollDayShown)))))),
+            if (_msgs.isNotEmpty)
+              ToLatestButton(
+                  scroll: _scroll,
+                  newest: _msgs.last['id'],
+                  count: _msgs.length),
             if (_pinnedMessage != null &&
                 !_loading &&
                 !_streamError &&
@@ -2432,48 +2373,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         ]),
                       ),
                     if (_replyTo != null)
-                      Container(
-                        key: const ValueKey('reply-preview'),
-                        margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-                        decoration: BoxDecoration(
-                            color: AppColors.bgSurface.withValues(alpha: .8),
-                            borderRadius: BorderRadius.circular(AppRadii.md)),
-                        child: Row(children: [
-                          Container(
-                              width: 3,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                  color: AppColors.neonCyan,
-                                  borderRadius: BorderRadius.circular(2))),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                      _replyTo!['sender_id'] == _myId
-                                          ? tr('Өөртөө хариулж байна')
-                                          : tr('{0}-д хариулж байна', [username]),
-                                      style: AppTextStyles.bodyXs.copyWith(
-                                          color: AppColors.neonCyan,
-                                          fontWeight: FontWeight.w600)),
-                                  Text(
-                                      shownBody(
-                                          _replyTo!['body'] as String? ?? ''),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.bodyXs.copyWith(
-                                          color: AppColors.textSecondary)),
-                                ]),
-                          ),
-                          IconButton(
-                              tooltip: tr('Хариултыг болих'),
-                              onPressed: () => setState(() => _replyTo = null),
-                              icon: SculptedIcon(AppIcons.close,
-                                  size: 18, color: AppColors.textTertiary)),
-                        ]),
-                      ),
+                      ReplyPreview(
+                          title: _replyTo!['sender_id'] == _myId
+                              ? tr('Өөртөө хариулж байна')
+                              : tr('{0}-д хариулж байна', [username]),
+                          body: _replyTo!['body'] as String? ?? '',
+                          onClose: () => setState(() => _replyTo = null)),
                     // ── Messenger input: шилэн pill 52 + тусдаа gradient send FAB 44 ──
                     if (_voice)
                       VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
@@ -3176,23 +3081,7 @@ class _Bubble extends StatelessWidget {
             isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
           if (replyText != null)
-            GestureDetector(
-              onTap: onReplyTap,
-              child: Container(
-              constraints: BoxConstraints(maxWidth: maxW),
-              margin: const EdgeInsets.only(bottom: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                  color: AppColors.bgSurface.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border(
-                      left: BorderSide(color: AppColors.neonCyan, width: 3))),
-              child: Text(replyText!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.bodyXs
-                      .copyWith(color: AppColors.textSecondary)),
-            )),
+            QuotedMessage(replyText!, maxWidth: maxW, onTap: onReplyTap),
           if (photo != null)
             // Named for a screen reader, as the video below is.
             Semantics(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/features/dm/services/chat_pages.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_emoji_panel.dart';
+import 'package:night_owl_ub/features/dm/widgets/chat_message_parts.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_search.dart';
 
 final _start = DateTime.utc(2026, 12, 1);
@@ -144,5 +145,35 @@ void main() {
     await tester.enterText(find.byType(TextField), 'none');
     await tester.pumpAndSettle(const Duration(milliseconds: 350));
     expect(find.text('Илэрц олдсонгүй'), findsOneWidget);
+  });
+
+  testWidgets('the way back to the newest counts what came meanwhile',
+      (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    Future<void> show(int count, int newest) =>
+        tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+                body: Stack(children: [
+          ListView.builder(
+              controller: scroll,
+              reverse: true,
+              itemCount: count,
+              itemBuilder: (_, i) => const SizedBox(height: 60)),
+          ToLatestButton(scroll: scroll, newest: newest, count: count),
+        ]))));
+    await show(60, 60);
+    scroll.jumpTo(1200);
+    await tester.pumpAndSettle();
+    await show(120, 60); // older ones were loaded
+    expect(find.text('60'), findsNothing);
+    await show(122, 62); // two new ones
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('to-latest')));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 0);
+    await show(123, 63);
+    expect(find.text('1'), findsNothing);
   });
 }

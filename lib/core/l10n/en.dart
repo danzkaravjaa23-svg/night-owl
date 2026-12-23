@@ -546,6 +546,7 @@ const en = <String, String>{
   'Бүх газрыг жагсаалтаар харах': 'View all places as a list',
   'Бүх газрыг харах': 'Show all places',
   'Бүх газрыг үзэх': 'See all places',
+  'Бүх гишүүнээс устана': 'Removed for everyone in the group',
   'Бүх зураг, видеог бүтнээр нь үзэж, текст болон байршлыг шалгаад шийдвэр гаргана. Хүлээгдэж буй контент бусдад харагдахгүй. Хувийн мессежийн түүх энэ жагсаалтад орохгүй.':
       'Look at every photo, watch every video to the end, check the text and location, then decide. Others can\'t see pending content. Private messages are never in this list.',
   'Бүх нийтлэл': 'All posts',
@@ -688,6 +689,7 @@ const en = <String, String>{
   'Групп чат үүсгэх': 'Create group',
   'Групп үүсгэж чадсангүй': 'Couldn\'t create the group',
   'Групп үүсгэх ({0})': 'Create group ({0})',
+  'Группийн нэр': 'Group name',
   'Группийн нэр...': 'Group name...',
   'Группийн урилга': 'Group invites',
   'Группийн яриа эхлүүлээрэй': 'Start the conversation',
@@ -1162,6 +1164,7 @@ const en = <String, String>{
   'Мэдэгдэл авах уу?': 'Turn on notifications?',
   'Мэдэгдэл алга': 'No notifications yet',
   'Мэдэгдэл ачаалж байна': 'Loading notifications',
+  'Мэдэгдэл хаалттай': 'Notifications off',
   'Мэдэгдэл хаасан': 'Notifications off',
   'Мэдэгдэх': 'Report',
   'Мэдээллийг дахин нягтлах хэрэгтэй': 'Info needs another check',
@@ -1614,6 +1617,7 @@ const en = <String, String>{
   'Сонирхож байна': 'Interested',
   'Сонирхол': 'Interest',
   'Сонсох': 'Play',
+  'Сонсох хурд': 'Playback speed',
   'Стикер': 'Sticker',
   'Сэргээх мэдээллийг ачаалж чадсангүй.':
       'Couldn\'t check for an earlier request.',
@@ -1649,6 +1653,7 @@ const en = <String, String>{
       'Connection error. Check your internet connection.',
   'Сүлжээний алдаа. Дахин оролдоно уу.': 'Connection error. Try again.',
   'Сүүлд хайсан': 'Recent searches',
+  'Сүүлийн мессеж рүү': 'Go to the latest message',
   'Сүүлийн өд': 'Recent feathers',
   'ТАЙЛБАР': 'CAPTION',
   'Та': 'You',
@@ -1802,7 +1807,6 @@ const en = <String, String>{
   'УЛААНБААТАР · AFTER HOURS': 'ULAANBAATAR · AFTER HOURS',
   'Удаан дараад хариу үйлдэл эсвэл мэдээлэх':
       'Press and hold to react or report',
-  'Удаан дараад хуулах эсвэл мэдээлэх': 'Press and hold to copy or report',
   'Удахгүй болох эвент': 'Upcoming events',
   'Удахгүй болох эвент одоогоор алга.': 'No upcoming events yet.',
   'Удирдах үйлдлүүд': 'Actions',
@@ -1936,7 +1940,10 @@ const en = <String, String>{
       'Still waiting for a response. See if the notification arrives.',
   'Хариу хүлээж чадсангүй. Имэйл тань ирсэн эсэхийг шалгаж, шаардлагатай бол дахин оролдоно уу.':
       'No response yet. Check if the email arrived, and try again if it didn\'t.',
+  'Хариу үйлдэл': 'Reactions',
   'Хариу үйлдэл {0}': 'React with {0}',
+  'Хариу үйлдэл хадгалж чадсангүй. Дахин оролдоно уу.':
+      'Couldn\'t save your reaction. Try again.',
   'Хариу өгсөнгүй': 'No answer',
   'Хариу өгөөгүй': 'No answer',
   'Хариулах': 'Reply',

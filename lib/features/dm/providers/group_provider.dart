@@ -31,12 +31,14 @@ class GroupService {
         try {
           final last = await SupabaseService.client
               .from('group_messages')
-              .select('body, created_at')
+              .select('body, created_at, sender_id, sender:profiles(username)')
               .eq('group_id', g['id'] as String)
               .order('created_at', ascending: false)
               .limit(1)
               .maybeSingle();
           g['last_msg'] = last?['body'];
+          g['last_sender_id'] = last?['sender_id'];
+          g['last_sender'] = (last?['sender'] as Map?)?['username'];
           g['last_at'] = last?['created_at'] ?? g['created_at'];
         } catch (_) {
           g['last_at'] = g['created_at'];
@@ -183,7 +185,7 @@ class GroupService {
   /// [mediaPath] is a photo, video, voice message or file that was already
   /// uploaded to my folder of the private `chat` bucket.
   static Future<bool> sendMessage(String groupId, String body,
-      {String? mediaPath}) async {
+      {String? mediaPath, String? replyTo}) async {
     final me = SupabaseService.currentUser?.id;
     if (me == null) return false;
     try {
@@ -192,6 +194,7 @@ class GroupService {
         'sender_id': me,
         'body': body,
         if (mediaPath != null) 'media_path': mediaPath,
+        if (replyTo != null) 'reply_to': replyTo,
       });
       return true;
     } catch (_) {
@@ -200,6 +203,34 @@ class GroupService {
   }
 
   static const _timeout = Duration(seconds: 20);
+
+  /// My reaction, or null to take it back. Answers with everybody's.
+  static Future<Map<String, dynamic>> react(
+          String messageId, String? emoji) async =>
+      Map<String, dynamic>.from(await SupabaseService.client.rpc(
+          'react_to_group_message',
+          params: {'p_message': messageId, 'p_emoji': emoji}).timeout(_timeout));
+
+  static Future<void> unsend(String messageId) =>
+      SupabaseService.client.rpc('unsend_group_message',
+          params: {'p_message': messageId}).timeout(_timeout);
+
+  static Future<void> rename(String groupId, String name) =>
+      SupabaseService.client.rpc('rename_group',
+          params: {'p_group': groupId, 'p_name': name}).timeout(_timeout);
+
+  static Future<void> mute(String groupId, bool muted) =>
+      SupabaseService.client.rpc('mute_group',
+          params: {'p_group': groupId, 'p_muted': muted}).timeout(_timeout);
+
+  /// Everything in the group was seen. Asked again with the next message, so
+  /// a failure is not told.
+  static Future<void> read(String groupId) async {
+    try {
+      await SupabaseService.client
+          .rpc('read_group', params: {'p_group': groupId}).timeout(_timeout);
+    } catch (_) {}
+  }
 
   /// Sends a poll to the group; its message is written by the server.
   static Future<void> createPoll(String groupId, PollDraft draft) =>

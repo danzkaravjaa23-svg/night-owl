@@ -491,3 +491,25 @@ Deno.test("all copies of the function and all devices of a push use one provider
   await Promise.all([alone.send(TOKEN, "production", {}), alone.send(TOKEN, "production", {})]);
   assertEquals(used.size, 4);
 });
+
+Deno.test("a group message reaches every member's phone and opens the group", async () => {
+  const phones = Array.from({ length: 24 }, (_, i) => ({
+    token: i.toString(16).padStart(64, "0"),
+    environment: "production" as const,
+  }));
+  const route = `/group/${ID}`;
+  const sent: string[] = [];
+  const groupClaim = { ...claim, title: "Friday owls", body: "anna: where?", route, tokens: phones };
+  await handle(
+    request({ kind: "group_message", id: ID }),
+    deps({
+      claim: () => Promise.resolve(groupClaim),
+      send: (token) => {
+        sent.push(token);
+        return Promise.resolve({ status: 200 });
+      },
+    }),
+  );
+  assertEquals(sent.length, 24);
+  assertEquals(apnsPayload(groupClaim).route, route);
+});

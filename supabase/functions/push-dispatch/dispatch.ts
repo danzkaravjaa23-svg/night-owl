@@ -61,10 +61,12 @@ export interface Dependencies {
   log?(line: string): void;
 }
 
-const KINDS = new Set(["message", "notification", "test"]);
+const KINDS = new Set(["message", "notification", "test", "group_message"]);
+/** One person has 10 phones at most; a group message goes to all its members. */
+const MAX_GROUP_PHONES = 200;
 const RETRY_DELAY_MS = 500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ROUTE = /^\/(dm|post|creator)\/[0-9a-f-]{36}$|^\/notifications$/;
+const ROUTE = /^\/(dm|post|creator|group)\/[0-9a-f-]{36}$|^\/notifications$/;
 
 export function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -153,7 +155,7 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
       const result = await deliver(deps, token, environment, callPayload, "voip");
       return { ...result, reason: `voip_${result.reason ?? "ok"}`.slice(0, 64) };
     }),
-    ...alerts.slice(0, 10).map(({ token, environment }) => deliver(deps, token, environment, payload)),
+    ...alerts.slice(0, kind === "group_message" ? MAX_GROUP_PHONES : 10).map(({ token, environment }) => deliver(deps, token, environment, payload)),
   ]);
   let recorded = true;
   try {

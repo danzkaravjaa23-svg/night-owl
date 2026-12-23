@@ -145,19 +145,21 @@ class CommentService {
     final user = SupabaseService.currentUser;
     if (user == null) return tr('Нэвтэрнэ үү');
     try {
-      await SupabaseService.client
+      // Mine, or one under my post: the server decides, and answers with
+      // nothing when it was neither.
+      final gone = await SupabaseService.client
           .from('comments')
           .delete()
           .eq('id', commentId)
-          .eq('user_id', user.id);
-      return null;
+          .select('id');
+      return gone.isEmpty ? tr('Сэтгэгдэл устгаж чадсангүй') : null;
     } catch (_) {
       return tr('Сэтгэгдэл устгаж чадсангүй');
     }
   }
 }
 
-/// Deletes my comment [c] of an open list. The list is read again, because
+/// Deletes [c] of an open list: my comment, or one under my post. The list is read again, because
 /// its live stream is not told about a deleted row, and the feed's numbers go
 /// down. gone: by how much; the replies go with it, and the server never
 /// counted the held ones.

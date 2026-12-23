@@ -54,7 +54,7 @@ class PushCallEvent extends PushEvent {}
 
 /// Routes a push may open (mirrors the server and native allow-lists).
 final pushRoutePattern = RegExp(
-    r'^(/(dm|post|creator)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|/notifications)$');
+    r'^(/(dm|post|creator|group)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|/notifications)$');
 
 /// Thin wrapper over the "night_owl/push" method channel. Only iOS has a
 /// native side; everywhere else every call is a harmless no-op.

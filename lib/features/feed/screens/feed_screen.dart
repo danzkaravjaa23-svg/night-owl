@@ -1085,7 +1085,9 @@ class _PostCardState extends ConsumerState<_PostCard>
                       label: tr('Сэтгэгдэл'),
                       child: _ActionBtn(
                         onTap: () =>
-                            showCommentsSheet(context, widget.post.id),
+                            showCommentsSheet(context, widget.post.id,
+                                myPost: widget.post.userId ==
+                                    SupabaseService.currentUser?.id),
                         icon: Icons.chat_bubble_outline_rounded,
                         color: AppColors.textPrimary,
                         label: inlineCounts ? comments : '',

@@ -27,9 +27,12 @@ import '../../../core/l10n/tr.dart';
 /// Instagram-style comments sheet: the list and the input in one place.
 /// It opens for reading: the keyboard comes up only when the person taps the
 /// input or "Хариулах" (testers found it rising on every tap in the feed).
+/// [myPost]: I may delete what others wrote.
 /// [onCount]: how many comments more, or fewer, the post has from now on.
 Future<void> showCommentsSheet(BuildContext context, String postId,
-    {bool focusInput = false, void Function(int by)? onCount}) {
+    {bool focusInput = false,
+    bool myPost = false,
+    void Function(int by)? onCount}) {
   return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -37,7 +40,10 @@ Future<void> showCommentsSheet(BuildContext context, String postId,
     backgroundColor: AppColors.bgElevated,
     showDragHandle: true,
     builder: (_) => CommentsSheet(
-        postId: postId, focusInput: focusInput, onCount: onCount),
+        postId: postId,
+        focusInput: focusInput,
+        myPost: myPost,
+        onCount: onCount),
   );
 }
 
@@ -88,10 +94,14 @@ Future<bool> confirmDeleteComment(
 
 class CommentsSheet extends ConsumerStatefulWidget {
   final String postId;
-  final bool focusInput;
+  final bool focusInput, myPost;
   final void Function(int by)? onCount;
   const CommentsSheet(
-      {super.key, required this.postId, this.focusInput = false, this.onCount});
+      {super.key,
+      required this.postId,
+      this.focusInput = false,
+      this.myPost = false,
+      this.onCount});
 
   @override
   ConsumerState<CommentsSheet> createState() => _CommentsSheetState();
@@ -317,6 +327,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       comment: c,
                       isReply: c.parentId != null,
                       isOwn: c.userId == me,
+                      canDelete: c.userId == me || widget.myPost,
                       liked: liked,
                       likes: likes < 0 ? 0 : likes,
                       onPerson: () => _openPerson(c.userId),
@@ -449,13 +460,14 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
 
 class _CommentTile extends StatelessWidget {
   final Comment comment;
-  final bool isReply, isOwn, liked;
+  final bool isReply, isOwn, canDelete, liked;
   final int likes;
   final VoidCallback onPerson, onLike, onLikers, onReply, onReport, onDelete;
   const _CommentTile({
     required this.comment,
     required this.isReply,
     required this.isOwn,
+    required this.canDelete,
     required this.liked,
     required this.likes,
     required this.onPerson,
@@ -527,9 +539,8 @@ class _CommentTile extends StatelessWidget {
             TaggedText(comment.body, style: AppTextStyles.bodyMd),
             Wrap(children: [
               _action(tr('Хариулах'), onReply),
-              isOwn
-                  ? _action(tr('Устгах'), onDelete)
-                  : _action(tr('Мэдээлэх'), onReport),
+              if (canDelete) _action(tr('Устгах'), onDelete),
+              if (!isOwn) _action(tr('Мэдээлэх'), onReport),
             ]),
           ]),
         ),

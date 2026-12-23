@@ -123,7 +123,7 @@ final class NightOwlPushHub: NSObject {
   private static let soundAsset = "assets/sounds/night_owl_chime.wav"
   private static let soundName = "night_owl_chime.wav"
   private static let routePattern = try! NSRegularExpression(
-    pattern: "^(/(dm|post|creator)/[0-9a-fA-F-]{36}|/notifications)$")
+    pattern: "^(/(dm|post|creator|group)/[0-9a-fA-F-]{36}|/notifications)$")
 
   private var channel: FlutterMethodChannel?
   private var token: String?

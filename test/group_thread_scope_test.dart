@@ -16,6 +16,7 @@ import 'package:night_owl_ub/core/utils/chat_links.dart';
 import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
+import 'package:night_owl_ub/features/dm/services/group_states.dart';
 
 const _a = '10000000-0000-4000-8000-000000000001';
 const _b = '10000000-0000-4000-8000-000000000002';
@@ -78,6 +79,7 @@ void main() {
   late List<http.Request> requests;
   var groupOwner = _a; // who made the group
   var offline = false; // the sign-in cannot be renewed
+  var states = const <String, GroupState>{}; // unread and muted groups
   Future<http.Response?> Function(http.Request)? intercept;
 
   http.Response json(http.Request r, Object? body, [int status = 200]) =>
@@ -116,7 +118,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+        overrides: [groupStatesProvider.overrideWith((_) => Stream.value(states))]);
     final selected = group ?? StateProvider<String>((_) => _group);
     final router = GoRouter(initialLocation: '/group', routes: [
       GoRoute(
@@ -710,6 +713,110 @@ void main() {
           (r) => r.method == 'POST' && r.url.path.endsWith('/group_messages'))
       .map((r) => jsonDecode(r.body) as Map<String, dynamic>);
 
+  testWidgets('a group message is answered, reacted to and taken back',
+      (tester) async {
+    const mine = '30000000-0000-4000-8000-000000000010';
+    const theirs = '30000000-0000-4000-8000-000000000011';
+    final calls = <(String, Map)>[];
+    intercept = (r) async {
+      final name = r.url.pathSegments.last;
+      if (name == 'group_messages' && r.method == 'GET') {
+        return json(r, [
+          message('Where tonight?', {
+            'id': theirs,
+            'reactions': {_peer: '😂'},
+          }),
+          message('Sugar', {
+            'id': mine,
+            'sender_id': _a,
+            'reply_to': theirs,
+            'created_at': '2026-11-03T00:01:00Z'
+          }),
+        ]);
+      }
+      if (r.method != 'POST') return null;
+      if (name.startsWith('rpc') || r.url.path.contains('/rpc/')) {
+        calls.add((name, jsonDecode(r.body) as Map));
+        if (name == 'react_to_group_message') {
+          return json(r, {_peer: '😂', _a: '❤️'});
+        }
+        return json(r, null);
+      }
+      if (name == 'group_messages') {
+        calls.add((name, jsonDecode(r.body) as Map));
+        return json(r, null, 201);
+      }
+      return null;
+    };
+    await mount(tester);
+    await tester.pump(const Duration(milliseconds: 50));
+    // Seen: the server is told, once.
+    expect(calls.where((c) => c.$1 == 'read_group'), hasLength(1));
+    // What was answered stands over the answer, with the name of its writer.
+    expect(find.textContaining(': Where tonight?'), findsOneWidget);
+
+    final question = find.text('Where tonight?', findRichText: true);
+    await tester.tap(question);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(question);
+    await tester.pumpAndSettle();
+    expect(calls.last.$1, 'react_to_group_message');
+    expect(calls.last.$2, {'p_message': theirs, 'p_emoji': '❤️'});
+    expect(find.text('😂 ❤️'), findsOneWidget);
+
+    // Pulled to the right: answered.
+    await tester.drag(question, const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reply-preview')), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'At nine');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Мессеж илгээх'));
+    await tester.pumpAndSettle();
+    expect(calls.last.$1, 'group_messages');
+    expect(calls.last.$2['reply_to'], theirs);
+    expect(find.byKey(const ValueKey('reply-preview')), findsNothing);
+
+    await tester.longPress(find.text('Sugar', findRichText: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('unsend-message')));
+    await tester.pumpAndSettle();
+    expect(calls.last.$1, 'unsend_group_message');
+    expect(calls.last.$2, {'p_message': mine});
+    expect(find.text('Sugar', findRichText: true), findsNothing);
+    expect(find.text('Мессеж устсан'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the maker names a group, anybody quiets it', (tester) async {
+    final calls = <(String, Map)>[];
+    states = {_group: (unread: 0, muted: false)};
+    addTearDown(() => states = const {});
+    intercept = (r) async {
+      if (!r.url.path.contains('/rpc/')) return null;
+      calls.add((r.url.pathSegments.last, jsonDecode(r.body) as Map));
+      return json(r, null);
+    };
+    await mount(tester);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.byTooltip('Гишүүд'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('group-mute')));
+    await tester.pumpAndSettle();
+    expect(calls.last.$1, 'mute_group');
+    expect(calls.last.$2, {'p_group': _group, 'p_muted': true});
+    await tester.tap(find.byKey(const ValueKey('group-rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('group-name')), '  Friday owls ');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('group-name-save')));
+    await tester.pumpAndSettle();
+    expect(calls.last.$1, 'rename_group');
+    expect(calls.last.$2, {'p_group': _group, 'p_name': 'Friday owls'});
+    expect(find.text('Friday owls'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a link opens with a tap; words are copied from a small menu',
       (tester) async {
     final opened = <Uri>[];
@@ -744,7 +851,8 @@ void main() {
     final link =
         find.textContaining('instagram.com/p/xyz', findRichText: true);
     await tester.tap(link);
-    await tester.pumpAndSettle();
+    // Until it is sure that no second tap (a heart) follows.
+    await tester.pump(const Duration(milliseconds: 350));
     expect(opened, [Uri.parse('https://instagram.com/p/xyz')]);
 
     // My own message: copied, nothing to report.

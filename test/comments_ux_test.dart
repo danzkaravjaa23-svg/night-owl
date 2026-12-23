@@ -238,7 +238,12 @@ void main() {
       var rows = [_comment('c1', user: me)];
       var status = 'approved';
       respond = (r) async {
-        if (r.method == 'DELETE') rows = [];
+        if (r.method == 'DELETE') {
+          rows = [];
+          return json(r, [
+            {'id': 'c1'}
+          ]);
+        }
         return r.method == 'POST'
             ? json(r, {'moderation_status': status}, 201)
             : json(r, []);
@@ -488,7 +493,12 @@ void main() {
         _comment('c2'),
       ];
       respond = (r) async {
-        if (r.method == 'DELETE') rows = [rows.last];
+        if (r.method == 'DELETE') {
+          rows = [rows.last];
+          return json(r, [
+            {'id': 'c1'}
+          ]);
+        }
         return json(r, []);
       };
       final container = await openPost(tester,

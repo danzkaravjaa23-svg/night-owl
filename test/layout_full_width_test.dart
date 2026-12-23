@@ -22,6 +22,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:night_owl_ub/features/dm/services/group_states.dart';
 import 'package:night_owl_ub/core/theme/app_icons.dart';
 import 'package:night_owl_ub/core/theme/app_text_styles.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
@@ -357,7 +358,9 @@ void main() {
         return json(r, null);
       };
       await signIn(_userA);
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: [
+        groupStatesProvider.overrideWith((_) => Stream.value(const {}))
+      ]);
       final router = GoRouter(initialLocation: '/group', routes: [
         GoRoute(
             path: '/group',

@@ -31,6 +31,7 @@ import '../widgets/people_to_write.dart';
 import '../widgets/search_field.dart';
 import '../providers/group_provider.dart';
 import '../services/chat_unread.dart';
+import '../services/group_states.dart';
 import '../services/chat_mutes.dart';
 import '../services/chat_states.dart';
 import 'dm_thread_screen.dart' show DmThreadScreen;
@@ -96,6 +97,16 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     // the load below covers them.
     ref.listenManual(incomingMessagesProvider, (_, next) => _onIncoming(next),
         fireImmediately: true);
+    // A group somebody wrote in goes up and shows the new words.
+    ref.listenManual(groupStatesProvider, (before, now) {
+      final old = before?.valueOrNull, states = now.valueOrNull;
+      if (old == null || states == null || now.isLoading) return;
+      if (states.entries
+          .any((g) => g.value.unread > (old[g.key]?.unread ?? 0))) {
+        _liveTimer?.cancel();
+        _liveTimer = Timer(_liveDelay, _reloadLive);
+      }
+    });
     _load();
   }
 
@@ -119,7 +130,6 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    // Group threads are not in the live stream; this reload covers them.
     _liveTimer?.cancel();
     _reloadLive();
   }
@@ -646,7 +656,10 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
 
   @override
   Widget build(BuildContext context) {
-    final unreadCount = _convos.where((c) => c['is_read'] == false).length;
+    final unreadCount = _convos.where((c) => c['is_read'] == false).length +
+        (ref.watch(groupStatesProvider).valueOrNull?.values ?? const [])
+            .where((g) => g.unread > 0 && !g.muted)
+            .length;
     // Filtered once for this build, not at every place it is asked for.
     final filtered = _filtered;
     final filteredGroups = _filteredGroups;
@@ -1458,16 +1471,16 @@ class _SkeletonTile extends StatelessWidget {
 }
 
 /// Групп чатын мөр
-class _GroupTile extends StatefulWidget {
+class _GroupTile extends ConsumerStatefulWidget {
   final Map<String, dynamic> group;
   final VoidCallback onChanged;
   const _GroupTile({super.key, required this.group, required this.onChanged});
 
   @override
-  State<_GroupTile> createState() => _GroupTileState();
+  ConsumerState<_GroupTile> createState() => _GroupTileState();
 }
 
-class _GroupTileState extends State<_GroupTile> {
+class _GroupTileState extends ConsumerState<_GroupTile> {
   Map<String, dynamic> get group => widget.group;
 
   // A second tap while the chat is opening would open it twice, one page
@@ -1491,6 +1504,13 @@ class _GroupTileState extends State<_GroupTile> {
   Widget build(BuildContext context) {
     final name = group['name'] as String? ?? tr('Групп');
     final last = group['last_msg'] as String?;
+    final me = SupabaseService.currentUser?.id;
+    final sender = group['last_sender_id'] == me
+        ? tr('Та')
+        : (group['last_sender'] as String?)?.replaceAll('@', '');
+    final state =
+        ref.watch(groupStatesProvider).valueOrNull?[group['id'] as String];
+    final unread = state?.unread ?? 0, muted = state?.muted ?? false;
     // Convo мөртэй ижил бүтэц — ДАВХАРЛАСАН групп avatar (stacked) + chevron
     return InkWell(
       onTap: () => _open(name),
@@ -1543,19 +1563,42 @@ class _GroupTileState extends State<_GroupTile> {
                 const SizedBox(height: 3),
                 Text.rich(
                     _lastWords(
-                        ScreenCache.key(SupabaseService.currentUser?.id,
-                            group['id'] as String),
+                        ScreenCache.key(me, group['id'] as String),
                         last == null
                             ? tr('Группийн яриа эхлүүлээрэй')
-                            : shownBody(last)),
+                            : sender == null
+                                ? shownBody(last)
+                                : '$sender: ${shownBody(last)}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.bodySm
-                        .copyWith(color: AppColors.textSecondary)),
+                    style: AppTextStyles.bodySm.copyWith(
+                        color: unread > 0
+                            ? AppColors.textPrimary
+                            : AppColors.textSecondary,
+                        fontWeight:
+                            unread > 0 ? FontWeight.w600 : FontWeight.w400)),
               ])),
           const SizedBox(width: 10),
-          SculptedIcon(AppIcons.forward,
-              color: AppColors.textTertiary, size: 20),
+          if (muted) ...[
+            Icon(Icons.notifications_off_outlined,
+                size: 16,
+                color: AppColors.textTertiary,
+                semanticLabel: tr('Мэдэгдэл хаалттай')),
+            const SizedBox(width: 6),
+          ],
+          if (unread > 0)
+            Badge(
+                key: ValueKey('group-unread-${group['id']}'),
+                backgroundColor:
+                    muted ? AppColors.textTertiary : AppColors.accentStart,
+                textColor: Colors.white,
+                largeSize: 20,
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                label: Text(unread > 99 ? '99+' : '$unread',
+                    semanticsLabel: tr('{0} уншаагүй', [unread])))
+          else
+            SculptedIcon(AppIcons.forward,
+                color: AppColors.textTertiary, size: 20),
         ]),
       ),
     );

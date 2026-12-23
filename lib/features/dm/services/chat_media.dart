@@ -17,6 +17,9 @@ const chatPosterSuffix = '.thumb.jpg';
 const chatPhotoLabel = '📷 Зураг';
 const chatVideoLabel = '🎬 Бичлэг';
 
+/// What the server leaves of a group message that was taken back.
+const unsentLabel = 'Мессеж устсан';
+
 /// True when a chat media path (or URL) is a video.
 bool isChatVideo(String? path) => isVideoUrl(path);
 

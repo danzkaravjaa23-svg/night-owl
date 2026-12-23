@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncValueX, Consumer;
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
@@ -31,6 +34,7 @@ import '../services/chat_media.dart';
 import '../services/chat_pages.dart';
 import '../services/group_invites.dart';
 import '../services/group_polls.dart';
+import '../services/group_states.dart';
 import '../widgets/chat_attach_sheet.dart';
 import '../widgets/chat_attachment_tiles.dart';
 import '../widgets/chat_tokens.dart';
@@ -38,6 +42,7 @@ import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
 import '../widgets/chat_emoji_panel.dart';
 import '../widgets/chat_media_preview.dart';
+import '../widgets/chat_message_parts.dart';
 import '../widgets/chat_search.dart';
 import '../widgets/chat_video.dart';
 import '../widgets/group_poll.dart';
@@ -242,6 +247,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   final _polls = <String, GroupPoll>{};
   final _pollVersions = <String, int>{}; // what [_polls] was read at
   final _voting = <String>{};
+  Map<String, dynamic>? _replyTo; // the message being answered
+  final _reacting = <String>{}; // reactions of mine on their way
+  Object? _readUpTo; // the newest message the server knows I have seen
 
   String get _myId => widget.accountId;
   String? get _draftKey => ScreenCache.key(_myId, widget.groupId);
@@ -392,11 +400,93 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           });
           _loadPolls();
           _loadSenders();
+          _markRead();
           // Дээшээ гүйлгэж уншиж байвал татахгүй — зөвхөн шинэ мессежид гүйлгэнэ
           if (grew && wasNearBottom) _scrollToBottom();
         },
             onError: (Object _) => _streamLost(version),
             onDone: () => _streamLost(version, ended: true));
+  }
+
+  /// Told once for every newest message, and only while it is looked at: the
+  /// channel is left when the app is not in front.
+  void _markRead() {
+    final newest = _msgs.lastOrNull?['id'];
+    if (newest == null || newest == _readUpTo) return;
+    _readUpTo = newest;
+    GroupService.read(widget.groupId);
+  }
+
+  static Map<String, dynamic> _reactionsOf(Map<String, dynamic> m) =>
+      m['reactions'] is Map
+          ? Map<String, dynamic>.from(m['reactions'] as Map)
+          : const {};
+
+  Future<void> _react(Map<String, dynamic> m, String emoji) async {
+    final id = m['id'] as String, before = _reactionsOf(m);
+    if (!_isCurrent || m['unsent_at'] != null || !_reacting.add(id)) return;
+    final next = before[_myId] == emoji ? null : emoji; // again: taken back
+    HapticFeedback.lightImpact();
+    final mine = {...before}..remove(_myId);
+    if (next != null) mine[_myId] = next;
+    setState(() => _pages.change(id, {'reactions': mine}));
+    Map<String, dynamic> now = before;
+    try {
+      now = await GroupService.react(id, next);
+    } catch (_) {
+      _failed(tr('Хариу үйлдэл хадгалж чадсангүй. Дахин оролдоно уу.'));
+    }
+    _reacting.remove(id);
+    if (mounted) setState(() => _pages.change(id, {'reactions': now}));
+  }
+
+  void _startReply(Map<String, dynamic> m) {
+    if (m['unsent_at'] != null) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _replyTo = m;
+      _showEmoji = false;
+    });
+    _composerFocus.requestFocus();
+  }
+
+  Future<void> _unsend(String id) async {
+    try {
+      await GroupService.unsend(id);
+      if (!mounted) return;
+      setState(() {
+        if (_replyTo?['id'] == id) _replyTo = null;
+        _pages.change(id, {
+          'body': unsentLabel,
+          'media_path': null,
+          'poll_id': null,
+          'reply_to': null,
+          'reactions': const <String, dynamic>{},
+          'unsent_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      });
+    } catch (_) {
+      _failed(tr('Мессежийг буцааж авч чадсангүй'));
+    }
+  }
+
+  /// Who gave which reaction.
+  void _showReactions(Map<String, dynamic> m) {
+    final given = _reactionsOf(m);
+    showAppSheet<void>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          AppSheetHeader(title: tr('Хариу үйлдэл')),
+          Flexible(
+              child: ListView(shrinkWrap: true, children: [
+            for (final MapEntry(key: id, value: emoji) in given.entries)
+              _personTile(_profiles[id] ?? _others[id] ?? {'id': id},
+                  trailing: Text('$emoji', style: const TextStyle(fontSize: 22))),
+          ])),
+        ]),
+      ),
+    );
   }
 
   /// The signal is gone, or the channel was refused with an old sign-in. The
@@ -443,8 +533,10 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   Future<void> _send([String? sticker]) async {
     final text = sticker ?? _ctrl.text.trim();
     if (!_isCurrent || text.isEmpty || _sending) return;
+    final reply = _replyTo?['id'] as String?;
     setState(() => _sending = true);
-    final ok = await GroupService.sendMessage(widget.groupId, text)
+    final ok = await GroupService.sendMessage(widget.groupId, text,
+            replyTo: reply)
         .then<bool?>((result) => result)
         .timeout(const Duration(seconds: 20), onTimeout: () => null);
     if (!mounted && ok == true && sticker == null) {
@@ -453,6 +545,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     if (!mounted || !_isCurrent) return;
     if (ok == true) {
       if (sticker == null) clearSentText(_ctrl, text);
+      // Another one may have been chosen meanwhile.
+      if (_replyTo?['id'] == reply) _replyTo = null;
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
@@ -490,15 +584,19 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   Future<bool?> _sendUpload(
       Future<String> Function() upload, String body) async {
     if (!_isCurrent || _attaching) return false;
+    final reply = _replyTo?['id'] as String?;
     setState(() => _attaching = true);
     try {
       final path = await upload();
       // The person may have left the group meanwhile; it is sent all the same.
       if (SupabaseService.currentUser?.id != _myId) return false;
-      final sent =
-          await GroupService.sendMessage(widget.groupId, body, mediaPath: path)
-              .then<bool?>((result) => result)
-              .timeout(const Duration(seconds: 20), onTimeout: () => null);
+      final sent = await GroupService.sendMessage(widget.groupId, body,
+              mediaPath: path, replyTo: reply)
+          .then<bool?>((result) => result)
+          .timeout(const Duration(seconds: 20), onTimeout: () => null);
+      if (sent == true && mounted && _replyTo?['id'] == reply) {
+        setState(() => _replyTo = null);
+      }
       if (sent != true) {
         _failed(sent == null
             ? MaybeSent.text
@@ -688,34 +786,50 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   void _report(String messageId) => showReportSheet(context,
       targetType: 'group_message', targetId: messageId);
 
-  /// Holding a message: its words can be copied, and somebody else's message
-  /// reported (at once when there are no words).
-  void _messageMenu(String messageId, String words, {required bool isMe}) {
-    if (words.isEmpty) return _report(messageId);
+  /// Holding a message: react, answer, copy, take back or report.
+  void _messageMenu(Map<String, dynamic> m) {
+    final id = m['id'] as String, isMe = m['sender_id'] == _myId;
+    final words = messageWords(m);
+    if (m['unsent_at'] != null) return;
     showAppSheet<void>(
       context: context,
-      builder: (sheet) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            key: const ValueKey('copy-message'),
-            leading: const Icon(Icons.copy_rounded),
-            title: Text(tr('Хуулах')),
-            onTap: () {
-              Navigator.pop(sheet);
-              copyMessageWords(context, words);
-            },
-          ),
-          if (!isMe)
+      builder: (sheet) {
+        ListTile row(String key, IconData icon, String label, VoidCallback go,
+                {String? note}) =>
             ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: Text(tr('Мессежийг мэдээлэх')),
-              onTap: () {
-                Navigator.pop(sheet);
-                _report(messageId);
-              },
-            ),
-        ]),
-      ),
+                key: ValueKey(key),
+                leading: Icon(icon),
+                title: Text(label),
+                subtitle: note == null ? null : Text(note),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  go();
+                });
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ReactionChoices(
+                  mine: _reactionsOf(m)[_myId] as String?,
+                  onPick: (emoji) {
+                    Navigator.pop(sheet);
+                    _react(m, emoji);
+                  }),
+              row('reply-message', Icons.reply_rounded, tr('Хариулах'),
+                  () => _startReply(m)),
+              if (words.isNotEmpty)
+                row('copy-message', Icons.copy_rounded, tr('Хуулах'),
+                    () => copyMessageWords(context, words)),
+              if (isMe)
+                row('unsend-message', Icons.undo_rounded, tr('Буцааж авах'),
+                    () => _unsend(id),
+                    note: tr('Бүх гишүүнээс устана'))
+              else
+                row('report-message', Icons.flag_outlined,
+                    tr('Мессежийг мэдээлэх'), () => _report(id)),
+            ]),
+          ),
+        );
+      },
     );
   }
 
@@ -763,6 +877,36 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                       _memberTile(m, waiting: true),
                                 ]))),
                     Divider(height: 1, color: AppColors.hairline),
+                    Consumer(builder: (_, ref, __) {
+                      final muted = ref
+                              .watch(groupStatesProvider)
+                              .valueOrNull?[widget.groupId]
+                              ?.muted ??
+                          false;
+                      return SwitchListTile(
+                          key: const ValueKey('group-mute'),
+                          secondary: SculptedIcon(
+                              Icons.notifications_off_outlined,
+                              color: AppColors.accentText,
+                              size: 22),
+                          title: Text(tr('Мэдэгдлийг хаах'),
+                              style: AppTextStyles.bodyMd
+                                  .copyWith(color: AppColors.textPrimary)),
+                          value: muted,
+                          onChanged: _mute);
+                    }),
+                    if (_ownerId == _myId)
+                      ListTile(
+                          key: const ValueKey('group-rename'),
+                          leading: SculptedIcon(Icons.edit_outlined,
+                              color: AppColors.accentText, size: 22),
+                          title: Text(tr('Нэр солих'),
+                              style: AppTextStyles.bodyMd
+                                  .copyWith(color: AppColors.textPrimary)),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            _rename();
+                          }),
                     if (_ownerId == _myId)
                       ListTile(
                           leading: SculptedIcon(Icons.person_add_alt_1_outlined,
@@ -791,9 +935,16 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   }
 
   /// [waiting]: invited, has not answered yet.
-  Widget _memberTile(Map<String, dynamic> m, {bool waiting = false}) {
-    final uname = ((m['username'] as String?) ?? 'user').replaceAll('@', '');
-    final isMe = m['id'] == _myId;
+  Widget _memberTile(Map<String, dynamic> m, {bool waiting = false}) =>
+      _personTile(m,
+          trailing: m['id'] == _myId || waiting
+              ? Text(waiting ? tr('Урилга илгээсэн') : tr('Та'),
+                  style: AppTextStyles.bodyXs
+                      .copyWith(color: AppColors.textTertiary))
+              : null);
+
+  Widget _personTile(Map<String, dynamic> m, {Widget? trailing}) {
+    final uname = ((m['username'] as String?) ?? '…').replaceAll('@', '');
     return ListTile(
       leading: AppAvatar(
           imageUrl: m['avatar_url'] as String?,
@@ -801,12 +952,33 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           size: 38),
       title: Text('@$uname',
           style: AppTextStyles.labelMd.copyWith(color: AppColors.textPrimary)),
-      trailing: isMe || waiting
-          ? Text(waiting ? tr('Урилга илгээсэн') : tr('Та'),
-              style:
-                  AppTextStyles.bodyXs.copyWith(color: AppColors.textTertiary))
-          : null,
+      trailing: trailing,
+      onTap: () {
+        Navigator.of(context, rootNavigator: true).pop();
+        context.push('/creator/${m['id']}');
+      },
     );
+  }
+
+  Future<void> _mute(bool muted) async {
+    try {
+      await GroupService.mute(widget.groupId, muted);
+    } catch (_) {
+      _failed(tr('Хадгалж чадсангүй. Дахин оролдоно уу.'));
+    }
+  }
+
+  Future<void> _rename() async {
+    final name = await showDialog<String>(
+        context: context,
+        builder: (_) => _RenameGroupDialog(name: _name ?? ''));
+    if (name == null || name == _name || !_isCurrent) return;
+    try {
+      await GroupService.rename(widget.groupId, name);
+      if (mounted) setState(() => _name = name);
+    } catch (_) {
+      _failed(tr('Хадгалж чадсангүй. Дахин оролдоно уу.'));
+    }
   }
 
   Future<void> _addMembers() async {
@@ -957,7 +1129,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         const Positioned.fill(child: _AuroraBackdrop()),
         Column(children: [
           Expanded(
-              child: KeyboardDismissArea(
+              child: Stack(children: [
+              Positioned.fill(
+                  child: KeyboardDismissArea(
                   child: _loading
                       ? const _GroupSkeleton()
                       : _streamError
@@ -990,7 +1164,10 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                     final m = _msgs[i];
                                     final id = m['id'] as String;
                                     final text = m['body'] as String? ?? '';
-                                    final words = messageWords(m);
+                                    final answered = _msgs
+                                        .where((x) => x['id'] == m['reply_to'])
+                                        .firstOrNull;
+                                    final given = _reactionsOf(m);
                                     final isMe = m['sender_id'] == _myId;
                                     final sender = _profiles[m['sender_id']] ??
                                         _others[m['sender_id']];
@@ -1046,7 +1223,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                               child: Tooltip(
                                               message: isMe
                                                   ? ''
-                                                  : tr('Удаан дараад хуулах эсвэл мэдээлэх'),
+                                                  : tr('Удаан дараад хариу үйлдэл эсвэл мэдээлэх'),
                                               child: Semantics(
                                                   customSemanticsActions: isMe
                                                       ? null
@@ -1056,17 +1233,36 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                                       tr('Мессежийг мэдээлэх')):
                                                               () => _report(id),
                                                         },
-                                                  child: GestureDetector(
+                                                  child: SwipeToReply(
+                                                      onReply: () =>
+                                                          _startReply(m),
+                                                      child: GestureDetector(
                                                       onTap: linkTap(
                                                           context, text),
-                                                      onLongPress: isMe &&
-                                                              words.isEmpty
+                                                      // A vote would wait for the
+                                                      // second tap.
+                                                      onDoubleTap: m['poll_id'] !=
+                                                              null
                                                           ? null
-                                                          : () => _messageMenu(
-                                                              id, words,
-                                                              isMe: isMe),
+                                                          : () =>
+                                                              _react(m, '❤️'),
+                                                      onLongPress: () =>
+                                                          _messageMenu(m),
                                                       child: _GroupBubble(
                                                         text: text,
+                                                        unsent:
+                                                            m['unsent_at'] !=
+                                                                null,
+                                                        replyText: m['reply_to'] ==
+                                                                null
+                                                            ? null
+                                                            : answered == null
+                                                                ? tr('Өмнөх мессеж')
+                                                                : '${_senderName(answered['sender_id'])}: ${shownBody(answered['body'] as String? ?? '')}',
+                                                        onReplyTap: () =>
+                                                            _showMessage(
+                                                                m['reply_to']
+                                                                    as String),
                                                         isMe: isMe,
                                                         mediaPath:
                                                             m['media_path']
@@ -1096,9 +1292,23 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                         isLastInGroup:
                                                             !nextSame,
                                                         time: _timeStr(time),
-                                                      ))))),
+                                                      )))))),
+                                          if (given.isNotEmpty)
+                                            ReactionPill(
+                                                key: ValueKey('reactions-$id'),
+                                                given: given.values
+                                                    .whereType<String>(),
+                                                isMe: isMe,
+                                                onTap: () =>
+                                                    _showReactions(m)),
                                         ]);
                                   }))),
+              if (_msgs.isNotEmpty)
+                ToLatestButton(
+                    scroll: _scroll,
+                    newest: _msgs.last['id'],
+                    count: _msgs.length),
+          ])),
 
           // ── Composer dock — дээд булан 28 шилэн панел: pill 52 + gradient FAB 44 ──
           Container(
@@ -1111,6 +1321,14 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
               child: SafeArea(
                   top: false,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (_replyTo case final answered?)
+                      ReplyPreview(
+                          title: answered['sender_id'] == _myId
+                              ? tr('Өөртөө хариулж байна')
+                              : tr('{0}-д хариулж байна',
+                                  [_senderName(answered['sender_id'])]),
+                          body: answered['body'] as String? ?? '',
+                          onClose: () => setState(() => _replyTo = null)),
                     _voice
                       ? VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
                       : Padding(
@@ -1343,8 +1561,14 @@ class _GroupBubble extends StatelessWidget {
   final GroupPoll? poll;
   final void Function(GroupPoll poll, Set<int> choices)? onVote;
   final void Function(GroupPoll poll)? onClosePoll;
+  final String? replyText; // the message this one answers
+  final VoidCallback? onReplyTap;
+  final bool unsent; // taken back: [text] says so
   const _GroupBubble({
     required this.text,
+    this.replyText,
+    this.onReplyTap,
+    this.unsent = false,
     this.mediaPath,
     this.poll,
     this.onVote,
@@ -1396,6 +1620,16 @@ class _GroupBubble extends StatelessWidget {
   /// file.
   Widget _content(BuildContext context) {
     final maxWidth = MediaQuery.sizeOf(context).width * kBubbleMaxWidthFactor;
+    if (unsent) {
+      return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration:
+              BoxDecoration(color: AppColors.quiet, borderRadius: _radius),
+          child: Text(shownBody(text),
+              style: AppTextStyles.bodyMd.copyWith(
+                  color: AppColors.textSecondary,
+                  fontStyle: FontStyle.italic)));
+    }
     final poll = this.poll;
     if (poll != null) {
       return GroupPollCard(
@@ -1458,7 +1692,20 @@ class _GroupBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bubble = _content(context);
+    final reply = replyText;
+    final bubble = reply == null
+        ? _content(context)
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment:
+                isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            children: [
+                QuotedMessage(reply,
+                    maxWidth:
+                        MediaQuery.sizeOf(context).width * kBubbleMaxWidthFactor,
+                    onTap: onReplyTap),
+                _content(context),
+              ]);
 
     // Партнёрын мөр: группийн СҮҮЛИЙН bubble дээр л avatar 28 харагдана
     final row = isMe
@@ -1962,4 +2209,45 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
                 ),
               ));
   }
+}
+
+class _RenameGroupDialog extends StatefulWidget {
+  final String name;
+  const _RenameGroupDialog({required this.name});
+  @override
+  State<_RenameGroupDialog> createState() => _RenameGroupDialogState();
+}
+
+class _RenameGroupDialogState extends State<_RenameGroupDialog> {
+  late final _ctrl = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('Нэр солих')),
+        content: TextField(
+            key: const ValueKey('group-name'),
+            controller: _ctrl,
+            autofocus: true,
+            maxLength: 60,
+            decoration: InputDecoration(hintText: tr('Группийн нэр'))),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('Болих'))),
+          ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _ctrl,
+              builder: (_, value, __) => TextButton(
+                  key: const ValueKey('group-name-save'),
+                  onPressed: value.text.trim().isEmpty
+                      ? null
+                      : () => Navigator.pop(context, value.text.trim()),
+                  child: Text(tr('Хадгалах')))),
+        ],
+      );
 }

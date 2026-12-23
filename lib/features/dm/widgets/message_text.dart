@@ -64,7 +64,11 @@ Future<void> _openLink(BuildContext context, Uri uri) async {
 /// message, a shared post, a point on the map) in the language of the reader.
 /// It is sent and kept in Mongolian, whatever the language of the sender.
 String shownBody(String body) {
-  if (body == chatPhotoLabel || body == chatVideoLabel) return tr(body);
+  if (body == chatPhotoLabel ||
+      body == chatVideoLabel ||
+      body == unsentLabel) {
+    return tr(body);
+  }
   for (final start in const [
     '🎤 Дуут мессеж · ',
     'Пост хуваалцлаа: ',

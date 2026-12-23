@@ -69,6 +69,13 @@ class ChatPages {
     ];
   }
 
+  /// The row [id] with [fields] put in: the channel says nothing about a
+  /// message older than its newest ones.
+  void change(Object? id, ChatRow fields) => rows = [
+        for (final row in rows)
+          row['id'] == id ? {...row, ...fields} : row
+      ];
+
   /// [page] is what the server had before [rows], [asked] at most.
   void older(List<ChatRow> page, {int asked = size}) {
     final ids = {for (final row in rows) row['id']};
