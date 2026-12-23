@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as image;
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart'
+    show ImagePickerPlatform, MediaOptions;
 import 'package:night_owl_ub/core/services/screen_awake.dart';
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
@@ -146,6 +148,14 @@ class _Camera extends CameraPlatform {
   }
 }
 
+/// The phone's own picker, still open until [chosen].
+class _Picker extends ImagePickerPlatform {
+  final chosen = Completer<List<XFile>>();
+  @override
+  Future<List<XFile>> getMedia({required MediaOptions options}) =>
+      chosen.future;
+}
+
 /// Drafts in memory: the files are tested on their own.
 class _Drafts implements StoryDrafts {
   final kept = <String, StoryDraft>{};
@@ -241,6 +251,14 @@ void main() {
     }
   }
 
+  /// What takes more steps than one [work].
+  Future<void> until(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 20 && !done(); i++) {
+      await work(tester);
+    }
+    expect(done(), isTrue);
+  }
+
   Future<GoRouter> open(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -269,11 +287,45 @@ void main() {
 
   final editor = find.text('Story-д хуваалцах');
 
+  Future<void> share(WidgetTester tester) async {
+    await tester.tap(editor);
+    // The picture is drawn at full size and written as a JPEG.
+    await until(tester, () => publisher.rows.isNotEmpty);
+    await work(tester);
+  }
+
+  /// The app goes behind another one, or comes back.
+  void behind(WidgetTester tester, bool away) {
+    for (final state in away
+        ? const [
+            AppLifecycleState.inactive,
+            AppLifecycleState.hidden,
+            AppLifecycleState.paused,
+          ]
+        : const [
+            AppLifecycleState.hidden,
+            AppLifecycleState.inactive,
+            AppLifecycleState.resumed,
+          ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  Future<void> record(WidgetTester tester) async {
+    await tester.tap(key('story-mode-video'));
+    await tester.pump();
+    await tester.tap(key('story-shutter'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(key('story-camera-time'), findsOneWidget);
+  }
+
+  List<String> last(int n) => camera.log.sublist(camera.log.length - n);
+
   group('the camera', () {
     testWidgets('is there at once; a tap takes a photo with its filter',
         (tester) async {
       await open(tester);
-      expect(camera.log, ['open back sound=true']);
+      expect(camera.log, ['open back sound=true', 'flash off']);
       expect(key('camera-picture'), findsOneWidget);
       expect(find.text('Зураг авах'), findsNothing); // no question first
 
@@ -306,8 +358,62 @@ void main() {
       await hold.up();
       await tester.pump();
       expect(camera.log, contains('stop'));
+      // Also until the video is ready.
+      await until(tester, () => awake.log.length == 2);
       expect(awake.log, ['hold', 'release']);
+    });
+
+    testWidgets('leaving the app ends a recording and keeps it',
+        (tester) async {
+      await open(tester);
+      await record(tester);
+      behind(tester, true);
+      await tester.pump();
+      expect(last(2), ['stop', 'close']);
+      expect(awake.log, ['hold', 'release']);
+      // Made ready once the app is back.
+      expect(drafts.discarded, isEmpty);
+      behind(tester, false);
+      await until(tester, () => drafts.discarded.isNotEmpty);
+      expect(drafts.discarded.single, endsWith('shot.mp4'));
+      expect(awake.log, ['hold', 'release']);
+    });
+
+    // On Android a recording outlives its camera and keeps the microphone.
+    testWidgets('X in a recording ends it before the camera is closed',
+        (tester) async {
+      await open(tester);
+      await record(tester);
+      await tester.tap(find.byTooltip('Хаах').first);
       await work(tester);
+      expect(last(2), ['stop', 'close']);
+      expect(awake.log, ['hold', 'release']);
+      expect(find.byType(CreateStoryScreen), findsNothing);
+    });
+
+    testWidgets('in a recording the flash button is a light', (tester) async {
+      await open(tester);
+      await record(tester);
+      await tester.tap(find.byTooltip('Флаш асаах'));
+      await tester.pump();
+      expect(camera.log.last, 'flash torch');
+      await tester.tap(find.byTooltip('Флаш унтраах'));
+      await tester.pump();
+      expect(camera.log.last, 'flash off');
+    });
+
+    testWidgets('says that what was chosen from the phone is being prepared',
+        (tester) async {
+      final picker = _Picker();
+      ImagePickerPlatform.instance = picker;
+      await open(tester);
+      expect(find.text('Бэлдэж байна…'), findsNothing);
+      await tester.tap(key('story-camera-gallery'));
+      await tester.pump();
+      expect(find.text('Бэлдэж байна…'), findsOneWidget);
+      picker.chosen.complete(const []);
+      await work(tester);
+      expect(find.text('Бэлдэж байна…'), findsNothing);
     });
 
     testWidgets('turns to the front one and is closed behind the app',
@@ -315,26 +421,19 @@ void main() {
       await open(tester);
       await tester.tap(key('story-camera-flip'));
       await work(tester);
-      expect(camera.log,
-          ['open back sound=true', 'close', 'open front sound=true']);
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.paused,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
+      expect(camera.log, [
+        'open back sound=true',
+        'flash off',
+        'close',
+        'open front sound=true',
+        'flash off',
+      ]);
+      behind(tester, true);
       await tester.pump();
       expect(camera.log.last, 'close');
-      for (final state in [
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
+      behind(tester, false);
       await work(tester);
-      expect(camera.log.last, 'open front sound=true');
+      expect(last(2), ['open front sound=true', 'flash off']);
     });
 
     testWidgets('the front camera opens with the flash left on',
@@ -342,11 +441,16 @@ void main() {
       await open(tester);
       await tester.tap(find.byTooltip('Флаш асаах'));
       await tester.pump();
+      expect(camera.log.last, 'flash always');
+      await tester.tap(key('story-camera-flip'));
+      await work(tester);
+      // Its button is not there, so it does not fire.
+      expect(camera.log.last, 'flash off');
+      expect(key('camera-picture'), findsOneWidget);
+      expect(find.text('Зураг, видео'), findsNothing); // not the fallback
       await tester.tap(key('story-camera-flip'));
       await work(tester);
       expect(camera.log.last, 'flash always');
-      expect(key('camera-picture'), findsOneWidget);
-      expect(find.text('Зураг, видео'), findsNothing); // not the fallback
     });
 
     testWidgets('works without the microphone', (tester) async {
@@ -357,6 +461,9 @@ void main() {
           containsAllInOrder(
               ['open back sound=true', 'open back sound=false']));
       expect(key('camera-picture'), findsOneWidget);
+      await record(tester);
+      expect(find.text('Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.'),
+          findsOneWidget);
     });
 
     testWidgets('refused: says where to allow it and offers the rest',
@@ -407,9 +514,7 @@ void main() {
       await tester.tap(key('story-draft-${saved.id}'));
       await work(tester);
       expect(editor, findsOneWidget);
-      await tester.tap(editor);
-      await work(tester);
-      await work(tester);
+      await share(tester);
       expect(publisher.rows, hasLength(1));
       expect(drafts.kept, isEmpty);
     });
@@ -438,9 +543,7 @@ void main() {
       await work(tester);
       expect(friends.list, hasLength(1));
       expect(find.text('Ойрын найзууд'), findsOneWidget);
-      await tester.tap(editor);
-      await work(tester);
-      await work(tester);
+      await share(tester);
       expect(publisher.rows.single['close_friends'], true);
     });
   });

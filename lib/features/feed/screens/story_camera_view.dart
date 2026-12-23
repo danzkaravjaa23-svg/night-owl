@@ -25,6 +25,9 @@ class StoryCameraView extends StatefulWidget {
       {required bool video, required int filter}) onShot;
   final VoidCallback onClose, onGallery, onText;
 
+  /// Something chosen elsewhere is being made ready; the camera says so.
+  final bool preparing;
+
   /// Opens another page that needs the camera; done when that page is closed.
   final Future<void> Function() onLive;
 
@@ -43,6 +46,7 @@ class StoryCameraView extends StatefulWidget {
       required this.onLive,
       required this.fallback,
       required this.awake,
+      this.preparing = false,
       this.onDrafts});
 
   /// A story video may be 60 seconds; the last one is left for the encoder.
@@ -64,8 +68,9 @@ class _StoryCameraViewState extends State<StoryCameraView>
   /// The last camera being let go; the next one starts after it.
   Future<void>? _closing;
 
-  /// The app was away, not only covered by the question for a permission.
-  bool _paused = false;
+  /// Set while the app is away, not only covered by the question for a
+  /// permission; done when it is back.
+  Completer<void>? _left;
 
   /// Another page has the camera.
   bool _away = false;
@@ -86,6 +91,14 @@ class _StoryCameraViewState extends State<StoryCameraView>
   DateTime? _recordedFrom;
   Timer? _clock;
 
+  /// The recording being started, and being stopped. The camera is let go only
+  /// after both: on Android a recording outlives it, with the microphone on.
+  Future<void>? _begun;
+  Future<XFile>? _ended;
+
+  /// That there is no sound was said.
+  bool _saidSilent = false;
+
   @override
   void initState() {
     super.initState();
@@ -99,17 +112,19 @@ class _StoryCameraViewState extends State<StoryCameraView>
     _clock?.cancel();
     _keepAwake(false);
     _wanted = false;
-    unawaited(_camera?.dispose());
+    if (_camera case final camera?) unawaited(_letGo(camera));
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      _paused = true;
+      _left ??= Completer<void>();
+      _stopRecording(); // what there is of it is kept
       _release();
-    } else if (state == AppLifecycleState.resumed && _paused) {
-      _paused = false;
+    } else if (state == AppLifecycleState.resumed && _left != null) {
+      _left!.complete();
+      _left = null;
       // Also after a visit to the settings, where the camera may be allowed.
       if (!_away) _start();
     }
@@ -172,10 +187,15 @@ class _StoryCameraViewState extends State<StoryCameraView>
       await camera
           .lockCaptureOrientation(DeviceOrientation.portraitUp)
           .catchError((_) {});
-      // A front camera has none, and says so with an error.
-      if (_flash) {
-        await camera.setFlashMode(FlashMode.always).catchError((_) {});
-      }
+      // Also when it is off: an iPhone starts with the automatic flash, and
+      // on Android the package keeps what the last camera was told. A camera
+      // that has none says so with an error.
+      await camera
+          .setFlashMode(
+              _flash && lens.lensDirection == CameraLensDirection.back
+                  ? FlashMode.always
+                  : FlashMode.off)
+          .catchError((_) {});
       return camera;
     } catch (_) {
       unawaited(camera.dispose());
@@ -183,7 +203,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
     }
   }
 
-  /// Lets go of the camera; a recording that was running is lost.
+  /// Lets go of the camera.
   void _release() {
     _wanted = false;
     _clock?.cancel();
@@ -195,7 +215,20 @@ class _StoryCameraViewState extends State<StoryCameraView>
       _recording = false;
       _recordedFrom = null;
     });
-    _closing = camera.dispose().catchError((_) {});
+    _closing = _letGo(camera);
+  }
+
+  /// Closes [camera] once its recording, if there is one, has ended.
+  Future<void> _letGo(CameraController camera) async {
+    try {
+      await _begun;
+      if (camera.value.isRecordingVideo) {
+        await (_ended ??= camera.stopVideoRecording());
+      }
+    } catch (_) {
+      // It is closed all the same.
+    }
+    await camera.dispose().catchError((_) {});
   }
 
   Future<void> _flip() async {
@@ -210,7 +243,11 @@ class _StoryCameraViewState extends State<StoryCameraView>
     final on = !_flash;
     setState(() => _flash = on);
     await _camera
-        ?.setFlashMode(on ? FlashMode.always : FlashMode.off)
+        ?.setFlashMode(!on
+            ? FlashMode.off
+            : _recording
+                ? FlashMode.torch
+                : FlashMode.always)
         .catchError((_) {});
   }
 
@@ -257,16 +294,17 @@ class _StoryCameraViewState extends State<StoryCameraView>
     final camera = _camera;
     if (camera == null || _busy || _recording) return;
     _stopAsked = false;
+    _ended = null;
     setState(() => _recording = true);
     HapticFeedback.mediumImpact();
     // Nobody touches the screen for up to a minute: locking it would lose the
     // video.
     _keepAwake(true);
     try {
-      if (_flash) {
+      if (_flash && !_front) {
         await camera.setFlashMode(FlashMode.torch).catchError((_) {});
       }
-      await camera.startVideoRecording();
+      await (_begun = camera.startVideoRecording());
     } on CameraException {
       _keepAwake(false);
       if (mounted) setState(() => _recording = false);
@@ -275,6 +313,10 @@ class _StoryCameraViewState extends State<StoryCameraView>
     }
     if (!mounted || _camera != camera) return;
     setState(() => _recordedFrom = DateTime.now());
+    if (!camera.enableAudio && !_saidSilent) {
+      _saidSilent = true;
+      _say('Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.');
+    }
     if (_stopAsked) return _finish(camera);
     _clock = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (_recorded >= StoryCameraView.longest) {
@@ -310,11 +352,10 @@ class _StoryCameraViewState extends State<StoryCameraView>
   Future<void> _finish(CameraController camera) async {
     if (_busy) return;
     _clock?.cancel();
-    _keepAwake(false);
     setState(() => _busy = true);
     try {
-      final file = await camera.stopVideoRecording();
-      if (_flash) {
+      final file = await (_ended ??= camera.stopVideoRecording());
+      if (_flash && !_front) {
         await camera.setFlashMode(FlashMode.always).catchError((_) {});
       }
       if (!mounted) return;
@@ -322,10 +363,14 @@ class _StoryCameraViewState extends State<StoryCameraView>
         _recording = false;
         _recordedFrom = null;
       });
+      // An iPhone does not make a video smaller while the app is away.
+      await _left?.future;
+      if (!mounted) return;
       await widget.onShot(file, video: true, filter: _filter);
     } on CameraException {
       _say('Бичлэг хадгалагдсангүй. Дахин оролдоно уу.');
     } finally {
+      _keepAwake(false);
       if (mounted) {
         setState(() {
           _busy = false;
@@ -392,7 +437,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                       key: const ValueKey('story-camera-time'),
                       text: '0:${'${_recorded.inSeconds}'.padLeft(2, '0')}',
                       red: true)
-                else if (_busy)
+                else if (_busy || widget.preparing)
                   const _Pill(text: 'Бэлдэж байна…'),
                 const Spacer(),
                 if (!_front)
@@ -515,7 +560,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                 decoration: BoxDecoration(
                     color: video ? Colors.redAccent : Colors.white,
                     borderRadius: _recording ? AppRadii.smR : AppRadii.xlR)),
-            if (_busy)
+            if (_busy || widget.preparing)
               const CircularProgressIndicator(
                   color: Colors.black54, strokeWidth: 2),
           ]),

@@ -1328,6 +1328,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       onGallery: _pickFromPhone,
                       onText: _startTextStory,
                       onLive: () async => context.push(AppRoutes.goLive),
+                      preparing: _picking,
                       onDrafts: _saved.isEmpty ? null : _draftsSheet,
                       awake: ref.read(screenAwakeProvider),
                       fallback: _pickerScreen)
