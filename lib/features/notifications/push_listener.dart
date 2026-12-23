@@ -110,6 +110,9 @@ class _PushNotificationsListenerState
       // Permission may have been changed in iOS Settings meanwhile.
       _foreground = true;
       _syncNow();
+      // A notice that came meanwhile put its own number on the icon, and
+      // what is known here may not change: said once more.
+      _push.badge(ref.read(iconBadgeProvider));
     } else if (state != AppLifecycleState.inactive) {
       _foreground = false;
       _cancelRetry();

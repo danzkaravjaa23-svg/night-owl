@@ -216,6 +216,10 @@ void main() {
     _unreadSetter!(0);
     await tester.pump();
     expect(push.badges, [0, 4, 0]);
+    // A notice wrote its own number while the app was away.
+    await _lifecycle(tester, AppLifecycleState.paused);
+    await _lifecycle(tester, AppLifecycleState.resumed);
+    expect(push.badges, [0, 4, 0, 0]);
   });
 
   testWidgets(
