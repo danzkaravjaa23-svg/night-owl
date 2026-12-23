@@ -15,6 +15,7 @@ import 'package:night_owl_ub/core/widgets/settings_rows.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/discovery/screens/privacy_screen.dart';
 import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
+import 'package:night_owl_ub/features/profile/screens/business_screen.dart';
 import 'package:night_owl_ub/features/profile/screens/venue_edit_screen.dart';
 import 'package:night_owl_ub/features/profile/services/venue_editor_service.dart';
 
@@ -161,7 +162,7 @@ void main() {
       await save(tester);
       await tester.pumpAndSettle();
       final patch = venueWrites().single;
-      expect(patch.url.queryParameters['select'], 'id');
+      expect(patch.url.queryParameters['select'], 'id,moderation_status');
       expect(patch.url.queryParameters['id'], 'eq.$venue');
       expect(patch.url.queryParameters['owner_id'], 'eq.$first');
       expect(patch.headers['prefer'], 'return=representation');
@@ -180,6 +181,140 @@ void main() {
       expect(venueWrites(), hasLength(2));
       expect(find.text('BUSINESS DESTINATION'), findsOneWidget);
       expect(find.text('Хадгалагдлаа'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a place held for a check is not called saved', (tester) async {
+    respond = (r) async => r.method == 'GET'
+        ? json(r, venueRow())
+        : json(r, [
+            {'id': venue, 'moderation_status': 'pending'}
+          ]);
+    await renderVenue(tester);
+    await save(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('BUSINESS DESTINATION'), findsOneWidget);
+    expect(
+        find.text(
+            'Шалгалтад байна. Модератор баталсны дараа бусдад харагдана.'),
+        findsOneWidget);
+    expect(find.text('Хадгалагдлаа'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (typed, saved) in [
+    (' New street 2 ', 'New street 2'),
+    (' ', null)
+  ]) {
+    testWidgets('a cafe stays a cafe, and its address is saved as $saved',
+        (tester) async {
+      respond = (r) async => r.method == 'GET'
+          ? json(r, {
+              ...venueRow(),
+              'venue_type': 'cafe',
+              'address': 'Old street 1'
+            })
+          : json(r, [
+              {'id': venue, 'moderation_status': 'approved'}
+            ]);
+      await renderVenue(tester);
+      expect(find.text('Old street 1'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Хаяг'), typed);
+      await save(tester);
+      await tester.pumpAndSettle();
+      final row = jsonDecode(venueWrites().single.body) as Map;
+      expect(row['address'], saved);
+      expect(row['venue_type'], 'cafe');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Null: a server without the function that counts the guests.
+  for (final guests in [3, null]) {
+    testWidgets(
+        'business page: a waiting place, $guests guests, an event taken back',
+        (tester) async {
+      const event = '30000000-0000-4000-8000-000000000001';
+      var events = [
+        {
+          'id': event,
+          'title': 'Wrong hour',
+          'starts_at': '2099-01-01T14:00:00Z',
+          'moderation_status': 'approved'
+        }
+      ];
+      var refuse = true;
+      respond = (r) async {
+        if (r.method == 'HEAD') {
+          return http.Response('', 200,
+              request: r, headers: {'content-range': '*/0'});
+        }
+        switch (r.url.path) {
+          case '/rest/v1/venues':
+            return json(r, [
+              {...venueRow(), 'moderation_status': 'pending'}
+            ]);
+          case '/rest/v1/rpc/my_venue_guests':
+            return guests == null
+                ? json(r, {'code': 'PGRST202', 'message': 'No function'}, 404)
+                : json(r, guests);
+          case '/rest/v1/events' when r.method == 'DELETE':
+            if (refuse) return json(r, []);
+            events = [];
+            return json(r, [
+              {'id': event}
+            ]);
+          case '/rest/v1/events':
+            return json(r, events);
+        }
+        return json(r, []);
+      };
+      tester.view.physicalSize = const Size(500, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(ProviderScope(
+          overrides: [
+            sessionUserIdProvider.overrideWithValue(first),
+            currentProfileProvider.overrideWith((_) async => null),
+          ],
+          child: const MaterialApp(home: BusinessScreen())));
+      await tester.pumpAndSettle();
+      expect(find.text('Идэвхтэй check-in'),
+          guests == null ? findsNothing : findsOneWidget);
+      expect(find.text('3'), guests == null ? findsNothing : findsOneWidget);
+      expect(find.textContaining('Модератор баталсны дараа'), findsOneWidget);
+      expect(
+          requests
+              .firstWhere((r) => r.url.path == '/rest/v1/events')
+              .url
+              .queryParameters['starts_at'],
+          endsWith('Z'));
+
+      Future<void> cancel() async {
+        await tester.tap(find.text('Цуцлах'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Цуцлах'));
+        await tester.pumpAndSettle();
+      }
+
+      // The server took nothing away: the event stays, and the page says so.
+      await cancel();
+      expect(find.textContaining('цуцалж чадсангүй'), findsOneWidget);
+      expect(find.text('Wrong hour'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      refuse = false;
+      await cancel();
+      expect(
+          requests.lastWhere((r) => r.method == 'DELETE').url.queryParameters,
+          {'id': 'eq.$event', 'organizer_id': 'eq.$first', 'select': 'id'});
+      expect(find.text('Эвент цуцлагдлаа'), findsOneWidget);
+      expect(find.text('Wrong hour'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   }

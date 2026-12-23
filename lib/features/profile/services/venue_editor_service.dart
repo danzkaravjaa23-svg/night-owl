@@ -76,7 +76,9 @@ class VenueEditorService {
     }
   }
 
-  Future<void> save(PublicationSession session, Map<String, dynamic> row,
+  /// The moderation_status the server gave the place: a phone number or a
+  /// link in its text makes it wait for a moderator. Null when unknown.
+  Future<String?> save(PublicationSession session, Map<String, dynamic> row,
       {String? venueId}) async {
     session.check();
     if (row['owner_id'] != session.ownerId) {
@@ -85,7 +87,7 @@ class VenueEditorService {
     }
     final root = client.rest.url.replaceFirst(RegExp(r'/$'), '');
     final uri = Uri.parse('$root/venues').replace(queryParameters: {
-      'select': 'id',
+      'select': 'id,moderation_status',
       if (venueId != null) 'id': 'eq.$venueId',
       if (venueId != null) 'owner_id': 'eq.${session.ownerId}',
     });
@@ -110,6 +112,7 @@ class VenueEditorService {
           (venueId != null && rows.single['id'] != venueId)) {
         throw const PublicationFailure('Хадгалж чадсангүй. Дахин оролдоно уу');
       }
+      return savedModerationStatus(rows);
     } finally {
       if (_httpClient == null) connection.close();
     }

@@ -8,6 +8,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/image_uploader.dart';
 import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/content_review_notice.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/router/app_router.dart';
@@ -26,6 +27,7 @@ const _kVenueTypes = <String, String>{
   'nightclub': 'Шөнийн клуб',
   'pub': 'Паб',
   'restaurant': 'Ресторан',
+  'cafe': 'Кафе',
   'rooftop': 'Дээвэр бар',
   'karaoke': 'Караоке',
   'jazz': 'Жазз',
@@ -51,6 +53,7 @@ class VenueEditScreen extends ConsumerStatefulWidget {
 class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
   final _nameCtrl = TextEditingController();
   final _districtCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _latCtrl = TextEditingController();
   final _lngCtrl = TextEditingController();
@@ -106,6 +109,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
       for (final controller in [
         _nameCtrl,
         _districtCtrl,
+        _addressCtrl,
         _descCtrl,
         _latCtrl,
         _lngCtrl,
@@ -133,12 +137,13 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
         _venueId = data['id'] as String;
         _nameCtrl.text = data['name'] as String? ?? '';
         _districtCtrl.text = data['district'] as String? ?? '';
+        _addressCtrl.text = data['address'] as String? ?? '';
         _descCtrl.text = data['description'] as String? ?? '';
         final location = Venue.fromJson(data);
         _latCtrl.text = location.lat?.toString() ?? '';
         _lngCtrl.text = location.lng?.toString() ?? '';
-        final type = data['venue_type'] as String?;
-        _type = _kVenueTypes.containsKey(type) ? type! : 'bar';
+        // A kind this form does not know stays as it is.
+        _type = data['venue_type'] as String? ?? 'bar';
         _coverUrl = data['cover_url'] as String?;
         _phoneCtrl.text = data['phone'] as String? ?? '';
         _openCtrl.text = data['open_time'] as String? ?? '';
@@ -202,11 +207,14 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
     final venueId = _venueId;
     final coverBytes =
         _coverBytes == null ? null : Uint8List.fromList(_coverBytes!);
+    final address = _addressCtrl.text.trim();
     final row = <String, dynamic>{
       'owner_id': _session.ownerId,
       'name': _nameCtrl.text.trim(),
       'venue_type': _type,
       'district': _districtCtrl.text.trim(),
+      // Null, not blank: the place's page then says that there is none.
+      'address': address.isEmpty ? null : address,
       'description': _descCtrl.text.trim(),
       'lat': lat,
       'lng': lng,
@@ -224,11 +232,13 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
         row['cover_url'] = await _service.uploadCover(_session, coverBytes);
         if (!_active) return;
       }
-      await _service.save(_session, row, venueId: venueId);
+      final status = await _service.save(_session, row, venueId: venueId);
       if (!mounted || !_active) return;
       ref.read(refreshVenueCatalogProvider)();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Хадгалагдлаа'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(status == 'pending'
+              ? ContentReviewStrings.mn.inReview
+              : 'Хадгалагдлаа'),
           behavior: SnackBarBehavior.floating));
       // Reload/deep link үед stack хоосон байж болно — бизнес самбар руу fallback
       if (context.canPop()) {
@@ -255,6 +265,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
     _session.close();
     _nameCtrl.dispose();
     _districtCtrl.dispose();
+    _addressCtrl.dispose();
     _descCtrl.dispose();
     _latCtrl.dispose();
     _lngCtrl.dispose();
@@ -372,6 +383,8 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                               }).toList()),
                           const SizedBox(height: 14),
                           _field(_districtCtrl, 'Дүүрэг'),
+                          const SizedBox(height: 14),
+                          _field(_addressCtrl, 'Хаяг'),
                           const SizedBox(height: 14),
                           _field(_descCtrl, 'Тайлбар', lines: 3),
                           const SizedBox(height: 14),

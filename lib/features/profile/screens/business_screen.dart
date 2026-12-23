@@ -1,40 +1,66 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show CountOption;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show CountOption, PostgrestException, SupabaseClient;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/content_review_notice.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/venue.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../events/providers/event_provider.dart';
+import '../../events/providers/featured_events_provider.dart';
 
 class _BusinessData {
   final List<Venue> venues;
-  final int posts, events, checkins;
-  const _BusinessData(this.venues, this.posts, this.events, this.checkins);
+  /// moderation_status of each place: nobody but its owner sees one that waits.
+  final Map<String, String?> review;
+  final int posts;
+  final List<Map<String, dynamic>> events;
+  final int? guests;
+  const _BusinessData(this.venues, this.review, this.posts, this.events, this.guests);
 }
-final _businessDataProvider = FutureProvider<_BusinessData>((ref) async {
+/// How many people are at my places now, without their names. Null on a
+/// server that cannot count them yet (202612230004).
+Future<int?> _guests(SupabaseClient client) async {
+  try {
+    return await client.rpc<int>('my_venue_guests');
+  } on PostgrestException catch (error) {
+    if (error.code == 'PGRST202') return null;
+    rethrow;
+  }
+}
+// Asked again on every visit: an event or a guest may have come meanwhile.
+final _businessDataProvider = FutureProvider.autoDispose<_BusinessData>((ref) async {
   final me = ref.watch(sessionUserIdProvider);
-  if (me == null) return const _BusinessData([], 0, 0, 0);
+  if (me == null) return const _BusinessData([], {}, 0, [], 0);
   final client = SupabaseService.client;
   final rows = await client.from('venues').select().eq('owner_id', me).order('name');
   final venues = rows.map((row) => Venue.fromJson(row)).where((v) => !v.isDemo).toList();
-  final counts = await Future.wait<int>([
+  final more = await Future.wait<dynamic>([
     client.from('posts').count(CountOption.exact).eq('user_id', me),
-    client.from('events').count(CountOption.exact).eq('organizer_id', me)
-      .gte('starts_at', DateTime.now().toUtc().toIso8601String()),
-    venues.isEmpty ? Future.value(0) : client.from('checkins').count(CountOption.exact)
-      .inFilter('venue_id', venues.map((v) => v.id).toList())
-      .gt('expires_at', DateTime.now().toUtc().toIso8601String()),
+    client.from('events').select('id, title, starts_at, moderation_status').eq('organizer_id', me)
+      .gte('starts_at', upcomingSince(DateTime.now())).order('starts_at', ascending: true),
+    _guests(client),
   ]);
-  return _BusinessData(venues, counts[0], counts[1], counts[2]);
+  return _BusinessData(venues,
+    {for (final row in rows) row['id'] as String: row['moderation_status'] as String?},
+    more[0] as int, (more[1] as List).cast<Map<String, dynamic>>(), more[2] as int?);
 });
+
+String _when(String startsAt) {
+  final d = DateTime.parse(startsAt).toLocal();
+  String two(int n) => '$n'.padLeft(2, '0');
+  return '${d.month}-р сарын ${d.day}, ${two(d.hour)}:${two(d.minute)}';
+}
 
 class BusinessScreen extends ConsumerStatefulWidget {
   const BusinessScreen({super.key});
@@ -42,7 +68,7 @@ class BusinessScreen extends ConsumerStatefulWidget {
   ConsumerState<BusinessScreen> createState() => _BusinessScreenState();
 }
 class _BusinessScreenState extends ConsumerState<BusinessScreen> {
-  bool _busy = false;
+  bool _busy = false, _cancelling = false;
   Future<void> _becomeBusiness() async {
     if (_busy) return;
     final me = SupabaseService.currentUser?.id;
@@ -60,6 +86,35 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
   Future<void> _editVenue([String? id]) async {
     await context.push(Uri(path: AppRoutes.venueEdit, queryParameters: id == null ? null : {'id': id}).toString());
     if (mounted) ref.invalidate(_businessDataProvider);
+  }
+  Future<void> _cancel(Map<String, dynamic> event) async {
+    final yes = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('Эвентийг цуцлах уу?'),
+      content: Text('«${event['title']}» устаж, хэнд ч харагдахгүй болно. Буцаах боломжгүй.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Болих')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.dangerFill, foregroundColor: Colors.white),
+          onPressed: () => Navigator.pop(dialog, true), child: const Text('Цуцлах')),
+      ]));
+    final me = SupabaseService.currentUser?.id;
+    if (yes != true || me == null || !mounted) return;
+    setState(() => _cancelling = true);
+    var gone = false;
+    try {
+      // A refused delete answers with no rows, not with an error.
+      final rows = await SupabaseService.client.from('events').delete()
+        .eq('id', event['id'] as String).eq('organizer_id', me).select('id');
+      gone = rows.length == 1;
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _cancelling = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(gone
+      ? 'Эвент цуцлагдлаа' : 'Эвентийг цуцалж чадсангүй. Дахин оролдоно уу')));
+    ref.invalidate(_businessDataProvider);
+    ref.invalidate(upcomingEventsProvider);
+    ref.invalidate(featuredEventsProvider);
   }
   @override
   Widget build(BuildContext context) {
@@ -96,7 +151,8 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                     ? c.maxWidth : (c.maxWidth - 12) / 2;
                 return Wrap(spacing: 12, runSpacing: 12, children: [
                   _stat('Газрууд', data.venues.length, w), _stat('Пост', data.posts, w),
-                  _stat('Удахгүй болох эвент', data.events, w), _stat('Идэвхтэй check-in', data.checkins, w),
+                  _stat('Удахгүй болох эвент', data.events.length, w),
+                  if (data.guests != null) _stat('Идэвхтэй check-in', data.guests!, w),
                 ]);
               }),
               const SizedBox(height: 24),
@@ -112,15 +168,34 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                 icon: const Icon(Icons.storefront_outlined),
                 onPressed: () => _editVenue()),
               const SizedBox(height: 24),
-              for (final venue in data.venues) Card(child: ListTile(
+              for (final venue in data.venues) _mine(data.review[venue.id], ListTile(
                 // Газрын төрөл — emoji биш icon (DS-09)
                 leading: Icon(AppIcons.venueType(venue.type)),
                 title: Text(venue.name), subtitle: Text(venue.hasLocation
                   ? venue.district ?? venue.typeLabel : 'Байршлаа бүртгэнэ үү'),
                 trailing: const Icon(Icons.edit_outlined), onTap: () => _editVenue(venue.id))),
+              if (data.events.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.x4),
+                Text('Таны эвентүүд', style: AppTextStyles.h3),
+                const SizedBox(height: AppSpacing.x2),
+                for (final event in data.events) _mine(event['moderation_status'] as String?, ListTile(
+                  leading: const Icon(Icons.event_outlined),
+                  title: Text(event['title'] as String),
+                  subtitle: Text(_when(event['starts_at'] as String)),
+                  trailing: TextButton(onPressed: _cancelling ? null : () => _cancel(event),
+                    child: const Text('Цуцлах')))),
+              ],
             ]))),
     );
   }
+  /// One place or event of mine, with a word under it while others cannot see it.
+  Widget _mine(String? status, Widget row) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.x2),
+    child: Card(child: Column(children: [
+      row,
+      Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x4),
+        child: ContentReviewNotice(status: status ?? 'approved')),
+    ])));
   Widget _stat(String label, int value, double width) => Container(width: width, padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(color: AppColors.bgElevated,
                               boxShadow: AppColors.shadowSoft, borderRadius: BorderRadius.circular(AppRadii.lg)),
