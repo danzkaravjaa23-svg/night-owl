@@ -289,7 +289,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
   Widget _infoCard(String name, String? type, String? district, double avg,
       int count, bool checkedIn) {
     final micro = [
-      if (type != null) type,
+      if (type != null) Venue.typeLabelOf(type),
       if (district != null) district,
     ].join(' · ');
     return Container(

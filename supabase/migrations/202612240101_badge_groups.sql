@@ -29,8 +29,11 @@ begin
   return (
     with given as (select e.value as v, e.ordinality as n from jsonb_array_elements(p_tokens) with ordinality e),
     owned as (select g.v, g.n, t.user_id from given g left join public.push_tokens t on t.token = g.v->>'token'),
+    -- Builds before 35 never take the number away again.
     counted as (select u.user_id, public.push_badge_count(u.user_id) as badge
-                  from (select distinct user_id from owned where user_id is not null) u)
+                  from (select distinct user_id from owned where user_id is not null) u
+                 where exists(select 1 from public.push_device_state d
+                               where d.user_id = u.user_id and d.platform = 'ios' and d.app_build::integer >= 35))
     select coalesce(jsonb_agg(o.v || jsonb_build_object('badge', c.badge) order by o.n), '[]'::jsonb)
       from owned o left join counted c on c.user_id = o.user_id);
 exception when others then
