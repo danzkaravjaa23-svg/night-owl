@@ -493,13 +493,18 @@ void main() {
   });
 
   testWidgets(
-      'auth stream failure hides draft and dismisses private venue sheet',
+      'a failed renewal keeps the draft; without a session it goes with the venue sheet',
       (tester) async {
     final service = FakeEventService();
     await composer(tester, service);
     await tester.enterText(find.byType(TextField).first, 'Private draft');
     await tester.tap(find.text('Газар сонгох'));
     await tester.pumpAndSettle();
+    service.changes.addError(Exception('fixture auth interruption'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fixture venue'), findsOneWidget);
+    expect(find.text('Private draft'), findsOneWidget);
+    service.account = ''; // signed out
     service.changes.addError(Exception('fixture auth interruption'));
     await tester.pumpAndSettle();
     expect(find.text('Fixture venue'), findsNothing);

@@ -60,8 +60,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     super.initState();
     _service = widget.service ?? ref.read(eventServiceProvider);
     _session = _service.captureSession();
+    // A renewal that failed on a weak signal does not change who is signed in.
     _authSubscription = _service.sessionChanges.listen((_) => _checkSession(),
-        onError: (Object _) => _invalidateSession());
+        onError: (Object _) => _checkSession());
     for (final controller in [_titleCtrl, _descCtrl, _priceCtrl]) {
       controller.addListener(_draftChanged);
     }
@@ -543,9 +544,12 @@ class _VenuePickState extends State<_VenuePick> {
   @override
   void initState() {
     super.initState();
-    _authSubscription = widget.service.sessionChanges.listen((_) {
+    void check([Object? _]) {
       if (!widget.session.isCurrent) _closeAfterSessionLoss();
-    }, onError: (Object _) => _closeAfterSessionLoss());
+    }
+
+    _authSubscription =
+        widget.service.sessionChanges.listen(check, onError: check);
     _run('');
   }
 

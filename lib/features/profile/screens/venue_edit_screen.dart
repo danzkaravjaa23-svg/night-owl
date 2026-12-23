@@ -85,9 +85,12 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
     super.initState();
     _service = widget.service ?? VenueEditorService();
     _session = _service.captureSession();
-    _authSubscription = _service.sessionChanges.listen((_) {
+    void check([Object? _]) {
       if (!_session.isCurrent) _invalidateSession();
-    }, onError: (Object _) => _invalidateSession());
+    }
+
+    // A renewal that failed on a weak signal does not change who is signed in.
+    _authSubscription = _service.sessionChanges.listen(check, onError: check);
     if (_session.isCurrent) {
       _load();
     } else {

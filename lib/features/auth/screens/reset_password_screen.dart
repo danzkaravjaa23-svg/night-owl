@@ -68,7 +68,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           }.contains(state.event)) {
         _invalidateSession();
       }
-    }, onError: (Object _) => _invalidateSession());
+    }, onError: (Object _) {
+      // A renewal that failed on a weak signal does not change who is signed in.
+    });
   }
 
   void _invalidateSession() {
