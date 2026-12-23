@@ -29,7 +29,7 @@ class _BusinessData {
   const _BusinessData(this.venues, this.review, this.posts, this.events, this.guests);
 }
 /// How many people are at my places now, without their names. Null on a
-/// server that cannot count them yet (202612230004).
+/// server that cannot count them yet (202612230102).
 Future<int?> _guests(SupabaseClient client) async {
   try {
     return await client.rpc<int>('my_venue_guests');

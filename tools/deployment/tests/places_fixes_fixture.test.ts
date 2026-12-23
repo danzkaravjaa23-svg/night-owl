@@ -1,7 +1,7 @@
 // Run: deno test -A tools/deployment/tests/places_fixes_fixture.test.ts
 import { PGlite } from "npm:@electric-sql/pglite@0.2.17";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
-const MIGRATION = new URL("../../../supabase/migrations/202612230004_places_fixes.sql", import.meta.url);
+const MIGRATION = new URL("../../../supabase/migrations/202612230102_places_fixes.sql", import.meta.url);
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${(16 + n).toString(16)}`;
 // An owner with a private profile, two guests, a third person and an admin.
 const [OWNER, ANA, BAT, ZAYA, ADMIN] = [1, 2, 3, 4, 5].map(id);
