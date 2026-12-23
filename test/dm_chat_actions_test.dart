@@ -714,6 +714,24 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a forwarded message that may have arrived is not sent twice',
+      (tester) async {
+    await render(tester);
+    await tester.longPress(find.byType(ChatVideoTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('forward-message')));
+    await tester.pumpAndSettle();
+    unanswered = Completer<void>();
+    final send = find.byKey(const ValueKey('forward-$_friend'));
+    await tester.tap(send);
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pumpAndSettle();
+    expect(send, findsNothing);
+    expect(find.text(MaybeSent.text), findsOneWidget);
+    unanswered!.complete();
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the pictures and the links of a chat stand on their own page',
       (tester) async {
     older = [

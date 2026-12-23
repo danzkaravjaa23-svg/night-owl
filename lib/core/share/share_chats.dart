@@ -19,6 +19,8 @@ class ShareChat {
 
   final String id;
   final String name;
+
+  /// The path of its picture for a group (GroupAvatar).
   final String? avatarUrl;
   final bool isGroup;
 }
@@ -50,6 +52,7 @@ class ShareChats {
             ShareChat(
                 id: group['id'] as String,
                 name: group['name'] as String? ?? tr('Групп'),
+                avatarUrl: group['photo_path'] as String?,
                 isGroup: true)
           )
       ];

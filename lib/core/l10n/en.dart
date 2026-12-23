@@ -27,6 +27,7 @@ const en = <String, String>{
   '@{0} профайл': '@{0}\'s profile',
   '@{0}-г блоклох': 'Block @{0}',
   '@{0}-г блоклох уу?': 'Block @{0}?',
+  '@{0}-г группээс хасах уу?': 'Remove @{0} from the group?',
   '@{0}-г дуугүй болгох': 'Mute @{0}',
   '@{0}-г юунд мэдээлэх вэ?': 'Why are you reporting @{0}?',
   '@{0}-д хариулж байна': 'Replying to @{0}',
@@ -699,6 +700,7 @@ const en = <String, String>{
   'Групп чат үүсгэх': 'Create group',
   'Групп үүсгэж чадсангүй': 'Couldn\'t create the group',
   'Групп үүсгэх ({0})': 'Create group ({0})',
+  'Группийн зураг солих': 'Change group photo',
   'Группийн мессеж': 'Group messages',
   'Группийн нэр': 'Group name',
   'Группийн нэр...': 'Group name...',
@@ -710,6 +712,7 @@ const en = <String, String>{
   'Группээс гарах уу?': 'Leave this group?',
   'Группээс гарсан эсэхийг баталж чадсангүй. Жагсаалтаа дахин нээгээрэй.':
       'Couldn\'t confirm you left the group. Open your chat list again.',
+  'Группээс хасах': 'Remove from group',
   'Гүн шөнө': 'Deep night',
   'ДУУ': 'SONG',
   'Да': 'Mon',
@@ -1987,6 +1990,7 @@ const en = <String, String>{
   'Хариулт {0}': 'Answer {0}',
   'Хариултыг болих': 'Cancel reply',
   'Харуулах': 'Unhide',
+  'Хасаж чадсангүй. Дахин оролдоно уу.': 'Couldn\'t remove. Try again.',
   'Хасах': 'Remove',
   'Хаяг': 'Address',
   'Хаяг нэмэгдээгүй': 'No address yet',
@@ -2337,6 +2341,8 @@ const en = <String, String>{
       'Be the first to review this place. Photos are optional.',
   'Энэ группт нэгдэх боломжгүй болсон байна.':
       'You can\'t join this group anymore.',
+  'Энэ группын мессежийг харахгүй болно. Дараа дахин нэмж болно.':
+      'They won\'t see this group\'s messages anymore. You can add them again later.',
   'Энэ дэлгэцээс гарахад эвентийн ноорог хадгалагдахгүй.':
       'Your event draft won\'t be saved if you leave.',
   'Энэ имэйл бүртгэлтэй байж магадгүй. Нэвтрэх эсвэл нууц үгээ сэргээнэ үү.':

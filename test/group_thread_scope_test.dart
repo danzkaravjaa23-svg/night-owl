@@ -17,6 +17,7 @@ import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 import 'package:night_owl_ub/features/dm/services/group_states.dart';
+import 'package:night_owl_ub/features/dm/widgets/group_avatar.dart';
 
 const _a = '10000000-0000-4000-8000-000000000001';
 const _b = '10000000-0000-4000-8000-000000000002';
@@ -55,6 +56,12 @@ class _Uploads extends ChatMediaPicker {
     if (fail) throw Exception('offline');
     return '$ownerId/1.m4a';
   }
+
+  @override
+  Future<Uint8List?> groupPhoto() async => Uint8List(3);
+  @override
+  Future<String> uploadPhoto(Uint8List bytes, String ownerId) async =>
+      '$ownerId/3.jpg';
 
   @override
   Future<String> uploadFile(ChatFile file, String ownerId) async {
@@ -712,6 +719,70 @@ void main() {
       .where(
           (r) => r.method == 'POST' && r.url.path.endsWith('/group_messages'))
       .map((r) => jsonDecode(r.body) as Map<String, dynamic>);
+
+  testWidgets('the maker takes a member out after a yes; others cannot',
+      (tester) async {
+    Map? asked;
+    intercept = (r) async {
+      if (r.url.path.endsWith('/rpc/remove_group_member')) {
+        asked = jsonDecode(r.body) as Map;
+        return json(r, null);
+      }
+      return null;
+    };
+    await mount(tester);
+    Future<void> open() async {
+      await tester.tap(find.byTooltip('Гишүүд'));
+      await tester.pumpAndSettle();
+    }
+
+    final remove = find.byKey(const ValueKey('group-remove-$_peer'));
+    await open();
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Болих'));
+    await tester.pumpAndSettle();
+    expect(asked, isNull);
+    await open();
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('group-remove-confirm')));
+    await tester.pumpAndSettle();
+    expect(asked, {'p_group': _group, 'p_user': _peer});
+
+    groupOwner = _peer;
+    await tester.pumpWidget(const SizedBox());
+    await mount(tester);
+    await open();
+    expect(remove, findsNothing);
+    expect(find.byKey(const ValueKey('group-photo')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the maker gives the group a picture from my own folder',
+      (tester) async {
+    final before = ChatMediaPicker.instance;
+    addTearDown(() => ChatMediaPicker.instance = before);
+    ChatMediaPicker.instance = _Uploads();
+    Map? saved;
+    intercept = (r) async {
+      if (r.url.path.endsWith('/rpc/set_group_photo')) {
+        saved = jsonDecode(r.body) as Map;
+        return json(r, null);
+      }
+      return null;
+    };
+    await mount(tester);
+    GroupAvatar shown() => tester.widget(find.byType(GroupAvatar));
+    expect(shown().photo, isNull);
+    await tester.tap(find.byTooltip('Гишүүд'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('group-photo')));
+    await tester.pumpAndSettle();
+    expect(saved, {'p_group': _group, 'p_path': '$_a/3.jpg'});
+    expect(shown().photo, '$_a/3.jpg');
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('who has seen my message stands under it, and says who',
       (tester) async {

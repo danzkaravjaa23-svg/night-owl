@@ -9,6 +9,7 @@ import '../theme/app_radii.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/app_avatar.dart';
+import '../../features/dm/widgets/group_avatar.dart';
 import '../widgets/app_sheet.dart';
 import 'app_share.dart';
 import 'qr_sheet.dart';
@@ -315,10 +316,7 @@ class _ChatMark extends StatelessWidget {
         dimension: _markSize,
         child: Stack(clipBehavior: Clip.none, children: [
           chat.isGroup
-              ? const CircleAvatar(
-                  radius: _markSize / 2,
-                  backgroundColor: AppColors.accentStart,
-                  child: Icon(Icons.groups_rounded, color: Colors.white))
+              ? GroupAvatar(photo: chat.avatarUrl, size: _markSize)
               : AppAvatar(
                   imageUrl: chat.avatarUrl,
                   initial: chat.name.isEmpty ? '?' : chat.name[0].toUpperCase(),

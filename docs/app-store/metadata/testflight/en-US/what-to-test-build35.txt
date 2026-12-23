@@ -1,0 +1,23 @@
+Build 35 - learned from the ten big social apps
+
+New in chats
+1. Groups: see who is typing and who has seen your message. Write @ to call a member by name: they are told even when the group is muted. The maker can give the group a picture and take a person out.
+2. Hold a message: Forward sends it on to other chats and groups, photos, videos, files and voice messages too.
+3. The menu of a chat or a group has "Shared in this chat": all its photos, videos, files and links.
+4. Open a photo or a video of a chat: the arrow at the top saves it to your phone.
+5. The number on the app's icon shows what you have not read.
+
+New in posts and stories
+6. Story: a poll with two answers. Everybody votes once and then sees the result.
+7. Comments: correct yours for 15 minutes. On your own post you can pin a comment or turn comments off (the ... menu of the post).
+8. "Not interested" in the ... menu hides a post from your feed.
+9. Share: a QR code of a profile, a post or a place.
+
+New in settings
+10. "Which notifications to get": messages, groups, likes, comments, followers and lives, one by one.
+
+Please check on a real phone
+- Does the number on the icon go away once you have read everything?
+- Save a photo and a video from a chat. Are they in Photos?
+- Put a poll on a story and ask a friend to vote.
+- Point another phone's camera at the QR code of your profile.

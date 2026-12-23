@@ -65,6 +65,14 @@ class ChatMediaPicker {
   Future<ChatMediaPick?> gallery() async =>
       _pick(await ImagePicker().pickMedia(maxWidth: 1600, imageQuality: 85));
 
+  /// A photo for the picture of a group.
+  Future<Uint8List?> groupPhoto() async => (await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 800,
+          maxHeight: 800,
+          imageQuality: 85))
+      ?.readAsBytes();
+
   Future<ChatMediaPick?> cameraPhoto() async => _pick(await ImagePicker()
       .pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 85));
 

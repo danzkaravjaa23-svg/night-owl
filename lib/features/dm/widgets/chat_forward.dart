@@ -13,6 +13,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../services/chat_media.dart';
+import 'group_avatar.dart';
 import 'search_field.dart';
 
 /// Whether [message] can go to another chat: words, a photo, a video, a voice
@@ -44,6 +45,9 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
   /// null while it is on its way, then whether it was sent.
   final _sent = <String, bool?>{};
 
+  /// One may have arrived: it is not offered again, and that is said.
+  bool _unsure = false;
+
   /// My own copy of the file, made once for all chats: the server lets a
   /// message carry only a file of its sender.
   Future<String>? _copy;
@@ -58,9 +62,9 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
     if (_sent.containsKey(chat.id) && _sent[chat.id] != false) return;
     setState(() => _sent[chat.id] = null);
     var ok = false;
+    final from = widget.message['media_path'] as String? ?? '';
+    String? path;
     try {
-      final from = widget.message['media_path'] as String? ?? '';
-      String? path;
       if (from.isNotEmpty) {
         try {
           path = await (_copy ??= ChatMediaPicker.instance
@@ -74,6 +78,10 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
           chat, (widget.message['body'] as String? ?? '').trim(),
           mediaPath: path);
       ok = true;
+    } on TimeoutException {
+      // The copy alone was late, or the message itself: then not twice.
+      ok = from.isEmpty || path != null;
+      _unsure = ok;
     } catch (_) {
       // The button says so, and can be tapped again.
     }
@@ -123,6 +131,13 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
                     controller: _search,
                     hint: tr('Нэрээр хайх...'),
                     onChanged: (_) => setState(() {}))),
+            if (_unsure)
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page, AppSpacing.x3, AppSpacing.page, 0),
+                  child: Text(MaybeSent.text,
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.danger))),
             Expanded(
               child: FutureBuilder<List<ShareChat>>(
                   future: _chats,
@@ -152,11 +167,8 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
                             ListTile(
                                 contentPadding: AppSpacing.pageH,
                                 leading: chat.isGroup
-                                    ? const CircleAvatar(
-                                        radius: 21,
-                                        backgroundColor: AppColors.accentStart,
-                                        child: Icon(Icons.groups_rounded,
-                                            color: Colors.white, size: 22))
+                                    ? GroupAvatar(
+                                        photo: chat.avatarUrl, size: 42)
                                     : AppAvatar(
                                         imageUrl: chat.avatarUrl,
                                         initial: chat.name.isEmpty

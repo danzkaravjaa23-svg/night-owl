@@ -25,6 +25,7 @@ import '../widgets/notes_row.dart';
 import '../../instants/instants_row.dart';
 import '../../instants/instants_service.dart';
 import '../widgets/create_group_sheet.dart';
+import '../widgets/group_avatar.dart';
 import '../widgets/group_invites_section.dart';
 import '../services/group_invites.dart';
 import '../widgets/people_to_write.dart';
@@ -1518,6 +1519,9 @@ class _GroupTileState extends ConsumerState<_GroupTile> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         child: Row(children: [
           // Stacked avatar — ард гишүүний дугуй, урд gradient групп дугуй
+          if (group['photo_path'] case final String photo)
+            GroupAvatar(photo: photo, size: 54)
+          else
           SizedBox(
               width: 54,
               height: 54,

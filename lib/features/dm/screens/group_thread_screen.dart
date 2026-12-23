@@ -51,6 +51,7 @@ import '../widgets/chat_message_parts.dart';
 import '../widgets/chat_search.dart';
 import '../widgets/chat_shared.dart';
 import '../widgets/chat_video.dart';
+import '../widgets/group_avatar.dart';
 import '../widgets/group_poll.dart';
 import '../widgets/message_text.dart';
 import '../widgets/search_field.dart';
@@ -259,6 +260,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   bool _sending = false;
   bool _streamError = false; // realtime stream алдаа
   String? _name; // группийн нэр (query байхгүй бол refetch хийнэ)
+  String? _photo; // its picture, a file of the chat bucket
   String? _ownerId; // who made the group: only they can add members
   StreamSubscription? _sub;
   Timer? _rejoin; // set while the live channel is lost
@@ -337,6 +339,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     setState(() {
       _name = about.name ?? _name;
       _ownerId = about.owner;
+      _photo = about.photo;
     });
   }
 
@@ -984,6 +987,18 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                     }),
                     if (_ownerId == _myId)
                       ListTile(
+                          key: const ValueKey('group-photo'),
+                          leading: SculptedIcon(Icons.add_a_photo_outlined,
+                              color: AppColors.accentText, size: 22),
+                          title: Text(tr('Группийн зураг солих'),
+                              style: AppTextStyles.bodyMd
+                                  .copyWith(color: AppColors.textPrimary)),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            _changePhoto();
+                          }),
+                    if (_ownerId == _myId)
+                      ListTile(
                           key: const ValueKey('group-rename'),
                           leading: SculptedIcon(Icons.edit_outlined,
                               color: AppColors.accentText, size: 22),
@@ -1024,11 +1039,69 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   /// [waiting]: invited, has not answered yet.
   Widget _memberTile(Map<String, dynamic> m, {bool waiting = false}) =>
       _personTile(m,
-          trailing: m['id'] == _myId || waiting
-              ? Text(waiting ? tr('Урилга илгээсэн') : tr('Та'),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (m['id'] == _myId || waiting)
+              Text(waiting ? tr('Урилга илгээсэн') : tr('Та'),
                   style: AppTextStyles.bodyXs
-                      .copyWith(color: AppColors.textTertiary))
-              : null);
+                      .copyWith(color: AppColors.textTertiary)),
+            if (_ownerId == _myId && m['id'] != _myId)
+              IconButton(
+                  key: ValueKey('group-remove-${m['id']}'),
+                  tooltip: tr('Группээс хасах'),
+                  icon: Icon(Icons.person_remove_outlined,
+                      size: 20, color: AppColors.textSecondary),
+                  onPressed: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    _removeMember(m);
+                  }),
+          ]));
+
+  Future<void> _removeMember(Map<String, dynamic> m) async {
+    final name = (m['username'] as String? ?? '…').replaceAll('@', '');
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(tr('@{0}-г группээс хасах уу?', [name])),
+        content: Text(tr('Энэ группын мессежийг харахгүй болно. Дараа дахин нэмж болно.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(tr('Болих'))),
+          TextButton(
+              key: const ValueKey('group-remove-confirm'),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(tr('Хасах'),
+                  style: TextStyle(color: AppColors.danger))),
+        ],
+      ),
+    );
+    if (sure != true || !_isCurrent) return;
+    try {
+      await GroupService.removeMember(widget.groupId, m['id'] as String);
+      if (_isCurrent) _loadMembers();
+    } catch (_) {
+      _failed(tr('Хасаж чадсангүй. Дахин оролдоно уу.'));
+    }
+  }
+
+  Future<void> _changePhoto() async {
+    final Uint8List? photo;
+    try {
+      photo = await ChatMediaPicker.instance.groupPhoto();
+    } catch (_) {
+      return _failed(
+          tr('Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.'),
+          settings: true);
+    }
+    if (photo == null || !_isCurrent) return;
+    try {
+      final path = await ChatMediaPicker.instance.uploadPhoto(photo, _myId);
+      await GroupService.setPhoto(widget.groupId, path);
+      if (mounted) setState(() => _photo = path);
+    } catch (_) {
+      _failed(tr('Хадгалж чадсангүй. Дахин оролдоно уу.'));
+    }
+  }
 
   Widget _personTile(Map<String, dynamic> m, {Widget? trailing}) {
     final uname = ((m['username'] as String?) ?? '…').replaceAll('@', '');
@@ -1212,6 +1285,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         onBack: _back,
         onTapHeader: _showMembers,
         onSearch: _searchChat,
+        photo: _photo,
         writer: _typing.writer,
         nameOf: _senderName,
       ),
@@ -1914,6 +1988,7 @@ class _DateChip extends StatelessWidget {
 class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final double height;
   final String name;
+  final String? photo;
   final int memberCount;
   final VoidCallback onBack;
   final VoidCallback onTapHeader;
@@ -1923,6 +1998,7 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   const _GroupGlassAppBar(
       {required this.height,
       required this.name,
+      required this.photo,
       required this.memberCount,
       required this.onBack,
       required this.onTapHeader,
@@ -1957,18 +2033,7 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 child: _HeaderTap(
                     onTap: onTapHeader,
                     child: Row(children: [
-                      Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: AppColors.accentGradient,
-                              boxShadow: AppColors.glowShadow(
-                                  AppColors.accentStart,
-                                  blur: 12,
-                                  offset: const Offset(0, 3))),
-                          child: const SculptedIcon(Icons.groups_rounded,
-                              color: Colors.white, size: 21, onDark: true)),
+                      GroupAvatar(photo: photo, size: 42),
                       const SizedBox(width: 10),
                       Expanded(
                           child: Column(

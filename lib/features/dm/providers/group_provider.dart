@@ -16,7 +16,7 @@ class GroupService {
     final me = ownerId;
     final rows = await SupabaseService.client
         .from('group_members')
-        .select('group_id, group_chats!inner(id, name, created_by, created_at)')
+        .select('group_id, group_chats!inner(id, name, created_by, created_at, photo_path)')
         .eq('user_id', me);
     final groups = <Map<String, dynamic>>[];
     for (final r in (rows as List).cast<Map<String, dynamic>>()) {
@@ -109,16 +109,21 @@ class GroupService {
 
   /// The group's name (a deep link brings none) and who made it: only that
   /// person can add members. Null when it cannot be read.
-  static Future<({String? name, String? owner})?> about(String groupId) async {
+  static Future<({String? name, String? owner, String? photo})?> about(
+      String groupId) async {
     try {
       final g = await SupabaseService.client
           .from('group_chats')
-          .select('name, created_by')
+          .select('name, created_by, photo_path')
           .eq('id', groupId)
           .maybeSingle();
       return g == null
           ? null
-          : (name: g['name'] as String?, owner: g['created_by'] as String?);
+          : (
+              name: g['name'] as String?,
+              owner: g['created_by'] as String?,
+              photo: g['photo_path'] as String?
+            );
     } catch (_) {
       return null;
     }
@@ -229,6 +234,16 @@ class GroupService {
   static Future<void> rename(String groupId, String name) =>
       SupabaseService.client.rpc('rename_group',
           params: {'p_group': groupId, 'p_name': name}).timeout(_timeout);
+
+  /// Takes a person out of a group I made, or back what they were asked.
+  static Future<void> removeMember(String groupId, String userId) =>
+      SupabaseService.client.rpc('remove_group_member',
+          params: {'p_group': groupId, 'p_user': userId}).timeout(_timeout);
+
+  /// [path] is a photo in my folder of the `chat` bucket; null takes it away.
+  static Future<void> setPhoto(String groupId, String? path) =>
+      SupabaseService.client.rpc('set_group_photo',
+          params: {'p_group': groupId, 'p_path': path}).timeout(_timeout);
 
   static Future<void> mute(String groupId, bool muted) =>
       SupabaseService.client.rpc('mute_group',
