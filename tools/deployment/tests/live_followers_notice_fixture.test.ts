@@ -4,7 +4,7 @@ import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 // story_open_to, the rule of who may watch, comes from here.
 const STORY = new URL("../../../supabase/migrations/202612170001_story_mentions_and_edits.sql", import.meta.url);
 const MIGRATION = new URL("../../../supabase/migrations/202612210001_live_followers_notice.sql", import.meta.url);
-const TITLE = new URL("../../../supabase/migrations/202612230007_live_title_default.sql", import.meta.url);
+const TITLE = new URL("../../../supabase/migrations/202612230106_live_title_default.sql", import.meta.url);
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${(16 + n).toString(16)}`;
 // The host, and who follows them: a fan, one who muted their posts, one who
 // muted their stories, one they hide stories from, one blocked, one banned.
