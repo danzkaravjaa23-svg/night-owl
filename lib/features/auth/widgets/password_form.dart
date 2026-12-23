@@ -38,21 +38,14 @@ class AuthFormScaffold extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
                   child: Column(children: [
-                    Row(children: [
-                      IconButton(
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
                         onPressed: onBack,
                         tooltip: 'Буцах',
                         icon: const Icon(AppIcons.back),
                       ),
-                      Expanded(
-                        child: Text('NIGHT OWL',
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.monoSm.copyWith(
-                                letterSpacing: 3,
-                                color: AppColors.textTertiary)),
-                      ),
-                      const SizedBox(width: 48),
-                    ]),
+                    ),
                     const SizedBox(height: 20),
                     AuthGlyph(icon: icon),
                     const SizedBox(height: 20),

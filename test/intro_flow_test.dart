@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/core/router/app_router.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
+import 'package:night_owl_ub/core/widgets/night_city.dart';
 import 'package:night_owl_ub/features/auth/screens/auth_landing_screen.dart';
 import 'package:night_owl_ub/features/onboarding/screens/onboarding_screen.dart';
 import 'package:night_owl_ub/features/onboarding/screens/splash_screen.dart';
@@ -56,7 +56,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Үнэгүй бүртгэл. Үнэгүй хэрэглээ.'), findsOneWidget);
       expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          AppColors.bgBase);
+          AppColors.bgBaseDark,
+          reason: 'the night city stays dark in the day theme');
       await tester.ensureVisible(find.text('Имэйлээр нэвтрэх'));
       await tester.tap(find.text('Имэйлээр нэвтрэх'));
       await tester.pumpAndSettle();
@@ -104,10 +105,6 @@ void main() {
               path: AppRoutes.splash,
               builder: (_, __) => const SplashScreen()),
           GoRoute(
-              path: AppRoutes.langSelect,
-              builder: (_, __) =>
-                  const Scaffold(body: Text('Language destination'))),
-          GoRoute(
               path: AppRoutes.onboarding,
               builder: (_, state) => Scaffold(
                   body: Text(
@@ -125,7 +122,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1800));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      expect(find.text('Language destination'), findsNothing);
       expect(find.text('Onboarding 1'), findsOneWidget);
       expect(
           (await SharedPreferences.getInstance()).getString('locale'), 'mn');
@@ -141,7 +137,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1800));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      expect(find.text('Language destination'), findsNothing);
       expect(find.text('Auth destination'), findsOneWidget);
       expect(
           (await SharedPreferences.getInstance()).getString('locale'), 'mn');
@@ -185,33 +180,31 @@ void main() {
                 path: AppRoutes.authLanding,
                 builder: (_, __) =>
                     const Scaffold(body: Text('Auth destination'))),
-            GoRoute(
-                path: AppRoutes.permLocation,
-                builder: (_, __) =>
-                    const Scaffold(body: Text('Location destination'))),
           ]);
 
-  testWidgets('intro explains actual features, optional location and finishes',
+  const places = 'Оройн\nгазраа ол';
+  const people = 'Мөчөө хамт\nхуваалц';
+  const choice = 'Сонголт\nтаных';
+
+  testWidgets('intro explains actual features, the permissions and finishes',
       (tester) async {
     SharedPreferences.setMockInitialValues({'locale': 'mn'});
-    final router = onboardingRouter(1);
-    await pumpIntro(tester, router, Brightness.dark);
-    expect(find.text('Оройн газраа ол'), findsOneWidget);
-    await tester.ensureVisible(find.text('Үргэлжлүүлэх'));
+    await pumpIntro(tester, onboardingRouter(1), Brightness.dark);
+    expect(find.text(places), findsOneWidget);
     await tester.tap(find.text('Үргэлжлүүлэх'));
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Мөчөө хамт хуваалц'), findsOneWidget);
-    expect(find.text('Шууд дамжуулалт үз'), findsNothing);
-    await tester.ensureVisible(find.text('Үргэлжлүүлэх'));
+    await tester.pumpAndSettle();
+    expect(find.text(people), findsOneWidget);
+    expect(find.text(places), findsNothing);
     await tester.tap(find.text('Үргэлжлүүлэх'));
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Байршлаа өөрөө сонго'), findsOneWidget);
-    expect(find.textContaining('Зөвшөөрөлгүйгээр ч'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text(choice), findsOneWidget);
+    for (final permission in ['Байршил', 'Камер, микрофон', 'Зураг']) {
+      expect(find.text(permission), findsOneWidget);
+    }
+    expect(find.textContaining('Үгүй гэсэн ч'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Эхлэх'));
     await tester.tap(find.text('Эхлэх'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
     expect(
         (await SharedPreferences.getInstance()).getBool('onboarded'), isTrue);
     expect(find.text('Auth destination'), findsOneWidget);
@@ -219,17 +212,27 @@ void main() {
 
   testWidgets('intro skip remains optional and records completion',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'locale': 'en'});
-    final router = onboardingRouter(2);
-    await pumpIntro(tester, router, Brightness.light);
-    expect(find.text('Share your moments'), findsOneWidget);
-    expect(find.text('Watch Live Streams'), findsNothing);
-    await tester.tap(find.text('Skip'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    await pumpIntro(tester, onboardingRouter(2), Brightness.light);
+    expect(find.text(people), findsOneWidget);
+    await tester.tap(find.text('Алгасах'));
+    await tester.pumpAndSettle();
     expect(find.text('Auth destination'), findsOneWidget);
     expect(
         (await SharedPreferences.getInstance()).getBool('onboarded'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a finger turns the pages and Back returns to the one before',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    await pumpIntro(tester, onboardingRouter(1), Brightness.dark);
+    await tester.fling(find.byType(PageView), const Offset(-250, 0), 900);
+    await tester.pumpAndSettle();
+    expect(find.text(people), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(places), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -255,95 +258,76 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
   }
 
-  testWidgets(
-      'scrolled intro stays below the status bar and still reaches the bottom edge',
+  testWidgets('large text scrolls above a button that never leaves the screen',
       (tester) async {
     SharedPreferences.setMockInitialValues({'locale': 'mn'});
-    // iPhone SE with Dynamic Type around AX1: slide 3 has to scroll.
+    // iPhone SE with Dynamic Type around AX1.
     await pumpSized(tester, onboardingRouter(3),
         size: const Size(375, 667), top: 20, bottom: 0, textScale: 1.65);
-    final viewport = find.descendant(
-        of: find.byType(OnboardingScreen), matching: find.byType(Scrollable));
-    final rect = tester.getRect(viewport);
-    expect(rect.top, 20, reason: 'content must clip below the status bar');
-    expect(rect.bottom, 667, reason: 'CTA glow must not hit a clip line');
-    final position = tester.state<ScrollableState>(viewport).position;
-    expect(position.maxScrollExtent, greaterThan(0));
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pump();
-    expect(find.text('Эхлэх').hitTestable(), findsOneWidget);
+    final words = find.textContaining('Үгүй гэсэн ч');
+    final cta = tester.getRect(find.text('Эхлэх'));
+    expect(cta.bottom, lessThan(667));
+    expect(tester.getRect(find.text('Алгасах')).top, greaterThan(20));
+    await tester.dragUntilVisible(
+        find.text('Эхлэх'), find.byType(PageView), const Offset(0, -50));
+    await tester.drag(find.byType(PageView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(words).bottom, lessThan(cta.top));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'tall phone frame keeps the illustration next to its title and the CTA at the bottom',
+  testWidgets('tall phone frame keeps the words next to the button',
       (tester) async {
     SharedPreferences.setMockInitialValues({'locale': 'mn'});
     // iPad Pro 12.9" portrait as MobileFrame shows it: 420 wide, full height.
     await pumpSized(tester, onboardingRouter(3),
         size: const Size(420, 1366), top: 24, bottom: 20);
-    final art = tester.getRect(find.byType(SvgPicture));
-    final title = tester.getRect(find.text('Байршлаа өөрөө сонго'));
-    final skip = tester.getRect(find.text('Алгасах'));
     final cta = tester.getRect(find.text('Эхлэх'));
-    expect(title.top - art.bottom, inInclusiveRange(40, 200));
-    expect(skip.top, lessThan(100));
     expect(cta.bottom, greaterThan(1366 - 120));
+    expect(cta.top - tester.getRect(find.textContaining('Үгүй гэсэн ч')).bottom,
+        inInclusiveRange(20, 80));
     expect(tester.takeException(), isNull);
   });
 
   for (final slide in [0, 999]) {
     testWidgets('out-of-range intro slide $slide stays usable', (tester) async {
       SharedPreferences.setMockInitialValues({'locale': 'mn'});
-      final router = onboardingRouter(slide);
-      await pumpIntro(tester, router, Brightness.light);
-      expect(find.text(slide == 0 ? 'Оройн газраа ол' : 'Байршлаа өөрөө сонго'),
-          findsOneWidget);
+      await pumpIntro(tester, onboardingRouter(slide), Brightness.light);
+      expect(find.text(slide == 0 ? places : choice), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
 
   for (final accessibleNavigation in [false, true]) {
     testWidgets(
-        'reduced intro is immediately visible and has no pulse '
+        'with motion switched off the sky rests and pages change at once '
         '(accessibleNavigation=$accessibleNavigation)', (tester) async {
       SharedPreferences.setMockInitialValues({'locale': 'mn'});
+      NightCity.ambient = true;
+      addTearDown(() => NightCity.ambient = false);
       final router = onboardingRouter(1);
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(
+      Widget app({required bool still}) => MaterialApp.router(
           routerConfig: router,
           builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(
-                  disableAnimations: !accessibleNavigation,
-                  accessibleNavigation: accessibleNavigation),
-              child: child!)));
+                  disableAnimations: still && !accessibleNavigation,
+                  accessibleNavigation: still && accessibleNavigation),
+              child: child!));
+      await tester.pumpWidget(app(still: false));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isTrue, reason: 'stars twinkle');
+      await tester.pumpWidget(app(still: true));
       await tester.pump();
-      final entrances = tester.widgetList<FadeTransition>(find.descendant(
-          of: find.byType(OnboardingScreen),
-          matching: find.byType(FadeTransition)));
-      expect(entrances, isNotEmpty);
-      for (final entrance in entrances) {
-        expect(entrance.opacity.value, 1);
-        expect(entrance.opacity.status, AnimationStatus.completed);
-      }
-      final animated = tester.widgetList<AnimatedBuilder>(find.descendant(
-          of: find.byType(OnboardingScreen),
-          matching: find.byType(AnimatedBuilder)));
-      final controllers = animated
-          .map((widget) => widget.animation)
-          .whereType<AnimationController>()
-          .toList();
-      expect(controllers, isNotEmpty);
-      expect(
-          controllers.every((controller) => !controller.isAnimating), isTrue);
-      router.go('${AppRoutes.onboarding}?slide=2');
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.tap(find.text('Үргэлжлүүлэх'));
       await tester.pump();
-      expect(find.text('Мөчөө хамт хуваалц'), findsOneWidget);
-      for (final entrance in tester.widgetList<FadeTransition>(find.descendant(
-          of: find.byType(OnboardingScreen),
-          matching: find.byType(FadeTransition)))) {
-        expect(entrance.opacity.value, 1);
-      }
+      await tester.pump();
+      expect(find.text(people).hitTestable(), findsOneWidget);
+      router.go('${AppRoutes.onboarding}?slide=3');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(choice).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

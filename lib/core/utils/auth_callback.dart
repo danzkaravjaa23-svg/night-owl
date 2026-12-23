@@ -62,7 +62,7 @@ String oauthCallbackErrorMessage(String? code) => switch (code) {
       'bad_code_verifier' ||
       'flow_state_not_found' ||
       'flow_state_expired' =>
-        'И-мэйл тань баталгаажсан. Одоо и-мэйл, нууц үгээрээ нэвтэрнэ үү.',
+        'Имэйл тань баталгаажсан. Одоо имэйл, нууц үгээрээ нэвтэрнэ үү.',
       'access_denied' =>
         'Нэвтрэлт цуцлагдлаа. Дахин оролдох эсвэл өөр аргаар нэвтэрнэ үү.',
       'provider_disabled' =>

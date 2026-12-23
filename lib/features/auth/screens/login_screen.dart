@@ -7,7 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
-import '../../../core/widgets/mesh_gradient.dart';
+import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/router/app_router.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
@@ -94,7 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       if (res.session == null) {
         setState(() =>
-            _error = 'Нэвтрэх боломжгүй. И-мэйл баталгаажаагүй байж магадгүй.');
+            _error = 'Нэвтрэх боломжгүй. Имэйл баталгаажаагүй байж магадгүй.');
         return;
       }
       context.go(destination);
@@ -104,9 +104,9 @@ class _LoginScreenState extends State<LoginScreen> {
       final m = e.message.toLowerCase();
       setState(() {
         if (m.contains('invalid login') || m.contains('credentials')) {
-          _error = 'И-мэйл эсвэл нууц үг буруу байна.';
+          _error = 'Имэйл эсвэл нууц үг буруу байна.';
         } else if (m.contains('email not confirmed') || m.contains('confirm')) {
-          _error = 'И-мэйл хаягаа баталгаажуулаагүй байна.';
+          _error = 'Имэйл хаягаа баталгаажуулаагүй байна.';
         } else if (m.contains('rate limit') || m.contains('too many')) {
           _error = 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.';
         } else {
@@ -162,20 +162,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 // зайгаар диск хуучин байрандаа (20px gutter) үлдэнэ.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-                  child: Row(children: [
-                    GlassBack(onTap: _back),
-                    const Spacer(),
-                    Text('NIGHT OWL',
-                        style: AppTextStyles.monoSm.copyWith(
-                            letterSpacing: 3, color: AppColors.textTertiary)),
-                    const Spacer(),
-                    const SizedBox(width: 44),
-                  ]),
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: GlassBack(onTap: _back)),
                 ),
                 const SizedBox(height: 16),
                 AuthEntrance(
                   child: Column(children: [
-                    const OwlLogoMark(size: 56),
+                    const NightOwlMark(size: 56),
                     const SizedBox(height: 12),
                     Text('Тавтай морил', style: AppTextStyles.h1),
                     const SizedBox(height: 6),
@@ -209,7 +203,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const FieldLabel('И-мэйл'),
+                                          const FieldLabel('Имэйл'),
                                           const SizedBox(height: 8),
                                           TextFormField(
                                             enabled: !_authBusy,
@@ -231,7 +225,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                     Icons.mail_outline_rounded),
                                             validator: (v) => v!.contains('@')
                                                 ? null
-                                                : 'И-мэйл хаяг буруу байна',
+                                                : 'Имэйл хаяг буруу байна',
                                           ),
                                         ],
                                       ),
@@ -405,7 +399,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
 // ───────────────────────── login-only UI bits ─────────────────────────
 
-/// Шилэн bottom-sheet бүрхүүл — дээд radius 28, bgElevated @0.85, grabber.
+/// Шилэн bottom-sheet бүрхүүл — дээд radius 28, bgElevated @0.85.
 class _GlassSheet extends StatelessWidget {
   final Widget child;
   const _GlassSheet({required this.child});
@@ -428,18 +422,7 @@ class _GlassSheet extends StatelessWidget {
         child: ClipRRect(
           borderRadius:
               const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-          child: Column(children: [
-            const SizedBox(height: 10),
-            // Grabber — bottom-sheet мэдрэмж
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: AppColors.hairline2,
-                  borderRadius: BorderRadius.circular(AppRadii.pill)),
-            ),
-            Expanded(child: child),
-          ]),
+          child: child,
         ),
       );
 }

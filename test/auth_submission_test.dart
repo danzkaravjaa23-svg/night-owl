@@ -249,7 +249,7 @@ void main() {
         expect(tester.widget<GradientButton>(submit()).onPressed, isNull);
         pending.complete(response(held!, registeredUser()));
         await tester.pumpAndSettle();
-        expect(find.text('И-мэйлээ шалгаарай'), findsOneWidget);
+        expect(find.text('Имэйлээ шалгаарай'), findsOneWidget);
         expect(find.text('Setup destination'), findsNothing);
         expect(tester.takeException(), isNull);
       });

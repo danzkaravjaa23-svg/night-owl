@@ -1,18 +1,22 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_radii.dart';
-import '../../../core/theme/app_text_styles.dart';
-import '../../../core/widgets/gradient_button.dart';
-import '../../../core/widgets/mesh_gradient.dart';
-import '../../../core/widgets/app_motion.dart';
-import '../../../core/l10n/app_strings.dart';
-import '../../../core/router/app_router.dart';
 
+import '../../../core/constants/avatar_presets.dart';
+import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_motion.dart';
+import '../../../core/widgets/dark_system_ui.dart';
+import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/night_city.dart';
+import '../../../core/widgets/night_owl_brand.dart';
+
+/// The three pages a new person sees first: the places, the people, and what
+/// the app asks for. One night city lies behind all of them.
 class OnboardingScreen extends StatefulWidget {
   final int slide;
   const OnboardingScreen({super.key, required this.slide});
@@ -21,568 +25,457 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _fade;
-  late Animation<Offset> _slide;
-  final _scroll = ScrollController();
-  bool _entranceStarted = false;
-  // Default 'mn' — UB-first апп тул англи flash гарахгүй
-  String _locale = 'mn';
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  static const _titles = [
+    'Оройн\nгазраа ол',
+    'Мөчөө хамт\nхуваалц',
+    'Сонголт\nтаных',
+  ];
+  static const _texts = [
+    'Улаанбаатарын бар, клуб, амьд хөгжмийн газруудыг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.',
+    'Зураг, бичлэг, story-гоо нийтэлж, найзуудтайгаа чатлаж, дуудлагаар яриарай.',
+    'Зөвшөөрлийг зөвхөн хэрэг болсон үед асууна. Үгүй гэсэн ч аппаа үргэлжлүүлэн ашиглаж болно.',
+  ];
 
-  int get _slideNumber => widget.slide.clamp(1, 3);
+  static int _index(int slide) => slide.clamp(1, _titles.length) - 1;
 
-  @override
-  void initState() {
-    super.initState();
-    // Сонгосон хэлийг уншина (lang_select дээр хадгалсан)
-    SharedPreferences.getInstance().then((p) {
-      if (mounted) setState(() => _locale = p.getString('locale') ?? 'mn');
-    });
-    // 12px орчим гулсалт + fade — богино, premium мэдрэмжтэй easeOut
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 260));
-    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    _slide =
-        Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _showEntrance();
-  }
-
-  void _showEntrance({bool restart = false}) {
-    if (AppMotion.reduced(context) || !TickerMode.of(context)) {
-      _ctrl.stop();
-      _ctrl.value = 1;
-      _entranceStarted = true;
-    } else if (!_entranceStarted || restart) {
-      _entranceStarted = true;
-      _ctrl.forward(from: 0);
-    }
-  }
+  late int _page = _index(widget.slide);
+  late final _pages = PageController(initialPage: _page);
 
   @override
   void didUpdateWidget(OnboardingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.slide != widget.slide) {
-      _showEntrance(restart: true);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
-      });
-    }
+    if (oldWidget.slide != widget.slide) _pages.jumpToPage(_index(widget.slide));
   }
 
   @override
   void dispose() {
-    _scroll.dispose();
-    _ctrl.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
-  Future<void> _next() async {
-    if (_slideNumber < 3) {
-      context.go('${AppRoutes.onboarding}?slide=${_slideNumber + 1}');
+  void _show(int page) {
+    if (AppMotion.reduced(context)) {
+      _pages.jumpToPage(page);
     } else {
-      // Onboarding дууссан — flag тэмдэглэнэ, эс бөгөөс дараагийн
-      // орох болгонд слайдууд дахин харагдана
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('onboarded', true);
-      if (!mounted) return;
-      // Ask for location in context from the map. Push permission is asked
-      // after sign-in by PushNotificationsListener.
-      context.go(AppRoutes.authLanding);
+      _pages.animateToPage(page,
+          duration: const Duration(milliseconds: 520),
+          curve: Curves.easeInOutCubic);
     }
   }
 
-  Future<void> _skip() async {
+  Future<void> _finish() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarded', true);
-    if (!mounted) return;
-    context.go(AppRoutes.authLanding);
+    // Location, camera and microphone are asked for where they are used, push
+    // after signing in (PushNotificationsListener).
+    if (mounted) context.go(AppRoutes.authLanding);
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = AppStrings.of(_locale);
-    final slides = [
-      // nightlife / bar → neon cocktail illustration (magenta glow)
-      _SlideData(
-          illustration: 'assets/images/illustrations/onb_nightlife.svg',
-          title:
-              _locale == 'en' ? 'Find your place tonight' : 'Оройн газраа ол',
-          sub: _locale == 'en'
-              ? 'Explore Ulaanbaatar bars, clubs and live music venues on the map. Save the places you want to visit.'
-              : 'Улаанбаатарын бар, клуб, амьд хөгжмийн газруудыг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.',
-          color: AppColors.accentStart),
-      // Shared moments — existing photo, story and messaging features.
-      _SlideData(
-          illustration: 'assets/images/illustrations/onb_live.svg',
-          title: _locale == 'en' ? 'Share your moments' : 'Мөчөө хамт хуваалц',
-          sub: _locale == 'en'
-              ? 'Post photos, videos and stories. Follow your friends and stay in touch through messages.'
-              : 'Зураг, бичлэг, story нийтэлж, найзуудаа даган, мессежээр холбоотой байгаарай.',
-          color: AppColors.neonCyan),
-      // map / discover → neon map illustration (pink/magenta glow)
-      _SlideData(
-          illustration: 'assets/images/illustrations/onb_map.svg',
-          title: _locale == 'en'
-              ? 'Your location, your choice'
-              : 'Байршлаа өөрөө сонго',
-          sub: _locale == 'en'
-              ? 'Allow location to find nearby places, or explore the map without it. Night Owl is free to use.'
-              : 'Ойрхон газраа хайхдаа байршлын зөвшөөрөл өгч болно. Зөвшөөрөлгүйгээр ч газрын зургийг үзэж, аппыг үнэгүй ашиглана.',
-          color: AppColors.accentEnd),
-    ];
-    final data = slides[_slideNumber - 1];
-    // Гэрэлтэлтэд үргэлж тод неон өнгө — цайвар горимд бараан cyan бохир
-    // уур болохоос сэргийлнэ (харанхуй горимд өөрчлөлтгүй)
-    final glow = AppColors.toDark(data.color)!;
-    // The viewport starts below the status bar / Dynamic Island, so scrolled
-    // content (large text, short screens) is clipped there instead of sliding
-    // under the system clock. The bottom stays full-bleed and the bottom inset
-    // is padding inside the content, so the CTA glow fades out into the
-    // home-indicator area instead of being cut by a hard clip line.
-    final safe = MediaQuery.paddingOf(context);
-    final bottomGap = math.max(safe.bottom, 16.0) + 28;
-
-    return Scaffold(
-      backgroundColor: AppColors.bgBase,
-      body: Stack(
-        children: [
-          // Удаан хөдөлдөг mesh gradient дэвсгэр
-          const Positioned.fill(child: MeshGradientBackground()),
-          // Слайд бүрд зөөлөн шилждэг неон aura (гүн + өнгөт уур амьсгал)
-          _OnboardAura(accent: glow),
-          // Positioned.fill — viewport-д tight хэмжээ өгнө. Энгийн Stack хүүхэд
-          // loose constraint авч scroll view агуулгандаа агшдаг байсан тул
-          // слайд дэлгэцийн дээд ~70%-д шахагдаж, CTA голд хөвдөг байв.
-          Positioned.fill(
-            top: safe.top,
-            child: LayoutBuilder(builder: (context, constraints) {
-              final viewport = constraints.maxHeight;
-              final contentWidth =
-                  math.min(constraints.maxWidth - safe.horizontal, 480.0);
-              // Медальоны хэмжээ — дэлгэцийн бүтэн өндрөөс (status bar орно).
-              final medallion = math.min(
-                  ((viewport + safe.top) * 0.27).clamp(168.0, 240.0),
-                  contentWidth * 0.62);
-              // Медальоны хэсгийн дээд өндөр. iPhone дээр уян зай үүнээс бага
-              // тул байршил өөрчлөгдөхгүй; өндөр хүрээнд (iPad дээрх 420 өргөн
-              // MobileFrame) илүү зай зураг + текстийн дээд, доод талд хуваагдаж,
-              // зураг гарчигтайгаа ойр хэвээр үлдэнэ.
-              final medallionArea = medallion + 240;
-              return SingleChildScrollView(
-                controller: _scroll,
-                padding: EdgeInsets.only(left: safe.left, right: safe.right),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    // Дор хаяж дэлгэцийн өндөр — Expanded медальоныг голлуулж,
-                    // текст + CTA-г доод захад барина. Богино дэлгэц / том
-                    // фонт үед агуулга өндөр болж scroll хийгдэнэ.
-                    constraints:
-                        BoxConstraints(maxWidth: 480, minHeight: viewport),
-                    child: IntrinsicHeight(
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: bottomGap),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // ── Дээд бар — progress pill (зүүн) + Алгасах (баруун) ──
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
-                              child: Row(
-                                children: [
-                                  _ProgressPill(slide: _slideNumber),
-                                  const Spacer(),
-                                  TextButton(
-                                    onPressed: _skip,
-                                    child: Text(s.btnSkip,
-                                        style: AppTextStyles.labelMd.copyWith(
-                                            color: AppColors.textSecondary)),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // ── Медальон + текст — уян зайг дүүргэнэ ──
-                            // Flexible (loose) + maxHeight: медальоны хэсэг
-                            // medallionArea-аас өндөр болохгүй; үлдсэн зай
-                            // MainAxisAlignment.center-ээр дээд, доод талд
-                            // тэнцүү хуваагдана.
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Flexible(
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                          maxHeight: medallionArea),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 24),
-                                        child: Center(
-                                          child: FadeTransition(
-                                            opacity: _fade,
-                                            child: SlideTransition(
-                                              position: _slide,
-                                              child: _GlassIconMedallion(
-                                                  illustration:
-                                                      data.illustration,
-                                                  glow: glow,
-                                                  size: medallion),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  // ── Текст блок — голлуулсан ──
-                                  FadeTransition(
-                                    opacity: _fade,
-                                    child: SlideTransition(
-                                      position: _slide,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 28),
-                                        child: Column(
-                                          children: [
-                                            Text(data.title,
-                                                textAlign: TextAlign.center,
-                                                style: AppTextStyles.displayMd
-                                                    .copyWith(height: 1.12)),
-                                            const SizedBox(height: 12),
-                                            Text(data.sub,
-                                                textAlign: TextAlign.center,
-                                                style: AppTextStyles.bodyMd
-                                                    .copyWith(
-                                                        color: AppColors
-                                                            .textSecondary,
-                                                        height: 1.55)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 32),
-
-                            // ── CTA — pill primary, доод захад (safe area-аас дээш) ──
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 20),
-                              child: GradientButton(
-                                label: _slideNumber == 3
-                                    ? s.btnStart
-                                    : s.btnContinue,
-                                onPressed: _next,
-                                trailing: Icon(
-                                    _slideNumber == 3
-                                        ? Icons.auto_awesome_rounded
-                                        : Icons.arrow_forward_rounded,
-                                    color: Colors.white,
-                                    size: 19),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+    final last = _page == _titles.length - 1;
+    return DarkSystemUi(
+      // As in MainShell: go_router asks the listener, Android's back gesture
+      // looks at the scope.
+      child: BackButtonListener(
+        onBackButtonPressed: () async {
+          if (_page == 0) return false;
+          _show(_page - 1);
+          return true;
+        },
+        child: PopScope(
+          canPop: _page == 0,
+          child: Scaffold(
+            backgroundColor: AppColors.bgBaseDark,
+            body: AnimatedBuilder(
+              animation: _pages,
+              builder: (context, foreground) {
+                final page = _pages.hasClients && _pages.position.haveDimensions
+                    ? _pages.page!
+                    : _page.toDouble();
+                return Stack(children: [
+                  Positioned.fill(
+                    child: NightCity(
+                      pan: page / _titles.length,
+                      dim: page.clamp(0.0, 1.0),
+                      pins: const [
+                        CityPin(Offset(716, 417), 140, Icons.local_bar_rounded,
+                            'Бар'),
+                        CityPin(Offset(842, 414), 238, Icons.music_note_rounded,
+                            'Амьд хөгжим'),
+                        CityPin(Offset(954, 405), 156,
+                            Icons.headphones_rounded, 'Клуб'),
+                      ],
+                      pinOpacity: 1 - page * 2,
                     ),
                   ),
-                ),
-              );
-            }),
+                  SafeArea(
+                    child: Column(children: [
+                      _TopBar(
+                          page: page, count: _titles.length, onSkip: _finish),
+                      Expanded(child: foreground!),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(AppSpacing.page,
+                            AppSpacing.x6, AppSpacing.page, AppSpacing.x5),
+                        child: GradientButton(
+                          label: last ? 'Эхлэх' : 'Үргэлжлүүлэх',
+                          onPressed: last ? _finish : () => _show(_page + 1),
+                          trailing: const Icon(Icons.arrow_forward_rounded,
+                              color: Colors.white, size: 19),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ]);
+              },
+              child: PageView(
+                controller: _pages,
+                onPageChanged: (page) => setState(() => _page = page),
+                children: [
+                  for (final (i, (art, room)) in const <(Widget, double)>[
+                    (SizedBox(), 170),
+                    (_FriendsArt(), 170),
+                    (_ChoiceArt(), 270), // its words must stay readable
+                  ].indexed)
+                    _Slide(
+                        art: art,
+                        room: room,
+                        title: _titles[i],
+                        text: _texts[i]),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _SlideData {
-  final String illustration;
-  final String title, sub;
-  final Color color;
-  const _SlideData(
-      {required this.illustration,
-      required this.title,
-      required this.sub,
-      required this.color});
-}
-
-// ───────────────────────── onboarding UI bits ─────────────────────────
-
-/// Dots → progress pill — шилэн pill дотор 3 сегмент + "1/3" тоолуур.
-class _ProgressPill extends StatelessWidget {
-  final int slide;
-  const _ProgressPill({required this.slide});
+/// Progress like the bars of a story, the brand, and the way out.
+class _TopBar extends StatelessWidget {
+  final double page;
+  final int count;
+  final VoidCallback onSkip;
+  const _TopBar(
+      {required this.page, required this.count, required this.onSkip});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppColors.bgSurface,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ...List.generate(3, (i) {
-              final active = i + 1 == slide;
-              final done = i + 1 < slide;
-              return AnimatedContainer(
-                duration: AppMotion.duration(
-                    context, const Duration(milliseconds: 220)),
-                curve: Curves.easeOut,
-                margin: const EdgeInsets.only(right: 5),
-                width: active ? 22 : 8,
-                height: 5,
-                decoration: BoxDecoration(
-                  // Идэвхтэй сегмент — cyan chrome gradient + гэрэлтэлт
-                  gradient: active ? AppColors.chromeGradient : null,
-                  color: active
-                      ? null
-                      : (done
-                          ? AppColors.neonCyan.withValues(alpha: 0.55)
-                          : AppColors.hairline2),
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  boxShadow: active
-                      ? [
-                          BoxShadow(
-                              color: AppColors.neonCyan.withValues(alpha: 0.55),
-                              blurRadius: 12,
-                              spreadRadius: -1)
-                        ]
-                      : null,
-                ),
-              );
-            }),
-            const SizedBox(width: 4),
-            Text('$slide/3',
-                style: AppTextStyles.monoSm.copyWith(
-                    letterSpacing: 1, color: AppColors.textSecondary)),
-          ],
-        ),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page, AppSpacing.x3, AppSpacing.x3, 0),
+        child: Column(children: [
+          Semantics(
+            label: 'Танилцуулга, $count-ын ${page.round() + 1}',
+            excludeSemantics: true,
+            child: Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.x2),
+              child: Row(children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: AppRadii.pillR,
+                      child: LinearProgressIndicator(
+                        value: (page - i + 1).clamp(0.0, 1.0),
+                        minHeight: 3,
+                        color: Colors.white,
+                        backgroundColor: Colors.white.withValues(alpha: .26),
+                      ),
+                    ),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+          Row(children: [
+            const Expanded(
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: NightOwlBrand(size: 24, onDark: true))),
+            TextButton(
+              onPressed: onSkip,
+              style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textPrimaryDark),
+              child: const Text('Алгасах'),
+            ),
+          ]),
+        ]),
       );
 }
 
-/// Слайдын өнгөнд тааруулсан зөөлөн неон aura — login дэлгэцийн blob маягаар.
-class _OnboardAura extends StatelessWidget {
-  final Color accent;
-  const _OnboardAura({required this.accent});
+/// Art above, words below. Scrolls when large text needs the room.
+class _Slide extends StatelessWidget {
+  final Widget art;
+
+  /// The art takes what the words leave, and shrinks to this height before the
+  /// page starts to scroll.
+  final double room;
+  final String title, text;
+  const _Slide(
+      {required this.art,
+      required this.room,
+      required this.title,
+      required this.text});
 
   @override
-  Widget build(BuildContext context) => Positioned.fill(
-        child: IgnorePointer(
-          child: AnimatedSwitcher(
-            duration:
-                AppMotion.duration(context, const Duration(milliseconds: 600)),
-            child: Stack(
-              key: ValueKey(accent.toARGB32()),
-              children: [
-                Positioned(
-                  top: -120,
-                  right: -100,
-                  child: _blob(280, accent.withValues(alpha: 0.30)),
-                ),
-                Positioned(
-                  top: 60,
-                  left: -120,
-                  child: _blob(
-                      260, AppColors.neonCyanDark.withValues(alpha: 0.12)),
-                ),
-                Positioned(
-                  bottom: -130,
-                  left: 10,
-                  child: _blob(
-                      300, AppColors.accentPurple.withValues(alpha: 0.16)),
-                ),
-              ],
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Stack(children: [
+                      SizedBox(width: double.infinity, height: room),
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.x4),
+                          child: FittedBox(child: art),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  NightCityWords(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.x6 + AppSpacing.x1),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(title,
+                              textScaler: MediaQuery.textScalerOf(context)
+                                  .clamp(maxScaleFactor: 1.3),
+                              style: AppTextStyles.displayLg.copyWith(
+                                  color: AppColors.textPrimaryDark,
+                                  height: 1.1)),
+                          const SizedBox(height: AppSpacing.x3),
+                          Text(text,
+                              style: AppTextStyles.bodyLg.copyWith(
+                                  color: AppColors.textSecondaryDark,
+                                  height: 1.5)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       );
+}
 
-  Widget _blob(double size, Color color) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [color, Colors.transparent]),
+/// A photo, a few stories and a talk about tonight, told by the owls people
+/// can choose as their picture.
+class _FriendsArt extends StatelessWidget {
+  const _FriendsArt();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: SizedBox(
+          width: 348,
+          height: 330,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(
+                left: 6,
+                top: 26,
+                child: Transform.rotate(angle: -.075, child: const _Photo())),
+            const Positioned(right: 74, top: 6, child: _Story(1, 78)),
+            const Positioned(right: 4, top: 58, child: _Story(2, 62)),
+            const Positioned(right: 82, top: 104, child: _Story(3, 54)),
+            const Positioned(
+                right: 34, top: 196, child: _Bubble('Өнөө орой хаашаа вэ?')),
+            const Positioned(
+                right: 0,
+                top: 252,
+                child: _Bubble('Амьд хөгжим сонсъё', mine: true)),
+          ]),
         ),
       );
 }
 
-/// Frosted шилэн том медальон + Material icon + амьсгалдаг неон гэрэлтэлт.
-/// Emoji-г орлуулсан premium вариант — өнгөт icon, glow boxShadow.
-class _GlassIconMedallion extends StatefulWidget {
-  final String illustration;
-  final Color glow;
-  final double size;
-  final bool pulse;
-  const _GlassIconMedallion({
-    required this.illustration,
-    required this.glow,
-    this.size = 168,
-  }) : pulse = true;
+class _Photo extends StatelessWidget {
+  const _Photo();
+
   @override
-  State<_GlassIconMedallion> createState() => _GlassIconMedallionState();
+  Widget build(BuildContext context) => Container(
+        width: 176,
+        height: 236,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: AppRadii.lgR,
+          boxShadow: const [
+            BoxShadow(
+                color: Colors.black54, blurRadius: 34, offset: Offset(0, 16))
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadii.lg - 5),
+          child: Stack(fit: StackFit.expand, children: [
+            const Image(
+                image: NightCity.image,
+                fit: BoxFit.cover,
+                alignment: Alignment(.92, 0)),
+            const DecoratedBox(
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                        begin: Alignment.center,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Colors.black54]))),
+            Positioned(
+              left: 12,
+              bottom: 11,
+              child: Row(children: [
+                const Icon(AppIcons.likeActive,
+                    color: AppColors.likeOnMedia, size: 24),
+                const SizedBox(width: AppSpacing.x3),
+                Icon(AppIcons.comment,
+                    color: Colors.white.withValues(alpha: .92), size: 22),
+              ]),
+            ),
+          ]),
+        ),
+      );
 }
 
-class _GlassIconMedallionState extends State<_GlassIconMedallion>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c;
-  @override
-  void initState() {
-    super.initState();
-    _c = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 2600));
-  }
+class _Story extends StatelessWidget {
+  final int owl;
+  final double size;
+  const _Story(this.owl, this.size);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (widget.pulse && !AppMotion.reduced(context) && TickerMode.of(context)) {
-      if (!_c.isAnimating) _c.repeat(reverse: true);
-    } else {
-      _c.stop();
-      _c.value = 0.5;
-    }
-  }
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(3),
+        decoration: const BoxDecoration(
+            shape: BoxShape.circle, color: AppColors.neonCyanDark),
+        child: Container(
+          padding: const EdgeInsets.all(2.5),
+          decoration: const BoxDecoration(
+              shape: BoxShape.circle, color: AppColors.bgBaseDark),
+          child: ClipOval(
+              child: Image.asset(NightOwlAvatars.all[owl].assetPath,
+                  fit: BoxFit.cover)),
+        ),
+      );
+}
+
+class _Bubble extends StatelessWidget {
+  final String text;
+  final bool mine;
+  const _Bubble(this.text, {this.mine = false});
 
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+        decoration: BoxDecoration(
+          color: mine ? AppColors.accentStart : Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(AppRadii.lg),
+            topRight: const Radius.circular(AppRadii.lg),
+            bottomLeft: Radius.circular(mine ? AppRadii.lg : AppSpacing.x1),
+            bottomRight: Radius.circular(mine ? AppSpacing.x1 : AppRadii.lg),
+          ),
+          boxShadow: const [
+            BoxShadow(
+                color: Colors.black38, blurRadius: 20, offset: Offset(0, 8))
+          ],
+        ),
+        child: Text(text,
+            textScaler: TextScaler.noScaling,
+            style: AppTextStyles.labelLg.copyWith(
+                color: mine ? Colors.white : AppColors.textPrimaryLight)),
+      );
+}
+
+/// What the app may ask for, and why.
+class _ChoiceArt extends StatelessWidget {
+  const _ChoiceArt();
+
+  static const _rows = [
+    (AppIcons.venueActive, 'Байршил', 'Ойр байгаа газруудыг харахад'),
+    (
+      Icons.photo_camera_rounded,
+      'Камер, микрофон',
+      'Story, Live, дуудлага хийхэд'
+    ),
+    (Icons.photo_library_rounded, 'Зураг', 'Зөвхөн таны сонгосныг авна'),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final sz = widget.size;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, __) {
-        final t = widget.pulse ? _c.value : 0.5; // 0..1
-        return SizedBox(
-          width: sz,
-          height: sz,
-          child: Stack(alignment: Alignment.center, children: [
-            // Гадна неон гэрэлтэлт (амьсгалдаг)
-            Container(
-                width: sz * 0.86,
-                height: sz * 0.86,
-                decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
-                  BoxShadow(
-                      color: widget.glow.withValues(alpha: 0.35 + 0.25 * t),
-                      blurRadius: 50 + 30 * t,
-                      spreadRadius: 6 + 8 * t),
-                ])),
-            // Шилэн медальон — blur-гүй gradient glass (web perf).
-            // Цайвар горимд неон SVG уншигдахуйц байхаар шөнийн бараан шил.
-            Container(
-              width: sz * 0.82,
-              height: sz * 0.82,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: AppColors.isDarkMode
-                        ? [
-                            Colors.white.withValues(alpha: 0.16),
-                            widget.glow.withValues(alpha: 0.10),
-                            Colors.white.withValues(alpha: 0.04),
-                          ]
-                        : [
-                            AppColors.bgSurfaceDark.withValues(alpha: 0.90),
-                            Color.alphaBlend(
-                              widget.glow.withValues(alpha: 0.18),
-                              AppColors.bgElevatedDark,
-                            ).withValues(alpha: 0.92),
-                            AppColors.bgBaseDark.withValues(alpha: 0.94),
-                          ]),
-                border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.22), width: 1.4),
-              ),
+    final scaler =
+        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2);
+    return SizedBox(
+        width: 344,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Container(
+            margin: const EdgeInsets.only(top: 58),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.x5, vertical: AppSpacing.x3),
+            decoration: BoxDecoration(
+              color: AppColors.bgElevatedDark.withValues(alpha: .94),
+              borderRadius: AppRadii.lgR,
+              border: Border.all(color: AppColors.hairline2Dark),
+              boxShadow: const [
+                BoxShadow(
+                    color: Colors.black54, blurRadius: 34, offset: Offset(0, 16))
+              ],
             ),
-            // Дотор зөөлөн өнгөт гэрэл
-            Container(
-                width: sz * 0.5,
-                height: sz * 0.5,
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(colors: [
-                      widget.glow.withValues(alpha: 0.5),
-                      Colors.transparent,
-                    ]))),
-            // Шилэн гялбаа — зүүн дээд талд маш бүдэг радиал туяа (SVG-ийн
-            // доор тул зураг тод хэвээр). Өмнөх тунгалаг бус pill iPhone дээр
-            // саарал толбо шиг харагддаг байв.
-            Container(
-                width: sz * 0.82,
-                height: sz * 0.82,
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                        center: const Alignment(-0.35, -0.7),
-                        radius: 0.6,
-                        colors: [
-                          Colors.white.withValues(alpha: 0.10),
-                          Colors.white.withValues(alpha: 0.0),
-                        ]))),
-            // Neon illustration (SVG) — өөрийн неон өнгөтэй, glow-г медальон өгнө
-            SvgPicture.asset(widget.illustration,
-                width: sz * 0.56, height: sz * 0.56),
-            // Дээд ирмэгийн нарийн гэрлийн нум (шилэн rim highlight)
-            SizedBox(
-              width: sz * 0.82,
-              height: sz * 0.82,
-              child: const CustomPaint(painter: _GlassRimPainter()),
-            ),
-          ]),
-        );
-      },
-    );
+            child: Column(children: [
+              for (final (icon, name, reason) in _rows)
+                MergeSemantics(
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSpacing.x3),
+                    child: Row(children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.bgSurfaceDark),
+                        child: Icon(icon,
+                            size: 21, color: AppColors.accentTextDark),
+                      ),
+                      const SizedBox(width: AppSpacing.x4),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name,
+                                textScaler: scaler,
+                                style: AppTextStyles.title.copyWith(
+                                    color: AppColors.textPrimaryDark)),
+                            const SizedBox(height: 2),
+                            Text(reason,
+                                textScaler: scaler,
+                                style: AppTextStyles.bodySm.copyWith(
+                                    color: AppColors.textSecondaryDark)),
+                          ],
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+          // The owl looks over the edge of the card.
+          const Positioned(
+              right: 26,
+              top: 0,
+              child: ClipRect(
+                  child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: .72,
+                      child: NightOwlMark(size: 82)))),
+        ]));
   }
-}
-
-/// Шилэн медальоны дээд ирмэгийн нарийн гэрлийн нум — хоёр үзүүртээ уусна.
-class _GlassRimPainter extends CustomPainter {
-  const _GlassRimPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(size.shortestSide * 0.035);
-    // Canvas-ийн өнцөг цагийн зүүний дагуу: 1.5π = яг дээд цэг.
-    const start = math.pi * 1.08;
-    const sweep = math.pi * 0.84;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = math.max(1.2, size.shortestSide * 0.009)
-      ..shader = SweepGradient(
-        startAngle: start,
-        endAngle: start + sweep,
-        colors: [
-          Colors.white.withValues(alpha: 0.0),
-          Colors.white.withValues(alpha: 0.32),
-          Colors.white.withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 0.42, 1.0],
-      ).createShader(rect);
-    canvas.drawArc(rect, start, sweep, false, paint);
-  }
-
-  @override
-  bool shouldRepaint(_GlassRimPainter oldDelegate) => false;
 }

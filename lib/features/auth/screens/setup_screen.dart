@@ -1170,7 +1170,7 @@ class _SetupScreenState extends State<SetupScreen> {
 
 // ───────────────────────── setup-only UI bits ─────────────────────────
 
-/// Шилэн bottom-sheet бүрхүүл — дээд radius 28, bgElevated @0.85, grabber.
+/// Шилэн bottom-sheet бүрхүүл — дээд radius 28, bgElevated @0.85.
 class _GlassSheet extends StatelessWidget {
   final Widget child;
   const _GlassSheet({required this.child});
@@ -1191,18 +1191,7 @@ class _GlassSheet extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-          child: Column(children: [
-            const SizedBox(height: 10),
-            // Grabber — bottom-sheet мэдрэмж
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: AppColors.hairline2,
-                  borderRadius: BorderRadius.circular(AppRadii.pill)),
-            ),
-            Expanded(child: child),
-          ]),
+          child: child,
         ),
       );
 }

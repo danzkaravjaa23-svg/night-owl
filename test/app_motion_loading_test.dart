@@ -8,7 +8,6 @@ import 'package:night_owl_ub/core/widgets/app_motion.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/core/widgets/owl_loading.dart';
 import 'package:night_owl_ub/core/widgets/skeleton.dart';
-import 'package:night_owl_ub/core/widgets/mesh_gradient.dart';
 import 'package:night_owl_ub/features/auth/widgets/auth_ui.dart';
 
 Widget fixture(Widget child,
@@ -97,9 +96,7 @@ void main() {
                 child:
                     ElevatedButton(onPressed: () {}, child: const Text('Tap'))),
             const OwlLoading(),
-            const SkeletonBox(width: 80, height: 20),
-            const SizedBox(
-                width: 80, height: 20, child: MeshGradientBackground())
+            const SkeletonBox(width: 80, height: 20)
           ]),
           reduced: !accessible,
           accessible: accessible));

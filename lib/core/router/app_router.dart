@@ -17,9 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/onboarding/screens/splash_screen.dart';
-import '../../features/onboarding/screens/lang_select_screen.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
-import '../../features/onboarding/screens/permission_screen.dart';
 import '../../features/auth/screens/auth_landing_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
@@ -80,10 +78,7 @@ import 'keyboard_observer.dart';
 // ─── Route names ───
 abstract class AppRoutes {
   static const splash = '/';
-  static const langSelect = '/lang-select';
   static const onboarding = '/onboarding';
-  static const permLocation = '/perm/location';
-  static const permNotif = '/perm/notification';
   static const authLanding = '/auth';
   static const login = '/auth/login';
   static const register = '/auth/register';
@@ -155,10 +150,7 @@ abstract class AppRoutes {
   // Нэвтрэлт шаардахгүй routes
   static const _publicRoutes = {
     splash,
-    langSelect,
     onboarding,
-    permLocation,
-    permNotif,
     authLanding,
     login,
     register,
@@ -328,9 +320,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           pageBuilder: (ctx, s) =>
               _fadePage(ctx, s, const DarkSystemUi(child: SplashScreen()))),
       GoRoute(
-          path: AppRoutes.langSelect,
-          pageBuilder: (ctx, s) => _fadePage(ctx, s, const LangSelectScreen())),
-      GoRoute(
         path: AppRoutes.onboarding,
         pageBuilder: (ctx, state) {
           final slide =
@@ -338,14 +327,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return _fadePage(ctx, state, OnboardingScreen(slide: slide));
         },
       ),
-      GoRoute(
-          path: AppRoutes.permLocation,
-          pageBuilder: (ctx, s) => _fadePage(
-              ctx, s, const PermissionScreen(kind: PermissionKind.location))),
-      GoRoute(
-          path: AppRoutes.permNotif,
-          pageBuilder: (ctx, s) => _fadePage(ctx, s,
-              const PermissionScreen(kind: PermissionKind.notification))),
 
       // ── Auth ──
       GoRoute(

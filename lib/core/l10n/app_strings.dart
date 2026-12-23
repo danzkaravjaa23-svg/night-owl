@@ -50,7 +50,7 @@ class AppStrings {
   String get authWithGoogle => _t('Continue with Google', 'Google-ээр үргэлжлүүлэх');
   String get authSignIn     => _t('Sign In', 'Нэвтрэх');
   String get authRegister   => _t('Register', 'Бүртгүүлэх');
-  String get authEmail      => _t('Email', 'И-мэйл');
+  String get authEmail      => _t('Email', 'Имэйл');
   String get authPassword   => _t('Password', 'Нууц үг');
   String get authConfirmPw  => _t('Confirm Password', 'Нууц үг баталгаажуулах');
   String get authUsername   => _t('Username', 'Хэрэглэгчийн нэр');
@@ -62,7 +62,7 @@ class AppStrings {
   String get loginWelcome   => _t('Welcome back to the night', 'Шөнийн ертөнцдөө тавтай морил');
   String get loginLoading   => _t('Signing in...', 'Нэвтэрч байна...');
   String get loginForgot    => _t('Forgot password?', 'Нууц үг мартсан?');
-  String get loginError     => _t('Incorrect email or password', 'И-мэйл эсвэл нууц үг буруу байна');
+  String get loginError     => _t('Incorrect email or password', 'Имэйл эсвэл нууц үг буруу байна');
   String get loginNoAccount => _t("Don't have an account?", 'Бүртгэл байхгүй юу?');
 
   // ─── Register ───

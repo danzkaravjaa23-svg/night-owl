@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/policy_links.dart';
 import '../../../core/utils/auth_callback.dart';
@@ -35,7 +36,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _gLoading = false;
   bool _aLoading = false;
   bool get _authBusy => _loading || _gLoading || _aLoading;
-  bool _sent = false; // и-мэйл баталгаажуулалт илгээгдсэн эсэх
+  bool _sent = false; // имэйл баталгаажуулалт илгээгдсэн эсэх
   String? _error;
 
   @override
@@ -95,11 +96,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       if (!mounted) return;
       if (res.user == null) {
-        // Давхардсан и-мэйл г.м — Supabase обфускацилсан хариу буцаадаг
+        // Давхардсан имэйл г.м — Supabase обфускацилсан хариу буцаадаг
         setState(() => _error =
-            'Бүртгэл үүсгэж чадсангүй. Энэ и-мэйл бүртгэлтэй байж магадгүй.');
+            'Бүртгэл үүсгэж чадсангүй. Энэ имэйл бүртгэлтэй байж магадгүй.');
       } else if (res.session == null) {
-        // И-мэйл баталгаажуулалт идэвхтэй — нэвтрээгүй тул setup руу оруулахгүй
+        // Имэйл баталгаажуулалт идэвхтэй — нэвтрээгүй тул setup руу оруулахгүй
         setState(() => _sent = true);
       } else {
         context.go(AppRoutes.setup);
@@ -109,7 +110,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final m = e.message.toLowerCase();
       setState(() {
         if (m.contains('already registered') || m.contains('already exists')) {
-          _error = 'Энэ и-мэйл хаяг аль хэдийн бүртгэлтэй байна.';
+          _error = 'Энэ имэйл хаяг аль хэдийн бүртгэлтэй байна.';
         } else if (m.contains('password')) {
           _error = 'Нууц үг хэтэрхий сул байна. Өөр нууц үг сонгоно уу.';
         } else if (m.contains('rate limit') || m.contains('too many')) {
@@ -168,15 +169,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 // зайгаар диск хуучин байрандаа (20px gutter) үлдэнэ.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-                  child: Row(children: [
-                    GlassBack(onTap: _back),
-                    const Spacer(),
-                    Text('NIGHT OWL',
-                        style: AppTextStyles.monoSm.copyWith(
-                            letterSpacing: 3, color: AppColors.textTertiary)),
-                    const Spacer(),
-                    const SizedBox(width: 44),
-                  ]),
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: GlassBack(onTap: _back)),
                 ),
                 const SizedBox(height: 14),
                 AuthEntrance(
@@ -184,7 +179,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (MediaQuery.sizeOf(context).height -
                             MediaQuery.viewInsetsOf(context).bottom >=
                         600) ...[
-                      const _RegisterGlyph(),
+                      const NightOwlMark(size: 56),
                       const SizedBox(height: 12),
                     ],
                     Padding(
@@ -252,7 +247,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // ── И-мэйл баталгаажуулах хүсэлт илгээгдсэн үеийн дэлгэц (sheet дотор) ──
+  // ── Имэйл баталгаажуулах хүсэлт илгээгдсэн үеийн дэлгэц (sheet дотор) ──
   Widget _sentView() => Center(
         key: const ValueKey('sent'),
         child: SingleChildScrollView(
@@ -277,7 +272,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     color: AppColors.success, size: 40),
               ),
               const SizedBox(height: 24),
-              Text('И-мэйлээ шалгаарай',
+              Text('Имэйлээ шалгаарай',
                   style: AppTextStyles.h1, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               Text(
@@ -320,7 +315,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         textInputAction: TextInputAction.next,
                         onFieldSubmitted: (_) => _emailFocus.requestFocus(),
                         decoration: authInputDec(
-                            hint: 'Чиний нэр',
+                            hint: 'Таны нэр',
                             icon: Icons.person_outline_rounded),
                         validator: (v) =>
                             v!.trim().isNotEmpty ? null : 'Заавал бөглөнө',
@@ -333,7 +328,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const FieldLabel('И-мэйл'),
+                      const FieldLabel('Имэйл'),
                       const SizedBox(height: 8),
                       TextFormField(
                         enabled: !_authBusy,
@@ -351,7 +346,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             hint: 'name@email.com',
                             icon: Icons.mail_outline_rounded),
                         validator: (v) =>
-                            v!.contains('@') ? null : 'И-мэйл хаяг буруу байна',
+                            v!.contains('@') ? null : 'Имэйл хаяг буруу байна',
                       ),
                     ]),
               ),
@@ -459,7 +454,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
 // ───────────────────────── register-only UI bits ─────────────────────────
 
-/// Шилэн bottom-sheet бүрхүүл — дээд radius 28, bgElevated @0.85, grabber.
+/// Шилэн bottom-sheet бүрхүүл — дээд radius 28, bgElevated @0.85.
 class _GlassSheet extends StatelessWidget {
   final Widget child;
   const _GlassSheet({required this.child});
@@ -482,18 +477,7 @@ class _GlassSheet extends StatelessWidget {
         child: ClipRRect(
           borderRadius:
               const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-          child: Column(children: [
-            const SizedBox(height: 10),
-            // Grabber — bottom-sheet мэдрэмж
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: AppColors.hairline2,
-                  borderRadius: BorderRadius.circular(AppRadii.pill)),
-            ),
-            Expanded(child: child),
-          ]),
+          child: child,
         ),
       );
 }
@@ -534,25 +518,5 @@ class _GhostBtn extends StatelessWidget {
             ),
           ),
         ),
-      );
-}
-
-class _RegisterGlyph extends StatelessWidget {
-  const _RegisterGlyph();
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          gradient: AppColors.accentGradient,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          boxShadow: [
-            BoxShadow(
-                color: AppColors.accentStart.withValues(alpha: 0.45),
-                blurRadius: 22,
-                spreadRadius: -3),
-          ],
-        ),
-        child: const Icon(Icons.auto_awesome, color: Colors.white, size: 26),
       );
 }

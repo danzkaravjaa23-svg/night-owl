@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/owl_loading.dart';
+import '../../../core/widgets/night_city.dart';
 import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/widgets/gradient_text.dart';
 import '../../../core/router/app_router.dart';
@@ -43,6 +44,12 @@ class _SplashScreenState extends State<SplashScreen> {
       }
       _navigate();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    precacheImage(NightCity.image, context);
   }
 
   // URL-д OAuth callback параметр (Google-ээс буцсан) байгаа эсэх

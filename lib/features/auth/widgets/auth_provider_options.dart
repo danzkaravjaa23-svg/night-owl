@@ -74,7 +74,11 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                       liveRegion: true,
                       child: Text('Нэвтрэх нэмэлт аргуудыг шалгаж байна…',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.textSecondary)))));
+                          style: TextStyle(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? AppColors.textSecondaryDark
+                                  : AppColors.textSecondaryLight)))));
         }
         if (snapshot.hasError || !snapshot.hasData) {
           return Padding(
@@ -87,7 +91,11 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                         child: Text(
                             'Apple, Google нэвтрэлтийг шалгаж чадсангүй.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.textSecondary))),
+                            style: TextStyle(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? AppColors.textSecondaryDark
+                                  : AppColors.textSecondaryLight))),
                     TextButton.icon(
                         key: const ValueKey('auth-providers-retry'),
                         onPressed: widget.enabled ? _retry : null,
