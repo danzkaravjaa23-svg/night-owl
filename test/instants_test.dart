@@ -170,6 +170,20 @@ void main() {
     expect(find.textContaining('Яг Одоо илгээгдлээ'), findsOneWidget);
   });
 
+  testWidgets('a photo that may have arrived is not offered to be sent again',
+      (tester) async {
+    final service = _FakeService()
+      ..sendError = const InstantSendException('Баталж чадсангүй', unsure: true);
+    await tester
+        .pumpWidget(_app(service, const [], takePhoto: () async => _png));
+    await tester.tap(find.byKey(const ValueKey('instant-camera')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('instant-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('instant-send')), findsNothing);
+    expect(find.text('Баталж чадсангүй'), findsOneWidget);
+  });
+
   testWidgets('pulled away while the photo goes, only the sheet is closed',
       (tester) async {
     final service = _FakeService()..hold = Completer<void>();

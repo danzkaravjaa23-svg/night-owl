@@ -929,7 +929,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       paused: _videoPaused,
                       muted: _videoMuted,
                       onDuration: _onVideoDuration,
-                      onEnded: _onVideoEnded)
+                      onEnded: _onVideoEnded,
+                      onFailed: () => _mediaShown(failed: true))
                   // The frame it had in the editor: filling a taller screen
                   // would cut off its left and right edges.
                   : Center(

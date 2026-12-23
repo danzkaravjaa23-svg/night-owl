@@ -23,6 +23,7 @@ class StoryVideoView extends StatelessWidget {
   final ValueNotifier<double?>? seek;
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
+  final VoidCallback? onFailed;
   final VoidCallback? onRetry;
 
   /// Drawn while the video is loading, instead of black.
@@ -42,6 +43,7 @@ class StoryVideoView extends StatelessWidget {
     this.seek,
     this.onDuration,
     this.onEnded,
+    this.onFailed,
     this.onRetry,
     this.placeholder,
     this.speed,

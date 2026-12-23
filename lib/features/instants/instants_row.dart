@@ -380,17 +380,21 @@ class _SendPreviewState extends ConsumerState<_SendPreview> {
       _error = null;
     });
     String? failed;
+    var unsure = false;
     try {
       await container.read(instantsServiceProvider).send(widget.bytes);
       HapticFeedback.lightImpact();
       container.invalidate(myInstantsProvider);
     } on InstantSendException catch (e) {
       failed = e.message;
+      unsure = e.unsure;
+      // The row then shows whether it arrived.
+      if (unsure) container.invalidate(myInstantsProvider);
     } catch (_) {
       failed = 'Илгээж чадсангүй. Дахин оролдоно уу.';
     }
     if (mounted && sheetOpen(context)) {
-      if (failed != null) {
+      if (failed != null && !unsure) {
         return setState(() {
           _sending = false;
           _error = failed;

@@ -22,6 +22,9 @@ class StoryVideoView extends ConsumerStatefulWidget {
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
 
+  /// The video will not come.
+  final VoidCallback? onFailed;
+
   /// Drawn while the video is loading, instead of a black screen.
   final Widget? placeholder;
 
@@ -39,6 +42,7 @@ class StoryVideoView extends ConsumerStatefulWidget {
       this.seek,
       this.onDuration,
       this.onEnded,
+      this.onFailed,
       this.placeholder,
       this.speed});
   @override
@@ -72,6 +76,7 @@ class _StoryVideoViewState extends ConsumerState<StoryVideoView> {
         seek: widget.seek,
         onDuration: widget.onDuration,
         onEnded: widget.onEnded,
+        onFailed: widget.onFailed,
         onRetry: _retry,
         placeholder: widget.placeholder,
         speed: widget.speed);
@@ -80,6 +85,9 @@ class _StoryVideoViewState extends ConsumerState<StoryVideoView> {
       _identity = identity;
       _source =
           authorizedMediaUrl(widget.url).timeout(const Duration(seconds: 15));
+      _source!.then<void>((_) {}, onError: (Object _) {
+        if (mounted && _identity == identity) widget.onFailed?.call();
+      });
     }
     return FutureBuilder<String>(
       key: ValueKey(identity),

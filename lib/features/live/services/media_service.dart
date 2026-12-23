@@ -109,6 +109,12 @@ class MediaService {
       });
 
   // ── Live ──
+  /// Takes [userId], whom I have just blocked, out of my live [liveId]. The
+  /// block itself only keeps them from coming back.
+  Future<void> removeViewer(String liveId, String userId) =>
+      _guard(() => _db.functions.invoke('livekit-token',
+          body: {'kind': 'live_remove', 'id': liveId, 'user': userId}));
+
   Future<bool> canGoLive() =>
       _guard(() async => await _db.rpc('can_go_live') == true);
 

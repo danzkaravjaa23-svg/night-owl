@@ -886,17 +886,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a poll that could not be sent comes back as it was written',
-      (tester) async {
-    var fail = true;
-    Map? sent;
-    intercept = (r) async {
-      if (!r.url.path.endsWith('/rpc/create_group_poll')) return null;
-      if (fail) return json(r, {'message': 'offline'}, 500);
-      sent = jsonDecode(r.body) as Map;
-      return json(r, _poll);
-    };
-    await mount(tester);
+  Future<void> writePoll(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('chat-attach')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('attach-poll')));
@@ -909,6 +899,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('poll-send')));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('a poll that could not be sent comes back as it was written',
+      (tester) async {
+    var fail = true;
+    Map? sent;
+    intercept = (r) async {
+      if (!r.url.path.endsWith('/rpc/create_group_poll')) return null;
+      if (fail) return json(r, {'message': 'offline'}, 500);
+      sent = jsonDecode(r.body) as Map;
+      return json(r, _poll);
+    };
+    await mount(tester);
+    await writePoll(tester);
     expect(find.text('Санал асуулга илгээж чадсангүй. Дахин оролдоно уу.'),
         findsOneWidget);
     expect(find.text('Where?'), findsOneWidget);
@@ -1023,6 +1027,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(sentMessages().single['body'], '📎 menu.pdf');
       expect(sentMessages().single['media_path'], '$_a/2.pdf');
+    });
+
+    testWidgets('a file or a poll that may have arrived is not called unsent',
+        (tester) async {
+      final held = Completer<void>();
+      final posts = <String>[];
+      intercept = (r) async {
+        if (r.method != 'POST') return null;
+        final what = r.url.pathSegments.last;
+        if (what != 'group_messages' && what != 'create_group_poll') {
+          return null;
+        }
+        posts.add(what);
+        await held.future;
+        return json(r, null);
+      };
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey('chat-attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('attach-file')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(seconds: 21));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(MaybeSent.text), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      await writePoll(tester);
+      await tester.pump(const Duration(seconds: 21));
+      await tester.pumpAndSettle();
+      expect(find.text(MaybeSent.text), findsOneWidget);
+      expect(find.byKey(const ValueKey('poll-question')), findsNothing);
+      expect(posts, ['group_messages', 'create_group_poll']);
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
 
     /// Sends a file and goes back to the list while it is being uploaded.

@@ -217,7 +217,10 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       final results = await Future.wait(<Future<dynamic>>[
         SupabaseService.client
             .from('profiles')
-            .select()
+            // By name: a guest may not read every column (202612230107).
+            .select('id, username, full_name, avatar_url, cover_url, bio, '
+                'is_private, is_verified, is_business, '
+                'followers_count, following_count, posts_count')
             .eq('id', widget.creatorId)
             .maybeSingle(),
         if (me != null && me != widget.creatorId)

@@ -15,6 +15,7 @@ import 'package:night_owl_ub/features/calls/screens/call_screen.dart'
 import 'package:night_owl_ub/features/live/screens/live_viewer_screen.dart';
 import 'package:night_owl_ub/features/live/services/media_service.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
+import 'package:night_owl_ub/features/live/widgets/live_comments.dart';
 import 'package:night_owl_ub/features/profile/services/block_report_service.dart';
 import 'package:night_owl_ub/features/profile/services/report_submission_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,6 +68,10 @@ class _Media extends MediaService {
   @override
   Future<MediaGrant> grant(String kind, String id) async =>
       const MediaGrant(url: 'wss://example.test', token: 't');
+  final removed = <String>[];
+  @override
+  Future<void> removeViewer(String liveId, String userId) async =>
+      removed.add('$liveId $userId');
 }
 
 /// A live room that never connects anywhere.
@@ -216,6 +221,33 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Блоклох'));
     await settleSheet(tester);
     expect(blocks.blocked, [_rude]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('who I block in my own live leaves it, in another one stays',
+      (tester) async {
+    for (final mine in [true, false]) {
+      final media = _Media();
+      await tester.pumpWidget(ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            sessionUserIdProvider.overrideWithValue(_host),
+            mediaServiceProvider.overrideWithValue(media),
+            blockMutationServiceProvider.overrideWithValue(blocks),
+            blockedIdsProvider.overrideWith((_) async => <String>{}),
+          ],
+          child: MaterialApp(
+              home:
+                  Scaffold(body: LiveComments(liveId: _live, mine: mine)))));
+      await settleSheet(tester);
+      await tester.longPress(find.textContaining('Муухай үг'));
+      await settleSheet(tester);
+      await tester.tap(find.text('@rude_one-г блоклох'));
+      await settleSheet(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Блоклох'));
+      await settleSheet(tester);
+      expect(media.removed, mine ? ['$_live $_rude'] : isEmpty);
+    }
     await tester.pumpWidget(const SizedBox());
   });
 

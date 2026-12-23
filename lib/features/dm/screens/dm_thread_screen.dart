@@ -29,7 +29,6 @@ import '../../auth/providers/auth_provider.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/services/clipboard_image.dart';
-import 'package:image_picker/image_picker.dart' show XFile;
 import '../../../models/user_profile.dart';
 import '../services/chat_unread.dart';
 import '../services/chat_attachments.dart';
@@ -454,57 +453,18 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       'p_body': caption,
       'p_media_path': path,
       'p_reply': _replyTo?['id'],
-    }).timeout(const Duration(seconds: 20));
+    }).timeout(const Duration(seconds: 20),
+        onTimeout: () => throw const MaybeSent());
     if (!mounted) return;
     setState(() => _replyTo = null);
     await _loadPartner(force: true);
   }
 
-  /// Uploads a picture to the private chat bucket and sends it. True when
-  /// the message was sent.
-  Future<bool> _sendPhoto(Uint8List bytes, {String caption = ''}) async {
-    final me = _myId;
-    if (!_isCurrent || _sendingPhoto || !_relationship.canSend) {
-      return false;
-    }
-    setState(() => _sendingPhoto = true);
-    try {
-      final path = await ChatMediaPicker.instance.uploadPhoto(bytes, me);
-      await _sendMedia(path, caption);
-      return true;
-    } catch (_) {
-      _mediaFailed('Зураг илгээж чадсангүй. Дахин оролдоно уу.');
-      return false;
-    } finally {
-      if (mounted) setState(() => _sendingPhoto = false);
-    }
-  }
-
-  /// Uploads a video (made smaller first where the device can) and sends it.
-  Future<bool> _sendVideo(XFile video, {String caption = ''}) async {
-    if (!_isCurrent || _sendingPhoto || !_relationship.canSend) {
-      return false;
-    }
-    setState(() => _sendingPhoto = true);
-    try {
-      final path = await ChatMediaPicker.instance.uploadVideo(video, _myId);
-      await _sendMedia(path, caption);
-      return true;
-    } on ChatVideoTooLarge {
-      _mediaFailed('Бичлэг хэт том байна. 50MB хүртэл бичлэг илгээнэ.');
-      return false;
-    } catch (_) {
-      _mediaFailed('Бичлэг илгээж чадсангүй. Дахин оролдоно уу.');
-      return false;
-    } finally {
-      if (mounted) setState(() => _sendingPhoto = false);
-    }
-  }
-
   /// Nothing is sent straight from the picker (Instagram): the photo or
   /// video opens in a preview first, where a photo can be cropped and
   /// turned and a caption added. What could not be sent opens there again,
-  /// with its edits and words. True when a message was sent.
+  /// with its edits and words; what may have been sent does not, as the chat
+  /// has to be looked at first. True when a message was sent.
   Future<bool> _previewAndSend(ChatMediaPick pick) async {
     final typed = _editing == null ? _ctrl.text.trim() : '';
     var caption = typed;
@@ -517,8 +477,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       if (draft == null || !mounted || !_isCurrent) return false;
       final video = draft.video;
       final sent = video != null
-          ? await _sendVideo(video, caption: draft.caption)
-          : await _sendPhoto(draft.photo!, caption: draft.caption);
+          ? await _sendUpload(
+              () => ChatMediaPicker.instance.uploadVideo(video, _myId),
+              draft.caption,
+              'Бичлэг илгээж чадсангүй. Дахин оролдоно уу.')
+          : await _sendUpload(
+              () => ChatMediaPicker.instance.uploadPhoto(draft.photo!, _myId),
+              draft.caption,
+              'Зураг илгээж чадсангүй. Дахин оролдоно уу.');
+      if (sent == null) return false;
       if (sent) {
         // What was typed in the composer went along as the caption.
         if (typed.isEmpty) return true;
@@ -551,9 +518,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   Future<void> _pickPhoto() => _pick(ChatMediaPicker.instance.gallery,
       'Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.');
 
-  /// Uploads a voice message or a file and sends it with [body], which
-  /// says what it is. True when it was sent.
-  Future<bool> _sendAttachment(Future<String> Function() upload, String body,
+  /// Uploads a photo, video, voice message or file and sends it with [body].
+  /// True when it was sent, null when it may have been ([MaybeSent]).
+  Future<bool?> _sendUpload(Future<String> Function() upload, String body,
       String failure) async {
     if (!_isCurrent || _sendingPhoto || !_relationship.canSend) return false;
     setState(() => _sendingPhoto = true);
@@ -561,8 +528,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       await _sendMedia(await upload(), body);
       return true;
     } on ChatVideoTooLarge {
-      _mediaFailed('Файл хэт том байна. 50MB хүртэл файл илгээнэ.');
+      _mediaFailed('Хэт том байна. 50MB хүртэл илгээнэ.');
       return false;
+    } on MaybeSent {
+      _mediaFailed(MaybeSent.text);
+      return null;
     } catch (_) {
       _mediaFailed(failure);
       return false;
@@ -579,10 +549,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _showEmoji = false;
       });
 
-  Future<bool> _sendVoice(VoiceClip clip) => _sendAttachment(
-      () => ChatMediaPicker.instance.uploadVoice(clip, _myId),
-      voiceBody(clip.length),
-      'Дуут мессеж илгээж чадсангүй. Дахин оролдоно уу.');
+  Future<bool> _sendVoice(VoiceClip clip) async =>
+      await _sendUpload(
+          () => ChatMediaPicker.instance.uploadVoice(clip, _myId),
+          voiceBody(clip.length),
+          'Дуут мессеж илгээж чадсангүй. Дахин оролдоно уу.') ==
+      true;
 
   void _closeVoice([String? message]) {
     if (!mounted) return;
@@ -604,7 +576,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
     final chosen = file;
     if (chosen == null) return;
-    await _sendAttachment(
+    await _sendUpload(
         () => ChatMediaPicker.instance.uploadFile(chosen, _myId),
         fileBody(chosen.name),
         'Файл илгээж чадсангүй. Дахин оролдоно уу.');
@@ -622,6 +594,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       if (!mounted) return;
       setState(() => _replyTo = null);
       await _loadPartner(force: true);
+    } on TimeoutException {
+      _mediaFailed(MaybeSent.text);
     } catch (_) {
       _mediaFailed('Байршил илгээж чадсангүй. Дахин оролдоно уу.');
     }
@@ -1741,7 +1715,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             content: Text(
                 // It may still have arrived: a blind resend would double it.
                 error is TimeoutException
-                    ? 'Илгээсэн эсэхийг баталж чадсангүй. Давтан илгээхээс өмнө яриагаа шалгаарай.'
+                    ? MaybeSent.text
                     : discoveryError(error),
                 style: const TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));

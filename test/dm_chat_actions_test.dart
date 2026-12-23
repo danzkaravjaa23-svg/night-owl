@@ -107,6 +107,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Map<String, List<Map<String, dynamic>>> calls;
   late List<String> storageUploads;
+  Completer<void>? unanswered; // a message waits for it
   late _Picker picker;
   late String? clipboard;
   late List<Map<String, dynamic>> older;
@@ -213,6 +214,7 @@ void main() {
     older = [];
     reactions = [];
     relationshipChecks = 0;
+    unanswered = null;
     picker = _Picker();
     ChatMediaPicker.instance = picker;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -250,7 +252,11 @@ void main() {
               },
             });
           }
-          return reply(request);
+          final answer = reply(request);
+          if (request.url.path.endsWith('/send_chat_message')) {
+            await unanswered?.future;
+          }
+          return answer;
         }));
     await Supabase.instance.client.auth.signInWithPassword(
         email: 'fixture@example.test', password: 'fixture-password');
@@ -546,14 +552,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a clip that may have arrived is not offered to be sent again',
+      (tester) async {
+    unanswered = Completer<void>();
+    await recordAndSend(tester, caption: 'watch this');
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(MaybeSent.text), findsOneWidget);
+    expect(find.byType(ChatMediaPreview), findsNothing);
+    expect(calls['send_chat_message'], hasLength(1));
+    unanswered!.complete();
+    await tester.pumpAndSettle();
+    expect(calls['send_chat_message'], hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a clip that is too large is refused with a clear message',
       (tester) async {
     picker.tooLarge = true;
     await recordAndSend(tester);
     expect(picker.uploads, 0);
     expect(calls['send_chat_message'], isNull);
-    expect(find.text('Бичлэг хэт том байна. 50MB хүртэл бичлэг илгээнэ.'),
-        findsOneWidget);
+    expect(find.text('Хэт том байна. 50MB хүртэл илгээнэ.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

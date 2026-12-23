@@ -215,6 +215,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a video that cannot be shown does not hold up the stories',
+      (tester) async {
+    disableAnimations(tester);
+    final video = Story(
+        id: 'clip',
+        userId: _author,
+        mediaUrl:
+            '${AppConstants.backendUrl}/storage/v1/object/public/stories/$_author/clip.mp4',
+        mediaType: 'video',
+        duration: 5,
+        expiresAt: DateTime.now().add(const Duration(hours: 12)),
+        createdAt: DateTime.now());
+    await tester.pumpWidget(ProviderScope(
+        overrides: [sessionUserIdProvider.overrideWith((ref) => null)],
+        child: MaterialApp(home: StoryViewerScreen(rings: [_ring([video])]))));
+    await started(tester);
+    expect(find.text('Видео ачаалж чадсангүй'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(progress(tester), closeTo(0.2, 0.02));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the time of a story starts when its picture is there',
       (tester) async {
     disableAnimations(tester);

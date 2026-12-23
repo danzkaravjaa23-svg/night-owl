@@ -82,6 +82,7 @@ class StoryVideoView extends StatefulWidget {
 
   /// loop=false үед видео дуусахад
   final VoidCallback? onEnded;
+  final VoidCallback? onFailed;
   final VoidCallback? onRetry;
 
   /// Drawn while the video is loading, instead of black.
@@ -101,6 +102,7 @@ class StoryVideoView extends StatefulWidget {
     this.seek,
     this.onDuration,
     this.onEnded,
+    this.onFailed,
     this.onRetry,
     this.placeholder,
     this.speed,
@@ -230,6 +232,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     _loadTimer?.cancel();
     v.pause();
     setState(() => _failed = true);
+    widget.onFailed?.call();
   }
 
   void _retry() {

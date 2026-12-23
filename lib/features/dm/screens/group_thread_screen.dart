@@ -368,7 +368,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
               ok == null
-                  ? 'Илгээсэн эсэхийг баталж чадсангүй. Давтан илгээхээс өмнө яриагаа шалгаарай.'
+                  ? MaybeSent.text
                   : 'Илгээж чадсангүй. Дахин оролдоно уу.',
               style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
@@ -396,8 +396,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         backgroundColor: AppColors.dangerFill));
   }
 
-  /// Uploads something and sends its message. True when it was sent.
-  Future<bool> _sendUpload(
+  /// Uploads something and sends its message. True when it was sent, null when
+  /// it may have been ([MaybeSent]).
+  Future<bool?> _sendUpload(
       Future<String> Function() upload, String body) async {
     if (!_isCurrent || _attaching) return false;
     setState(() => _attaching = true);
@@ -407,8 +408,13 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       if (SupabaseService.currentUser?.id != _myId) return false;
       final sent =
           await GroupService.sendMessage(widget.groupId, body, mediaPath: path)
-              .timeout(const Duration(seconds: 20));
-      if (!sent) _failed('Илгээж чадсангүй. Дахин оролдоно уу.');
+              .then<bool?>((result) => result)
+              .timeout(const Duration(seconds: 20), onTimeout: () => null);
+      if (sent != true) {
+        _failed(sent == null
+            ? MaybeSent.text
+            : 'Илгээж чадсангүй. Дахин оролдоно уу.');
+      }
       return sent;
     } on ChatVideoTooLarge {
       _failed('Хэт том байна. 50MB хүртэл илгээнэ.');
@@ -450,6 +456,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           try {
             await GroupService.createPoll(widget.groupId, draft);
             return;
+          } on TimeoutException {
+            return _failed(MaybeSent.text);
           } catch (_) {
             // The sheet says it when it opens again.
             if (!_isCurrent) _failed(pollFailedText);
@@ -461,7 +469,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
 
   /// The photo or video opens in a preview first; nothing is sent straight
   /// from the picker. What could not be sent opens there again, with its edits
-  /// and words.
+  /// and words; what may have been sent does not.
   Future<void> _pickMedia(Future<ChatMediaPick?> Function() source) async {
     ChatMediaPick? pick;
     try {
@@ -484,7 +492,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
               caption.isEmpty ? chatVideoLabel : caption)
           : await _sendUpload(() => picker.uploadPhoto(draft.photo!, _myId),
               caption.isEmpty ? chatPhotoLabel : caption);
-      if (sent) return;
+      if (sent != false) return;
       pick = draft.pick;
       words = caption;
     }
@@ -503,9 +511,11 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         fileBody(chosen.name));
   }
 
-  Future<bool> _sendVoice(VoiceClip clip) => _sendUpload(
-      () => ChatMediaPicker.instance.uploadVoice(clip, _myId),
-      voiceBody(clip.length));
+  Future<bool> _sendVoice(VoiceClip clip) async =>
+      await _sendUpload(
+          () => ChatMediaPicker.instance.uploadVoice(clip, _myId),
+          voiceBody(clip.length)) ==
+      true;
 
   void _closeVoice([String? message]) {
     if (!mounted) return;

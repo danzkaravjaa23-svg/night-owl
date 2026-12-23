@@ -6,6 +6,8 @@
 //   live_host  - their own live, while they have 100+ followers;
 //   live_view  - a live they may see (privacy, hidden story/live, blocks);
 //   call       - the caller from the start, the callee once they answered.
+// {kind: "live_remove", id, user} takes somebody the host has blocked out of
+// the host's own live; public.live_room_to_clear decides, again as the user.
 // Secrets (LIVEKIT_API_KEY, LIVEKIT_API_SECRET) never leave this function.
 // Responses never echo tokens of anyone else or any secret.
 //
@@ -20,7 +22,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const KINDS = new Set(["live_host", "live_view", "call"]);
+const KINDS = new Set(["live_host", "live_view", "call", "live_remove"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function json(body: Record<string, unknown>, status = 200): Response {
@@ -115,11 +117,15 @@ export interface Dependencies {
   shape(): ReturnType<typeof describeConfig>;
   /** livekit_grant(kind, id) with the caller's Authorization header. */
   grant(authorization: string, kind: string, id: string): Promise<Grant | null>;
+  /** live_room_to_clear(id, user): the room, or null when it is not theirs to clear. */
+  roomToClear(authorization: string, id: string, user: string): Promise<string | null>;
   now(): number; // seconds
   /** True when the request carries this project's secret (service) key. */
   isProjectAdmin(req: Request): boolean;
   /** Asks LiveKit's RoomService to list rooms with a server token. */
   probe(config: LiveKitConfig, token: string): Promise<{ status: number; message: string }>;
+  /** LiveKit's RoomService.RemoveParticipant; its HTTP status. */
+  remove(config: LiveKitConfig, token: string, room: string, identity: string): Promise<number>;
 }
 
 async function health(req: Request, deps: Dependencies): Promise<Response> {
@@ -140,6 +146,24 @@ async function health(req: Request, deps: Dependencies): Promise<Response> {
   return json({ configured: true, url: config.url, cleaned: config.cleaned, livekit });
 }
 
+async function removeViewer(authorization: string, id: string, user: string,
+  config: LiveKitConfig, deps: Dependencies): Promise<Response> {
+  try {
+    const room = await deps.roomToClear(authorization, id, user);
+    if (!room) return json({ error: "not_allowed" }, 403);
+    const now = deps.now();
+    const token = await signToken({
+      iss: config.apiKey, sub: "night-owl-remove", nbf: now - 10, exp: now + 60,
+      video: { roomAdmin: true, room },
+    }, config.apiSecret);
+    const status = await deps.remove(config, token, room, user);
+    // 404: they had left already.
+    return status === 200 || status === 404 ? json({ removed: true }) : json({ error: "unavailable" }, 502);
+  } catch {
+    return json({ error: "unavailable" }, 502);
+  }
+}
+
 export async function handle(req: Request, deps: Dependencies): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -147,11 +171,11 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
   if (!/^Bearer \S+$/.test(authorization) && !req.headers.get("apikey")) {
     return json({ error: "sign_in_required" }, 401);
   }
-  let kind: unknown, id: unknown;
+  let kind: unknown, id: unknown, user: unknown;
   try {
     const text = await req.text();
     if (text.length > 1024) return json({ error: "bad_request" }, 400);
-    ({ kind, id } = JSON.parse(text));
+    ({ kind, id, user } = JSON.parse(text));
   } catch {
     return json({ error: "bad_request" }, 400);
   }
@@ -162,6 +186,10 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
   }
   const config = deps.config();
   if (!config) return json({ error: "not_configured" }, 503);
+  if (kind === "live_remove") {
+    if (typeof user !== "string" || !UUID.test(user)) return json({ error: "bad_request" }, 400);
+    return await removeViewer(authorization, id, user, config, deps);
+  }
   let grant: Grant | null;
   try {
     grant = await deps.grant(authorization, kind, id);
@@ -188,6 +216,27 @@ export async function handle(req: Request, deps: Dependencies): Promise<Response
   return json({ url: config.url, token, room: grant.room });
 }
 
+/** One database function, called as the user. Null when it refuses. */
+async function ask(authorization: string, name: string, args: Record<string, string>): Promise<unknown> {
+  const response = await fetch(`${Deno.env.get("SUPABASE_URL") ?? ""}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "", Authorization: authorization, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (response.status >= 500) throw new Error("database unavailable");
+  return response.ok ? await response.json() : null;
+}
+
+/** One question to LiveKit's RoomService. */
+const roomService = (config: LiveKitConfig, token: string, method: string, body: Record<string, string>) =>
+  fetch(`https://${config.url.slice("wss://".length)}/twirp/livekit.RoomService/${method}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  });
+
 export const liveDependencies: Dependencies = {
   config() {
     return readConfig((name) => Deno.env.get(name));
@@ -195,19 +244,10 @@ export const liveDependencies: Dependencies = {
   shape() {
     return describeConfig((name) => Deno.env.get(name));
   },
-  async grant(authorization, kind, id) {
-    const base = Deno.env.get("SUPABASE_URL") ?? "";
-    const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-    const response = await fetch(`${base}/rest/v1/rpc/livekit_grant`, {
-      method: "POST",
-      headers: { apikey: anon, Authorization: authorization, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_kind: kind, p_id: id }),
-      signal: AbortSignal.timeout(10000),
-    });
-    if (response.status >= 500) throw new Error("database unavailable");
-    if (!response.ok) return null;
-    return await response.json() as Grant;
-  },
+  grant: async (authorization, kind, id) =>
+    await ask(authorization, "livekit_grant", { p_kind: kind, p_id: id }) as Grant | null,
+  roomToClear: async (authorization, id, user) =>
+    await ask(authorization, "live_room_to_clear", { p_id: id, p_user: user }) as string | null,
   now: () => Math.floor(Date.now() / 1000),
   isProjectAdmin(req) {
     const keys = new Set<string>();
@@ -222,14 +262,13 @@ export const liveDependencies: Dependencies = {
     return [bearer, apikey].some((value) => value !== "" && keys.has(value));
   },
   async probe(config, token) {
-    const base = "https://" + config.url.slice("wss://".length);
-    const response = await fetch(`${base}/twirp/livekit.RoomService/ListRooms`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: "{}",
-      signal: AbortSignal.timeout(10000),
-    });
+    const response = await roomService(config, token, "ListRooms", {});
     const text = await response.text();
     return { status: response.status, message: response.ok ? "ok" : text.slice(0, 160) };
+  },
+  async remove(config, token, room, identity) {
+    const response = await roomService(config, token, "RemoveParticipant", { room, identity });
+    await response.body?.cancel();
+    return response.status;
   },
 };

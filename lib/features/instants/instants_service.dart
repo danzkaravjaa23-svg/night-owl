@@ -94,7 +94,10 @@ class MyInstants {
 /// Sending failed for a reason worth telling the user.
 class InstantSendException implements Exception {
   final String message;
-  const InstantSendException(this.message);
+
+  /// It may have arrived all the same.
+  final bool unsure;
+  const InstantSendException(this.message, {this.unsure = false});
   @override
   String toString() => message;
 }
@@ -146,7 +149,9 @@ class InstantsService {
           : 'Илгээж чадсангүй. Дахин оролдоно уу.');
     } on TimeoutException {
       throw const InstantSendException(
-          'Сүлжээ удаан байна. Дахин оролдоно уу.');
+          'Илгээсэн эсэхийг баталж чадсангүй. '
+          'Давтан илгээхээс өмнө Мессеж хуудасныхаа дээд эгнээг шалгаарай.',
+          unsure: true);
     }
   }
 

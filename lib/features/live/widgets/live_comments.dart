@@ -10,12 +10,16 @@ import '../../../core/theme/app_radii.dart';
 import '../../../models/user_profile.dart';
 import '../../profile/services/block_report_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
+import '../services/media_service.dart';
 
 /// Comments over a live video, newest at the bottom, and a box to write one.
 /// Holding a comment offers to report or block the person who wrote it.
 class LiveComments extends ConsumerStatefulWidget {
   final String liveId;
-  const LiveComments({super.key, required this.liveId});
+
+  /// Whether this is my own live: who I block then has to leave it.
+  final bool mine;
+  const LiveComments({super.key, required this.liveId, this.mine = false});
   @override
   ConsumerState<LiveComments> createState() => _LiveCommentsState();
 }
@@ -94,7 +98,19 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
   void _writerMenu(String writer, String text) => showUserOptionsSheet(context,
       userId: writer,
       username: _usernames[writer] ?? 'хэрэглэгч',
-      reportNote: 'Live-ийн сэтгэгдэл: “$text”');
+      reportNote: 'Live-ийн сэтгэгдэл: “$text”',
+      onBlocked: widget.mine ? () => _remove(writer) : null);
+
+  Future<void> _remove(String writer) async {
+    try {
+      await ref.read(mediaServiceProvider).removeViewer(widget.liveId, writer);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Блоклосон ч live-аас гаргаж чадсангүй. '
+              'Live-аа дуусгаад дахин эхлүүлбэл орж чадахгүй.')));
+    }
+  }
 
   @override
   void dispose() {

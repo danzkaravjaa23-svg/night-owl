@@ -39,6 +39,14 @@ class ChatVideoTooLarge implements Exception {
   const ChatVideoTooLarge();
 }
 
+/// The server did not answer in time: the message may have arrived, and
+/// sending it again would double it.
+class MaybeSent implements Exception {
+  const MaybeSent();
+  static const text = 'Илгээсэн эсэхийг баталж чадсангүй. '
+      'Давтан илгээхээс өмнө яриагаа шалгаарай.';
+}
+
 /// Where chat photos and videos come from, and how a video is uploaded.
 /// Tests replace [instance].
 class ChatMediaPicker {

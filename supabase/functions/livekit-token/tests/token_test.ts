@@ -16,6 +16,8 @@ function deps(over: Partial<Dependencies> = {}): Dependencies & { asked: string[
       asked.push(`${authorization} ${kind} ${target}`);
       return { room: `call_${target}`, publish: true, identity: "user-1", name: "night_owl" };
     },
+    roomToClear: async () => null,
+    remove: async () => 200,
     now: () => 1_800_000_000,
     isProjectAdmin: (req) => req.headers.get("apikey") === "project-secret",
     probe: async () => ({ status: 200, message: "ok" }),
@@ -65,6 +67,23 @@ Deno.test("a viewer cannot publish", async () => {
   });
   const body = await (await handle(request({ kind: "live_view", id }), d)).json();
   assertEquals(decode(body.token.split(".")[1]).video.canPublish, false);
+});
+
+Deno.test("a blocked viewer is taken out of the host's own room, and of no other", async () => {
+  const user = "99999999-2222-3333-4444-555555555555";
+  const asked: unknown[] = [];
+  const d = deps({
+    roomToClear: async (...args) => (asked.push(args), "live_x"),
+    remove: async (_config, token, room, identity) => (asked.push([decode(token.split(".")[1]).video, room, identity]), 404),
+  });
+  const response = await handle(request({ kind: "live_remove", id, user }), d);
+  assertEquals([response.status, await response.json()], [200, { removed: true }]);
+  assertEquals(asked, [["Bearer user-jwt", id, user], [{ roomAdmin: true, room: "live_x" }, "live_x", user]]);
+  // Not their live, no such person, and LiveKit does not answer.
+  const never = () => { throw new Error("must not be called"); };
+  assertEquals((await handle(request({ kind: "live_remove", id, user }), deps({ remove: never }))).status, 403);
+  assertEquals((await handle(request({ kind: "live_remove", id }), deps({ roomToClear: never }))).status, 400);
+  assertEquals((await handle(request({ kind: "live_remove", id, user }), deps({ roomToClear: async () => "r", remove: async () => 500 }))).status, 502);
 });
 
 Deno.test("refusals", async () => {

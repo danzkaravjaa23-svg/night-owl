@@ -461,7 +461,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
                 left: 14,
                 right: 80,
                 bottom: MediaQuery.paddingOf(context).bottom + 12,
-                child: LiveComments(liveId: _liveIdOrEmpty)),
+                child: LiveComments(liveId: _liveIdOrEmpty, mine: true)),
           if (_stage != _Stage.live)
             Positioned(
               left: 24,

@@ -120,6 +120,7 @@ class StoryVideoView extends StatefulWidget {
   final ValueNotifier<double?>? seek;
   final ValueChanged<double>? onDuration;
   final VoidCallback? onEnded;
+  final VoidCallback? onFailed;
   final VoidCallback? onRetry;
 
   /// Drawn while the video is loading, instead of black.
@@ -139,6 +140,7 @@ class StoryVideoView extends StatefulWidget {
     this.seek,
     this.onDuration,
     this.onEnded,
+    this.onFailed,
     this.onRetry,
     this.placeholder,
     this.speed,
@@ -264,6 +266,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     // An errored controller is no longer initialized, so pause() alone may
     // never reach the platform. Release the decoder before offering retry.
     _close();
+    widget.onFailed?.call();
   }
 
   void _retry() {
