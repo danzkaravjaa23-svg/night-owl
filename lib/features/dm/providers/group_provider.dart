@@ -151,8 +151,8 @@ class GroupService {
     }
   }
 
-  /// Группийн гишүүд (нэр, зурагтай)
-  static Future<List<Map<String, dynamic>>> members(String groupId) async {
+  /// Группийн гишүүд (нэр, зурагтай). Null when they cannot be read.
+  static Future<List<Map<String, dynamic>>?> members(String groupId) async {
     try {
       final rows = await SupabaseService.client
           .from('group_members')
@@ -165,8 +165,19 @@ class GroupService {
             UserProfile.withShownName(r['profiles'] as Map<String, dynamic>)
       ];
     } catch (_) {
-      return [];
+      return null;
     }
+  }
+
+  /// The names and pictures of [ids], for messages of people who are not in
+  /// the list of members.
+  static Future<List<Map<String, dynamic>>> people(List<String> ids) async {
+    final rows = await SupabaseService.client
+        .from('profiles')
+        .select('id, username, full_name, avatar_url')
+        .inFilter('id', ids)
+        .timeout(_timeout);
+    return rows.map(UserProfile.withShownName).toList();
   }
 
   /// [mediaPath] is a photo, video, voice message or file that was already

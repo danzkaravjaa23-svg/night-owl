@@ -136,6 +136,10 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   final _canSend = ValueNotifier<bool>(false);
   List<Map<String, dynamic>> _msgs = [];
   Map<String, Map<String, dynamic>> _profiles = {}; // sender_id → profile
+  // Who wrote here but is not in [_profiles], and whose name was asked for.
+  final _others = <String, Map<String, dynamic>>{};
+  final _asked = <String>{};
+  Timer? _membersRetry;
   bool _loading = true;
   bool _sending = false;
   bool _streamError = false; // realtime stream алдаа
@@ -164,7 +168,6 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     _loadAbout();
     _ctrl.addListener(_syncCanSend);
     _syncCanSend();
-    _loadMembers();
     _subscribe();
   }
 
@@ -200,10 +203,42 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
 
   Future<void> _loadMembers() async {
     final members = await GroupService.members(widget.groupId);
-    if (_isCurrent) {
+    if (!_isCurrent) return;
+    if (members == null) {
+      // The names known so far stay; while the app is away nothing is asked.
+      _membersRetry?.cancel();
+      if (_sub != null) {
+        _membersRetry = Timer(const Duration(seconds: 5), _loadMembers);
+      }
+      return;
+    }
+    setState(() {
+      _profiles = {for (final m in members) m['id'] as String: m};
+    });
+    _loadSenders();
+  }
+
+  /// Names for those who wrote here and are not among the members: they left,
+  /// or joined after the list was read. Each is asked for once.
+  Future<void> _loadSenders() async {
+    if (_profiles.isEmpty) return; // the members come first
+    final missing = {
+      for (final m in _msgs)
+        if (m['sender_id'] case final String id
+            when !_profiles.containsKey(id))
+          id
+    }.where(_asked.add).toList();
+    if (missing.isEmpty) return;
+    try {
+      final people = await GroupService.people(missing);
+      if (!_isCurrent) return;
       setState(() {
-        _profiles = {for (final m in members) m['id'] as String: m};
+        for (final person in people) {
+          _others[person['id'] as String] = person;
+        }
       });
+    } catch (_) {
+      _asked.removeAll(missing); // asked again with the next message
     }
   }
 
@@ -228,6 +263,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     ++_subscriptionVersion;
     _rejoin?.cancel();
     _rejoin = null;
+    _membersRetry?.cancel();
     _sub?.cancel();
     _sub = null;
   }
@@ -237,6 +273,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   void _subscribe() {
     _unsubscribe();
     if (!_isCurrent) return;
+    if (_profiles.isEmpty) _loadMembers();
     final version = _subscriptionVersion;
     _sub = SupabaseService.client
         .from('group_messages')
@@ -256,6 +293,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
             _streamError = false;
           });
           _loadPolls();
+          _loadSenders();
           // Дээшээ гүйлгэж уншиж байвал татахгүй — зөвхөн шинэ мессежид гүйлгэнэ
           if (grew && wasNearBottom) _scrollToBottom();
         },
@@ -803,7 +841,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                     final text = m['body'] as String? ?? '';
                                     final words = messageWords(m);
                                     final isMe = m['sender_id'] == _myId;
-                                    final sender = _profiles[m['sender_id']];
+                                    final sender = _profiles[m['sender_id']] ??
+                                        _others[m['sender_id']];
                                     final uname =
                                         ((sender?['username'] as String?) ??
                                                 '...')
@@ -1331,7 +1370,11 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.h2.copyWith(height: 1.2)),
                             const SizedBox(height: 2),
-                            Text('$memberCount гишүүн · харах',
+                            // I am a member myself: none means not read yet.
+                            Text(
+                                memberCount == 0
+                                    ? 'Гишүүд · харах'
+                                    : '$memberCount гишүүн · харах',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.bodyXs.copyWith(

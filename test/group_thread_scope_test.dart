@@ -292,6 +292,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('somebody who left the group keeps their name in it',
+      (tester) async {
+    const gone = '10000000-0000-4000-8000-000000000004';
+    var membersFail = true;
+    intercept = (r) async {
+      if (r.method != 'GET') return null;
+      if (r.url.path.endsWith('/group_messages')) {
+        return json(r, [
+          {...messages('I was here').single, 'sender_id': gone}
+        ]);
+      }
+      if (r.url.path.endsWith('/group_members') && membersFail) {
+        return json(r, {'message': 'offline'}, 500);
+      }
+      if (r.url.path.endsWith('/profiles')) {
+        return json(r, [
+          {'id': gone, 'username': 'old_friend'}
+        ]);
+      }
+      return null;
+    };
+    await mount(tester);
+    // The list of members could not be read: it is asked for again.
+    expect(find.text('Гишүүд · харах'), findsOneWidget);
+    membersFail = false;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('1 гишүүн · харах'), findsOneWidget);
+    expect(find.text('@old_friend'), findsOneWidget);
+    expect(requests.where((r) => r.url.path.endsWith('/profiles')),
+        hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('words that were not sent wait in the field of the group',
       (tester) async {
     await mount(tester);
