@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -17,7 +18,10 @@ class _FakeService implements InstantsService {
   final sent = <Uint8List>[];
   final opened = <String>[];
   final Map<String, InstantPhoto?> photos;
-  Object? sendError;
+  Object? sendError, openError;
+
+  /// What an answer waits for.
+  Completer<void>? hold;
 
   /// Null is a server that does not know my_instants_summary yet.
   MyInstants? mineNow;
@@ -28,12 +32,15 @@ class _FakeService implements InstantsService {
 
   @override
   Future<void> send(Uint8List bytes, {String mime = 'image/jpeg'}) async {
+    await hold?.future;
     if (sendError != null) throw sendError!;
     sent.add(bytes);
   }
 
   @override
   Future<InstantPhoto?> open(String id) async {
+    await hold?.future;
+    if (openError != null) throw openError!;
     opened.add(id);
     return photos[id];
   }
@@ -120,34 +127,79 @@ void main() {
   testWidgets('camera photo is previewed and only sent after "Илгээх"',
       (tester) async {
     final service = _FakeService();
-    await tester
-        .pumpWidget(_app(service, const [], takePhoto: () async => _png));
+    var shots = 0;
+    await tester.pumpWidget(_app(service, const [], takePhoto: () async {
+      shots++;
+      return _png;
+    }));
     await tester.tap(find.byKey(const ValueKey('instant-camera')));
     await tester.pumpAndSettle();
     expect(find.text('Илгээх'), findsOneWidget);
     await tester.tap(find.text('Дахин авах'));
     await tester.pumpAndSettle();
     expect(service.sent, isEmpty, reason: 'retake sends nothing');
-
-    await tester.tap(find.byKey(const ValueKey('instant-camera')));
-    await tester.pumpAndSettle();
+    // The camera was opened again and its photo is here.
+    expect(shots, 2);
     await tester.tap(find.byKey(const ValueKey('instant-send')));
     await tester.pumpAndSettle();
     expect(service.sent, hasLength(1));
     expect(find.textContaining('Яг Одоо илгээгдлээ'), findsOneWidget);
   });
 
-  testWidgets('a send error is explained', (tester) async {
+  testWidgets('a photo that did not send is still there to be sent',
+      (tester) async {
     final service = _FakeService()
-      ..sendError =
-          const InstantSendException('Өнөөдөр хэт олон Яг Одоо илгээлээ.');
+      ..hold = Completer<void>()
+      ..sendError = const InstantSendException('Сүлжээ удаан байна.');
     await tester
         .pumpWidget(_app(service, const [], takePhoto: () async => _png));
     await tester.tap(find.byKey(const ValueKey('instant-camera')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('instant-send')));
+    await tester.pump();
+    expect(find.text('Илгээж байна…'), findsOneWidget);
+    service.hold!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Өнөөдөр хэт олон Яг Одоо илгээлээ.'), findsOneWidget);
+    expect(find.text('Сүлжээ удаан байна.'), findsOneWidget);
+
+    service.sendError = null;
+    await tester.tap(find.byKey(const ValueKey('instant-send')));
+    await tester.pumpAndSettle();
+    expect(service.sent, [_png]);
+    expect(find.byKey(const ValueKey('instant-send')), findsNothing);
+    expect(find.textContaining('Яг Одоо илгээгдлээ'), findsOneWidget);
+  });
+
+  testWidgets('a photo that did not open says so and can be opened again',
+      (tester) async {
+    final service = _FakeService(photos: {
+      'a': InstantPhoto(
+          id: 'a', userId: 'bat', bytes: _png, createdAt: DateTime.now()),
+    })
+      ..hold = Completer<void>()
+      ..openError = Exception('offline');
+    await tester.pumpWidget(_app(service, [
+      InstantSender(
+          userId: 'bat', username: 'bat', instants: [_preview('a', 'bat', 5)])
+    ]));
+    await tester.pumpAndSettle();
+    final from = find.byKey(const ValueKey('instant-from-bat'));
+    final waiting = find.descendant(
+        of: from, matching: find.byType(CircularProgressIndicator));
+    expect(waiting, findsNothing);
+    await tester.tap(from);
+    await tester.pump();
+    expect(waiting, findsOneWidget);
+    service.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(waiting, findsNothing);
+    expect(find.text('Зургийг нээж чадсангүй. Дахин оролдоно уу.'),
+        findsOneWidget);
+
+    service.openError = null;
+    await tester.tap(from);
+    await tester.pumpAndSettle();
+    expect(find.byType(InstantViewer), findsOneWidget);
   });
 
   testWidgets('without a camera the photo can come from the library',
@@ -242,10 +294,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('instant-intro-go')));
     await tester.pumpAndSettle();
     expect(find.textContaining('7 найз тань'), findsOneWidget);
-    await tester.tap(find.text('Дахин авах'));
-    await tester.pumpAndSettle();
     // The second time the camera opens at once.
-    await tester.tap(find.byKey(const ValueKey('instant-camera')));
+    await tester.tap(find.text('Дахин авах'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('instant-intro-go')), findsNothing);
     expect(find.byKey(const ValueKey('instant-send')), findsOneWidget);

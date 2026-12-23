@@ -1,9 +1,11 @@
-// Postgres (PGlite) fixture for supabase/migrations/202612090001_instants.sql.
+// Postgres (PGlite) fixture for supabase/migrations/202612090001_instants.sql
+// and 202612230006_instant_open_again.sql.
 // Run: deno test -A tools/deployment/tests/instants_fixture.test.ts
 import { PGlite } from "npm:@electric-sql/pglite@0.2.17";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 
-const MIGRATION = new URL("../../../supabase/migrations/202612090001_instants.sql", import.meta.url);
+const MIGRATIONS = ["202612090001_instants", "202612230006_instant_open_again", "202612230006_instant_open_again"]
+  .map((name) => new URL(`../../../supabase/migrations/${name}.sql`, import.meta.url));
 const A = "00000000-0000-4000-8000-00000000000a"; // sender
 const B = "00000000-0000-4000-8000-00000000000b"; // mutual friend
 const C = "00000000-0000-4000-8000-00000000000c"; // follows A, not followed back
@@ -35,7 +37,7 @@ const IMAGE = btoa(String.fromCharCode(...new Uint8Array(4000).map((_, i) => i %
 async function setup() {
   const db = new PGlite();
   await db.exec(BASE);
-  await db.exec(await Deno.readTextFile(MIGRATION));
+  for (const file of MIGRATIONS) await db.exec(await Deno.readTextFile(file));
   return db;
 }
 
@@ -73,8 +75,11 @@ Deno.test("only mutual followers see an instant, and each opens it once", async 
   const first = await open(db, B, id);
   assertEquals(first?.image, IMAGE, "the photo comes back intact");
   assertEquals([first?.mime, first?.user_id], ["image/jpeg", A]);
-  assertEquals(await open(db, B, id), null, "a second open gets nothing");
   assertEquals(await inbox(db, B), [], "opened instants leave the inbox");
+  assertEquals((await open(db, B, id))?.image, IMAGE, "an answer that was lost can be asked for again");
+  assertEquals([await open(db, C, id), await open(db, D, id)], [null, null], "by the same person only");
+  await db.exec(`update public.instant_views set seen_at = now() - interval '3 minutes'`);
+  assertEquals(await open(db, B, id), null, "a second open later gets nothing");
 
   const mine = await as(db, A, async () =>
     (await db.query<{ id: string; views: number }>("select id, views from public.my_instants()")).rows);

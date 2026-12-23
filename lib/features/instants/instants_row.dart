@@ -43,6 +43,7 @@ class InstantsRow extends ConsumerWidget {
               ]),
     ];
     final mine = ref.watch(myInstantsProvider).valueOrNull;
+    final opening = ref.watch(_openingProvider);
     // Grows with the user's text size so the names never clip.
     final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
     final cells = [
@@ -94,6 +95,10 @@ class InstantsRow extends ConsumerWidget {
                       : sender.username[0].toUpperCase(),
                   size: 64,
                   showRing: true),
+              if (opening == sender.userId)
+                const Positioned.fill(
+                    child: CircularProgressIndicator(
+                        strokeWidth: 3, color: Colors.white)),
               if (sender.instants.length > 1)
                 Positioned(
                     right: -2,
@@ -218,11 +223,12 @@ class _Bubble extends StatelessWidget {
       );
 }
 
-void _toast(BuildContext context, String text) {
-  ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
-}
+void _toast(ScaffoldMessengerState? messenger, String text) => messenger
+  ?..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(text)));
+
+/// The sender whose photo is on its way: their picture shows it.
+final _openingProvider = StateProvider<String?>((_) => null);
 
 const _introSeen = 'instant_intro_seen';
 
@@ -296,7 +302,8 @@ class _Intro extends StatelessWidget {
       );
 }
 
-/// Camera -> preview -> send to mutual followers.
+/// Camera -> preview, which sends it to mutual followers or goes back to the
+/// camera.
 Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
     {Future<Uint8List?> Function()? takePhoto,
     Future<Uint8List?> Function()? pickPhoto}) async {
@@ -333,32 +340,21 @@ Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
   }
   if (bytes == null || !context.mounted) return;
   final photo = bytes;
-  final send = await showAppSheet<bool>(
+  final again = await showAppSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.black,
     builder: (sheetContext) =>
         _SendPreview(bytes: photo, friends: mine?.friends),
   );
-  if (send != true || !context.mounted) return;
-  try {
-    await ref.read(instantsServiceProvider).send(photo);
-    HapticFeedback.lightImpact();
-    if (context.mounted) {
-      ref.invalidate(myInstantsProvider);
-      _toast(context,
-          'Яг Одоо илгээгдлээ. Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс харна.');
-    }
-  } on InstantSendException catch (e) {
-    if (context.mounted) _toast(context, e.message);
-  } catch (_) {
-    if (context.mounted) {
-      _toast(context, 'Илгээж чадсангүй. Дахин оролдоно уу.');
-    }
-  }
+  if (again != true || !context.mounted) return;
+  return captureAndSendInstant(context, ref,
+      takePhoto: takePhoto, pickPhoto: pickPhoto);
 }
 
-class _SendPreview extends StatelessWidget {
+/// The photo and what to do with it. It stays here until it has been sent.
+/// Closes with true to take another one.
+class _SendPreview extends ConsumerStatefulWidget {
   final Uint8List bytes;
 
   /// How many receive it; null when the server did not say.
@@ -366,7 +362,48 @@ class _SendPreview extends StatelessWidget {
   const _SendPreview({required this.bytes, this.friends});
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  ConsumerState<_SendPreview> createState() => _SendPreviewState();
+}
+
+class _SendPreviewState extends ConsumerState<_SendPreview> {
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _send() async {
+    // The sheet can be pulled down meanwhile: these outlive it.
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    String? failed;
+    try {
+      await container.read(instantsServiceProvider).send(widget.bytes);
+      HapticFeedback.lightImpact();
+      container.invalidate(myInstantsProvider);
+    } on InstantSendException catch (e) {
+      failed = e.message;
+    } catch (_) {
+      failed = 'Илгээж чадсангүй. Дахин оролдоно уу.';
+    }
+    if (mounted && failed != null) {
+      return setState(() {
+        _sending = false;
+        _error = failed;
+      });
+    }
+    if (mounted) Navigator.pop(context);
+    _toast(
+        messenger,
+        failed ??
+            'Яг Одоо илгээгдлээ. Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс харна.');
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+      canPop: !_sending,
+      child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -375,19 +412,27 @@ class _SendPreview extends StatelessWidget {
                   maxHeight: MediaQuery.sizeOf(context).height * 0.6),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadii.lg),
-                child: Image.memory(bytes, fit: BoxFit.contain),
+                child: Image.memory(widget.bytes, fit: BoxFit.contain),
               ),
             ),
             const SizedBox(height: 14),
             Text(
-                '${friends == null ? 'Харилцан дагадаг найзууд тань' : 'Харилцан дагадаг $friends найз тань'} Мессеж хуудасныхаа дээд эгнээнээс нэг удаа харна. 24 цагийн дараа алга болно.',
+                '${widget.friends == null ? 'Харилцан дагадаг найзууд тань' : 'Харилцан дагадаг ${widget.friends} найз тань'} Мессеж хуудасныхаа дээд эгнээнээс нэг удаа харна. 24 цагийн дараа алга болно.',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodySm.copyWith(color: Colors.white70)),
+            if (_error case final error?)
+              Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.x2),
+                  child: Text(error,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.dangerDark))),
             const SizedBox(height: 14),
             Row(children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context, false),
+                  onPressed:
+                      _sending ? null : () => Navigator.pop(context, true),
                   style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white24),
@@ -399,30 +444,46 @@ class _SendPreview extends StatelessWidget {
               Expanded(
                 child: FilledButton.icon(
                   key: const ValueKey('instant-send'),
-                  onPressed: () => Navigator.pop(context, true),
+                  onPressed: _sending ? null : _send,
                   style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFFFF2D55),
+                      disabledForegroundColor: Colors.white70,
                       minimumSize: const Size.fromHeight(46)),
-                  icon: const Icon(Icons.send_rounded, size: 18),
-                  label: const Text('Илгээх'),
+                  icon: _sending
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white70))
+                      : const Icon(Icons.send_rounded, size: 18),
+                  label: Text(_sending ? 'Илгээж байна…' : 'Илгээх'),
                 ),
               ),
             ]),
           ]),
         ),
-      );
+      ));
 }
 
 /// Opens a sender's instants one after another, then refreshes the inbox.
 Future<void> openInstantsFrom(
     BuildContext context, WidgetRef ref, InstantSender sender) async {
   final service = ref.read(instantsServiceProvider);
+  final opening = ref.read(_openingProvider.notifier);
+  if (opening.state != null) return; // one is on its way already
   for (final preview in sender.instants) {
     InstantPhoto? photo;
+    opening.state = sender.userId;
     try {
       photo = await service.open(preview.id);
     } catch (_) {
-      photo = null;
+      // Left in the row: for a while the server gives it once more.
+      if (context.mounted) {
+        _toast(ScaffoldMessenger.maybeOf(context),
+            'Зургийг нээж чадсангүй. Дахин оролдоно уу.');
+      }
+      return;
+    } finally {
+      opening.state = null;
     }
     if (!context.mounted) return;
     if (photo == null) continue; // already opened or expired
