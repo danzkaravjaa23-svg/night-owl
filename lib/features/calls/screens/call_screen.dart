@@ -397,7 +397,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     try {
       final grant = await _media.grant('call', widget.args.callId);
       if (!mounted || _stage == _Stage.ended) return;
-      final camera = widget.args.video && _appActive;
+      final camera = _cameraOn && _appActive;
       if (!camera && _cameraOn) setState(() => _cameraOn = false);
       final room = await ref.read(roomConnectorProvider)(grant, camera: camera);
       if (!mounted || _stage == _Stage.ended) {
@@ -635,6 +635,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     try {
       await _room?.localParticipant?.setMicrophoneEnabled(on);
     } catch (_) {}
+    // LiveKit tells of the change one step after its answer: read at once, the
+    // button would show the opposite.
+    await null;
     _readMic(tell: tell);
   }
 
@@ -672,6 +675,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     try {
       await _room?.localParticipant?.setCameraEnabled(on);
     } catch (_) {}
+    await null; // as for the microphone
     _cameraBusy = false;
     if (!mounted) return;
     // Not when the app was left meanwhile: then it is off on purpose.

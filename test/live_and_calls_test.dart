@@ -180,7 +180,8 @@ class _Room extends Fake implements lk.Room {
 }
 
 /// The own side of a call room. The microphone comes on only when the phone
-/// allows it; a refusal throws, as in LiveKit.
+/// allows it; a refusal throws, as in LiveKit. As there, what can be read
+/// changes a moment after the call to turn something on or off has returned.
 class _Me extends Fake implements lk.LocalParticipant {
   bool allowed, on;
   _Me({this.allowed = true}) : on = allowed;
@@ -190,7 +191,8 @@ class _Me extends Fake implements lk.LocalParticipant {
   Future<lk.LocalTrackPublication?> setMicrophoneEnabled(bool enabled,
       {lk.AudioCaptureOptions? audioCaptureOptions}) async {
     if (enabled && !allowed) throw StateError('microphone refused');
-    on = enabled;
+    await null;
+    scheduleMicrotask(() => on = enabled);
     return null;
   }
 
@@ -202,7 +204,8 @@ class _Me extends Fake implements lk.LocalParticipant {
       {lk.CameraCaptureOptions? cameraCaptureOptions}) async {
     cameraAsked.add(enabled);
     if (enabled && !cameraAllowed) throw StateError('camera refused');
-    cameraOn = enabled;
+    await null;
+    scheduleMicrotask(() => cameraOn = enabled);
     return null;
   }
 
@@ -1099,6 +1102,44 @@ void main() {
       await tester.pump();
       return room;
     }
+
+    testWidgets('the microphone button shows what the microphone does',
+        (tester) async {
+      final me = _Me();
+      await joined(tester, me: me);
+      for (final muted in [true, false]) {
+        await tester.tap(find.byKey(const ValueKey('call-mic')));
+        await tester.pump();
+        await tester.pump();
+        expect(me.on, !muted);
+        expect(find.text(muted ? 'Дуугүй' : 'Дуу'), findsOneWidget);
+      }
+      expect(find.textContaining('Микрофон асаж чадсангүй'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a camera switched off while joining is never opened',
+        (tester) async {
+      _noWebRtc();
+      final asked = <bool>[];
+      final grant = media.grantHold = Completer<MediaGrant>();
+      await pump(tester, CallScreen(args: args(outgoing: true, video: true)),
+          overrides: [
+            roomConnectorProvider.overrideWithValue(
+                (_, {required camera, microphone = true}) async {
+              asked.add(camera);
+              return _Room()..me = _Me();
+            })
+          ]);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('call-camera')));
+      await tester.pump();
+      grant.complete(const MediaGrant(url: 'wss://example.test', token: 't'));
+      await tester.pump();
+      await tester.pump();
+      expect(asked, [false]);
+      await tester.pumpWidget(const SizedBox());
+    });
 
     testWidgets('a microphone that did not come on shows as off, and says why',
         (tester) async {
