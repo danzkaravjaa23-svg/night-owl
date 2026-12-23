@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/video_compress.dart';
 import '../../../core/utils/image_compress.dart';
+import '../../../core/l10n/tr.dart';
 
 const _videoExts = {'mp4', 'mov', 'm4v', 'webm', '3gp', 'mkv', 'avi'};
 
@@ -96,7 +97,7 @@ Future<List<PickedMediaFile>> pickPostMedia(
     ];
   } catch (e) {
     debugPrint('pickPostMedia failed: $e');
-    throw Exception('Медиа сонгож чадсангүй. Дахин оролдоно уу.');
+    throw Exception(tr('Медиа сонгож чадсангүй. Дахин оролдоно уу.'));
   }
 }
 
@@ -189,7 +190,7 @@ Future<void> uploadBlobWithProgress({
           ? blob.path
           : null;
   if (bytes == null && path == null) {
-    throw Exception('Файл уншиж чадсангүй');
+    throw Exception(tr('Файл уншиж чадсангүй'));
   }
 
   var total = bytes?.length ?? 0;
@@ -197,7 +198,7 @@ Future<void> uploadBlobWithProgress({
     try {
       total = await File(path!).length();
     } catch (_) {
-      throw Exception('Файл уншиж чадсангүй');
+      throw Exception(tr('Файл уншиж чадсангүй'));
     }
   }
 
@@ -236,10 +237,10 @@ Future<void> uploadBlobWithProgress({
     status = res.statusCode;
     body = await res.transform(const Utf8Decoder(allowMalformed: true)).join();
   } on FileSystemException {
-    throw Exception('Файл уншиж чадсангүй');
+    throw Exception(tr('Файл уншиж чадсангүй'));
   } catch (e) {
     debugPrint('uploadBlobWithProgress failed: $e');
-    throw Exception('Сүлжээний алдаа — интернэт холболтоо шалгана уу');
+    throw Exception(tr('Сүлжээний алдаа — интернэт холболтоо шалгана уу'));
   } finally {
     deadline.cancel();
     client.close(force: true);
@@ -248,7 +249,7 @@ Future<void> uploadBlobWithProgress({
   if (status >= 200 && status < 300) return;
   // Supabase storage хэмжээ хэтрэхэд 400 + body.statusCode "413" буцааж болно
   if (status == 413 || body.contains('"413"')) {
-    throw Exception('Файл хэтэрхий том байна — сервер хүлээж авсангүй');
+    throw Exception(tr('Файл хэтэрхий том байна — сервер хүлээж авсангүй'));
   }
   var detail = body;
   try {
@@ -257,7 +258,7 @@ Future<void> uploadBlobWithProgress({
   } catch (_) {}
   if (detail.length > 200) detail = detail.substring(0, 200);
   throw Exception(
-      'Илгээхэд алдаа гарлаа ($status)${detail.isEmpty ? '' : ': $detail'}');
+      tr('Илгээхэд алдаа гарлаа ({0}){1}', [status, detail.isEmpty ? '' : ': $detail']));
 }
 
 /// Preview зураг — local файлаас

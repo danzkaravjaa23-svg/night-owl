@@ -8,6 +8,7 @@ import '../../../core/utils/chat_links.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Tapping a message with a link opens it (several links: pick one).
 VoidCallback? linkTap(BuildContext context, String text) {
@@ -25,7 +26,7 @@ void _openLinks(BuildContext context, List<TextLink> links) {
     context: context,
     builder: (sheetCtx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const AppSheetHeader(title: 'Холбоос нээх'),
+      AppSheetHeader(title: tr('Холбоос нээх')),
       for (final link in links)
         ListTile(
             leading: Icon(Icons.link_rounded, color: AppColors.textSecondary),
@@ -56,7 +57,27 @@ Future<void> _openLink(BuildContext context, Uri uri) async {
   } catch (_) {}
   if (opened || !context.mounted) return;
   ScaffoldMessenger.of(context)
-      .showSnackBar(const SnackBar(content: Text('Холбоосыг нээж чадсангүй')));
+      .showSnackBar(SnackBar(content: Text(tr('Холбоосыг нээж чадсангүй'))));
+}
+
+/// [body] as it is shown: what the app itself wrote in it ("📷 Зураг", a voice
+/// message, a shared post, a point on the map) in the language of the reader.
+/// It is sent and kept in Mongolian, whatever the language of the sender.
+String shownBody(String body) {
+  if (body == chatPhotoLabel || body == chatVideoLabel) return tr(body);
+  for (final start in const [
+    '🎤 Дуут мессеж · ',
+    'Пост хуваалцлаа: ',
+    'Профайл хуваалцлаа: '
+  ]) {
+    if (body.startsWith(start)) {
+      return tr('$start{0}', [body.substring(start.length)]);
+    }
+  }
+  const point = '📍 Байршил\n';
+  return body.startsWith(point)
+      ? '📍 ${tr('Байршил')}\n${body.substring(point.length)}'
+      : body;
 }
 
 /// The words of a message that can be copied. Empty when its text only says
@@ -77,8 +98,8 @@ String messageWords(Map<String, dynamic> message) {
 Future<void> copyMessageWords(BuildContext context, String words) async {
   await Clipboard.setData(ClipboardData(text: words));
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Хуулагдлаа'), duration: Duration(seconds: 2)));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr('Хуулагдлаа')), duration: const Duration(seconds: 2)));
 }
 
 /// The message text with its links underlined (the whole bubble is the tap
@@ -90,6 +111,7 @@ class MessageText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = shownBody(this.text);
     final style = AppTextStyles.bodyMd
         .copyWith(color: isMe ? Colors.white : AppColors.textPrimary);
     final links = findLinks(text);

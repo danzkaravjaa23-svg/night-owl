@@ -11,6 +11,7 @@ import '../../../core/widgets/gradient_text.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/supabase_service.dart'
     show pendingPasswordRecovery, SupabaseService;
+import '../../../core/l10n/tr.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -95,12 +96,6 @@ class _SplashScreenState extends State<SplashScreen> {
     // 3) Анхны орох урсгал
     final prefs = await SharedPreferences.getInstance();
     final hasOnboarded = prefs.getBool('onboarded') ?? false;
-    // Одоохондоо апп зөвхөн монгол хэлээр гарна: хэл сонгох алхмыг алгасаж
-    // 'mn'-ийг хадгална. Өмнө нь 'en' сонгосон хэрэглэгч ч монгол болно —
-    // хэл солих мөр байхгүй тул хоёр хэл холилдсон onboarding үлдээхгүй.
-    if (prefs.getString('locale') != 'mn') {
-      await prefs.setString('locale', 'mn');
-    }
     if (!mounted) return;
     if (!hasOnboarded) {
       context.go('${AppRoutes.onboarding}?slide=1');
@@ -137,28 +132,28 @@ class _SplashScreenState extends State<SplashScreen> {
                     constraints: BoxConstraints(
                         minHeight: constraints.maxHeight,
                         minWidth: constraints.maxWidth),
-                    child: const Padding(
+                    child: Padding(
                       padding:
-                          EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                          const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
                       child: AppEntrance(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            NightOwlMark(size: 124),
-                            SizedBox(height: 20),
-                            NightOwlLogoText(fontSize: 36, onDark: true),
-                            SizedBox(height: 14),
-                            Text('Оройн газрууд. Өөрийн хүмүүс.',
+                            const NightOwlMark(size: 124),
+                            const SizedBox(height: 20),
+                            const NightOwlLogoText(fontSize: 36, onDark: true),
+                            const SizedBox(height: 14),
+                            Text(tr('Оройн газрууд. Өөрийн хүмүүс.'),
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
+                                style: const TextStyle(
                                     color: Color(0xFFB6A4FF),
                                     fontSize: 14,
                                     height: 1.5)),
-                            SizedBox(height: 48),
+                            const SizedBox(height: 48),
                             OwlLoading(
                                 size: 44,
                                 onDark: true,
-                                message: 'Night Owl-ийг нээж байна'),
+                                message: tr('Night Owl-ийг нээж байна')),
                           ],
                         ),
                       ),

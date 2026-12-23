@@ -7,6 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../models/venue.dart';
 import '../../../models/venue_story_activity.dart';
 import 'venue_story_badge.dart';
+import '../../../core/l10n/tr.dart';
 
 /// How many of [venues] are at each level of the rhythm right now.
 Map<VenueStoryLevel, int> countVenueRhythm(
@@ -87,7 +88,7 @@ class VenueRhythmFilter extends StatelessWidget {
       elevation: floating ? 2 : 0,
       borderRadius: AppRadii.pillR,
       child: Tooltip(
-          message: 'Газрын хэмнэлийн 4 түвшин',
+          message: tr('Газрын хэмнэлийн 4 түвшин'),
           child: InkWell(
               onTap: onInfo,
               borderRadius: AppRadii.pillR,

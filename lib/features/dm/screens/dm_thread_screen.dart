@@ -52,6 +52,7 @@ import '../../calls/screens/call_screen.dart' show CallScreen;
 import '../../calls/widgets/call_log_tile.dart';
 import '../../calls/widgets/incoming_call_watcher.dart' show startCallFlow;
 import '../../live/services/media_service.dart';
+import '../../../core/l10n/tr.dart';
 
 class DmThreadScreen extends ConsumerStatefulWidget {
   final String threadId; // partner's user_id
@@ -91,8 +92,8 @@ class _DmThreadScopeState extends ConsumerState<DmThreadScreen> {
   Widget build(BuildContext context) {
     final account = ref.watch(sessionUserIdProvider);
     if (account == null) {
-      return const Scaffold(
-          body: Center(child: Text('Мессеж үзэхийн тулд нэвтэрнэ үү.')));
+      return Scaffold(
+          body: Center(child: Text(tr('Мессеж үзэхийн тулд нэвтэрнэ үү.'))));
     }
     // A reused route or a new account must never inherit another chat's state.
     return _ScopedDmThread(
@@ -311,15 +312,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       }
       setState(() => _pinned = pinned ?? _pinned);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_pinned ? 'Чатыг дээр pin хийлээ' : 'Pin-ийг болиулав'),
+          content: Text(_pinned ? tr('Чатыг дээр pin хийлээ') : tr('Pin-ийг болиулав')),
           duration: const Duration(seconds: 2)));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
               e.toString().contains('Pin limit')
-                  ? 'Дээд тал нь 3 чат pin хийж болно.'
-                  : 'Амжилтгүй боллоо. Дахин оролдоно уу.',
+                  ? tr('Дээд тал нь 3 чат pin хийж болно.')
+                  : tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
               style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
@@ -340,13 +341,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content:
-              Text(archived ? 'Чатыг архивлалаа' : 'Чатыг архиваас гаргалаа'),
+              Text(archived ? tr('Чатыг архивлалаа') : tr('Чатыг архиваас гаргалаа')),
           duration: const Duration(seconds: 2)));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
-              style: TextStyle(color: Colors.white)),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+              style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
   }
@@ -363,12 +364,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       ..showSnackBar(ok
           ? SnackBar(
               content: Text(muted
-                  ? 'Энэ чатын мэдэгдлийг хаалаа'
-                  : 'Энэ чатын мэдэгдлийг нээлээ'),
+                  ? tr('Энэ чатын мэдэгдлийг хаалаа')
+                  : tr('Энэ чатын мэдэгдлийг нээлээ')),
               duration: const Duration(seconds: 2))
-          : const SnackBar(
-              content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
-                  style: TextStyle(color: Colors.white)),
+          : SnackBar(
+              content: Text(tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+                  style: const TextStyle(color: Colors.white)),
               backgroundColor: AppColors.dangerFill));
   }
 
@@ -377,20 +378,20 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: AppColors.bgElevated,
-        title: Text('Чатыг устгах уу?', style: AppTextStyles.h3),
-        content: const Text(
-            'Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.'),
+        title: Text(tr('Чатыг устгах уу?'), style: AppTextStyles.h3),
+        content: Text(
+            tr('Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(d, false),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           // Устгах баталгаажуулалт — dangerFill дээр цагаан (DS-03).
           FilledButton(
               onPressed: () => Navigator.pop(d, true),
               style: FilledButton.styleFrom(
                   backgroundColor: AppColors.dangerFill,
                   foregroundColor: Colors.white),
-              child: const Text('Устгах')),
+              child: Text(tr('Устгах'))),
         ],
       ),
     );
@@ -481,11 +482,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           ? await _sendUpload(
               () => ChatMediaPicker.instance.uploadVideo(video, _myId),
               draft.caption,
-              'Бичлэг илгээж чадсангүй. Дахин оролдоно уу.')
+              tr('Бичлэг илгээж чадсангүй. Дахин оролдоно уу.'))
           : await _sendUpload(
               () => ChatMediaPicker.instance.uploadPhoto(draft.photo!, _myId),
               draft.caption,
-              'Зураг илгээж чадсангүй. Дахин оролдоно уу.');
+              tr('Зураг илгээж чадсангүй. Дахин оролдоно уу.'));
       if (sent == null) return false;
       if (sent) {
         // What was typed in the composer went along as the caption.
@@ -517,7 +518,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// A photo or a video from the library.
   Future<void> _pickPhoto() => _pick(ChatMediaPicker.instance.gallery,
-      'Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.');
+      tr('Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.'));
 
   /// Uploads a photo, video, voice message or file and sends it with [body].
   /// True when it was sent, null when it may have been ([MaybeSent]).
@@ -529,7 +530,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       await _sendMedia(await upload(), body);
       return true;
     } on ChatVideoTooLarge {
-      _mediaFailed('Хэт том байна. 50MB хүртэл илгээнэ.');
+      _mediaFailed(tr('Хэт том байна. 50MB хүртэл илгээнэ.'));
       return false;
     } on MaybeSent {
       _mediaFailed(MaybeSent.text);
@@ -554,7 +555,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       await _sendUpload(
           () => ChatMediaPicker.instance.uploadVoice(clip, _myId),
           voiceBody(clip.length),
-          'Дуут мессеж илгээж чадсангүй. Дахин оролдоно уу.') ==
+          tr('Дуут мессеж илгээж чадсангүй. Дахин оролдоно уу.')) ==
       true;
 
   void _closeVoice([String? message]) {
@@ -572,7 +573,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     try {
       file = await ChatFiles.instance.pick();
     } catch (_) {
-      _mediaFailed('Файл сонгож чадсангүй.');
+      _mediaFailed(tr('Файл сонгож чадсангүй.'));
       return;
     }
     final chosen = file;
@@ -580,7 +581,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     await _sendUpload(
         () => ChatMediaPicker.instance.uploadFile(chosen, _myId),
         fileBody(chosen.name),
-        'Файл илгээж чадсангүй. Дахин оролдоно уу.');
+        tr('Файл илгээж чадсангүй. Дахин оролдоно уу.'));
   }
 
   Future<void> _sendLocation() async {
@@ -598,7 +599,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     } on TimeoutException {
       _mediaFailed(MaybeSent.text);
     } catch (_) {
-      _mediaFailed('Байршил илгээж чадсангүй. Дахин оролдоно уу.');
+      _mediaFailed(tr('Байршил илгээж чадсангүй. Дахин оролдоно уу.'));
     }
   }
 
@@ -606,8 +607,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   Future<void> _attach() async {
     final what = await showChatAttachSheet(context);
     if (what == null || !mounted) return;
-    const camera =
-        'Камер нээж чадсангүй. Тохиргооноос камерын зөвшөөрлөө шалгана уу.';
+    final camera =
+        tr('Камер нээж чадсангүй. Тохиргооноос камерын зөвшөөрлөө шалгана уу.');
     switch (what) {
       case ChatAttachment.cameraPhoto:
         await _pick(ChatMediaPicker.instance.cameraPhoto, camera,
@@ -631,7 +632,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     if (bytes == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Хуулсан зураг олдсонгүй')));
+            SnackBar(content: Text(tr('Хуулсан зураг олдсонгүй'))));
       }
       return;
     }
@@ -670,12 +671,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       await _loadPinnedMessage();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(pinned ? 'Мессежийг pin хийлээ' : 'Pin-ийг болиулав')));
+          content: Text(pinned ? tr('Мессежийг pin хийлээ') : tr('Pin-ийг болиулав'))));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Pin хийж чадсангүй. Дахин оролдоно уу.',
-              style: TextStyle(color: Colors.white)),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Pin хийж чадсангүй. Дахин оролдоно уу.'),
+              style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
   }
@@ -686,8 +687,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final id = _pinnedMessage?['id'] as String?;
     final target = _msgs.indexWhere((m) => m['id'] == id);
     if (id == null || target < 0 || !_scroll.hasClients) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Pin хийсэн мессеж энэ чатад харагдахгүй байна')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Pin хийсэн мессеж энэ чатад харагдахгүй байна'))));
       return;
     }
     for (var step = 0;
@@ -725,10 +726,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final id = pinned['id'] as String;
     final body = (pinned['body'] as String? ?? '').trim();
     final label = _postLink.hasMatch(body)
-        ? '📷 Хуваалцсан пост'
-        : body.isEmpty
-            ? photoLabel
-            : body;
+        ? tr('📷 Хуваалцсан пост')
+        : shownBody(body.isEmpty ? photoLabel : body);
     return Material(
       color: AppColors.bgElevated.withValues(alpha: 0.97),
       child: InkWell(
@@ -748,7 +747,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  Text('Pin хийсэн мессеж',
+                  Text(tr('Pin хийсэн мессеж'),
                       style: AppTextStyles.bodyXs.copyWith(
                           color: AppColors.accentPurple,
                           fontWeight: FontWeight.w700)),
@@ -759,7 +758,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                           .copyWith(color: AppColors.textPrimary)),
                 ])),
             IconButton(
-                tooltip: 'Pin-ийг болиулах',
+                tooltip: tr('Pin-ийг болиулах'),
                 onPressed: () => _pinMessage(id, false),
                 icon: Icon(AppIcons.close,
                     size: 18, color: AppColors.textSecondary)),
@@ -812,9 +811,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _unsent.remove(messageId);
         _msgs = before;
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Мессежийг буцааж авч чадсангүй',
-              style: TextStyle(color: Colors.white)),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Мессежийг буцааж авч чадсангүй'),
+              style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
   }
@@ -829,13 +828,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: AppColors.bgElevated,
-        title: Text('Зөвхөн танаас устгах уу?', style: AppTextStyles.h3),
-        content: const Text(
-            'Энэ мессеж зөвхөн таны талд устана. Нөгөө хүнд хэвээр харагдана.'),
+        title: Text(tr('Зөвхөн танаас устгах уу?'), style: AppTextStyles.h3),
+        content: Text(
+            tr('Энэ мессеж зөвхөн таны талд устана. Нөгөө хүнд хэвээр харагдана.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(d, false),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           // Устгах баталгаажуулалт — dangerFill дээр цагаан (DS-03).
           FilledButton(
               key: const ValueKey('confirm-delete-for-me'),
@@ -843,7 +842,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               style: FilledButton.styleFrom(
                   backgroundColor: AppColors.dangerFill,
                   foregroundColor: Colors.white),
-              child: const Text('Устгах')),
+              child: Text(tr('Устгах'))),
         ],
       ),
     );
@@ -866,9 +865,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _hiddenForMe.remove(messageId);
         _msgs = before;
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Мессежийг устгаж чадсангүй. Дахин оролдоно уу.',
-              style: TextStyle(color: Colors.white)),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Мессежийг устгаж чадсангүй. Дахин оролдоно уу.'),
+              style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
   }
@@ -946,8 +945,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
               '$error'.contains('Edit window closed')
-                  ? 'Засах хугацаа (15 минут) дууссан байна.'
-                  : 'Мессежийг засаж чадсангүй. Дахин оролдоно уу.',
+                  ? tr('Засах хугацаа (15 минут) дууссан байна.')
+                  : tr('Мессежийг засаж чадсангүй. Дахин оролдоно уу.'),
               style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     } finally {
@@ -979,7 +978,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         Semantics(
                           button: true,
                           selected: mine == emoji,
-                          label: 'Хариу үйлдэл $emoji',
+                          label: tr('Хариу үйлдэл {0}', [emoji]),
                           child: InkWell(
                             key: ValueKey('reaction-$emoji'),
                             borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -1004,7 +1003,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               ListTile(
                 key: const ValueKey('reply-message'),
                 leading: const Icon(Icons.reply_rounded),
-                title: const Text('Хариулах'),
+                title: Text(tr('Хариулах')),
                 onTap: () {
                   Navigator.pop(sheet);
                   _startReply(m);
@@ -1014,7 +1013,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 ListTile(
                   key: const ValueKey('copy-message'),
                   leading: const Icon(Icons.copy_rounded),
-                  title: const Text('Хуулах'),
+                  title: Text(tr('Хуулах')),
                   onTap: () {
                     Navigator.pop(sheet);
                     copyMessageWords(context, words);
@@ -1024,8 +1023,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 ListTile(
                   key: const ValueKey('edit-message'),
                   leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Засах'),
-                  subtitle: const Text('Илгээснээс хойш 15 минутын дотор'),
+                  title: Text(tr('Засах')),
+                  subtitle: Text(tr('Илгээснээс хойш 15 минутын дотор')),
                   onTap: () {
                     Navigator.pop(sheet);
                     _startEdit(m);
@@ -1037,9 +1036,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     ? Icons.push_pin_outlined
                     : Icons.push_pin_rounded),
                 title: Text(_pinnedMessage?['id'] == messageId
-                    ? 'Pin-ийг болиулах'
-                    : 'Pin хийх'),
-                subtitle: const Text('Чатын дээд талд хоёуланд харагдана'),
+                    ? tr('Pin-ийг болиулах')
+                    : tr('Pin хийх')),
+                subtitle: Text(tr('Чатын дээд талд хоёуланд харагдана')),
                 onTap: () {
                   Navigator.pop(sheet);
                   _pinMessage(messageId, _pinnedMessage?['id'] != messageId);
@@ -1049,8 +1048,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 ListTile(
                   key: const ValueKey('unsend-message'),
                   leading: const Icon(Icons.undo_rounded),
-                  title: const Text('Буцааж авах'),
-                  subtitle: const Text('Хоёр талаас устана'),
+                  title: Text(tr('Буцааж авах')),
+                  subtitle: Text(tr('Хоёр талаас устана')),
                   onTap: () {
                     Navigator.pop(sheet);
                     _unsend(messageId);
@@ -1059,8 +1058,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               ListTile(
                 key: const ValueKey('delete-for-me'),
                 leading: const Icon(Icons.delete_outline_rounded),
-                title: const Text('Зөвхөн надаас устгах'),
-                subtitle: const Text('Нөгөө хүнд хэвээр харагдана'),
+                title: Text(tr('Зөвхөн надаас устгах')),
+                subtitle: Text(tr('Нөгөө хүнд хэвээр харагдана')),
                 onTap: () {
                   Navigator.pop(sheet);
                   _deleteForMe(messageId);
@@ -1069,7 +1068,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               if (!isMe)
                 ListTile(
                   leading: const Icon(Icons.flag_outlined),
-                  title: const Text('Мессежийг мэдээлэх'),
+                  title: Text(tr('Мессежийг мэдээлэх')),
                   onTap: () {
                     Navigator.pop(sheet);
                     showReportSheet(context,
@@ -1459,14 +1458,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   /// Offline үед "сүүлд идэвхтэй Xм өмнө" гэх мэт бичвэр
   String get _presenceLabel {
     final iso = _partner?['last_seen_at'] as String?;
-    if (iso == null) return 'офлайн';
+    if (iso == null) return tr('офлайн');
     final t = DateTime.tryParse(iso);
-    if (t == null) return 'офлайн';
+    if (t == null) return tr('офлайн');
     final d = DateTime.now().toUtc().difference(t.toUtc());
-    if (d.inMinutes < 2) return 'онлайн';
-    if (d.inMinutes < 60) return '${d.inMinutes} минутын өмнө';
-    if (d.inHours < 24) return '${d.inHours} цагийн өмнө';
-    return '${d.inDays} өдрийн өмнө';
+    if (d.inMinutes < 2) return tr('онлайн');
+    if (d.inMinutes < 60) return tr('{0} минутын өмнө', [d.inMinutes]);
+    if (d.inHours < 24) return tr('{0} цагийн өмнө', [d.inHours]);
+    return tr('{0} өдрийн өмнө', [d.inDays]);
   }
 
   // Партнёроос ирсэн мессежийг "уншсан" болгож тэмдэглэнэ. A request that
@@ -1513,18 +1512,18 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     try {
       await markChatUnread(me: me, partner: widget.threadId);
       if (mounted && _isCurrent) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Уншаагүй болголоо'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Уншаагүй болголоо')),
             behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2)));
+            duration: const Duration(seconds: 2)));
       }
     } catch (_) {
       if (!_isCurrent) return;
       _markedUnread = false; // амжилтгүй — авто-read-ийг дахин зөвшөөрнө
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
-                style: TextStyle(color: Colors.white)),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+                style: const TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
       }
     }
@@ -1550,7 +1549,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 ListTile(
                     leading: SculptedIcon(AppIcons.profile,
                         color: AppColors.textSecondary, size: 22),
-                    title: Text('Профайл харах',
+                    title: Text(tr('Профайл харах'),
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.textPrimary)),
                     onTap: () {
@@ -1566,7 +1565,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         color: AppColors.textSecondary,
                         size: 22),
                     title: Text(
-                        _pinned ? 'Pin-ийг болиулах' : 'Чатыг дээр pin хийх',
+                        _pinned ? tr('Pin-ийг болиулах') : tr('Чатыг дээр pin хийх'),
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.textPrimary)),
                     onTap: () {
@@ -1582,7 +1581,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         color: AppColors.textSecondary,
                         size: 22),
                     title: Text(
-                        _archived ? 'Архиваас гаргах' : 'Чатыг архивлах',
+                        _archived ? tr('Архиваас гаргах') : tr('Чатыг архивлах'),
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.textPrimary)),
                     onTap: () {
@@ -1597,13 +1596,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                             : Icons.notifications_off_outlined,
                         color: AppColors.textSecondary,
                         size: 22),
-                    title: Text(_muted ? 'Мэдэгдлийг нээх' : 'Мэдэгдлийг хаах',
+                    title: Text(_muted ? tr('Мэдэгдлийг нээх') : tr('Мэдэгдлийг хаах'),
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.textPrimary)),
                     subtitle: Text(
                         _muted
-                            ? 'Энэ хүний мессеж ирэхэд дахин мэдэгдэнэ'
-                            : 'Мессеж нь чатад ирсээр байна, зөвхөн мэдэгдэл ирэхгүй. Дуудлага дуугарна.',
+                            ? tr('Энэ хүний мессеж ирэхэд дахин мэдэгдэнэ')
+                            : tr('Мессеж нь чатад ирсээр байна, зөвхөн мэдэгдэл ирэхгүй. Дуудлага дуугарна.'),
                         style: AppTextStyles.bodyXs
                             .copyWith(color: AppColors.textSecondary)),
                     onTap: () {
@@ -1614,7 +1613,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     key: const ValueKey('thread-delete'),
                     leading: Icon(Icons.delete_outline_rounded,
                         color: AppColors.danger),
-                    title: Text('Чатыг устгах',
+                    title: Text(tr('Чатыг устгах'),
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.danger)),
                     onTap: () {
@@ -1624,7 +1623,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 ListTile(
                     leading: SculptedIcon(Icons.mark_chat_unread_outlined,
                         color: AppColors.textSecondary, size: 22),
-                    title: Text('Уншаагүй болгох',
+                    title: Text(tr('Уншаагүй болгох'),
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.textPrimary)),
                     onTap: () async {
@@ -1633,9 +1632,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     }),
                 ListTile(
                     leading: const Icon(Icons.flag_outlined),
-                    title: const Text('Хэрэглэгчийг мэдээлэх / блоклох'),
-                    subtitle: const Text(
-                        'Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.'),
+                    title: Text(tr('Хэрэглэгчийг мэдээлэх / блоклох')),
+                    subtitle: Text(
+                        tr('Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.')),
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       showUserOptionsSheet(context,
@@ -1866,7 +1865,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             return;
           }
           showPhotoViewer(context, url,
-              actionLabel: 'Профайл харах',
+              actionLabel: tr('Профайл харах'),
               onAction: () => context.push('/creator/${widget.threadId}'));
         },
         onMore: _showThreadOptions,
@@ -1924,7 +1923,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                     fontWeight:
                                                         FontWeight.w600))),
                                     const SizedBox(height: 12),
-                                    Text('Яриа эхлүүлээрэй!',
+                                    Text(tr('Яриа эхлүүлээрэй!'),
                                         style: AppTextStyles.bodyMd.copyWith(
                                             color: AppColors.textSecondary)),
                                   ]))))
@@ -1960,7 +1959,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                           ?.group(1);
                                       final text = sharedPost == null
                                           ? rawText
-                                          : '📷 Хуваалцсан пост\nДарж үзнэ үү ›';
+                                          : tr('📷 Хуваалцсан пост\nДарж үзнэ үү ›');
                                       final time = m['created_at'] as String?;
                                       // Date separator
                                       final showDate = i == 0 ||
@@ -2043,15 +2042,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                 Tooltip(
                                                     message: isMe
                                                         ? ''
-                                                        : 'Удаан дараад хариу үйлдэл эсвэл мэдээлэх',
+                                                        : tr('Удаан дараад хариу үйлдэл эсвэл мэдээлэх'),
                                                     child: Semantics(
                                                         customSemanticsActions:
                                                             isMe
                                                                 ? null
                                                                 : {
-                                                                    const CustomSemanticsAction(
+                                                                    CustomSemanticsAction(
                                                                         label:
-                                                                            'Мессежийг мэдээлэх'): () => showReportSheet(
+                                                                            tr('Мессежийг мэдээлэх')): () => showReportSheet(
                                                                         context,
                                                                         targetType:
                                                                             'message',
@@ -2099,7 +2098,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                 videoUrl: isVideo ? mediaUrl : null,
                                                                 onPhotoTap: mediaUrl == null ? null : () => isVideo ? showChatVideo(context, mediaUrl) : showPhotoViewer(context, mediaUrl),
                                                                 edited: m['edited_at'] != null,
-                                                                replyText: m['reply_to'] == null ? null : (_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? 'Мессеж устсан'),
+                                                                replyText: m['reply_to'] == null ? null : shownBody(_msgs.where((x) => x['id'] == m['reply_to']).firstOrNull?['body'] as String? ?? tr('Мессеж устсан')),
                                                                 isMe: isMe,
                                                                 time: _timeStr(time),
                                                                 storyMediaUrl: m['story_media_url'] as String?,
@@ -2172,7 +2171,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                     .neonCyan),
                                                             const SizedBox(
                                                                 width: 4),
-                                                            Text('Үзсэн',
+                                                            Text(tr('Үзсэн'),
                                                                 style: AppTextStyles.bodyXs.copyWith(
                                                                     color: AppColors
                                                                         .neonCyan,
@@ -2224,41 +2223,41 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     if (_relationshipError)
                       ListTile(
                           title:
-                              const Text('Мессежийн эрхийг шалгаж чадсангүй'),
+                              Text(tr('Мессежийн эрхийг шалгаж чадсангүй')),
                           trailing: IconButton(
-                              tooltip: 'Дахин шалгах',
+                              tooltip: tr('Дахин шалгах'),
                               onPressed: _loadPartner,
                               icon: const Icon(Icons.refresh))),
                     if (_relationship.dmState == 'new')
-                      const ListTile(
-                          leading: Icon(Icons.mark_chat_unread_outlined),
-                          title: Text('Эхний мессеж хүсэлт болж очно')),
+                      ListTile(
+                          leading: const Icon(Icons.mark_chat_unread_outlined),
+                          title: Text(tr('Эхний мессеж хүсэлт болж очно'))),
                     if (_relationship.dmState == 'requested')
                       ListTile(
                           leading: const Icon(Icons.hourglass_empty),
-                          title: const Text(
-                              'Хүсэлт илгээгдсэн · Зөвшөөрөл хүлээж байна'),
+                          title: Text(
+                              tr('Хүсэлт илгээгдсэн · Зөвшөөрөл хүлээж байна')),
                           subtitle: _relationship.canSend
-                              ? const Text(
-                                  'Зөвшөөрөхөөс нь өмнө ч үргэлжлүүлэн бичиж болно')
+                              ? Text(
+                                  tr('Зөвшөөрөхөөс нь өмнө ч үргэлжлүүлэн бичиж болно'))
                               : null),
                     if (_relationship.dmState == 'incoming')
                       ListTile(
-                          title: const Text('Мессежийн хүсэлт'),
+                          title: Text(tr('Мессежийн хүсэлт')),
                           trailing:
                               Row(mainAxisSize: MainAxisSize.min, children: [
                             IconButton(
-                                tooltip: 'Татгалзах',
+                                tooltip: tr('Татгалзах'),
                                 onPressed:
                                     _responding ? null : () => _respond(false),
                                 icon: const Icon(AppIcons.close)),
                             IconButton(
-                                tooltip: 'Зөвшөөрөх',
+                                tooltip: tr('Зөвшөөрөх'),
                                 onPressed:
                                     _responding ? null : () => _respond(true),
                                 icon: const Icon(Icons.check)),
                             IconButton(
-                                tooltip: 'Блоклох, мэдээлэх',
+                                tooltip: tr('Блоклох, мэдээлэх'),
                                 onPressed: () => showUserOptionsSheet(context,
                                         userId: widget.threadId,
                                         username: username, onBlocked: () {
@@ -2270,10 +2269,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     if (_relationshipKnown &&
                         !_relationshipError &&
                         {'blocked', 'closed'}.contains(_relationship.dmState))
-                      const ListTile(
-                          leading: Icon(Icons.lock_outline),
+                      ListTile(
+                          leading: const Icon(Icons.lock_outline),
                           title: Text(
-                              'Нууцлалын тохиргоогоор мессеж хязгаарлагдсан')),
+                              tr('Нууцлалын тохиргоогоор мессеж хязгаарлагдсан'))),
                     // Note-д хариулж байгаа бол ишлэл харуулна
                     if (_pendingNote != null)
                       Container(
@@ -2294,7 +2293,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                Text('$username-ийн note-д хариулж байна',
+                                Text(tr('{0}-ийн note-д хариулж байна', [username]),
                                     style: AppTextStyles.bodyXs.copyWith(
                                         color: AppColors.neonCyan,
                                         fontWeight: FontWeight.w600)),
@@ -2305,7 +2304,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         color: AppColors.textSecondary)),
                               ])),
                           IconButton(
-                              tooltip: 'Note ишлэл арилгах',
+                              tooltip: tr('Note ишлэл арилгах'),
                               onPressed: _sending
                                   ? null
                                   : () => setState(() => _pendingNote = null),
@@ -2319,10 +2318,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                           dense: true,
                           leading: const Icon(Icons.content_paste_rounded,
                               color: AppColors.accentPurple),
-                          title: const Text('Хуулсан зургийг илгээх'),
+                          title: Text(tr('Хуулсан зургийг илгээх')),
                           onTap: _sendingPhoto ? null : _pastePhoto,
                           trailing: IconButton(
-                              tooltip: 'Хаах',
+                              tooltip: tr('Хаах'),
                               onPressed: _dismissClipboardOffer,
                               icon: const Icon(AppIcons.close, size: 18))),
                     if (_sendingPhoto)
@@ -2335,7 +2334,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                               height: 14,
                               child: CircularProgressIndicator(strokeWidth: 2)),
                           const SizedBox(width: 10),
-                          Text('Илгээж байна…',
+                          Text(tr('Илгээж байна…'),
                               style: AppTextStyles.bodyXs
                                   .copyWith(color: AppColors.textSecondary)),
                         ]),
@@ -2356,7 +2355,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Мессеж засаж байна',
+                                  Text(tr('Мессеж засаж байна'),
                                       style: AppTextStyles.bodyXs.copyWith(
                                           color: AppColors.accentPurple,
                                           fontWeight: FontWeight.w600)),
@@ -2368,7 +2367,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 ]),
                           ),
                           IconButton(
-                              tooltip: 'Засахыг болих',
+                              tooltip: tr('Засахыг болих'),
                               onPressed: _sending ? null : _cancelEdit,
                               icon: SculptedIcon(AppIcons.close,
                                   size: 18, color: AppColors.textTertiary)),
@@ -2396,12 +2395,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 children: [
                                   Text(
                                       _replyTo!['sender_id'] == _myId
-                                          ? 'Өөртөө хариулж байна'
-                                          : '$username-д хариулж байна',
+                                          ? tr('Өөртөө хариулж байна')
+                                          : tr('{0}-д хариулж байна', [username]),
                                       style: AppTextStyles.bodyXs.copyWith(
                                           color: AppColors.neonCyan,
                                           fontWeight: FontWeight.w600)),
-                                  Text(_replyTo!['body'] as String? ?? '',
+                                  Text(
+                                      shownBody(
+                                          _replyTo!['body'] as String? ?? ''),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: AppTextStyles.bodyXs.copyWith(
@@ -2409,7 +2410,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 ]),
                           ),
                           IconButton(
-                              tooltip: 'Хариултыг болих',
+                              tooltip: tr('Хариултыг болих'),
                               onPressed: () => setState(() => _replyTo = null),
                               icon: SculptedIcon(AppIcons.close,
                                   size: 18, color: AppColors.textTertiary)),
@@ -2487,7 +2488,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         onSubmitted: (_) => _send(),
                                         decoration: InputDecoration(
                                             counterText: '',
-                                            hintText: 'Мессеж бичих…',
+                                            hintText: tr('Мессеж бичих…'),
                                             hintStyle: AppTextStyles.bodyMd
                                                 .copyWith(
                                                     color:
@@ -2517,7 +2518,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                     defaultTargetPlatform ==
                                                         TargetPlatform.iOS)
                                                   ContextMenuButtonItem(
-                                                    label: 'Зураг буулгах',
+                                                    label: tr('Зураг буулгах'),
                                                     onPressed: () {
                                                       ContextMenuController
                                                           .removeAny();
@@ -2546,7 +2547,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                 onPressed: _sending
                                                     ? null
                                                     : _pickPhoto,
-                                                tooltip: 'Зураг, бичлэг илгээх',
+                                                tooltip: tr('Зураг, бичлэг илгээх'),
                                                 icon: SculptedIcon(
                                                     Icons.image_outlined,
                                                     size: 22,
@@ -2580,9 +2581,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                   return Semantics(
                                       button: true,
                                       enabled: canSend && !_sending,
-                                      label: 'Мессеж илгээх',
+                                      label: tr('Мессеж илгээх'),
                                       child: Tooltip(
-                                          message: 'Мессеж илгээх',
+                                          message: tr('Мессеж илгээх'),
                                           child: _ScaleTap(
                                             onTap: (canSend && !_sending)
                                                 ? _send
@@ -2633,9 +2634,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     return Semantics(
         button: true,
         enabled: enabled,
-        label: 'Нэмэх',
+        label: tr('Нэмэх'),
         child: Tooltip(
-            message: 'Камер, файл, байршил',
+            message: tr('Камер, файл, байршил'),
             child: _ScaleTap(
                 key: const ValueKey('chat-attach'),
                 onTap: enabled ? _attach : null,
@@ -2739,7 +2740,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           GlassIconButton(
             icon: AppIcons.back,
             iconSize: 24,
-            tooltip: 'Буцах',
+            tooltip: tr('Буцах'),
             onTap: onBack,
           ),
           const SizedBox(width: 6),
@@ -2750,7 +2751,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             onLongPress: onHoldAvatar,
             child: Semantics(
               button: true,
-              label: 'Профайл харах',
+              label: tr('Профайл харах'),
               child: AppAvatar(
                   imageUrl: avatarUrl,
                   initial: initial,
@@ -2787,7 +2788,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                         child: ValueListenableBuilder<bool>(
                             valueListenable: typing ?? _nobodyWrites,
                             builder: (_, writing, __) => Text(
-                                writing ? 'бичиж байна…' : presenceLabel,
+                                writing ? tr('бичиж байна…') : presenceLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.bodyXs.copyWith(
@@ -2806,7 +2807,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 key: const ValueKey('chat-call-audio'),
                 icon: Icons.call_outlined,
                 iconSize: 20,
-                tooltip: 'Дуут дуудлага',
+                tooltip: tr('Дуут дуудлага'),
                 onTap: onCall!),
             const SizedBox(width: 4),
           ],
@@ -2815,7 +2816,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 key: const ValueKey('chat-call-video'),
                 icon: Icons.videocam_outlined,
                 iconSize: 20,
-                tooltip: 'Видео дуудлага',
+                tooltip: tr('Видео дуудлага'),
                 onTap: onVideoCall!),
             const SizedBox(width: 4),
           ],
@@ -2823,7 +2824,7 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           GlassIconButton(
               icon: AppIcons.more,
               iconSize: 20,
-              tooltip: 'Бусад',
+              tooltip: tr('Бусад'),
               onTap: onMore),
         ]),
       ),
@@ -2913,13 +2914,13 @@ class _ThreadErrorState extends StatelessWidget {
         SculptedIcon(Icons.wifi_off_rounded,
             color: AppColors.textTertiary, size: 44),
         const SizedBox(height: 12),
-        Text('Мессеж ачаалж чадсангүй',
+        Text(tr('Мессеж ачаалж чадсангүй'),
             style:
                 AppTextStyles.bodyMd.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: 16),
         // Нэгдсэн primary CTA — GradientButton (md)
         GradientButton(
-            label: 'Дахин оролдох',
+            label: tr('Дахин оролдох'),
             onPressed: onRetry,
             size: GradientButtonSize.md,
             fullWidth: false),
@@ -3088,8 +3089,8 @@ class _Bubble extends StatelessWidget {
                   child: Text(
                       edited
                           ? (isLastInGroup
-                              ? 'Засварласан · $time'
-                              : 'Засварласан')
+                              ? tr('Засварласан · {0}', [time])
+                              : tr('Засварласан'))
                           : time,
                       style: AppTextStyles.bodyXs
                           .copyWith(color: AppColors.textSecondary))),
@@ -3131,7 +3132,7 @@ class _Bubble extends StatelessWidget {
             Semantics(
               button: true,
               image: true,
-              label: 'Зураг томруулж харах',
+              label: tr('Зураг томруулж харах'),
               child: GestureDetector(
               onTap: onPhotoTap,
               child: ClipRRect(
@@ -3193,7 +3194,7 @@ class _Bubble extends StatelessWidget {
           crossAxisAlignment:
               isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Text(isMe ? 'Note-д хариулсан' : 'Таны note-д хариулсан',
+            Text(isMe ? tr('Note-д хариулсан') : tr('Таны note-д хариулсан'),
                 style: AppTextStyles.bodyXs.copyWith(
                     color: AppColors.textTertiary,
                     fontStyle: FontStyle.italic)),
@@ -3245,7 +3246,7 @@ class _Bubble extends StatelessWidget {
                                 size: 16, color: AppColors.textTertiary)))),
               ),
               const SizedBox(width: 6),
-              Text(isMe ? 'Story-д хариулсан' : 'Таны story-д хариулсан',
+              Text(isMe ? tr('Story-д хариулсан') : tr('Таны story-д хариулсан'),
                   style: AppTextStyles.bodyXs.copyWith(
                       color: AppColors.textTertiary,
                       fontStyle: FontStyle.italic)),

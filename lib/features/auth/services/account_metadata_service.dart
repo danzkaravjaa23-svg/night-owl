@@ -2,14 +2,15 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'account_user_updater.dart';
+import '../../../core/l10n/tr.dart';
 
 class AccountMetadataFailure implements Exception {
   final String code;
   const AccountMetadataFailure(this.code);
 
   String get message => code == 'authentication_required'
-      ? 'Нэвтрэх эрх дууссан байна. Дахин нэвтэрнэ үү.'
-      : 'Бүртгэлийн мэдээллийг хадгалж чадсангүй. Дахин оролдоно уу.';
+      ? tr('Нэвтрэх эрх дууссан байна. Дахин нэвтэрнэ үү.')
+      : tr('Бүртгэлийн мэдээллийг хадгалж чадсангүй. Дахин оролдоно уу.');
 
   @override
   String toString() => message;

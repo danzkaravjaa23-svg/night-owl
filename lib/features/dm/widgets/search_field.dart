@@ -3,6 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Shared search input: a frameless capsule in a quiet tone. The only outline
 /// is the focus ring. The clear action stays a 48 px target.
@@ -123,7 +124,7 @@ class _SearchFieldState extends State<SearchField> {
           ),
           if (widget.showClear && widget.controller.text.isNotEmpty)
             IconButton(
-              tooltip: 'Цэвэрлэх',
+              tooltip: tr('Цэвэрлэх'),
               constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               style: IconButton.styleFrom(
                 minimumSize: const Size(48, 48),

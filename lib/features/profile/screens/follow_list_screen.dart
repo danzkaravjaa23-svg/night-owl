@@ -16,6 +16,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../feed/providers/follow_refresh.dart';
 import '../providers/follow_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Дагагч / Дагаж буй хүмүүсийн жагсаалт — таб солих боломжтой.
 /// Мөр бүр дээр follow/unfollow товч (өөрөөс бусад хүнд).
@@ -177,7 +178,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
       _load();
     } catch (_) {
       if (mounted && me == _me) {
-        _toast('Үйлдэл амжилтгүй, дахин оролдоно уу');
+        _toast(tr('Үйлдэл амжилтгүй, дахин оролдоно уу'));
       }
     } finally {
       if (mounted && me == _me) setState(() => _busy.remove(id));
@@ -196,8 +197,8 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       // ── Дээд бар — нэгдсэн толгой (DS-06) ──
-      appBar: const AppHeader.title(
-          title: 'Хүмүүс', fallbackLocation: AppRoutes.profile),
+      appBar: AppHeader.title(
+          title: tr('Хүмүүс'), fallbackLocation: AppRoutes.profile),
       body: SafeArea(
         child: Column(children: [
           // ── Таб солигч — pill segmented ──
@@ -211,11 +212,11 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
               ),
               child: Row(children: [
                 _TabBtn(
-                    label: 'Дагагч',
+                    label: tr('Дагагч'),
                     selected: _followers,
                     onTap: () => _selectTab(true)),
                 _TabBtn(
-                    label: 'Дагаж буй',
+                    label: tr('Дагаж буй'),
                     selected: !_followers,
                     onTap: () => _selectTab(false)),
               ]),
@@ -253,9 +254,9 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
   Widget _refreshError() => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Жагсаалтыг шинэчилж чадсангүй. Өмнөх мэдээллийг харуулж байна.',
+          Text(tr('Жагсаалтыг шинэчилж чадсангүй. Өмнөх мэдээллийг харуулж байна.'),
               style: AppTextStyles.bodySm),
-          TextButton(onPressed: _load, child: const Text('Дахин оролдох')),
+          TextButton(onPressed: _load, child: Text(tr('Дахин оролдох'))),
         ]),
       );
 
@@ -270,8 +271,8 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 child: OwlLoading(
                     size: 40,
                     message: _followers
-                        ? 'Дагагчдыг ачаалж байна'
-                        : 'Дагаж буй хүмүүсийг ачаалж байна'))
+                        ? tr('Дагагчдыг ачаалж байна')
+                        : tr('Дагаж буй хүмүүсийг ачаалж байна')))
             : const _RowSkeleton(),
       );
 
@@ -284,7 +285,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
             Icon(Icons.cloud_off_outlined,
                 color: AppColors.textTertiary, size: 48),
             const SizedBox(height: 12),
-            Text('Ачаалж чадсангүй',
+            Text(tr('Ачаалж чадсангүй'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary)),
@@ -293,7 +294,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
               // Хуудасны primary (DS-03): бусад алдааны төлөвтэй ижил
               // GradientButton md, агуулгынхаа өргөнөөр.
               child: GradientButton(
-                  label: 'Дахин оролдох',
+                  label: tr('Дахин оролдох'),
                   size: GradientButtonSize.md,
                   fullWidth: false,
                   onPressed: _load),
@@ -315,7 +316,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 color: AppColors.textTertiary,
                 size: 48),
             const SizedBox(height: 12),
-            Text(_followers ? 'Дагагч алга байна' : 'Хэнийг ч дагаагүй байна',
+            Text(_followers ? tr('Дагагч алга байна') : tr('Хэнийг ч дагаагүй байна'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textTertiary)),
@@ -362,7 +363,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
             if (verified) ...[
               const SizedBox(width: 4),
               Icon(Icons.verified_rounded,
-                  semanticLabel: 'Баталгаажсан',
+                  semanticLabel: tr('Баталгаажсан'),
                   color: AppColors.neonCyan,
                   size: 15),
             ],
@@ -515,14 +516,14 @@ class _RowFollowBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!following && !requested) {
       return GradientButton(
-          label: 'Дагах',
+          label: tr('Дагах'),
           size: GradientButtonSize.sm,
           fullWidth: false,
           busy: busy,
           onPressed: onTap);
     }
     return OutlineButton(
-        label: requested ? 'Хүсэлттэй' : 'Дагасан',
+        label: requested ? tr('Хүсэлттэй') : tr('Дагасан'),
         size: GradientButtonSize.sm,
         fullWidth: false,
         // Хүсэлт явж байхад owl — GradientButton-ий busy төлөвтэй ижил

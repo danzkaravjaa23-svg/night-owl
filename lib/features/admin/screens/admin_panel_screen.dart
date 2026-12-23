@@ -12,6 +12,7 @@ import '../providers/admin_console_provider.dart';
 import '../services/admin_console_service.dart';
 import '../widgets/admin_gate.dart';
 import '../widgets/admin_widgets.dart';
+import '../../../core/l10n/tr.dart';
 
 class AdminPanelScreen extends StatelessWidget {
   const AdminPanelScreen({super.key});
@@ -60,7 +61,7 @@ class _DashboardState extends ConsumerState<_Dashboard> {
 
   @override
   Widget build(BuildContext context) => AdminScaffold(
-      title: 'Админ панел',
+      title: tr('Админ панел'),
       onRefresh: _loading ? null : _refresh,
       child: RefreshIndicator(
           onRefresh: _refresh,
@@ -68,41 +69,41 @@ class _DashboardState extends ConsumerState<_Dashboard> {
               padding: const EdgeInsets.all(AppSpacing.page),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                const AdminIntro(
-                    title: 'Хамт олноо хамгаалъя',
+                AdminIntro(
+                    title: tr('Хамт олноо хамгаалъя'),
                     subtitle:
-                        'Мэдээллийг шалгаж, хэрэглэгчид болон контентыг нэг дор удирдаарай.'),
+                        tr('Мэдээллийг шалгаж, хэрэглэгчид болон контентыг нэг дор удирдаарай.')),
                 if (_loading) const LinearProgressIndicator(),
                 if (_error != null)
                   AdminMessage(
                       icon: Icons.cloud_off,
-                      title: 'Шинэчилж чадсангүй',
+                      title: tr('Шинэчилж чадсангүй'),
                       message: _error!.message,
                       onRetry: _refresh),
                 _pendingReports(),
                 // Settings rhythm (settings_rows kit): 28 between sections,
                 // 12 from a label to its card.
                 const SizedBox(height: 28),
-                const SettingsSectionLabel('Удирдлага'),
+                SettingsSectionLabel(tr('Удирдлага')),
                 const SizedBox(height: AppSpacing.x3),
                 SettingsCard(children: [
-                  _navigation(Icons.people_outline, 'Хэрэглэгчид',
-                      'Хайх, баталгаажуулах, хориг удирдах', '/admin/users'),
+                  _navigation(Icons.people_outline, tr('Хэрэглэгчид'),
+                      tr('Хайх, баталгаажуулах, хориг удирдах'), '/admin/users'),
                   const SettingsDivider(),
                   _navigation(
                       Icons.article_outlined,
-                      'Контент',
-                      'Нийтлэхийн өмнөх шалгалт, зөвшөөрөх эсвэл татгалзах',
+                      tr('Контент'),
+                      tr('Нийтлэхийн өмнөх шалгалт, зөвшөөрөх эсвэл татгалзах'),
                       '/admin/content'),
                   const SettingsDivider(),
                   _navigation(
                       Icons.history_rounded,
-                      'Үйлдлийн түүх',
-                      'Хэн, хэзээ, ямар үндэслэлээр өөрчилснийг харах',
+                      tr('Үйлдлийн түүх'),
+                      tr('Хэн, хэзээ, ямар үндэслэлээр өөрчилснийг харах'),
                       '/admin/audit'),
                 ]),
                 const SizedBox(height: 28),
-                const SettingsSectionLabel('Аппын тойм'),
+                SettingsSectionLabel(tr('Аппын тойм')),
                 const SizedBox(height: AppSpacing.x3),
                 LayoutBuilder(builder: (context, constraints) {
                   final columns = constraints.maxWidth > 650
@@ -113,13 +114,13 @@ class _DashboardState extends ConsumerState<_Dashboard> {
                   final width =
                       (constraints.maxWidth - (columns - 1) * 12) / columns;
                   return Wrap(spacing: 12, runSpacing: 12, children: [
-                    for (final item in const [
-                      ('users', 'Хэрэглэгч', Icons.people_outline),
-                      ('posts', 'Нийтлэл', Icons.grid_view_rounded),
-                      ('comments', 'Сэтгэгдэл', AppIcons.comment),
-                      ('venues', 'Газар', AppIcons.venue),
-                      ('events', 'Эвент', Icons.event_outlined),
-                      ('banned_users', 'Хориглосон', Icons.block_rounded),
+                    for (final item in [
+                      ('users', tr('Хэрэглэгч##Users'), Icons.people_outline),
+                      ('posts', tr('Нийтлэл'), Icons.grid_view_rounded),
+                      ('comments', tr('Сэтгэгдэл'), AppIcons.comment),
+                      ('venues', tr('Газар##Places'), AppIcons.venue),
+                      ('events', tr('Эвент##Events'), Icons.event_outlined),
+                      ('banned_users', tr('Хориглосон'), Icons.block_rounded),
                     ])
                       SizedBox(
                           width: width,
@@ -138,26 +139,26 @@ class _DashboardState extends ConsumerState<_Dashboard> {
                   ]);
                 }),
                 const SizedBox(height: 28),
-                const SettingsSectionLabel('Хөтөлбөрүүд'),
+                SettingsSectionLabel(tr('Хөтөлбөрүүд')),
                 const SizedBox(height: AppSpacing.x3),
                 SettingsCard(children: [
-                  _navigation(Icons.auto_awesome_outlined, 'Онцгой эвентүүд',
-                      'Онцлох эвентүүдийг сонгох', '/admin/featured-events'),
+                  _navigation(Icons.auto_awesome_outlined, tr('Онцгой эвентүүд'),
+                      tr('Онцлох эвентүүдийг сонгох'), '/admin/featured-events'),
                   const SettingsDivider(),
                   _navigation(
                       Icons.local_fire_department_outlined,
-                      'Онцлох газрууд',
-                      'Газар нэмэх, онцлохыг сонгох',
+                      tr('Онцлох газрууд'),
+                      tr('Газар нэмэх, онцлохыг сонгох'),
                       '/admin/featured-venues'),
                   const SettingsDivider(),
                   _navigation(
                       Icons.redeem_outlined,
-                      'Өд',
-                      'Түнш газар, ажилтан, тараасан өд',
+                      tr('Өд'),
+                      tr('Түнш газар, ажилтан, тараасан өд'),
                       AppRoutes.adminFeathers),
                   const SettingsDivider(),
-                  _navigation(Icons.insights_outlined, 'Эхний туршилт',
-                      'Creator, газар, контент ба үр дүн', '/admin/pilot'),
+                  _navigation(Icons.insights_outlined, tr('Эхний туршилт'),
+                      tr('Creator, газар, контент ба үр дүн'), '/admin/pilot'),
                 ]),
                 const SizedBox(height: AppSpacing.x4),
               ])));
@@ -182,8 +183,8 @@ class _DashboardState extends ConsumerState<_Dashboard> {
           padding: const EdgeInsets.all(6),
           child: SettingsRow(
               icon: Icons.flag_outlined,
-              title: 'Шалгах мэдээлэл',
+              title: tr('Шалгах мэдээлэл'),
               subtitle:
-                  '${_summary.counts['pending_reports']} мэдээлэл шийдвэр хүлээж байна',
+                  tr('{0} мэдээлэл шийдвэр хүлээж байна', [_summary.counts['pending_reports']]),
               onTap: () => context.push('/admin/reports'))));
 }

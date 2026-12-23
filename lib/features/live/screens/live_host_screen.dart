@@ -16,6 +16,7 @@ import '../../calls/screens/call_screen.dart' show callLayerProvider;
 import '../../calls/services/camera_switch.dart';
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Opens the phone's camera for the preview. Replaced in tests.
 typedef CameraOpener = Future<lk.LocalVideoTrack> Function(
@@ -173,14 +174,14 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
     final calling = ref.read(callLayerProvider) != null;
     setState(() {
       _stage = calling ? _Stage.notAllowed : _Stage.checking;
-      _error = calling ? 'Дуудлагын үеэр live хийх боломжгүй.' : null;
+      _error = calling ? tr('Дуудлагын үеэр live хийх боломжгүй.') : null;
     });
     if (calling) return; // Checked again once the call is over.
     final me = ref.read(sessionUserIdProvider);
     if (me == null) {
       setState(() {
         _stage = _Stage.notAllowed;
-        _error = 'Нэвтэрнэ үү.';
+        _error = tr('Нэвтэрнэ үү.');
       });
       return;
     }
@@ -200,7 +201,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
       if (!_still(_Stage.checking)) return;
       setState(() {
         _stage = _Stage.notAllowed;
-        _error = error is MediaFailure ? error.message : 'Шалгаж чадсангүй.';
+        _error = error is MediaFailure ? error.message : tr('Шалгаж чадсангүй.');
       });
     }
   }
@@ -219,8 +220,8 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
       await old?.stop();
       _error = null;
     } catch (_) {
-      _error = 'Камер нээж чадсангүй. Тохиргоонд камер, микрофоны '
-          'зөвшөөрлийг шалгана уу.';
+      _error = tr('Камер нээж чадсангүй. Тохиргоонд камер, микрофоны '
+          'зөвшөөрлийг шалгана уу.');
     }
   }
 
@@ -265,8 +266,8 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
       if (!_still(_Stage.starting)) return;
       setState(() {
         _stage = _Stage.preview;
-        _error = 'Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
-            'зөвшөөрлийг шалгана уу.';
+        _error = tr('Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
+            'зөвшөөрлийг шалгана уу.');
         _micRefused = true;
       });
       return;
@@ -302,7 +303,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
         _stage = _Stage.preview;
         _error ??= error is MediaFailure
             ? error.message
-            : 'Live эхлүүлж чадсангүй. Дахин оролдоно уу.';
+            : tr('Live эхлүүлж чадсангүй. Дахин оролдоно уу.');
       });
     }
   }
@@ -344,11 +345,11 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
       await showDialog<bool>(
           context: context,
           builder: (dialog) => AlertDialog(
-                title: const Text('Live-аа дуусгах уу?'),
+                title: Text(tr('Live-аа дуусгах уу?')),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(dialog, false),
-                      child: const Text('Үргэлжлүүлэх')),
+                      child: Text(tr('Үргэлжлүүлэх##Keep going'))),
                   // Буцаалтгүй үйлдлийн баталгаажуулалт — dangerFill дээр
                   // цагаан (DS-03).
                   FilledButton(
@@ -357,7 +358,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
                       style: FilledButton.styleFrom(
                           backgroundColor: AppColors.dangerFill,
                           foregroundColor: Colors.white),
-                      child: const Text('Дуусгах')),
+                      child: Text(tr('Дуусгах'))),
                 ],
               )) ==
       true;
@@ -433,14 +434,14 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
         const Center(child: CircularProgressIndicator(color: Colors.white)),
       _Stage.notAllowed => _message(
           Icons.videocam_off_outlined,
-          _error ?? 'Live хийхэд 100 дагагч хэрэгтэй',
+          _error ?? tr('Live хийхэд 100 дагагч хэрэгтэй'),
           _error != null
               ? ''
-              : 'Танд одоо $_followers дагагч байна. 100 хүрмэгц live хийх '
-                  'боломжтой болно.'),
-      _Stage.ended => _message(Icons.check_circle_outline, 'Live дууслаа',
-          'Хамгийн олондоо $_peak хүн зэрэг үзсэн.',
-          action: FilledButton(onPressed: _close, child: const Text('Хаах'))),
+              : tr('Танд одоо {0} дагагч байна. 100 хүрмэгц live хийх '
+                  'боломжтой болно.', [_followers])),
+      _Stage.ended => _message(Icons.check_circle_outline, tr('Live дууслаа'),
+          tr('Хамгийн олондоо {0} хүн зэрэг үзсэн.', [_peak]),
+          action: FilledButton(onPressed: _close, child: Text(tr('Хаах')))),
       _ => Stack(fit: StackFit.expand, children: [
           // The picture keeps the whole screen when the keyboard comes up,
           // and the keyboard covers its foot. Laid out in what the keyboard
@@ -452,7 +453,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
               height: MediaQuery.sizeOf(context).height,
               child: camera != null
                   ? ref.watch(cameraViewProvider)(camera, mirror: _front)
-                  : _message(Icons.no_photography_outlined, 'Камер алга',
+                  : _message(Icons.no_photography_outlined, tr('Камер алга'),
                       _error ?? '',
                       action:
                           _error == null ? null : const PhoneSettingsButton())),
@@ -475,10 +476,10 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.white))),
                 if (_micRefused) const PhoneSettingsButton(),
-                const Text(
-                    'Таныг дагадаг хүмүүсийн story мөрөнд LIVE гэж харагдана.',
+                Text(
+                    tr('Таныг дагадаг хүмүүсийн story мөрөнд LIVE гэж харагдана.'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70)),
+                    style: const TextStyle(color: Colors.white70)),
                 const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
@@ -499,8 +500,8 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
                                   strokeWidth: 2, color: Colors.white))
                           : const Icon(Icons.sensors_rounded),
                       label: Text(_stage == _Stage.starting
-                          ? 'Эхлүүлж байна…'
-                          : 'Live эхлүүлэх')),
+                          ? tr('Эхлүүлж байна…')
+                          : tr('Live эхлүүлэх'))),
                 ),
               ]),
             ),
@@ -527,7 +528,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                   child: Row(children: [
                     IconButton(
-                        tooltip: 'Хаах',
+                        tooltip: tr('Хаах'),
                         onPressed: () async {
                           if (_stage == _Stage.live) {
                             if (await _confirmEnd()) await _end();
@@ -568,7 +569,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
                     ],
                     if (_stage == _Stage.preview || _stage == _Stage.live)
                       IconButton(
-                          tooltip: 'Камер эргүүлэх',
+                          tooltip: tr('Камер эргүүлэх'),
                           onPressed: _flip,
                           icon: const Icon(Icons.cameraswitch_rounded,
                               color: Colors.white)),

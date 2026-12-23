@@ -5,6 +5,7 @@ import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../models/venue_story_activity.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Paint-only toy emotions. Map pins share one active animation clock, keeping
 /// camera, tiles, and widget layout out of every animation frame.
@@ -469,15 +470,15 @@ class _VenueStoryLegendState extends State<VenueStoryLegend>
   Widget build(BuildContext context) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const AppSheetHeader(
-              title: 'Газрын хэмнэл',
+          AppSheetHeader(
+              title: tr('Газрын хэмнэл'),
               showClose: true,
-              padding: EdgeInsets.only(bottom: AppSpacing.x2)),
-          const Text(
-              'Энэ газрыг тэмдэглэсэн, танд харагдах нэг story эсвэл post нь 1 идэвх. '
+              padding: const EdgeInsets.only(bottom: AppSpacing.x2)),
+          Text(
+              tr('Энэ газрыг тэмдэглэсэн, танд харагдах нэг story эсвэл post нь 1 идэвх. '
               'Story — Улаанбаатарын цагаар өнөөдрийн идэвхтэй story. '
-              'Post — нийтэлснээс хойш 7 хоног; post болон байршил нь хэвээр үлдэнэ.',
-              style: TextStyle(height: 1.5)),
+              'Post — нийтэлснээс хойш 7 хоног; post болон байршил нь хэвээр үлдэнэ.'),
+              style: const TextStyle(height: 1.5)),
           const SizedBox(height: 20),
           for (final level in VenueStoryLevel.values)
             Padding(
@@ -503,14 +504,14 @@ class _VenueStoryLegendState extends State<VenueStoryLegend>
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700)),
                               const SizedBox(height: 3),
-                              Text('${level.rangeLabel} идэвх'),
+                              Text(tr('{0} идэвх', [level.rangeLabel])),
                             ])),
                       ])),
                 )),
           const SizedBox(height: 4),
-          const Text(
-              'Энэ хэмнэл нь газрын бодит хүнтэй эсэх, ажиллаж байгаа эсэхийг батлахгүй.',
-              style: TextStyle(fontSize: 12, height: 1.5)),
+          Text(
+              tr('Энэ хэмнэл нь газрын бодит хүнтэй эсэх, ажиллаж байгаа эсэхийг батлахгүй.'),
+              style: const TextStyle(fontSize: 12, height: 1.5)),
         ]),
       );
 }

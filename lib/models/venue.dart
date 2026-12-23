@@ -1,6 +1,7 @@
 // Venue — pub / lounge / nightclub / restaurant / rooftop
 // Optional fields remain nullable when the database has no verified value.
 import 'venue_location.dart';
+import '../core/l10n/tr.dart';
 
 class Venue {
   final String id;
@@ -187,15 +188,15 @@ class Venue {
   /// The kind of place, in the app's language (the stored key stays
   /// English). The same names the place editor offers.
   String get typeLabel => switch (type) {
-        'bar' => 'Бар',
-        'karaoke' => 'Караоке',
-        'jazz' => 'Жазз',
-        'pub' => 'Паб',
-        'lounge' => 'Лаунж',
-        'nightclub' => 'Шөнийн клуб',
-        'restaurant' => 'Ресторан',
-        'cafe' => 'Кафе',
-        'rooftop' => 'Дээвэр бар',
-        _ => 'Газар',
+        'bar' => tr('Бар'),
+        'karaoke' => tr('Караоке'),
+        'jazz' => tr('Жазз'),
+        'pub' => tr('Паб'),
+        'lounge' => tr('Лаунж'),
+        'nightclub' => tr('Шөнийн клуб'),
+        'restaurant' => tr('Ресторан'),
+        'cafe' => tr('Кафе'),
+        'rooftop' => tr('Дээвэр бар'),
+        _ => tr('Газар'),
       };
 }

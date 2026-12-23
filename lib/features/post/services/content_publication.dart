@@ -11,6 +11,7 @@ import '../../../core/utils/image_compress.dart';
 import '../utils/post_media.dart';
 import '../widgets/text_post_card.dart';
 import '../../../core/services/auth_session_identity.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The moderation_status of a row the server returned after a save: a row map,
 /// a one-row list or a JSON body of either. Anything else is unknown (null).
@@ -40,8 +41,8 @@ class PublicationFailure implements Exception {
 /// The server refused the row, so this request saved nothing. Unlike the
 /// "maybe published" failure, the draft can be edited and sent again.
 class PublicationRejected extends PublicationFailure {
-  const PublicationRejected()
-      : super('Нийтэлж чадсангүй. Ноорог хэвээр байна.');
+  PublicationRejected()
+      : super(tr('Нийтэлж чадсангүй. Ноорог хэвээр байна.'));
 }
 
 abstract class PublicationSession {
@@ -52,8 +53,8 @@ abstract class PublicationSession {
 
   void check() {
     if (!isCurrent) {
-      throw const PublicationFailure(
-          'Нэвтрэх хаяг өөрчлөгдсөн байна. Энэ нооргийг өөр хаягаар нийтлэхгүй.');
+      throw PublicationFailure(
+          tr('Нэвтрэх хаяг өөрчлөгдсөн байна. Энэ нооргийг өөр хаягаар нийтлэхгүй.'));
     }
   }
 }
@@ -169,8 +170,8 @@ class ContentPublicationService {
             .contains(String.fromCharCodes(bytes.sublist(0, 6)))) {
       return (ext: 'gif', mime: 'image/gif');
     }
-    throw const PublicationFailure(
-        'Зургийн форматыг таньсангүй. JPG эсвэл PNG зураг сонгоно уу.');
+    throw PublicationFailure(
+        tr('Зургийн форматыг таньсангүй. JPG эсвэл PNG зураг сонгоно уу.'));
   }
 
   static String newId() {
@@ -208,7 +209,7 @@ class ContentPublicationService {
     if (blobSize(blob) <= 0 ||
         blobSize(blob) > 50 * 1024 * 1024 ||
         !path.startsWith('${session.ownerId}/')) {
-      throw const PublicationFailure('Файл хоосон эсвэл 50MB-ээс том байна.');
+      throw PublicationFailure(tr('Файл хоосон эсвэл 50MB-ээс том байна.'));
     }
     final root = client.rest.url.replaceFirst(RegExp(r'/rest/v1/?$'), '');
     try {
@@ -224,8 +225,8 @@ class ContentPublicationService {
       rethrow;
     } catch (_) {
       session.check();
-      throw const PublicationFailure(
-          'Медиа илгээж чадсангүй. Ноорог энэ дэлгэцэд хэвээр байна; холболтоо шалгаад дахин оролдоно уу.');
+      throw PublicationFailure(
+          tr('Медиа илгээж чадсангүй. Ноорог энэ дэлгэцэд хэвээр байна; холболтоо шалгаад дахин оролдоно уу.'));
     }
   }
 
@@ -235,7 +236,7 @@ class ContentPublicationService {
     if (bytes.isEmpty ||
         bytes.length > 50 * 1024 * 1024 ||
         !path.startsWith('${session.ownerId}/')) {
-      throw const PublicationFailure('Файл хоосон эсвэл 50MB-ээс том байна.');
+      throw PublicationFailure(tr('Файл хоосон эсвэл 50MB-ээс том байна.'));
     }
     final connection = _httpClient ?? http.Client();
     try {
@@ -253,16 +254,16 @@ class ContentPublicationService {
           .timeout(requestTimeout + Duration(seconds: bytes.length ~/ 64000));
       session.check();
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const PublicationFailure(
-            'Медиа илгээж чадсангүй. Ноорог энэ дэлгэцэд хэвээр байна; дахин оролдоно уу.');
+        throw PublicationFailure(
+            tr('Медиа илгээж чадсангүй. Ноорог энэ дэлгэцэд хэвээр байна; дахин оролдоно уу.'));
       }
       return mediaUrl('stories', path);
     } on PublicationFailure {
       rethrow;
     } catch (_) {
       session.check();
-      throw const PublicationFailure(
-          'Медиа илгээж чадсангүй. Ноорог энэ дэлгэцэд хэвээр байна; холболтоо шалгаад дахин оролдоно уу.');
+      throw PublicationFailure(
+          tr('Медиа илгээж чадсангүй. Ноорог энэ дэлгэцэд хэвээр байна; холболтоо шалгаад дахин оролдоно уу.'));
     } finally {
       if (_httpClient == null) connection.close();
     }
@@ -277,7 +278,7 @@ class ContentPublicationService {
     if (!const {'posts', 'stories'}.contains(table) ||
         row['user_id'] != session.ownerId ||
         row['id'] is! String) {
-      throw const PublicationFailure('Нийтлэх мэдээлэл буруу байна.');
+      throw PublicationFailure(tr('Нийтлэх мэдээлэл буруу байна.'));
     }
     final connection = _httpClient ?? http.Client();
     try {
@@ -312,7 +313,7 @@ class ContentPublicationService {
           // PostgREST answers 4xx only when the insert did not commit. 408
           // and 429 are transient, so like 5xx they keep the row for a retry.
           if (code >= 400 && code < 500 && code != 408 && code != 429) {
-            throw const PublicationRejected();
+            throw PublicationRejected();
           }
           throw const FormatException('Publication failed');
         }
@@ -347,9 +348,9 @@ class ContentPublicationService {
     } catch (_) {
       session.check();
       // The request may have committed. Keep the exact row/id for a safe retry.
-      throw const PublicationFailure(
-          'Нийтэлсэн эсэхийг баталж чадсангүй. Нийтлэгдсэн байж болно. '
-          'Дахин оролдоход ижил нийтлэлийг шалгана; давхар нийтлэхгүй.');
+      throw PublicationFailure(
+          tr('Нийтэлсэн эсэхийг баталж чадсангүй. Нийтлэгдсэн байж болно. '
+          'Дахин оролдоход ижил нийтлэлийг шалгана; давхар нийтлэхгүй.'));
     } finally {
       if (_httpClient == null) connection.close();
     }

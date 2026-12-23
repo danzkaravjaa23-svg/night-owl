@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:night_owl_ub/core/l10n/language_provider.dart';
+import 'package:night_owl_ub/core/l10n/tr.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/theme_provider.dart';
 import 'package:night_owl_ub/core/widgets/update_notice.dart';
@@ -67,31 +69,41 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
-  testWidgets('Settings no longer offers a language choice (Mongolian only)',
+  testWidgets('one tap turns the app into English, and one back',
       (tester) async {
+    addTearDown(() => appLanguage = 'mn');
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(ProviderScope(overrides: [
       sessionUserIdProvider.overrideWithValue(null),
       currentProfileProvider.overrideWith((_) async => null),
     ], child: const _SettingsFixture()));
     await tester.pumpAndSettle();
-    // Хуучин "Хэл" мөр "Таны бүртгэл" картанд "Нууц үг солих"-ийн хажууд
-    // байсан. Карт бүхэлдээ нэг хүүхэд тул энэ мөр build болмогц шалгана
-    // (2x текстэд дараагийн хэсэг хүртэл гүйлгэвэл карт cache-ээс гардаг).
-    await tester.scrollUntilVisible(find.text('Нууц үг солих'), 120,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    expect(find.text('Нууц үг солих'), findsOneWidget);
-    expect(find.text('Хэл'), findsNothing);
-    expect(find.byIcon(Icons.language_outlined), findsNothing);
-    await tester.scrollUntilVisible(find.text('Нууцлал ба мэдэгдэл'), 120,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    expect(find.text('Хэл'), findsNothing);
-    expect(find.byIcon(Icons.language_outlined), findsNothing);
+    expect(find.text('Тохиргоо'), findsOneWidget);
+    for (final (code, title, look) in [
+      ('en', 'Settings', 'Appearance'),
+      ('mn', 'Тохиргоо', 'Харагдах байдал'),
+    ]) {
+      final choice = find.byKey(ValueKey('language-$code'));
+      await tester.ensureVisible(choice);
+      await tester.pumpAndSettle();
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      // Also what depends on nothing that changed.
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(look), findsOneWidget);
+      expect((await SharedPreferences.getInstance()).getString('language'),
+          code);
+    }
+    // The next start begins with the choice.
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await LanguageNotifier.restore();
+    expect(appLanguage, 'en');
     expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
   });
+
   for (final initial in [ThemeMode.dark, ThemeMode.light]) {
     testWidgets(
         'Settings at 320px in ${initial.name} exposes and saves all modes',

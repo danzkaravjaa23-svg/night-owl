@@ -14,6 +14,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../models/user_profile.dart';
 import '../../profile/services/block_report_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// What a like count belongs to: the table its likes are in.
 enum LikeTarget {
@@ -152,7 +153,7 @@ class _LikersSheetState extends ConsumerState<LikersSheet> {
     return SizedBox(
       height: (height * .62).clamp(320.0, height),
       child: Column(children: [
-        const AppSheetHeader(title: 'Лайк дарсан хүмүүс', showClose: true),
+        AppSheetHeader(title: tr('Лайк дарсан хүмүүс'), showClose: true),
         Expanded(child: _body()),
       ]),
     );
@@ -173,7 +174,7 @@ class _LikersSheetState extends ConsumerState<LikersSheet> {
         if (_failed) {
           return Center(
               child: TextButton(
-                  onPressed: _load, child: const Text('Дахин оролдох')));
+                  onPressed: _load, child: Text(tr('Дахин оролдох'))));
         }
         // Reached the end of the loaded rows: bring the next page.
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -192,14 +193,14 @@ class _LikersSheetState extends ConsumerState<LikersSheet> {
   Widget _empty() => _Message(
       icon: AppIcons.like,
       text: widget.target == LikeTarget.comment
-          ? 'Энэ сэтгэгдэлд лайк алга байна'
-          : 'Одоогоор лайк алга байна');
+          ? tr('Энэ сэтгэгдэлд лайк алга байна')
+          : tr('Одоогоор лайк алга байна'));
 
   Widget _failure() => _Message(
         icon: Icons.cloud_off_outlined,
-        text: 'Жагсаалтыг ачаалж чадсангүй',
+        text: tr('Жагсаалтыг ачаалж чадсангүй'),
         action: GradientButton(
-            label: 'Дахин оролдох',
+            label: tr('Дахин оролдох'),
             size: GradientButtonSize.sm,
             fullWidth: false,
             onPressed: _load),
@@ -243,7 +244,7 @@ class _PersonRow extends StatelessWidget {
               children: [
                 Row(children: [
                   Flexible(
-                    child: Text(username.isEmpty ? 'Хэрэглэгч' : username,
+                    child: Text(username.isEmpty ? tr('Хэрэглэгч') : username,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.labelLg
@@ -252,7 +253,7 @@ class _PersonRow extends StatelessWidget {
                   if (person.isVerified) ...[
                     const SizedBox(width: AppSpacing.x1),
                     Icon(Icons.verified_rounded,
-                        semanticLabel: 'Баталгаажсан',
+                        semanticLabel: tr('Баталгаажсан'),
                         color: dark
                             ? AppColors.neonCyanDark
                             : AppColors.neonCyanLight,
@@ -313,7 +314,7 @@ class _LikersSkeleton extends StatelessWidget {
         decoration: BoxDecoration(
             color: fill, borderRadius: BorderRadius.circular(AppRadii.sm)));
     return Semantics(
-      label: 'Ачаалж байна',
+      label: tr('Ачаалж байна'),
       child: ListView.builder(
         physics: const NeverScrollableScrollPhysics(),
         itemCount: 6,

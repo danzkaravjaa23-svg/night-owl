@@ -13,9 +13,10 @@ import '../../../core/widgets/owl_loading.dart';
 import '../../admin/providers/admin_console_provider.dart';
 import '../services/discovery_service.dart';
 import 'discovery_screen.dart';
+import '../../../core/l10n/tr.dart';
 
 String cohortPercent(num count, num eligible) => eligible == 0
-    ? 'Хугацаа болоогүй'
+    ? tr('Хугацаа болоогүй')
     : '${(count * 100 / eligible).toStringAsFixed(1)}% ($count/$eligible)';
 
 class PilotScreen extends ConsumerStatefulWidget {
@@ -98,13 +99,13 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppHeader.title(
-          title: 'Эхний туршилт',
+          title: tr('Эхний туршилт'),
           compact: true,
           fallbackLocation: '/admin',
           actions: [
             GlassIconButton(
                 icon: Icons.refresh_rounded,
-                tooltip: 'Шинэчлэх',
+                tooltip: tr('Шинэчлэх'),
                 onTap: () => setState(_reload))
           ]),
       body: FutureBuilder<JsonRow>(
@@ -135,50 +136,50 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
                     const Padding(
                         padding: EdgeInsets.only(bottom: AppSpacing.x3),
                         child: LinearProgressIndicator()),
-                  Text('Бодит оролцогчид', style: AppTextStyles.title),
+                  Text(tr('Бодит оролцогчид'), style: AppTextStyles.title),
                   const SizedBox(height: AppSpacing.x3),
                   Card(
                       child: Column(children: [
                     ListTile(
-                        title: const Text('Creator · зорилт 10–15'),
+                        title: Text(tr('Creator · зорилт 10–15')),
                         trailing: count(data['creator_count'])),
                     ListTile(
-                        title: const Text('Шалгасан газар · зорилт 20–30'),
+                        title: Text(tr('Шалгасан газар · зорилт 20–30')),
                         trailing: count(data['venues'])),
                     ListTile(
-                        title: const Text('Шалгасан контент · зорилт 60–100'),
+                        title: Text(tr('Шалгасан контент · зорилт 60–100')),
                         trailing: count(data['content'])),
                   ])),
                   const SizedBox(height: AppSpacing.x6),
-                  Text('Элссэнээс хойших үр дүн', style: AppTextStyles.title),
+                  Text(tr('Элссэнээс хойших үр дүн'), style: AppTextStyles.title),
                   const SizedBox(height: AppSpacing.x3),
                   Card(
                       child: Column(children: [
                     ListTile(
-                        title: const Text(
-                            'Эхний 24 цагт дагасан / газар хадгалсан'),
+                        title: Text(
+                            tr('Эхний 24 цагт дагасан / газар хадгалсан')),
                         subtitle: Text(cohortPercent(data['activated'] as num,
                             data['activation_eligible'] as num))),
                     ListTile(
-                        title: const Text('Эхний 24 цагт хүн дагасан'),
+                        title: Text(tr('Эхний 24 цагт хүн дагасан')),
                         subtitle: Text(cohortPercent(
                             data['first_day_followed'] as num,
                             data['activation_eligible'] as num))),
                     ListTile(
-                        title: const Text('Эхний 24 цагт газар хадгалсан'),
+                        title: Text(tr('Эхний 24 цагт газар хадгалсан')),
                         subtitle: Text(cohortPercent(
                             data['first_day_saved'] as num,
                             data['activation_eligible'] as num))),
                     ListTile(
-                        title: const Text('7 дахь хоногт эргэн ирсэн'),
+                        title: Text(tr('7 дахь хоногт эргэн ирсэн')),
                         subtitle: Text(cohortPercent(data['d7_returned'] as num,
                             data['d7_eligible'] as num))),
                     ListTile(
                         title:
-                            const Text('Өөр өдрүүдэд дахин нийтэлсэн creator'),
+                            Text(tr('Өөр өдрүүдэд дахин нийтэлсэн creator')),
                         trailing: count(data['repeat_creators'])),
                     ListTile(
-                        title: const Text('Чиглэл авалт · хүн/газар/өдрөөр'),
+                        title: Text(tr('Чиглэл авалт · хүн/газар/өдрөөр')),
                         trailing: count(data['directions'])),
                   ])),
                   const SizedBox(height: AppSpacing.x6),
@@ -187,16 +188,16 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
                       // Popup цэс шиг: bgElevated, 14 px булан.
                       borderRadius: AppRadii.mdR,
                       dropdownColor: AppColors.bgElevated,
-                      decoration: const InputDecoration(labelText: 'Бүртгэл'),
-                      items: const [
+                      decoration: InputDecoration(labelText: tr('Бүртгэл')),
+                      items: [
                         DropdownMenuItem(
-                            value: 'creator', child: Text('Creator-ууд')),
+                            value: 'creator', child: Text(tr('Creator-ууд'))),
                         DropdownMenuItem(
-                            value: 'participant', child: Text('Туршигчид')),
+                            value: 'participant', child: Text(tr('Туршигчид'))),
                         DropdownMenuItem(
-                            value: 'venue', child: Text('Шалгасан газрууд')),
+                            value: 'venue', child: Text(tr('Шалгасан газрууд'))),
                         DropdownMenuItem(
-                            value: 'content', child: Text('Шалгасан контент'))
+                            value: 'content', child: Text(tr('Шалгасан контент')))
                       ],
                       onChanged: (v) {
                         if (v != null) {
@@ -213,7 +214,7 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
                             Row(mainAxisSize: MainAxisSize.min, children: [
                           if (_kind == 'venue')
                             IconButton(
-                                tooltip: 'Газрын мэдээлэл засах',
+                                tooltip: tr('Газрын мэдээлэл засах'),
                                 icon: const Icon(Icons.edit_outlined),
                                 onPressed: () async {
                                   await context.push(
@@ -221,7 +222,7 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
                                   if (mounted) setState(_reload);
                                 }),
                           IconButton(
-                              tooltip: 'Туршилтаас хасах',
+                              tooltip: tr('Туршилтаас хасах'),
                               icon: const Icon(Icons.remove_circle_outline),
                               onPressed: _busy
                                   ? null
@@ -229,9 +230,9 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
                         ])),
                   const SizedBox(height: AppSpacing.x3),
                   TextField(
-                      decoration: const InputDecoration(
-                          labelText: 'Бүртгэлээс хайх',
-                          prefixIcon: Icon(AppIcons.search)),
+                      decoration: InputDecoration(
+                          labelText: tr('Бүртгэлээс хайх'),
+                          prefixIcon: const Icon(AppIcons.search)),
                       onChanged: (v) {
                         _query = v;
                         _debounce?.cancel();
@@ -254,7 +255,7 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
                           return const LinearProgressIndicator();
                         }
                         if (candidates.data!.isEmpty) {
-                          return const ListTile(title: Text('Илэрц алга'));
+                          return ListTile(title: Text(tr('Илэрц алга')));
                         }
                         return Column(children: [
                           for (final row in candidates.data!)
@@ -265,7 +266,7 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
                                     children: [
                                       if (_kind == 'venue')
                                         IconButton(
-                                            tooltip: 'Мэдээлэл бэлтгэх',
+                                            tooltip: tr('Мэдээлэл бэлтгэх'),
                                             icon:
                                                 const Icon(Icons.edit_outlined),
                                             onPressed: () async {
@@ -274,7 +275,7 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
                                               if (mounted) setState(_reload);
                                             }),
                                       IconButton(
-                                          tooltip: 'Туршилтад оруулах',
+                                          tooltip: tr('Туршилтад оруулах'),
                                           icon: const Icon(
                                               Icons.add_circle_outline),
                                           onPressed: _busy ||

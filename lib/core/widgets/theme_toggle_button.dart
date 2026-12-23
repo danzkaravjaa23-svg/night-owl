@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/theme_provider.dart';
 import 'eclipse_theme_toggle.dart';
 import 'theme_reveal.dart';
+import '../l10n/tr.dart';
 
 /// Апп-ын горимтой холбогдсон хиртэлтийн toggle.
 /// Дарахад шинэ горим toggle-ийн төвөөс тойрог болон тэлнэ ([ThemeReveal]).
@@ -40,8 +41,8 @@ class _ThemeToggleButtonState extends ConsumerState<ThemeToggleButton> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _resync++);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Өнгөний горим хадгалж чадсангүй. Дахин оролдоно уу.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('Өнгөний горим хадгалж чадсангүй. Дахин оролдоно уу.')),
       ));
     }
   }

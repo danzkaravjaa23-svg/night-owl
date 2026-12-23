@@ -11,6 +11,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../data/featured_places.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/l10n/tr.dart';
 
 /// "Онцлох газрууд": a horizontal rail of highlighted places above the map.
 class FeaturedPlacesRail extends ConsumerWidget {
@@ -49,12 +50,12 @@ class FeaturedPlacesRail extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Онцлох газрууд',
+                  Text(tr('Онцлох газрууд'),
                       style: AppTextStyles.labelLg.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w800,
                           fontSize: 17)),
-                  Text('Night Owl-ын сонголт · энэ долоо хоног',
+                  Text(tr('Night Owl-ын сонголт · энэ долоо хоног'),
                       style: AppTextStyles.bodyXs
                           .copyWith(color: AppColors.textSecondary)),
                 ],
@@ -125,7 +126,7 @@ class _FeaturedCardState extends State<_FeaturedCard>
     final place = widget.place;
     return Semantics(
       button: true,
-      label: '${place.name}, онцлох газар',
+      label: tr('{0}, онцлох газар', [place.name]),
       child: AnimatedBuilder(
         animation: _glow,
         builder: (context, child) {
@@ -203,7 +204,7 @@ class _FeaturedCardState extends State<_FeaturedCard>
                             gradient: const LinearGradient(
                                 colors: [_neon, Color(0xFFFF7A3D)]),
                           ),
-                          child: Text('ОНЦЛОХ',
+                          child: Text(tr('ОНЦЛОХ'),
                               style: AppTextStyles.bodyXs.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w800,
@@ -229,7 +230,7 @@ class _FeaturedCardState extends State<_FeaturedCard>
                               size: 13, color: Colors.white70),
                           const SizedBox(width: 4),
                           Expanded(
-                            child: Text(place.hours,
+                            child: Text(tr(place.hours),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.bodyXs
@@ -279,16 +280,16 @@ Future<void> showFeaturedPlaceSheet(
                   style: AppTextStyles.bodySm
                       .copyWith(color: const Color(0xFFFF8FA3))),
               const SizedBox(height: 12),
-              Text(place.description,
+              Text(tr(place.description),
                   style: AppTextStyles.bodyMd
                       .copyWith(color: Colors.white, height: 1.45)),
               const SizedBox(height: 16),
-              _InfoRow(icon: Icons.place_outlined, text: place.address),
-              _InfoRow(icon: Icons.schedule_rounded, text: place.hours),
+              _InfoRow(icon: Icons.place_outlined, text: tr(place.address)),
+              _InfoRow(icon: Icons.schedule_rounded, text: tr(place.hours)),
               if (place.bookingPhone != null)
                 _InfoRow(
                     icon: Icons.event_seat_outlined,
-                    text: 'Захиалга: ${_formatPhone(place.bookingPhone!)}'),
+                    text: tr('Захиалга: {0}', [_formatPhone(place.bookingPhone!)])),
               if (place.instagram != null)
                 _InfoRow(
                     icon: Icons.camera_alt_outlined,
@@ -297,12 +298,12 @@ Future<void> showFeaturedPlaceSheet(
               Wrap(spacing: 10, runSpacing: 10, children: [
                 _Action(
                     icon: Icons.directions_rounded,
-                    label: 'Чиглэл',
+                    label: tr('Чиглэл'),
                     uri: place.directionsUri),
                 if (place.bookingPhone != null)
                   _Action(
                       icon: Icons.call_rounded,
-                      label: 'Захиалах',
+                      label: tr('Захиалах'),
                       uri: Uri(scheme: 'tel', path: place.bookingPhone)),
                 if (place.facebookUri != null)
                   _Action(
@@ -356,7 +357,7 @@ class _Action extends StatelessWidget {
           final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
           if (!ok && context.mounted) {
             ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('Нээж чадсангүй')));
+                .showSnackBar(SnackBar(content: Text(tr('Нээж чадсангүй'))));
           }
         },
         icon: Icon(icon, size: 18),

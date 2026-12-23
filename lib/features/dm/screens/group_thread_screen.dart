@@ -42,6 +42,7 @@ import '../widgets/group_poll.dart';
 import '../widgets/message_text.dart';
 import '../widgets/search_field.dart';
 import '../widgets/voice_message.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Групп чатын дэлгэц — realtime мессеж + гишүүд
 class GroupThreadScreen extends StatefulWidget {
@@ -99,8 +100,8 @@ class _GroupThreadScopeState extends State<GroupThreadScreen> {
     final generation = _generation;
     final group = widget.groupId;
     if (owner == null) {
-      return const Scaffold(
-          body: Center(child: Text('Мессеж үзэхийн тулд нэвтэрнэ үү.')));
+      return Scaffold(
+          body: Center(child: Text(tr('Мессеж үзэхийн тулд нэвтэрнэ үү.'))));
     }
     return _ScopedGroupThread(
         key: ValueKey((owner, group, generation)),
@@ -374,7 +375,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           content: Text(
               ok == null
                   ? MaybeSent.text
-                  : 'Илгээж чадсангүй. Дахин оролдоно уу.',
+                  : tr('Илгээж чадсангүй. Дахин оролдоно уу.'),
               style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
@@ -418,13 +419,13 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       if (sent != true) {
         _failed(sent == null
             ? MaybeSent.text
-            : 'Илгээж чадсангүй. Дахин оролдоно уу.');
+            : tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
       }
       return sent;
     } on ChatVideoTooLarge {
-      _failed('Хэт том байна. 50MB хүртэл илгээнэ.');
+      _failed(tr('Хэт том байна. 50MB хүртэл илгээнэ.'));
     } catch (_) {
-      _failed('Илгээж чадсангүй. Дахин оролдоно уу.');
+      _failed(tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (mounted) setState(() => _attaching = false);
     }
@@ -450,7 +451,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         if (at == null || !_isCurrent) return;
         if (!await GroupService.sendMessage(
             widget.groupId, locationBody(at.at, name: at.name))) {
-          _failed('Байршил илгээж чадсангүй. Дахин оролдоно уу.');
+          _failed(tr('Байршил илгээж чадсангүй. Дахин оролдоно уу.'));
         }
       case ChatAttachment.poll:
         PollDraft? failed;
@@ -481,7 +482,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       pick = await source();
     } catch (_) {
       return _failed(
-          'Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.',
+          tr('Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.'),
           settings: true);
     }
     final picker = ChatMediaPicker.instance;
@@ -489,7 +490,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     while (pick != null) {
       if (!mounted || !_isCurrent) return;
       final draft = await showChatMediaPreview(context, pick,
-          recipient: _name ?? 'Групп', caption: words);
+          recipient: _name ?? tr('Групп'), caption: words);
       if (draft == null || !_isCurrent) return;
       final video = draft.video, caption = draft.caption.trim();
       final sent = video != null
@@ -508,7 +509,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     try {
       file = await ChatFiles.instance.pick();
     } catch (_) {
-      return _failed('Файл сонгож чадсангүй.');
+      return _failed(tr('Файл сонгож чадсангүй.'));
     }
     final chosen = file;
     if (chosen == null) return;
@@ -566,7 +567,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     try {
       next = await GroupService.vote(poll.id, choices);
     } catch (_) {
-      _failed('Санал өгч чадсангүй. Дахин оролдоно уу.');
+      _failed(tr('Санал өгч чадсангүй. Дахин оролдоно уу.'));
     }
     _voting.remove(poll.id);
     if (!mounted || !_isCurrent) return;
@@ -579,16 +580,16 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     final sure = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Санал асуулгыг хаах уу?'),
-        content: const Text('Хаасны дараа санал өгөх боломжгүй.'),
+        title: Text(tr('Санал асуулгыг хаах уу?')),
+        content: Text(tr('Хаасны дараа санал өгөх боломжгүй.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           TextButton(
               key: const ValueKey('poll-close-confirm'),
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Хаах')),
+              child: Text(tr('Хаах'))),
         ],
       ),
     );
@@ -597,7 +598,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       final next = await GroupService.closePoll(poll.id);
       if (_isCurrent && next != null) setState(() => _polls[poll.id] = next);
     } catch (_) {
-      _failed('Хааж чадсангүй. Дахин оролдоно уу.');
+      _failed(tr('Хааж чадсангүй. Дахин оролдоно уу.'));
     }
   }
 
@@ -615,7 +616,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           ListTile(
             key: const ValueKey('copy-message'),
             leading: const Icon(Icons.copy_rounded),
-            title: const Text('Хуулах'),
+            title: Text(tr('Хуулах')),
             onTap: () {
               Navigator.pop(sheet);
               copyMessageWords(context, words);
@@ -624,7 +625,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           if (!isMe)
             ListTile(
               leading: const Icon(Icons.flag_outlined),
-              title: const Text('Мессежийг мэдээлэх'),
+              title: Text(tr('Мессежийг мэдээлэх')),
               onTap: () {
                 Navigator.pop(sheet);
                 _report(messageId);
@@ -651,19 +652,19 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
           // Full width: the M3 sheet's width is loose, so a lone Text would
           // shrink the whole sheet to a narrow card.
           builder: (_, __) => !_isCurrent
-              ? const SafeArea(
+              ? SafeArea(
                   child: SizedBox(
                       width: double.infinity,
                       child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Text('Нэвтрэх хаяг өөрчлөгдсөн байна.',
+                          padding: const EdgeInsets.all(24),
+                          child: Text(tr('Нэвтрэх хаяг өөрчлөгдсөн байна.'),
                               textAlign: TextAlign.center))))
               : SafeArea(
                   child: Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   // The theme's drag handle (showDragHandle) is the grabber.
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    AppSheetHeader(title: 'Гишүүд (${_profiles.length})'),
+                    AppSheetHeader(title: tr('Гишүүд ({0})', [_profiles.length])),
                     ConstrainedBox(
                         constraints: BoxConstraints(
                             maxHeight:
@@ -683,7 +684,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                       ListTile(
                           leading: SculptedIcon(Icons.person_add_alt_1_outlined,
                               color: AppColors.accentText, size: 22),
-                          title: Text('Гишүүн нэмэх',
+                          title: Text(tr('Гишүүн нэмэх'),
                               style: AppTextStyles.bodyMd
                                   .copyWith(color: AppColors.textPrimary)),
                           onTap: () {
@@ -693,7 +694,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                     ListTile(
                         leading: SculptedIcon(Icons.logout_rounded,
                             color: AppColors.danger, size: 22),
-                        title: Text('Группээс гарах',
+                        title: Text(tr('Группээс гарах'),
                             style: AppTextStyles.bodyMd
                                 .copyWith(color: AppColors.danger)),
                         onTap: () {
@@ -718,7 +719,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       title: Text('@$uname',
           style: AppTextStyles.labelMd.copyWith(color: AppColors.textPrimary)),
       trailing: isMe || waiting
-          ? Text(waiting ? 'Урилга илгээсэн' : 'Та',
+          ? Text(waiting ? tr('Урилга илгээсэн') : tr('Та'),
               style:
                   AppTextStyles.bodyXs.copyWith(color: AppColors.textTertiary))
           : null,
@@ -759,8 +760,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
               unsure
-                  ? 'Нэмэгдсэн эсэхийг баталж чадсангүй. Гишүүдийн жагсаалтаа дахин шалгаарай.'
-                  : 'Нэмж чадсангүй. Дахин оролдоно уу.',
+                  ? tr('Нэмэгдсэн эсэхийг баталж чадсангүй. Гишүүдийн жагсаалтаа дахин шалгаарай.')
+                  : tr('Нэмж чадсангүй. Дахин оролдоно уу.'),
               style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
@@ -773,14 +774,14 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.bgElevated,
-        title: const Text('Группээс гарах уу?'),
-        content: Text('Та энэ группээс гарна.',
+        title: Text(tr('Группээс гарах уу?')),
+        content: Text(tr('Та энэ группээс гарна.'),
             style:
                 AppTextStyles.bodyMd.copyWith(color: AppColors.textSecondary)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Болих',
+              child: Text(tr('Болих'),
                   style: AppTextStyles.btn
                       .copyWith(color: AppColors.textSecondary))),
           // Устгах төрлийн баталгаажуулалт — dangerFill дээр цагаан (DS-03).
@@ -789,7 +790,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                   backgroundColor: AppColors.dangerFill,
                   foregroundColor: Colors.white),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Гарах')),
+              child: Text(tr('Гарах'))),
         ],
       ),
     );
@@ -809,8 +810,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
               ok == null
-                  ? 'Группээс гарсан эсэхийг баталж чадсангүй. Жагсаалтаа дахин нээгээрэй.'
-                  : 'Гарч чадсангүй. Дахин оролдоно уу.',
+                  ? tr('Группээс гарсан эсэхийг баталж чадсангүй. Жагсаалтаа дахин нээгээрэй.')
+                  : tr('Гарч чадсангүй. Дахин оролдоно уу.'),
               style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
@@ -862,7 +863,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       // DM thread-тэй ижил найрлага — доод булан 22 шилэн app bar
       appBar: _GroupGlassAppBar(
         height: chatToolbarHeight(context),
-        name: _name ?? 'Групп',
+        name: _name ?? tr('Групп'),
         memberCount: _profiles.length,
         onBack: _back,
         onTapHeader: _showMembers,
@@ -879,10 +880,10 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                           ? _GroupErrorState(onRetry: _retrySubscribe)
                           : _msgs.isEmpty
                               // Хоосон төлөв — апп даяарх нэгдсэн EmptyState (icon хувилбар)
-                              ? const EmptyState(
+                              ? EmptyState(
                                   icon: Icons.groups_rounded,
-                                  title: 'Мессеж алга байна',
-                                  subtitle: 'Группийн яриа эхлүүлээрэй!')
+                                  title: tr('Мессеж алга байна'),
+                                  subtitle: tr('Группийн яриа эхлүүлээрэй!'))
                               : ListView.builder(
                                   controller: _scroll,
                                   reverse: true,
@@ -945,14 +946,14 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                           Tooltip(
                                               message: isMe
                                                   ? ''
-                                                  : 'Удаан дараад хуулах эсвэл мэдээлэх',
+                                                  : tr('Удаан дараад хуулах эсвэл мэдээлэх'),
                                               child: Semantics(
                                                   customSemanticsActions: isMe
                                                       ? null
                                                       : {
-                                                          const CustomSemanticsAction(
+                                                          CustomSemanticsAction(
                                                                   label:
-                                                                      'Мессежийг мэдээлэх'):
+                                                                      tr('Мессежийг мэдээлэх')):
                                                               () => _report(id),
                                                         },
                                                   child: GestureDetector(
@@ -1032,7 +1033,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                             : IconButton(
                                                 key: const ValueKey(
                                                     'chat-attach'),
-                                                tooltip: 'Нэмэх',
+                                                tooltip: tr('Нэмэх'),
                                                 style: IconButton.styleFrom(
                                                     backgroundColor:
                                                         AppColors.accentStart),
@@ -1095,7 +1096,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                   decoration: InputDecoration(
                                                       counterText: '',
                                                       hintText:
-                                                          'Мессеж бичих...',
+                                                          tr('Мессеж бичих...'),
                                                       hintStyle: AppTextStyles
                                                           .bodyMd
                                                           .copyWith(
@@ -1126,7 +1127,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                                   .instance
                                                                   .gallery),
                                                       tooltip:
-                                                          'Зураг, бичлэг илгээх',
+                                                          tr('Зураг, бичлэг илгээх'),
                                                       icon: SculptedIcon(
                                                           Icons.image_outlined,
                                                           size: 22,
@@ -1157,9 +1158,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                           return Semantics(
                                               button: true,
                                               enabled: canSend && !_sending,
-                                              label: 'Мессеж илгээх',
+                                              label: tr('Мессеж илгээх'),
                                               child: Tooltip(
-                                                  message: 'Мессеж илгээх',
+                                                  message: tr('Мессеж илгээх'),
                                                   child: _ScaleTap(
                                                     onTap:
                                                         (canSend && !_sending)
@@ -1458,7 +1459,7 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             GlassIconButton(
                 icon: AppIcons.back,
                 iconSize: 24,
-                tooltip: 'Буцах',
+                tooltip: tr('Буцах'),
                 onTap: onBack),
             const SizedBox(width: 6),
             Expanded(
@@ -1491,8 +1492,8 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                             // I am a member myself: none means not read yet.
                             Text(
                                 memberCount == 0
-                                    ? 'Гишүүд · харах'
-                                    : '$memberCount гишүүн · харах',
+                                    ? tr('Гишүүд · харах')
+                                    : tr('{0} гишүүн · харах', [memberCount]),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.bodyXs.copyWith(
@@ -1505,7 +1506,7 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             GlassIconButton(
                 icon: Icons.people_alt_outlined,
                 iconSize: 19,
-                tooltip: 'Гишүүд',
+                tooltip: tr('Гишүүд'),
                 onTap: onTapHeader),
           ])),
     );
@@ -1637,13 +1638,13 @@ class _GroupErrorState extends StatelessWidget {
         SculptedIcon(Icons.wifi_off_rounded,
             color: AppColors.textTertiary, size: 44),
         const SizedBox(height: 12),
-        Text('Мессеж ачаалж чадсангүй',
+        Text(tr('Мессеж ачаалж чадсангүй'),
             style:
                 AppTextStyles.bodyMd.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: 16),
         // Нэгдсэн primary CTA — GradientButton (md)
         GradientButton(
-            label: 'Дахин оролдох',
+            label: tr('Дахин оролдох'),
             onPressed: onRetry,
             size: GradientButtonSize.md,
             fullWidth: false),
@@ -1736,12 +1737,12 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
         // Full width: the M3 sheet's width is loose, so a lone Text would
         // shrink the whole sheet to a narrow card.
         builder: (_, __) => !_active
-            ? const SafeArea(
+            ? SafeArea(
                 child: SizedBox(
                     width: double.infinity,
                     child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text('Нэвтрэх хаяг өөрчлөгдсөн байна.',
+                        padding: const EdgeInsets.all(24),
+                        child: Text(tr('Нэвтрэх хаяг өөрчлөгдсөн байна.'),
                             textAlign: TextAlign.center))))
             : Padding(
                 padding: EdgeInsets.only(
@@ -1750,14 +1751,14 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
                   height: MediaQuery.sizeOf(context).height * 0.72,
                   // The theme's drag handle (showDragHandle) is the grabber.
                   child: Column(children: [
-                    const AppSheetHeader(title: 'Гишүүн нэмэх'),
+                    AppSheetHeader(title: tr('Гишүүн нэмэх')),
                     // Хайлт — апп даяарх нэгдсэн шилэн pill талбар (48)
                     Padding(
                         padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
                         child: SearchField(
                             controller: _searchCtrl,
                             onChanged: _onChanged,
-                            hint: 'Хэрэглэгч хайх...')),
+                            hint: tr('Хэрэглэгч хайх...'))),
                     Expanded(
                         child: _loading && _results.isEmpty
                             ? Center(
@@ -1769,11 +1770,11 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
                                     child: TextButton(
                                         onPressed: () =>
                                             _search(_searchCtrl.text),
-                                        child: const Text(
-                                            'Хайж чадсангүй. Дахин оролдох')))
+                                        child: Text(
+                                            tr('Хайж чадсангүй. Дахин оролдох'))))
                                 : _results.isEmpty
                                     ? Center(
-                                        child: Text('Хэрэглэгч олдсонгүй',
+                                        child: Text(tr('Хэрэглэгч олдсонгүй'),
                                             style: AppTextStyles.bodyMd
                                                 .copyWith(
                                                     color: AppColors
@@ -1839,8 +1840,8 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
                             // Sheet-ийг өөрийнх нь context-оор хаана.
                             child: GradientButton(
                                 label: _selected.isEmpty
-                                    ? 'Хэрэглэгч сонгоно уу'
-                                    : 'Нэмэх (${_selected.length})',
+                                    ? tr('Хэрэглэгч сонгоно уу')
+                                    : tr('Нэмэх ({0})', [_selected.length]),
                                 onPressed: _selected.isEmpty
                                     ? null
                                     : () {

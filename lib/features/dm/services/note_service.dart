@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../post/services/content_publication.dart';
+import '../../../core/l10n/tr.dart';
 
 final noteServiceProvider = Provider((ref) => NoteService());
 
@@ -34,7 +35,7 @@ class NoteService {
       {String? text, String? venueId}) async {
     session.check();
     if (text != null && (text.isEmpty || text.characters.length > 100)) {
-      throw const PublicationFailure('Note 1–100 тэмдэгттэй байна.');
+      throw PublicationFailure(tr('Note 1–100 тэмдэгттэй байна.'));
     }
     final deleting = text == null;
     final uri =
@@ -71,8 +72,8 @@ class NoteService {
           .timeout(timeout);
       session.check();
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const PublicationFailure(
-            'Note хадгалж чадсангүй. Дахин оролдоно уу.');
+        throw PublicationFailure(
+            tr('Note хадгалж чадсангүй. Дахин оролдоно уу.'));
       }
       final rows = jsonDecode(response.body);
       if (rows is! List ||
@@ -80,8 +81,8 @@ class NoteService {
           rows.single is! Map ||
           rows.single['user_id'] != session.ownerId ||
           (!deleting && rows.single['text'] != text)) {
-        throw const PublicationFailure(
-            'Өөрчлөлт баталгаажаагүй байна. Дахин оролдоно уу.');
+        throw PublicationFailure(
+            tr('Өөрчлөлт баталгаажаагүй байна. Дахин оролдоно уу.'));
       }
       return savedModerationStatus(rows);
     } finally {

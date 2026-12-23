@@ -14,6 +14,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../services/discovery_service.dart';
 import 'discovery_screen.dart';
+import '../../../core/l10n/tr.dart';
 
 class ReviewPlaceScreen extends ConsumerStatefulWidget {
   final String venueRef;
@@ -105,8 +106,8 @@ class _ReviewPlaceScreenState extends ConsumerState<ReviewPlaceScreen> {
         low == null ||
         low < 0 ||
         (high != null && high < low)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Зураг, хаяг, цаг, үнийн хүрээг бүрэн бөглөөрэй')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Зураг, хаяг, цаг, үнийн хүрээг бүрэн бөглөөрэй'))));
       return;
     }
     setState(() => _busy = true);
@@ -140,8 +141,8 @@ class _ReviewPlaceScreenState extends ConsumerState<ReviewPlaceScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: const AppHeader.title(
-          title: 'Газрын мэдээлэл засах',
+      appBar: AppHeader.title(
+          title: tr('Газрын мэдээлэл засах'),
           compact: true,
           fallbackLocation: '/admin/pilot'),
       body: FutureBuilder<JsonRow?>(
@@ -156,8 +157,8 @@ class _ReviewPlaceScreenState extends ConsumerState<ReviewPlaceScreen> {
               return const Center(child: OwlLoading());
             }
             if (snapshot.data == null) {
-              return const EmptyState(
-                  icon: AppIcons.venue, title: 'Газар олдсонгүй');
+              return EmptyState(
+                  icon: AppIcons.venue, title: tr('Газар олдсонгүй'));
             }
             const gap = SizedBox(height: AppSpacing.x3);
             return ListView(
@@ -181,39 +182,40 @@ class _ReviewPlaceScreenState extends ConsumerState<ReviewPlaceScreen> {
               OutlineButton(
                   size: GradientButtonSize.md,
                   icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: 'Бодит зураг оруулах',
+                  label: tr('Бодит зураг оруулах'),
                   onPressed: _busy ? null : _photo),
               const SizedBox(height: AppSpacing.x4),
               TextField(
                   controller: _address,
-                  decoration: const InputDecoration(labelText: 'Хаяг'),
+                  decoration: InputDecoration(labelText: tr('Хаяг')),
                   maxLines: 2),
               gap,
               TextField(
                   controller: _hours,
-                  decoration: const InputDecoration(labelText: 'Ажиллах цаг'),
+                  decoration: InputDecoration(labelText: tr('Ажиллах цаг')),
                   maxLines: 3),
               gap,
               TextField(
                   controller: _min,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                      labelText: 'Нэг хүний төсөв · доод (₮)')),
+                  decoration: InputDecoration(
+                      labelText: tr('Нэг хүний төсөв · доод (₮)'))),
               gap,
               TextField(
                   controller: _max,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                      labelText: 'Нэг хүний төсөв · дээд (₮)')),
+                  decoration: InputDecoration(
+                      labelText: tr('Нэг хүний төсөв · дээд (₮)'))),
               gap,
               TextField(
                   controller: _menu,
                   keyboardType: TextInputType.url,
                   decoration:
-                      const InputDecoration(labelText: 'Меню · HTTPS холбоос')),
+                      InputDecoration(labelText: tr('Меню · HTTPS холбоос'))),
               const SizedBox(height: AppSpacing.x4),
               Wrap(spacing: AppSpacing.x2, runSpacing: AppSpacing.x2, children: [
-                for (final vibe in [
+                // These words are what the server keeps.
+                for (final vibe in const [
                   'Болзоо',
                   'Найзууд',
                   'Тайван',
@@ -222,7 +224,7 @@ class _ReviewPlaceScreenState extends ConsumerState<ReviewPlaceScreen> {
                   'Ажиллах'
                 ])
                   FilterChip(
-                      label: Text(vibe),
+                      label: Text(tr(vibe)),
                       selected: _vibes.contains(vibe),
                       onSelected: _busy
                           ? null
@@ -239,7 +241,7 @@ class _ReviewPlaceScreenState extends ConsumerState<ReviewPlaceScreen> {
               // owl, the convention of every GradientButton.
               GradientButton(
                   icon: const Icon(Icons.save_outlined),
-                  label: 'Хадгалах',
+                  label: tr('Хадгалах'),
                   busy: _busy,
                   onPressed: _save),
             ]);

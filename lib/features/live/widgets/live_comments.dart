@@ -11,6 +11,7 @@ import '../../../models/user_profile.dart';
 import '../../profile/services/block_report_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../services/media_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Comments over a live video, newest at the bottom, and a box to write one.
 /// Holding a comment offers to report or block the person who wrote it.
@@ -97,7 +98,7 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
 
   void _writerMenu(String writer, String text) => showUserOptionsSheet(context,
       userId: writer,
-      username: _usernames[writer] ?? 'хэрэглэгч',
+      username: _usernames[writer] ?? tr('хэрэглэгч'),
       reportNote: 'Live-ийн сэтгэгдэл: “$text”',
       onBlocked: widget.mine ? () => _remove(writer) : null);
 
@@ -106,9 +107,9 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
       await ref.read(mediaServiceProvider).removeViewer(widget.liveId, writer);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Блоклосон ч live-аас гаргаж чадсангүй. '
-              'Live-аа дуусгаад дахин эхлүүлбэл орж чадахгүй.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Блоклосон ч live-аас гаргаж чадсангүй. '
+              'Live-аа дуусгаад дахин эхлүүлбэл орж чадахгүй.'))));
     }
   }
 
@@ -141,7 +142,7 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
     }
     return Semantics(
       customSemanticsActions: {
-        const CustomSemanticsAction(label: 'Мэдээлэх, блоклох'): () =>
+        CustomSemanticsAction(label: tr('Мэдээлэх, блоклох')): () =>
             _writerMenu(writer, text),
       },
       child: GestureDetector(
@@ -187,7 +188,7 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
             onSubmitted: (_) => _send(),
             decoration: InputDecoration(
               counterText: '',
-              hintText: 'Сэтгэгдэл бичих…',
+              hintText: tr('Сэтгэгдэл бичих…'),
               hintStyle: const TextStyle(color: Colors.white60),
               filled: true,
               fillColor: Colors.black.withValues(alpha: 0.35),
@@ -200,7 +201,7 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
                   borderRadius: BorderRadius.circular(AppRadii.pill),
                   borderSide: const BorderSide(color: Colors.white38)),
               suffixIcon: IconButton(
-                  tooltip: 'Илгээх',
+                  tooltip: tr('Илгээх'),
                   onPressed: _sending ? null : _send,
                   icon: const Icon(Icons.send_rounded, color: Colors.white)),
             ),
@@ -213,11 +214,11 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
 String liveCommentError(Object error) {
   final text = error.toString();
   if (text.contains('cannot be posted')) {
-    return 'Хориотой үг, холбоос эсвэл утасны дугаартай сэтгэгдэл бичих боломжгүй.';
+    return tr('Хориотой үг, холбоос эсвэл утасны дугаартай сэтгэгдэл бичих боломжгүй.');
   }
   if (text.contains('Slow down')) {
-    return 'Хэт хурдан бичиж байна. Түр хүлээнэ үү.';
+    return tr('Хэт хурдан бичиж байна. Түр хүлээнэ үү.');
   }
-  if (text.contains('has ended')) return 'Live дууссан байна.';
-  return 'Илгээж чадсангүй';
+  if (text.contains('has ended')) return tr('Live дууссан байна.');
+  return tr('Илгээж чадсангүй');
 }

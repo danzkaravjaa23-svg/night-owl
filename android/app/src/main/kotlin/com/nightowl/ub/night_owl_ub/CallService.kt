@@ -48,7 +48,7 @@ class CallService : Service() {
         )
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
-                NotificationChannel(CHANNEL, "Дуудлага", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CHANNEL, text("Дуудлага", "Calls"), NotificationManager.IMPORTANCE_LOW),
             )
             Notification.Builder(this, CHANNEL)
         } else {
@@ -57,10 +57,16 @@ class CallService : Service() {
         }
         return builder
             .setSmallIcon(R.mipmap.ic_launcher_monochrome)
-            .setContentTitle("Дуудлага үргэлжилж байна")
+            .setContentTitle(text("Дуудлага үргэлжилж байна", "Call in progress"))
             .setContentIntent(open)
             .setOngoing(true)
             .build()
+    }
+
+    /** In the language chosen in the app (language_provider.dart keeps it). */
+    private fun text(mongolian: String, english: String): String {
+        val kept = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+        return if (kept.getString("flutter.language", null) == "en") english else mongolian
     }
 
     companion object {

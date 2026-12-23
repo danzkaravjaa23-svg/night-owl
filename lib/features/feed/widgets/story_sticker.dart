@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/stickers.dart';
 import '../../../core/widgets/owl_sticker.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The words and the owl sticker of a video story travel together in its
 /// caption, the sticker on the last line.
@@ -203,7 +204,7 @@ class _StoryStickerViewState extends State<StoryStickerView> {
             top: buttonTop,
             child: Semantics(
               button: true,
-              label: 'Sticker хасах',
+              label: tr('Sticker хасах'),
               child: GestureDetector(
                 key: const ValueKey('story-sticker-remove'),
                 behavior: HitTestBehavior.opaque,
@@ -216,7 +217,7 @@ class _StoryStickerViewState extends State<StoryStickerView> {
             left: buttonLeft,
             top: cornerTop,
             child: Semantics(
-              label: 'Sticker-ийн хэмжээ',
+              label: tr('Sticker-ийн хэмжээ'),
               child: GestureDetector(
                 key: const ValueKey('story-sticker-size'),
                 behavior: HitTestBehavior.opaque,

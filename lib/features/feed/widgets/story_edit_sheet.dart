@@ -15,6 +15,7 @@ import '../services/hashtags.dart';
 import 'mention_picker.dart';
 import 'story_sticker.dart';
 import 'tag_suggestions.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Changes the words, the place and the tagged people of [story], which is
 /// out already. Gives back the story as it is now, or null when nothing was
@@ -59,7 +60,7 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
   Future<void> _pickPlace() async {
     final place = await pickDiscoveryVenue(context,
         selectedRef: _venueRef,
-        title: 'Story-гийн байршил',
+        title: tr('Story-гийн байршил'),
         loader: widget.venueLoader,
         dark: true);
     if (place == null || !mounted) return;
@@ -116,8 +117,8 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
       setState(() {
         _saving = false;
         _error = widget.story.isExpired
-            ? 'Энэ story-гийн 24 цаг дууссан байна.'
-            : 'Хадгалж чадсангүй. Дахин оролдоно уу.';
+            ? tr('Энэ story-гийн 24 цаг дууссан байна.')
+            : tr('Хадгалж чадсангүй. Дахин оролдоно уу.');
       });
     }
   }
@@ -138,9 +139,9 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AppSheetHeader(
-                      title: 'Story засах',
+                      title: tr('Story засах'),
                       subtitle: photo
-                          ? 'Зураг дээрх бичиг, sticker зурагтаа нэгдсэн тул өөрчлөгдөхгүй.'
+                          ? tr('Зураг дээрх бичиг, sticker зурагтаа нэгдсэн тул өөрчлөгдөхгүй.')
                           : null),
                   Padding(
                     padding: AppSpacing.pageH,
@@ -152,8 +153,8 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
                       maxLength: _maxWords,
                       style: AppTextStyles.bodyMd
                           .copyWith(color: scheme.onSurface),
-                      decoration: const InputDecoration(
-                          hintText: 'Тайлбар бичих... @нэр, #tag'),
+                      decoration: InputDecoration(
+                          hintText: tr('Тайлбар бичих... @нэр, #tag')),
                     ),
                   ),
                   TagSuggestions(
@@ -166,12 +167,12 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
                     leading: Icon(_venueRef == null
                         ? AppIcons.venue
                         : AppIcons.venueActive),
-                    title: Text(_venueName ?? 'Байршил нэмэх',
+                    title: Text(_venueName ?? tr('Байршил нэмэх'),
                         maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: _venueRef == null
                         ? null
                         : IconButton(
-                            tooltip: 'Байршлыг хасах',
+                            tooltip: tr('Байршлыг хасах'),
                             icon: const Icon(AppIcons.close),
                             onPressed: () => setState(() {
                                   _venueRef = null;
@@ -183,7 +184,7 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
                     key: const ValueKey('story-edit-tag'),
                     contentPadding: AppSpacing.pageH,
                     leading: const Icon(Icons.alternate_email_rounded),
-                    title: const Text('Хүн тэмдэглэх'),
+                    title: Text(tr('Хүн тэмдэглэх')),
                     enabled: _people.length < maxStoryMentions,
                     onTap: _tag,
                   ),
@@ -195,8 +196,8 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
                           InputChip(
                             key: ValueKey('story-edit-person-${person.key}'),
                             label: Text(
-                                person.value.isEmpty ? 'Хүн' : person.value),
-                            deleteButtonTooltipMessage: 'Хасах',
+                                person.value.isEmpty ? tr('Хүн') : person.value),
+                            deleteButtonTooltipMessage: tr('Хасах'),
                             onDeleted: () =>
                                 setState(() => _people.remove(person.key)),
                           ),
@@ -216,7 +217,7 @@ class _StoryEditSheetState extends ConsumerState<StoryEditSheet> {
                         ),
                       GradientButton(
                           key: const ValueKey('story-edit-save'),
-                          label: 'Хадгалах',
+                          label: tr('Хадгалах'),
                           busy: _saving,
                           onPressed: _save),
                     ]),

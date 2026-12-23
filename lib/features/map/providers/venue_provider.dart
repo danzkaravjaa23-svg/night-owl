@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../models/venue.dart';
+import '../../../core/l10n/tr.dart';
 
 // ─── All venues — нэг удаагийн fetch (realtime биш) ───
 // Venue ховор өөрчлөгддөг тул table-wide realtime sub шаардлагагүй.
@@ -39,16 +40,16 @@ class VenueCatalogStatus {
 
   String? get notice {
     if (communityUnavailable && supplementUnavailable) {
-      return 'Газрын мэдээллийг шинэчилж чадсангүй. Дахин оролдоно уу.';
+      return tr('Газрын мэдээллийг шинэчилж чадсангүй. Дахин оролдоно уу.');
     }
     if (communityUnavailable) {
       if (supplementUnavailable || supplementalCount == 0) {
-        return 'Сервертэй холбогдож чадсангүй. Газрын мэдээлэл одоогоор алга. Дахин оролдоно уу.';
+        return tr('Сервертэй холбогдож чадсангүй. Газрын мэдээлэл одоогоор алга. Дахин оролдоно уу.');
       }
-      return 'Сервертэй холбогдож чадсангүй. OpenStreetMap-ийн газрын мэдээллийг харуулж байна.';
+      return tr('Сервертэй холбогдож чадсангүй. OpenStreetMap-ийн газрын мэдээллийг харуулж байна.');
     }
     if (supplementUnavailable) {
-      return 'OpenStreetMap-ийн нэмэлт мэдээллийг ачаалж чадсангүй.';
+      return tr('OpenStreetMap-ийн нэмэлт мэдээллийг ачаалж чадсангүй.');
     }
     return null;
   }
@@ -266,11 +267,11 @@ class CheckInNotifier extends StateNotifier<String?> {
   /// null = амжилт, бусад нь хэрэглэгчид харуулах алдааны мессеж
   Future<String?> checkIn(String venueId) async {
     if (venueId.startsWith('osm:')) {
-      return 'Энэ газар олон нийтийн бүртгэлд хараахан холбогдоогүй';
+      return tr('Энэ газар олон нийтийн бүртгэлд хараахан холбогдоогүй');
     }
     final user = SupabaseService.currentUser;
-    if (user == null) return 'Нэвтэрнэ үү';
-    if (_busy) return 'Түр хүлээнэ үү';
+    if (user == null) return tr('Нэвтэрнэ үү');
+    if (_busy) return tr('Түр хүлээнэ үү');
     _busy = true;
     ++_request;
     try {
@@ -288,7 +289,7 @@ class CheckInNotifier extends StateNotifier<String?> {
       }
       return null;
     } catch (_) {
-      return 'Бүртгэж чадсангүй. Дахин оролдоно уу';
+      return tr('Бүртгэж чадсангүй. Дахин оролдоно уу');
     } finally {
       _busy = false;
     }
@@ -297,11 +298,11 @@ class CheckInNotifier extends StateNotifier<String?> {
   /// Тухайн venue-гээс гарах (зөвхөн энэ venue-ийн мөрийг устгана)
   Future<String?> checkOut(String venueId) async {
     if (venueId.startsWith('osm:')) {
-      return 'Энэ газар олон нийтийн бүртгэлд хараахан холбогдоогүй';
+      return tr('Энэ газар олон нийтийн бүртгэлд хараахан холбогдоогүй');
     }
     final user = SupabaseService.currentUser;
-    if (user == null) return 'Нэвтэрнэ үү';
-    if (_busy) return 'Түр хүлээнэ үү';
+    if (user == null) return tr('Нэвтэрнэ үү');
+    if (_busy) return tr('Түр хүлээнэ үү');
     _busy = true;
     ++_request;
     try {
@@ -312,7 +313,7 @@ class CheckInNotifier extends StateNotifier<String?> {
       if (mounted && state == venueId) _setCurrent(null, null);
       return null;
     } catch (_) {
-      return 'Гаргаж чадсангүй. Дахин оролдоно уу';
+      return tr('Гаргаж чадсангүй. Дахин оролдоно уу');
     } finally {
       _busy = false;
     }

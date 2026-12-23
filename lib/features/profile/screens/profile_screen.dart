@@ -51,6 +51,7 @@ import '../../../core/share/share_sheet.dart';
 import '../../feed/services/profile_grid.dart';
 import '../../feed/services/saved_collections_service.dart';
 import '../../feed/widgets/saved_collections_widgets.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Алдааны snackbar: [AppColors.dangerFill] дээр цагаан текст (DS-01).
 /// Theme-ийн snackbar текст Day горимд бараан тул өнгийг энд тогтооно.
@@ -147,7 +148,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(_errorSnackBar('Шинэчилж чадсангүй'));
+            .showSnackBar(_errorSnackBar(tr('Шинэчилж чадсангүй')));
       }
     }
   }
@@ -183,7 +184,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
     } catch (_) {
       if (mounted && isCurrent()) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(_errorSnackBar('Нүүр зураг хадгалж чадсангүй'));
+            .showSnackBar(_errorSnackBar(tr('Нүүр зураг хадгалж чадсангүй')));
       }
     } finally {
       if (isCurrent()) setState(() => _coverBusy = false);
@@ -203,20 +204,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
         skipError:
             cached != null && cached.id == SupabaseService.currentUser?.id,
         loading: () =>
-            const Center(child: OwlLoading(message: 'Профайлыг ачаалж байна')),
+            Center(child: OwlLoading(message: tr('Профайлыг ачаалж байна'))),
         error: (e, _) => Center(
             child: Padding(
           padding: const EdgeInsets.all(24),
           child: OwlLoading(
               state: OwlLoadingState.error,
-              message: 'Профайлыг ачаалж чадсангүй',
+              message: tr('Профайлыг ачаалж чадсангүй'),
               onRetry: () => ref.invalidate(currentProfileProvider)),
         )),
         data: (profile) {
           if (profile != null &&
               profile.id != SupabaseService.currentUser?.id) {
-            return const Center(
-                child: OwlLoading(message: 'Профайлыг ачаалж байна'));
+            return Center(
+                child: OwlLoading(message: tr('Профайлыг ачаалж байна')));
           }
           if (profile == null) {
             // Нэвтрээгүй (session дууссан/шууд холбоос) бол нэвтрэх рүү,
@@ -227,11 +228,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                 SculptedIcon(AppIcons.profile,
                     color: AppColors.textTertiary, size: 48),
                 const SizedBox(height: 16),
-                Text(loggedIn ? 'Профайл олдсонгүй' : 'Нэвтрээгүй байна',
+                Text(loggedIn ? tr('Профайл олдсонгүй') : tr('Нэвтрээгүй байна'),
                     style: AppTextStyles.h2),
                 const SizedBox(height: 12),
                 GradientButton(
-                  label: loggedIn ? 'Профайл үүсгэх' : 'Нэвтрэх',
+                  label: loggedIn ? tr('Профайл үүсгэх') : tr('Нэвтрэх'),
                   size: GradientButtonSize.md,
                   fullWidth: false,
                   onPressed: loggedIn
@@ -386,35 +387,35 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ListTile(
                     leading: SculptedIcon(AppIcons.share),
-                    title: const Text('Профайл хуваалцах'),
+                    title: Text(tr('Профайл хуваалцах')),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       _shareProfile(context, profile);
                     }),
                 ListTile(
                     leading: const SculptedIcon(Icons.person_add_outlined),
-                    title: const Text('Найзаа урих'),
+                    title: Text(tr('Найзаа урих')),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       showInviteSheet(context);
                     }),
                 ListTile(
                     leading: const SculptedIcon(AppIcons.message),
-                    title: const Text('Мессежүүд'),
+                    title: Text(tr('Мессежүүд')),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       context.push(AppRoutes.dmList);
                     }),
                 ListTile(
                     leading: const SculptedIcon(AppIcons.save),
-                    title: const Text('Хадгалсан постууд'),
+                    title: Text(tr('Хадгалсан постууд')),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       context.push(AppRoutes.saved);
                     }),
                 ListTile(
                     leading: const SculptedIcon(Icons.storefront_outlined),
-                    title: const Text('Бизнес самбар'),
+                    title: Text(tr('Бизнес самбар')),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       context.push(AppRoutes.business);
@@ -422,7 +423,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                 if (profile.canModerate(ref.read(sessionUserIdProvider)))
                   ListTile(
                       leading: const SculptedIcon(Icons.shield_outlined),
-                      title: const Text('Админ панел'),
+                      title: Text(tr('Админ панел')),
                       onTap: () {
                         Navigator.of(sheetContext).pop();
                         if (profile
@@ -459,10 +460,10 @@ class _ChooseNameCard extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Хэрэглэгчийн нэрээ сонгоорой',
+                      Text(tr('Хэрэглэгчийн нэрээ сонгоорой'),
                           style: AppTextStyles.labelLg),
                       Text(
-                          'Одоогийн @$username нэрээр найзууд тань таныг олохгүй.',
+                          tr('Одоогийн @{0} нэрээр найзууд тань таныг олохгүй.', [username]),
                           style: AppTextStyles.bodySm
                               .copyWith(color: AppColors.textSecondary)),
                     ]),
@@ -581,7 +582,7 @@ class _PostsGridState extends State<_PostsGrid> {
             leading:
                 Icon(pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded),
             title: Text(
-                pinned ? 'Pin-ийг болиулах' : 'Профайлын дээд талд pin хийх'),
+                pinned ? tr('Pin-ийг болиулах') : tr('Профайлын дээд талд pin хийх')),
             onTap: () => Navigator.pop(sheet, 'pin')),
         if (isVideo)
           ListTile(
@@ -590,15 +591,15 @@ class _PostsGridState extends State<_PostsGrid> {
                   ? Icons.grid_on_rounded
                   : Icons.video_library_outlined),
               title: Text(hidden
-                  ? 'Үндсэн хэсэгт харуулах'
-                  : 'Зөвхөн Бичлэг хэсэгт харуулах'),
+                  ? tr('Үндсэн хэсэгт харуулах')
+                  : tr('Зөвхөн Бичлэг хэсэгт харуулах')),
               subtitle: Text(hidden
-                  ? 'Постуудын жагсаалтад буцааж гаргана'
-                  : 'Постуудын жагсаалтаас нуугдана'),
+                  ? tr('Постуудын жагсаалтад буцааж гаргана')
+                  : tr('Постуудын жагсаалтаас нуугдана')),
               onTap: () => Navigator.pop(sheet, 'grid')),
         ListTile(
             leading: const Icon(Icons.delete_outline_rounded),
-            title: const Text('Устгах'),
+            title: Text(tr('Устгах')),
             onTap: () => Navigator.pop(sheet, 'delete')),
       ])),
     );
@@ -615,7 +616,7 @@ class _PostsGridState extends State<_PostsGrid> {
         setState(() => _gridHidden =
             hidden ? {..._gridHidden, id} : ({..._gridHidden}..remove(id)));
         ScaffoldMessenger.of(context).showSnackBar(
-            _errorSnackBar('Хадгалж чадсангүй. Дахин оролдоно уу.'));
+            _errorSnackBar(tr('Хадгалж чадсангүй. Дахин оролдоно уу.')));
       }
       return;
     }
@@ -627,13 +628,13 @@ class _PostsGridState extends State<_PostsGrid> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(_errorSnackBar(
           e.code == '54000'
-              ? 'Дээд тал нь 3 пост pin хийж болно.'
-              : 'Pin хийж чадсангүй. Дахин оролдоно уу.'));
+              ? tr('Дээд тал нь 3 пост pin хийж болно.')
+              : tr('Pin хийж чадсангүй. Дахин оролдоно уу.')));
     } catch (_) {
       // Not a refusal of the server (no network, say): still said aloud.
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          _errorSnackBar('Pin хийж чадсангүй. Дахин оролдоно уу.'));
+          _errorSnackBar(tr('Pin хийж чадсангүй. Дахин оролдоно уу.')));
     }
   }
 
@@ -649,14 +650,14 @@ class _PostsGridState extends State<_PostsGrid> {
         context: context,
         builder: (d) => AlertDialog(
           backgroundColor: AppColors.bgElevated,
-          title: const Text('Устгах уу?'),
-          content: Text('Энэ пост/бичлэгийг бүрмөсөн устгана.',
+          title: Text(tr('Устгах уу?')),
+          content: Text(tr('Энэ пост/бичлэгийг бүрмөсөн устгана.'),
               style: AppTextStyles.bodySm
                   .copyWith(color: AppColors.textSecondary)),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(d, false),
-                child: Text('Болих',
+                child: Text(tr('Болих'),
                     style: AppTextStyles.bodyMd
                         .copyWith(color: AppColors.textSecondary))),
             // Устгах баталгаа — dangerFill дээр цагаан (DS-03)
@@ -665,7 +666,7 @@ class _PostsGridState extends State<_PostsGrid> {
                 style: FilledButton.styleFrom(
                     backgroundColor: AppColors.dangerFill,
                     foregroundColor: Colors.white),
-                child: const Text('Устгах')),
+                child: Text(tr('Устгах'))),
           ],
         ),
       );
@@ -685,12 +686,12 @@ class _PostsGridState extends State<_PostsGrid> {
         widget.onChanged?.call(id);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(
-                rows.isEmpty ? 'Пост аль хэдийн устсан байна' : 'Устгагдлаа')));
+                rows.isEmpty ? tr('Пост аль хэдийн устсан байна') : tr('Устгагдлаа'))));
       }
     } catch (_) {
       if (mounted && isCurrent()) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(_errorSnackBar('Устгаж чадсангүй'));
+            .showSnackBar(_errorSnackBar(tr('Устгаж чадсангүй')));
       }
     } finally {
       if (mounted && widget.userId == owner) _deleting.remove(id);
@@ -978,11 +979,11 @@ class _PostsGridState extends State<_PostsGrid> {
                 ? Builder(builder: (_) {
                     WidgetsBinding.instance
                         .addPostFrameCallback((_) => _loadMore());
-                    return const Padding(
-                      padding: EdgeInsets.all(24),
+                    return Padding(
+                      padding: const EdgeInsets.all(24),
                       child: Center(
                           child: OwlLoading(
-                              size: 40, message: 'Нийтлэлүүдийг ачаалж байна')),
+                              size: 40, message: tr('Нийтлэлүүдийг ачаалж байна'))),
                     );
                   })
                 : const SizedBox(height: 24),
@@ -997,7 +998,7 @@ class _PostsGridState extends State<_PostsGrid> {
           child: OwlLoading(
               state: OwlLoadingState.error,
               size: 44,
-              message: 'Нийтлэлүүдийг ачаалж чадсангүй',
+              message: tr('Нийтлэлүүдийг ачаалж чадсангүй'),
               onRetry: () {
                 if (_loading) return;
                 setState(() => _error = false);
@@ -1233,12 +1234,12 @@ class _RepostsGridState extends State<RepostsGrid> {
         future: _rows,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const SliverToBoxAdapter(
+            return SliverToBoxAdapter(
                 child: Padding(
-                    padding: EdgeInsets.all(32),
+                    padding: const EdgeInsets.all(32),
                     child: Center(
                         child: OwlLoading(
-                            size: 40, message: 'Repost-уудыг ачаалж байна'))));
+                            size: 40, message: tr('Repost-уудыг ачаалж байна')))));
           }
           final rows = snap.data ?? const [];
           if (snap.hasError || rows.isEmpty) {
@@ -1251,8 +1252,8 @@ class _RepostsGridState extends State<RepostsGrid> {
                 const SizedBox(height: 12),
                 Text(
                     snap.hasError
-                        ? 'Repost-уудыг ачаалж чадсангүй'
-                        : 'Repost хийсэн пост алга',
+                        ? tr('Repost-уудыг ачаалж чадсангүй')
+                        : tr('Repost хийсэн пост алга'),
                     style: AppTextStyles.labelLg),
                 const SizedBox(height: 6),
                 // How to repost: only on my own profile.
@@ -1260,8 +1261,8 @@ class _RepostsGridState extends State<RepostsGrid> {
                     widget.userId == SupabaseService.currentUser?.id)
                   Text(
                       snap.hasError
-                          ? 'Доош татаж дахин оролдоно уу.'
-                          : 'Нийтлэл дээрх ⟲ товчоор таалагдсан постоо энд хуваалцана.',
+                          ? tr('Доош татаж дахин оролдоно уу.')
+                          : tr('Нийтлэл дээрх ⟲ товчоор таалагдсан постоо энд хуваалцана.'),
                       textAlign: TextAlign.center,
                       style: AppTextStyles.bodySm
                           .copyWith(color: AppColors.textSecondary)),
@@ -1269,7 +1270,7 @@ class _RepostsGridState extends State<RepostsGrid> {
                   TextButton(
                       onPressed: () => setState(
                           () => _rows = RepostService.of(widget.userId)),
-                      child: const Text('Дахин оролдох')),
+                      child: Text(tr('Дахин оролдох'))),
               ]),
             ));
           }
@@ -1284,7 +1285,7 @@ class _RepostsGridState extends State<RepostsGrid> {
               final video = isVideoUrl(url?.split('?').first);
               return Semantics(
                   button: true,
-                  label: 'Пост нээх',
+                  label: tr('Пост нээх'),
                   child: GestureDetector(
                     onTap: () => context.push('/post/${rows[i]['id']}'),
                     child: Stack(fit: StackFit.expand, children: [
@@ -1365,7 +1366,7 @@ class _ProfileShortcuts extends ConsumerWidget {
             _tile(
                 const ValueKey('feather-card'),
                 FeatherIcon(size: 20, color: AppColors.accentText),
-                '${featherCount(feathers.total)} өд',
+                tr('{0} өд', [featherCount(feathers.total)]),
                 () => context.push(AppRoutes.feathers)),
             const SizedBox(width: AppSpacing.x2),
           ],
@@ -1373,7 +1374,7 @@ class _ProfileShortcuts extends ConsumerWidget {
               const ValueKey('profile-collections'),
               SculptedIcon(Icons.collections_bookmark_outlined,
                   size: 20, color: AppColors.silver),
-              'Цуглуулга',
+              tr('Цуглуулга'),
               () => context.push('/collections/$userId')),
         ]));
   }
@@ -1400,9 +1401,9 @@ class ProfileEmptyContent extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                     switch (kind) {
-                      ProfileContentKind.posts => 'Эхний нийтлэлээ нэмээрэй',
-                      ProfileContentKind.saved => 'Хадгалсан нийтлэл алга',
-                      ProfileContentKind.videos => 'Бичлэг хараахан алга',
+                      ProfileContentKind.posts => tr('Эхний нийтлэлээ нэмээрэй'),
+                      ProfileContentKind.saved => tr('Хадгалсан нийтлэл алга'),
+                      ProfileContentKind.videos => tr('Бичлэг хараахан алга'),
                     },
                     textAlign: TextAlign.center,
                     style: AppTextStyles.h2),
@@ -1410,11 +1411,11 @@ class ProfileEmptyContent extends StatelessWidget {
                 Text(
                     switch (kind) {
                       ProfileContentKind.posts =>
-                        'Таны хуваалцсан зураг, бичлэг энд харагдана.',
+                        tr('Таны хуваалцсан зураг, бичлэг энд харагдана.'),
                       ProfileContentKind.saved =>
-                        'Дуртай постын хадгалах товчийг дараарай. Хадгалсан нийтлэлүүд энд цугларна.',
+                        tr('Дуртай постын хадгалах товчийг дараарай. Хадгалсан нийтлэлүүд энд цугларна.'),
                       ProfileContentKind.videos =>
-                        'Постоор хуваалцсан бичлэгүүд тань энэ хэсэгт харагдана.',
+                        tr('Постоор хуваалцсан бичлэгүүд тань энэ хэсэгт харагдана.'),
                     },
                     textAlign: TextAlign.center,
                     style: AppTextStyles.bodyMd.copyWith(
@@ -1422,8 +1423,8 @@ class ProfileEmptyContent extends StatelessWidget {
                 const SizedBox(height: 22),
                 GradientButton(
                     label: kind == ProfileContentKind.saved
-                        ? 'Постууд үзэх'
-                        : 'Нийтлэл нэмэх',
+                        ? tr('Постууд үзэх')
+                        : tr('Нийтлэл нэмэх'),
                     fullWidth: false,
                     onPressed:
                         kind == ProfileContentKind.saved ? onBrowse : onCreate),
@@ -1461,7 +1462,7 @@ class _ProfileStoryAvatar extends ConsumerWidget {
         child: Stack(children: [
           Semantics(
               button: true,
-              label: hasStory ? 'Өөрийн story үзэх' : 'Story нэмэх',
+              label: hasStory ? tr('Өөрийн story үзэх') : tr('Story нэмэх'),
               child: GestureDetector(
                   onTap: hasStory
                       ? () => _openViewer(context, ref)
@@ -1488,7 +1489,7 @@ class _ProfileStoryAvatar extends ConsumerWidget {
               right: 0,
               bottom: 0,
               child: IconButton(
-                  tooltip: 'Story нэмэх',
+                  tooltip: tr('Story нэмэх'),
                   onPressed: () => context.push(AppRoutes.createStory),
                   padding: EdgeInsets.zero,
                   constraints:

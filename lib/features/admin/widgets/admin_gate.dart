@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/admin_console_provider.dart';
 import '../services/admin_console_service.dart';
 import 'admin_widgets.dart';
+import '../../../core/l10n/tr.dart';
 
 /// PageRoute filtering excludes moderation dialogs from return revalidation.
 final adminRouteObserver = RouteObserver<PageRoute<dynamic>>();
@@ -115,17 +116,17 @@ class _AdminGateLoaderState extends ConsumerState<_AdminGateLoader>
               key: ObjectKey(access.session), child: widget.child));
     }
     return AdminScaffold(
-        title: 'Админ хэсэг',
+        title: tr('Админ хэсэг'),
         child: Center(
             child: _error == null
-                ? const AdminLoading(message: 'Серверээс эрхийг шалгаж байна…')
+                ? AdminLoading(message: tr('Серверээс эрхийг шалгаж байна…'))
                 : AdminMessage(
                     icon: _error!.code == 'denied'
                         ? Icons.lock_outline
                         : Icons.cloud_off,
                     title: _error!.code == 'denied'
-                        ? 'Хандах эрхгүй'
-                        : 'Эрхийг шалгаж чадсангүй',
+                        ? tr('Хандах эрхгүй')
+                        : tr('Эрхийг шалгаж чадсангүй'),
                     message: _error!.message,
                     onRetry: _load)));
   }

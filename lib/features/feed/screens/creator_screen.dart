@@ -40,6 +40,7 @@ import '../providers/stories_provider.dart';
 import '../widgets/highlights_row.dart';
 import 'story_viewer_screen.dart';
 import '../../../core/widgets/tab_swipe.dart';
+import '../../../core/l10n/tr.dart';
 
 class CreatorScreen extends ConsumerStatefulWidget {
   final String creatorId;
@@ -264,7 +265,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       if (_profile != null) {
         // Шинэчлэл бүтэлгүйтвэл байгаа өгөгдлөө хэвээр үлдээнэ
         setState(() => _loading = false);
-        if (!silent) _toast('Шинэчилж чадсангүй');
+        if (!silent) _toast(tr('Шинэчилж чадсангүй'));
       } else {
         // Хуурамч "User 0/0/0" биш — алдаа + "Дахин оролдох"
         setState(() {
@@ -440,7 +441,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     final me = SupabaseService.currentUser?.id;
     if (me == null) {
       // Shared линкээр нэвтрээгүй орсон — чимээгүй биш, нэвтрэхийг санал болгоно
-      _toast('Дагахын тулд нэвтэрнэ үү');
+      _toast(tr('Дагахын тулд нэвтэрнэ үү'));
       context.push(
           '/auth?next=${Uri.encodeComponent('/creator/${widget.creatorId}')}');
       return;
@@ -469,7 +470,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
         };
       });
       ref.invalidate(currentProfileProvider); // миний "ДАГАЖ БУЙ" тоо
-      if (_followRequested) _toast('Дагах хүсэлт илгээлээ');
+      if (_followRequested) _toast(tr('Дагах хүсэлт илгээлээ'));
       if (was && _profile?['is_private'] != false) {
         ref.read(socialVersionProvider.notifier).state++;
       } else {
@@ -483,12 +484,12 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
         setState(() => _isFollowing = true);
         await _refreshCounts();
       } else {
-        _toast(was ? 'Дагахаа болиулж чадсангүй' : 'Дагаж чадсангүй',
+        _toast(was ? tr('Дагахаа болиулж чадсангүй') : tr('Дагаж чадсангүй'),
             error: true);
       }
     } catch (_) {
       if (!_current(epoch)) return;
-      _toast(was ? 'Дагахаа болиулж чадсангүй' : 'Дагаж чадсангүй',
+      _toast(was ? tr('Дагахаа болиулж чадсангүй') : tr('Дагаж чадсангүй'),
           error: true);
     } finally {
       if (_current(epoch)) setState(() => _followLoading = false);
@@ -505,14 +506,14 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       await service.setBlocked(session, widget.creatorId, blocked: false);
       if (!_current(epoch) || !session.isCurrent) return;
       ref.invalidate(blockedIdsProvider);
-      _toast('Блок цуцлагдлаа');
+      _toast(tr('Блок цуцлагдлаа'));
       ref.read(socialVersionProvider.notifier).state++;
     } catch (error) {
       if (_current(epoch)) {
         _toast(
             error is PublicationFailure
                 ? error.message
-                : 'Блок цуцалж чадсангүй',
+                : tr('Блок цуцалж чадсангүй'),
             error: true);
       }
     } finally {
@@ -551,7 +552,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     ref.listen(socialVersionProvider, (_, __) => _scopeChanged());
     if (_loading) {
       return _shell(
-          const Center(child: OwlLoading(message: 'Профайл ачаалж байна')));
+          Center(child: OwlLoading(message: tr('Профайл ачаалж байна'))));
     }
     if (_error || _profile == null) {
       // Сүлжээний алдаа эсвэл устсан/байхгүй хэрэглэгч (хуучин shared линк)
@@ -559,13 +560,13 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
         child: SingleChildScrollView(
           child: EmptyState(
             icon: _error ? Icons.cloud_off_outlined : Icons.person_off_outlined,
-            title: _error ? 'Ачаалж чадсангүй' : 'Хэрэглэгч олдсонгүй',
+            title: _error ? tr('Ачаалж чадсангүй') : tr('Хэрэглэгч олдсонгүй##User not found'),
             subtitle: _error
-                ? 'Интернэт холболтоо шалгаад дахин оролдоно уу'
-                : 'Энэ хэрэглэгч устсан эсвэл холбоос буруу байна',
+                ? tr('Интернэт холболтоо шалгаад дахин оролдоно уу')
+                : tr('Энэ хэрэглэгч устсан эсвэл холбоос буруу байна'),
             action: _error
                 ? GradientButton(
-                    label: 'Дахин оролдох',
+                    label: tr('Дахин оролдох'),
                     size: GradientButtonSize.md,
                     fullWidth: false,
                     onPressed: () {
@@ -636,7 +637,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                               GlassIconButton(
                                 icon: AppIcons.share,
                                 onMedia: true,
-                                tooltip: 'Хуваалцах',
+                                tooltip: tr('Хуваалцах'),
                                 onTap: () => showShareSheet(
                                     context,
                                     ShareContent(
@@ -649,14 +650,14 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                               GlassIconButton(
                                 icon: Icons.settings_outlined,
                                 onMedia: true,
-                                tooltip: 'Тохиргоо',
+                                tooltip: tr('Тохиргоо'),
                                 onTap: () => context.push(AppRoutes.settings),
                               )
                             else
                               GlassIconButton(
                                 icon: AppIcons.more,
                                 onMedia: true,
-                                tooltip: 'Бусад',
+                                tooltip: tr('Бусад'),
                                 onTap: () => showUserOptionsSheet(
                                   context,
                                   userId: widget.creatorId,
@@ -692,7 +693,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                           ),
                           child: Semantics(
                             button: _stories != null,
-                            label: _stories == null ? null : 'Story үзэх',
+                            label: _stories == null ? null : tr('Story үзэх'),
                             child: GestureDetector(
                               key: const ValueKey('creator-story'),
                               onTap: _stories == null ? null : _openStories,
@@ -754,8 +755,11 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 18),
                             child: Row(children: [
                               Expanded(
-                                  child:
-                                      _Stat(label: 'Пост', value: postsCount)),
+                                  child: _Stat(
+                                      label: postsCount == 1
+                                          ? tr('Пост##Post')
+                                          : tr('Пост'),
+                                      value: postsCount)),
                               Container(
                                   width: 1,
                                   height: 36,
@@ -776,7 +780,9 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                       if (mounted) _refreshCounts();
                                     },
                                     child: _Stat(
-                                        label: 'Дагагч',
+                                        label: followers == 1
+                                            ? tr('Дагагч##one')
+                                            : tr('Дагагч'),
                                         value: followers,
                                         gradient: true)),
                               ))),
@@ -797,7 +803,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                       if (mounted) _refreshCounts();
                                     },
                                     child: _Stat(
-                                        label: 'Дагаж буй', value: following)),
+                                        label: tr('Дагаж буй'), value: following)),
                               ))),
                             ]),
                           ),
@@ -806,7 +812,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                           // ── Action мөр — бүтэн өргөн pill товчнууд ──
                           if (isMe)
                             GradientButton(
-                              label: 'Профайл засах',
+                              label: tr('Профайл засах'),
                               height: 48,
                               icon: const Icon(Icons.edit_outlined,
                                   color: Colors.white, size: 16),
@@ -833,7 +839,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                   onTap: _toggleFollow);
                               // Мессеж — secondary pill (DS-03)
                               final message = OutlineButton(
-                                label: 'Мессеж',
+                                label: tr('Мессеж##Message'),
                                 height: 48,
                                 icon: const Icon(AppIcons.message, size: 16),
                                 onPressed: () =>
@@ -864,7 +870,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                           if (isMe || _hasCollections) ...[
                           const SizedBox(height: 12),
                           OutlineButton(
-                              label: 'Газрын цуглуулга',
+                              label: tr('Газрын цуглуулга'),
                               height: 48,
                               icon: const Icon(AppIcons.collection, size: 16),
                               onPressed: () => context
@@ -883,7 +889,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                             children: [
                               _IconTab(
                                   icon: Icons.grid_on,
-                                  label: 'Нийтлэл',
+                                  label: tr('Нийтлэл'),
                                   selected: _tab == 0,
                                   onTap: () => setState(() => _tab = 0)),
                               const SizedBox(width: AppSpacing.x8),
@@ -892,13 +898,13 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                                   icon: _tab == 1
                                       ? AppIcons.shortVideoActive
                                       : AppIcons.shortVideo,
-                                  label: 'Бичлэг',
+                                  label: tr('Бичлэг'),
                                   selected: _tab == 1,
                                   onTap: () => setState(() => _tab = 1)),
                               const SizedBox(width: AppSpacing.x8),
                               _IconTab(
                                   icon: Icons.repeat_rounded,
-                                  label: 'Repost',
+                                  label: tr('Repost##many'),
                                   selected: _tab == 2,
                                   onTap: () => setState(() => _tab = 2)),
                             ],
@@ -920,7 +926,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                           const SizedBox(height: 12),
                           // Centred when it wraps on a narrow phone, in the
                           // app's own text style.
-                          Text('Хувийн профайл · Дагах хүсэлт илгээгээрэй',
+                          Text(tr('Хувийн профайл · Дагах хүсэлт илгээгээрэй'),
                               textAlign: TextAlign.center,
                               style: AppTextStyles.bodyMd
                                   .copyWith(color: AppColors.textSecondary))
@@ -951,10 +957,10 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
               illustration: _tab == 1
                   ? 'assets/images/illustrations/empty_creator.svg'
                   : 'assets/images/illustrations/empty_profile.svg',
-              title: _tab == 1 ? 'Бичлэг алга байна' : 'Пост алга байна',
+              title: _tab == 1 ? tr('Бичлэг алга байна') : tr('Пост алга байна'),
               action: isMe
                   ? GradientButton(
-                      label: _tab == 1 ? 'Бичлэг хуваалцах' : 'Пост хуваалцах',
+                      label: _tab == 1 ? tr('Бичлэг хуваалцах') : tr('Пост хуваалцах'),
                       size: GradientButtonSize.md,
                       fullWidth: false,
                       onPressed: () async {
@@ -1008,12 +1014,12 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
             Icon(Icons.cloud_off_outlined,
                 color: AppColors.textTertiary, size: 36),
             const SizedBox(height: 10),
-            Text('Ачаалж чадсангүй',
+            Text(tr('Ачаалж чадсангүй'),
                 style: AppTextStyles.bodySm
                     .copyWith(color: AppColors.textSecondary)),
             const SizedBox(height: 12),
             GradientButton(
-              label: 'Дахин оролдох',
+              label: tr('Дахин оролдох'),
               size: GradientButtonSize.md,
               fullWidth: false,
               onPressed: () {
@@ -1174,7 +1180,7 @@ class _BlockedNotice extends StatelessWidget {
             Icon(Icons.block, color: AppColors.danger, size: 16),
             const SizedBox(width: 8),
             Flexible(
-              child: Text('Та энэ хэрэглэгчийг блоклосон',
+              child: Text(tr('Та энэ хэрэглэгчийг блоклосон'),
                   textAlign: TextAlign.center,
                   style: AppTextStyles.bodySm
                       .copyWith(color: AppColors.textSecondary)),
@@ -1182,7 +1188,7 @@ class _BlockedNotice extends StatelessWidget {
           ]),
           const SizedBox(height: 12),
           GradientButton(
-            label: 'Блокоо цуцлах',
+            label: tr('Блокоо цуцлах'),
             size: GradientButtonSize.md,
             fullWidth: false,
             busy: busy,
@@ -1359,7 +1365,7 @@ class _FollowBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isFollowing && !requested) {
       return GradientButton(
-        label: 'Дагах',
+        label: tr('Дагах'),
         height: 48,
         busy: loading,
         icon: const Icon(Icons.person_add_alt_1, size: 16),
@@ -1367,7 +1373,7 @@ class _FollowBtn extends StatelessWidget {
       );
     }
     return OutlineButton(
-      label: requested ? 'Хүсэлттэй' : 'Дагасан',
+      label: requested ? tr('Хүсэлттэй') : tr('Дагасан'),
       height: 48,
       // Хүсэлт явж байхад товч идэвхгүй, icon-ы оронд owl — "Дагах"-ын busy
       // төлөв ба дагагчдын жагсаалтын follow товчтой ижил.

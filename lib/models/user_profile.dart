@@ -1,3 +1,5 @@
+import '../core/l10n/tr.dart';
+
 /// Хэрэглэгчийн профайл
 class UserProfile {
   final String id;
@@ -63,9 +65,9 @@ class UserProfile {
       };
 
   /// [shownName] of [person], or [unknown] when there is nothing to show.
-  static String labelOf(UserProfile? person, [String unknown = 'Хэрэглэгч']) {
+  static String labelOf(UserProfile? person, [String? unknown]) {
     final shown = person?.shownName ?? '';
-    return shown.isEmpty ? unknown : shown;
+    return shown.isEmpty ? unknown ?? tr('Хэрэглэгч') : shown;
   }
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(

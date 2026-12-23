@@ -16,6 +16,7 @@ import '../../../core/widgets/photo_viewer.dart';
 import '../../map/providers/venue_provider.dart';
 import '../../map/services/nearby_places.dart';
 import '../services/chat_attachments.dart';
+import '../../../core/l10n/tr.dart';
 
 void _failed(BuildContext context, String message) =>
     ScaffoldMessenger.of(context)
@@ -33,7 +34,7 @@ class PhotoMessageTile extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         button: true,
         image: true,
-        label: 'Зураг томруулж харах',
+        label: tr('Зураг томруулж харах'),
         child: GestureDetector(
           onTap: () => showPhotoViewer(context, url),
           child: ClipRRect(
@@ -92,7 +93,7 @@ class _FileMessageTileState extends State<FileMessageTile> {
     }
     if (!mounted) return;
     setState(() => _loading = false);
-    if (!opened) _failed(context, 'Файлыг нээж чадсангүй. Дахин оролдоно уу.');
+    if (!opened) _failed(context, tr('Файлыг нээж чадсангүй. Дахин оролдоно уу.'));
   }
 
   @override
@@ -100,7 +101,7 @@ class _FileMessageTileState extends State<FileMessageTile> {
     final ink = widget.isMe ? Colors.white : AppColors.textPrimary;
     return Semantics(
       button: true,
-      label: 'Файл нээх',
+      label: tr('Файл нээх'),
       child: GestureDetector(
         key: const ValueKey('file-message'),
         behavior: HitTestBehavior.opaque,
@@ -159,7 +160,7 @@ class LocationMessageTile extends ConsumerWidget {
       opened = await openExternalLink(locationLink(at));
     } catch (_) {}
     if (!opened && context.mounted) {
-      _failed(context, 'Газрын зургийг нээж чадсангүй.');
+      _failed(context, tr('Газрын зургийг нээж чадсангүй.'));
     }
   }
 
@@ -178,7 +179,7 @@ class LocationMessageTile extends ConsumerWidget {
             .join(' · ');
     return Semantics(
       button: true,
-      label: 'Байршлыг газрын зураг дээр нээх',
+      label: tr('Байршлыг газрын зураг дээр нээх'),
       child: GestureDetector(
         key: const ValueKey('location-message'),
         onTap: () => _open(context),
@@ -238,7 +239,7 @@ class LocationMessageTile extends ConsumerWidget {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name ?? 'Байршил',
+                          Text(name ?? tr('Байршил'),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.labelMd
@@ -252,7 +253,7 @@ class LocationMessageTile extends ConsumerWidget {
                         ]),
                   ),
                   const SizedBox(width: AppSpacing.x2),
-                  Text('Нээх',
+                  Text(tr('Нээх'),
                       style: AppTextStyles.labelMd
                           .copyWith(color: AppColors.accentText)),
                 ]),
@@ -267,7 +268,7 @@ class LocationMessageTile extends ConsumerWidget {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.all(AppSpacing.x3),
                     color: AppColors.bgElevated,
-                    child: Text('Газрын мэдээлэл',
+                    child: Text(tr('Газрын мэдээлэл'),
                         style: AppTextStyles.labelMd
                             .copyWith(color: AppColors.accentText)),
                   ),

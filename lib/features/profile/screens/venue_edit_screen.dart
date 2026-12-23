@@ -18,19 +18,20 @@ import '../../map/widgets/location_picker.dart';
 import '../../../models/venue.dart';
 import '../../post/services/content_publication.dart';
 import '../services/venue_editor_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Газрын төрөл — түлхүүр нь өгөгдлийн санд (venue_type) хэвээр англиар
 /// хадгалагдана, харин дэлгэц дээр монголоор харагдана.
-const _kVenueTypes = <String, String>{
-  'bar': 'Бар',
-  'lounge': 'Лаунж',
-  'nightclub': 'Шөнийн клуб',
-  'pub': 'Паб',
-  'restaurant': 'Ресторан',
-  'cafe': 'Кафе',
-  'rooftop': 'Дээвэр бар',
-  'karaoke': 'Караоке',
-  'jazz': 'Жазз',
+Map<String, String> get _kVenueTypes => <String, String>{
+  'bar': tr('Бар'),
+  'lounge': tr('Лаунж'),
+  'nightclub': tr('Шөнийн клуб'),
+  'pub': tr('Паб'),
+  'restaurant': tr('Ресторан'),
+  'cafe': tr('Кафе'),
+  'rooftop': tr('Дээвэр бар'),
+  'karaoke': tr('Караоке'),
+  'jazz': tr('Жазз'),
 };
 
 class VenueEditScreen extends ConsumerStatefulWidget {
@@ -177,7 +178,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
       if (_active && bytes != null) setState(() => _coverBytes = bytes);
     } catch (_) {
       if (_active) {
-        setState(() => _error = 'Зураг сонгож чадсангүй. Дахин оролдоно уу');
+        setState(() => _error = tr('Зураг сонгож чадсангүй. Дахин оролдоно уу'));
       }
     } finally {
       if (!_session.isCurrent) _invalidateSession();
@@ -188,7 +189,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
   Future<void> _save() async {
     if (!_canEdit) return;
     if (_nameCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'Газрын нэр шаардлагатай');
+      setState(() => _error = tr('Газрын нэр шаардлагатай'));
       return;
     }
     final lat = double.tryParse(_latCtrl.text.trim());
@@ -203,7 +204,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                 createdAt: DateTime.now())
             .hasLocation) {
       setState(() => _error =
-          'Өргөрөг -90…90, уртраг -180…180 хүрээнд хоёр координатыг зөв оруулна уу.');
+          tr('Өргөрөг -90…90, уртраг -180…180 хүрээнд хоёр координатыг зөв оруулна уу.'));
       return;
     }
     // Freeze the draft before any upload can yield to edits or a login change.
@@ -240,8 +241,8 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
       ref.read(refreshVenueCatalogProvider)();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(status == 'pending'
-              ? ContentReviewStrings.mn.inReview
-              : 'Хадгалагдлаа'),
+              ? ContentReviewStrings.inReview
+              : tr('Хадгалагдлаа')),
           behavior: SnackBarBehavior.floating));
       // Reload/deep link үед stack хоосон байж болно — бизнес самбар руу fallback
       if (context.canPop()) {
@@ -256,7 +257,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
           _busy = false;
           _error = error is PublicationFailure
               ? error.message
-              : 'Хадгалж чадсангүй. Дахин оролдоно уу';
+              : tr('Хадгалж чадсангүй. Дахин оролдоно уу');
         });
       }
     }
@@ -284,20 +285,20 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
       backgroundColor: AppColors.bgBase,
       // Нэгдсэн толгой (DS-06): pop хийх хуудасгүй бол Бизнес самбар руу
       appBar: AppHeader.title(
-          title: _venueId != null ? 'Газар засах' : 'Газар үүсгэх',
+          title: _venueId != null ? tr('Газар засах') : tr('Газар үүсгэх'),
           fallbackLocation: AppRoutes.business),
       body: _invalidated
           ? Center(
               child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text(
-                        'Нэвтрэх хаяг өөрчлөгдсөн байна. Газрын засварыг дахин нээнэ үү.',
+                    Text(
+                        tr('Нэвтрэх хаяг өөрчлөгдсөн байна. Газрын засварыг дахин нээнэ үү.'),
                         textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     TextButton(
                         onPressed: () => context.go(AppRoutes.business),
-                        child: const Text('Бизнес самбар руу буцах')),
+                        child: Text(tr('Бизнес самбар руу буцах'))),
                   ])))
           : _loading
               ? Center(
@@ -342,16 +343,16 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                                                         AppColors.textTertiary,
                                                     size: 36),
                                                 const SizedBox(height: 6),
-                                                Text('Cover зураг',
+                                                Text(tr('Cover зураг'),
                                                     style: TextStyle(
                                                         color: AppColors
                                                             .textTertiary)),
                                               ]))),
                           ),
                           const SizedBox(height: 16),
-                          _field(_nameCtrl, 'Газрын нэр'),
+                          _field(_nameCtrl, tr('Газрын нэр')),
                           const SizedBox(height: 14),
-                          Text('ТӨРӨЛ',
+                          Text(tr('ТӨРӨЛ'),
                               style: AppTextStyles.labelSm.copyWith(
                                   color: AppColors.textSecondary,
                                   letterSpacing: 0.8)),
@@ -385,11 +386,11 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                                 );
                               }).toList()),
                           const SizedBox(height: 14),
-                          _field(_districtCtrl, 'Дүүрэг'),
+                          _field(_districtCtrl, tr('Дүүрэг')),
                           const SizedBox(height: 14),
-                          _field(_addressCtrl, 'Хаяг'),
+                          _field(_addressCtrl, tr('Хаяг')),
                           const SizedBox(height: 14),
-                          _field(_descCtrl, 'Тайлбар', lines: 3),
+                          _field(_descCtrl, tr('Тайлбар'), lines: 3),
                           const SizedBox(height: 14),
                           OutlinedButton.icon(
                             key: const ValueKey('pick-location'),
@@ -416,30 +417,30 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                                   },
                             icon: const Icon(Icons.place_outlined),
                             label: Text(_latCtrl.text.trim().isEmpty
-                                ? 'Газрын зураг дээр байршил сонгох'
-                                : 'Байршил сонгогдсон · өөрчлөх'),
+                                ? tr('Газрын зураг дээр байршил сонгох')
+                                : tr('Байршил сонгогдсон · өөрчлөх')),
                           ),
                           const SizedBox(height: 10),
                           Row(children: [
                             Expanded(
-                                child: _field(_latCtrl, 'Өргөрөг (lat)',
+                                child: _field(_latCtrl, tr('Өргөрөг (lat)'),
                                     number: true)),
                             const SizedBox(width: 12),
                             Expanded(
-                                child: _field(_lngCtrl, 'Уртраг (lng)',
+                                child: _field(_lngCtrl, tr('Уртраг (lng)'),
                                     number: true)),
                           ]),
                           const SizedBox(height: 14),
-                          _field(_phoneCtrl, 'Холбоо барих утас', number: true),
+                          _field(_phoneCtrl, tr('Холбоо барих утас'), number: true),
                           const SizedBox(height: 14),
                           Row(children: [
                             Expanded(
                                 child:
-                                    _field(_openCtrl, 'Нээх цаг (ж: 18:00)')),
+                                    _field(_openCtrl, tr('Нээх цаг (ж: 18:00)'))),
                             const SizedBox(width: 12),
                             Expanded(
                                 child:
-                                    _field(_closeCtrl, 'Хаах цаг (ж: 03:00)')),
+                                    _field(_closeCtrl, tr('Хаах цаг (ж: 03:00)'))),
                           ]),
                           if (_error != null) ...[
                             const SizedBox(height: 12),
@@ -449,7 +450,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                           ],
                           const SizedBox(height: 22),
                           GradientButton(
-                            label: 'Хадгалах',
+                            label: tr('Хадгалах'),
                             busy: _busy,
                             onPressed: _canEdit ? _save : null,
                           ),
@@ -463,15 +464,15 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
           Icon(Icons.cloud_off_outlined,
               color: AppColors.textTertiary, size: 48),
           const SizedBox(height: 14),
-          Text('Ачаалж чадсангүй', style: AppTextStyles.h3),
+          Text(tr('Ачаалж чадсангүй'), style: AppTextStyles.h3),
           const SizedBox(height: 6),
-          Text('Дахин оролдоно уу',
+          Text(tr('Дахин оролдоно уу'),
               style:
                   AppTextStyles.bodySm.copyWith(color: AppColors.textTertiary)),
           const SizedBox(height: 18),
           // Гараар хийсэн gradient Container биш — primary pill (DS-03)
           GradientButton(
-              label: 'Дахин оролдох',
+              label: tr('Дахин оролдох'),
               size: GradientButtonSize.md,
               fullWidth: false,
               onPressed: _load),

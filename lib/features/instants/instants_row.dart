@@ -12,6 +12,7 @@ import '../../core/widgets/app_avatar.dart';
 import '../../core/widgets/permission_hint.dart';
 import 'instants_service.dart';
 import '../../core/widgets/app_sheet.dart';
+import '../../core/l10n/tr.dart';
 
 /// Instants (Instagram-style) at the top of Messages: take a quick photo for
 /// mutual followers, and open friends' photos once.
@@ -50,8 +51,8 @@ class InstantsRow extends ConsumerWidget {
     final cells = [
       _Bubble(
           key: const ValueKey('instant-camera'),
-          label: 'Яг Одоо',
-          semantics: 'Яг Одоо зураг авах',
+          label: tr('Яг Одоо'),
+          semantics: tr('Яг Одоо зураг авах'),
           inline: inline,
           onTap: () => captureAndSendInstant(context, ref,
               takePhoto: takePhoto, pickPhoto: pickPhoto),
@@ -73,9 +74,9 @@ class InstantsRow extends ConsumerWidget {
       if (mine != null && mine.sent.isNotEmpty)
         _Bubble(
             key: const ValueKey('instant-mine'),
-            label: 'Таны зураг',
+            label: tr('Таны зураг'),
             semantics:
-                'Таны илгээсэн Яг Одоо, ${mine.sent.first.views} хүн үзсэн',
+                tr('Таны илгээсэн Яг Одоо, {0} хүн үзсэн', [mine.sent.first.views]),
             inline: inline,
             onTap: () => openMyInstants(context, ref, mine),
             child: _MyPicture(
@@ -85,7 +86,7 @@ class InstantsRow extends ConsumerWidget {
             key: ValueKey('instant-from-${sender.userId}'),
             label: sender.username,
             semantics:
-                '${sender.username}-ийн ${sender.instants.length} шинэ Яг Одоо',
+                tr('{0}-ийн {1} шинэ Яг Одоо', [sender.username, sender.instants.length]),
             inline: inline,
             onTap: () => openInstantsFrom(context, ref, sender),
             child: Stack(clipBehavior: Clip.none, children: [
@@ -281,23 +282,23 @@ class _Intro extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Яг Одоо', style: AppTextStyles.title),
+                Text(tr('Яг Одоо'), style: AppTextStyles.title),
                 _line(
                     Icons.people_alt_rounded,
                     friends > 0
-                        ? 'Зураг тань таныг дагадаг, та ч дагадаг $friends найзад очно.'
-                        : 'Бие биеэ дагадаг найз одоогоор алга тул зураг хэнд ч очихгүй. Эхлээд найзуудаа дагаарай.'),
+                        ? tr('Зураг тань таныг дагадаг, та ч дагадаг {0} найзад очно.', [friends])
+                        : tr('Бие биеэ дагадаг найз одоогоор алга тул зураг хэнд ч очихгүй. Эхлээд найзуудаа дагаарай.')),
                 _line(Icons.send_rounded,
-                    'Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс, "Яг Одоо" товчны хажуугаас харна.'),
+                    tr('Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс, "Яг Одоо" товчны хажуугаас харна.')),
                 _line(Icons.timer_outlined,
-                    'Нэг удаа нээгдээд алга болно. Нээгээгүй бол 24 цагийн дараа устна.'),
+                    tr('Нэг удаа нээгдээд алга болно. Нээгээгүй бол 24 цагийн дараа устна.')),
                 const SizedBox(height: AppSpacing.x5),
                 FilledButton(
                     key: const ValueKey('instant-intro-go'),
                     onPressed: () => Navigator.pop(context, friends > 0),
                     style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(48)),
-                    child: Text(friends > 0 ? 'Камер нээх' : 'Ойлголоо')),
+                    child: Text(friends > 0 ? tr('Камер нээх') : tr('Ойлголоо'))),
               ]),
         ),
       );
@@ -319,17 +320,17 @@ Future<void> captureAndSendInstant(BuildContext context, WidgetRef ref,
     final useGallery = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Камер нээгдсэнгүй'),
-        content: const Text(
-            'Тохиргооноос камерын зөвшөөрлөө шалгана уу. Эсвэл зургийн цомгоос сонгож болно.'),
+        title: Text(tr('Камер нээгдсэнгүй')),
+        content: Text(
+            tr('Тохиргооноос камерын зөвшөөрлөө шалгана уу. Эсвэл зургийн цомгоос сонгож болно.')),
         actions: [
           const PhoneSettingsButton(color: null),
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Цомгоос сонгох')),
+              child: Text(tr('Цомгоос сонгох'))),
         ],
       ),
     );
@@ -391,7 +392,7 @@ class _SendPreviewState extends ConsumerState<_SendPreview> {
       // The row then shows whether it arrived.
       if (unsure) container.invalidate(myInstantsProvider);
     } catch (_) {
-      failed = 'Илгээж чадсангүй. Дахин оролдоно уу.';
+      failed = tr('Илгээж чадсангүй. Дахин оролдоно уу.');
     }
     if (mounted && sheetOpen(context)) {
       if (failed != null && !unsure) {
@@ -405,7 +406,7 @@ class _SendPreviewState extends ConsumerState<_SendPreview> {
     _toast(
         messenger,
         failed ??
-            'Яг Одоо илгээгдлээ. Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс харна.');
+            tr('Яг Одоо илгээгдлээ. Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс харна.'));
   }
 
   @override
@@ -425,7 +426,7 @@ class _SendPreviewState extends ConsumerState<_SendPreview> {
             ),
             const SizedBox(height: 14),
             Text(
-                '${widget.friends == null ? 'Харилцан дагадаг найзууд тань' : 'Харилцан дагадаг ${widget.friends} найз тань'} Мессеж хуудасныхаа дээд эгнээнээс нэг удаа харна. 24 цагийн дараа алга болно.',
+                tr('{0} Мессеж хуудасныхаа дээд эгнээнээс нэг удаа харна. 24 цагийн дараа алга болно.', [widget.friends == null ? tr('Харилцан дагадаг найзууд тань') : tr('Харилцан дагадаг {0} найз тань', [widget.friends])]),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodySm.copyWith(color: Colors.white70)),
             if (_error case final error?)
@@ -445,7 +446,7 @@ class _SendPreviewState extends ConsumerState<_SendPreview> {
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white24),
                       minimumSize: const Size.fromHeight(46)),
-                  child: const Text('Дахин авах'),
+                  child: Text(tr('Дахин авах')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -463,7 +464,7 @@ class _SendPreviewState extends ConsumerState<_SendPreview> {
                           child: CircularProgressIndicator(
                               strokeWidth: 2, color: Colors.white70))
                       : const Icon(Icons.send_rounded, size: 18),
-                  label: Text(_sending ? 'Илгээж байна…' : 'Илгээх'),
+                  label: Text(_sending ? tr('Илгээж байна…') : tr('Илгээх')),
                 ),
               ),
             ]),
@@ -487,7 +488,7 @@ Future<void> openInstantsFrom(
       // Left in the row: for a while the server gives it once more.
       if (context.mounted) {
         _toast(ScaffoldMessenger.maybeOf(context),
-            'Зургийг нээж чадсангүй. Дахин оролдоно уу.');
+            tr('Зургийг нээж чадсангүй. Дахин оролдоно уу.'));
       }
       return;
     } finally {
@@ -529,11 +530,11 @@ Future<void> openMyInstants(
             photo: photo,
             sender: InstantSender(
                 userId: photo.userId,
-                username: 'Таны зураг',
+                username: tr('Таны зураг'),
                 instants: const []),
             note: one.views == 0
-                ? 'одоогоор үзсэн хүн алга'
-                : '${one.views} хүн үзсэн'),
+                ? tr('одоогоор үзсэн хүн алга')
+                : tr('{0} хүн үзсэн', [one.views])),
         transitionsBuilder: (_, a, __, child) =>
             FadeTransition(opacity: a, child: child),
       ),
@@ -548,19 +549,19 @@ class InstantViewer extends StatelessWidget {
   final InstantPhoto photo;
   final InstantSender sender;
 
-  /// What stands beside the time.
-  final String note;
+  /// What stands beside the time; that it is seen once when null.
+  final String? note;
   const InstantViewer(
       {super.key,
       required this.photo,
       required this.sender,
-      this.note = 'нэг удаа харагдана'});
+      this.note});
 
   String _ago(DateTime at) {
     final d = DateTime.now().difference(at);
-    if (d.inMinutes < 1) return 'дөнгөж сая';
-    if (d.inHours < 1) return '${d.inMinutes} мин өмнө';
-    return '${d.inHours} цагийн өмнө';
+    if (d.inMinutes < 1) return tr('дөнгөж сая');
+    if (d.inHours < 1) return tr('{0} мин өмнө', [d.inMinutes]);
+    return tr('{0} цагийн өмнө', [d.inHours]);
   }
 
   @override
@@ -590,14 +591,15 @@ class InstantViewer extends StatelessWidget {
                             style: AppTextStyles.labelLg.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700)),
-                        Text('${_ago(photo.createdAt)} · $note',
+                        Text(
+                            '${_ago(photo.createdAt)} · ${note ?? tr('нэг удаа харагдана')}',
                             style: AppTextStyles.bodyXs
                                 .copyWith(color: Colors.white70)),
                       ],
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Хаах',
+                    tooltip: tr('Хаах'),
                     onPressed: () => Navigator.pop(context, false),
                     icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),

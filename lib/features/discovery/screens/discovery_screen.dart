@@ -13,6 +13,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/constants/app_constants.dart';
 import '../services/discovery_service.dart';
+import '../../../core/l10n/tr.dart';
 
 class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen({super.key});
@@ -61,21 +62,21 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   Widget build(BuildContext context) => DefaultTabController(
       length: 2,
       child: Scaffold(
-          appBar: const AppHeader.title(
-              title: 'Нээх',
+          appBar: AppHeader.title(
+              title: tr('Нээх##Discover'),
               compact: true,
               fallbackLocation: '/feed',
               bottom: TabBar(
-                  tabs: [Tab(text: 'Хүмүүс'), Tab(text: 'Газрууд')])),
+                  tabs: [Tab(text: tr('Хүмүүс')), Tab(text: tr('Газрууд'))])),
           body: Column(children: [
             Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.page,
                     AppSpacing.x4, AppSpacing.page, AppSpacing.x3),
                 child: TextField(
                     controller: _query,
-                    decoration: const InputDecoration(
-                        labelText: 'Хүн, газар хайх',
-                        prefixIcon: Icon(AppIcons.search)),
+                    decoration: InputDecoration(
+                        labelText: tr('Хүн, газар хайх'),
+                        prefixIcon: const Icon(AppIcons.search)),
                     onChanged: (_) {
                       _debounce?.cancel();
                       _debounce = Timer(const Duration(milliseconds: 300), () {
@@ -107,12 +108,12 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                   // Popup цэс шиг: bgElevated, 14 px булан.
                                   borderRadius: AppRadii.mdR,
                                   dropdownColor: AppColors.bgElevated,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Сонирхол'),
+                                  decoration: InputDecoration(
+                                      labelText: tr('Сонирхол')),
                                   items: [
-                                    const DropdownMenuItem(
+                                    DropdownMenuItem(
                                         value: null,
-                                        child: Text('Бүх сонирхол')),
+                                        child: Text(tr('Бүх сонирхол'))),
                                     for (final interest
                                         in AppConstants.interestOptions)
                                       DropdownMenuItem(
@@ -126,9 +127,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           const SizedBox(height: AppSpacing.x2),
                           Expanded(
                               child: snapshot.data![0].isEmpty
-                                  ? const EmptyState(
+                                  ? EmptyState(
                                       icon: Icons.person_search_outlined,
-                                      title: 'Одоогоор илэрц алга')
+                                      title: tr('Одоогоор илэрц алга'))
                                   : RefreshIndicator(
                                       onRefresh: _refresh,
                                       child: ListView(
@@ -162,7 +163,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                                 row['full_name'] as String? ??
                                                     row['username']
                                                         as String? ??
-                                                    'Хэрэглэгч',
+                                                    tr('Хэрэглэгч'),
                                                 style: const TextStyle(
                                                     fontWeight: FontWeight.w600)),
                                             // No empty second line for
@@ -188,7 +189,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           SwitchListTile(
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: AppSpacing.page),
-                              title: const Text('Шалгасан газрууд'),
+                              title: Text(tr('Шалгасан газрууд')),
                               value: _reviewed,
                               onChanged: (v) => setState(() {
                                     _reviewed = v;
@@ -201,15 +202,15 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                   ? EmptyState(
                                       icon: AppIcons.venue,
                                       title: _reviewed
-                                          ? 'Шалгасан газар одоогоор алга.'
-                                          : 'Одоогоор илэрц алга',
+                                          ? tr('Шалгасан газар одоогоор алга.')
+                                          : tr('Одоогоор илэрц алга'),
                                       action: _reviewed
                                           ? OutlineButton(
                                               key: const ValueKey(
                                                   'discovery-all-places'),
                                               size: GradientButtonSize.md,
                                               fullWidth: false,
-                                              label: 'Бүх газрыг үзэх',
+                                              label: tr('Бүх газрыг үзэх'),
                                               onPressed: () => setState(() {
                                                     _reviewed = false;
                                                     _reload();

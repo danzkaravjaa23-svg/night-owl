@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/l10n/tr.dart';
 
 final blockMutationServiceProvider = Provider((ref) => BlockMutationService());
 
@@ -20,7 +21,7 @@ class BlockMutationService extends ContentPublicationService {
       {required bool blocked}) async {
     session.check();
     if (target.isEmpty || target == session.ownerId) {
-      throw const PublicationFailure('Өөрийгөө блоклож болохгүй.');
+      throw PublicationFailure(tr('Өөрийгөө блоклож болохгүй.'));
     }
     final connection = _transport ?? http.Client();
     try {
@@ -53,15 +54,15 @@ class BlockMutationService extends ContentPublicationService {
           .timeout(requestTimeout);
       session.check();
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const PublicationFailure(
-            'Блокийн тохиргоог хадгалж чадсангүй. Нэвтрэлтээ шалгаад дахин оролдоно уу.');
+        throw PublicationFailure(
+            tr('Блокийн тохиргоог хадгалж чадсангүй. Нэвтрэлтээ шалгаад дахин оролдоно уу.'));
       }
     } on PublicationFailure {
       rethrow;
     } catch (_) {
       session.check();
-      throw const PublicationFailure(
-          'Блокийн тохиргоо хадгалагдсан эсэхийг баталж чадсангүй. Дахин шалгаарай.');
+      throw PublicationFailure(
+          tr('Блокийн тохиргоо хадгалагдсан эсэхийг баталж чадсангүй. Дахин шалгаарай.'));
     } finally {
       if (_transport == null) connection.close();
     }
@@ -87,7 +88,7 @@ class BlockReportService {
     try {
       final service = BlockMutationService();
       session = service.captureSession();
-      if (session.ownerId == null) return 'Нэвтэрнэ үү';
+      if (session.ownerId == null) return tr('Нэвтэрнэ үү');
       await service.setBlocked(session, userId, blocked: blocked);
       return null;
     } catch (error) {

@@ -1,4 +1,5 @@
 import 'user_profile.dart';
+import '../core/l10n/tr.dart';
 
 class Comment {
   final String id;
@@ -50,9 +51,9 @@ class Comment {
 
   String get timeAgo {
     final diff = DateTime.now().difference(createdAt);
-    if (diff.inSeconds < 60) return 'Одоо';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}м';
-    if (diff.inHours < 24) return '${diff.inHours}ц';
-    return '${diff.inDays}х';
+    if (diff.inSeconds < 60) return tr('Одоо');
+    if (diff.inMinutes < 60) return tr('{0}м', [diff.inMinutes]);
+    if (diff.inHours < 24) return tr('{0}ц', [diff.inHours]);
+    return tr('{0}х', [diff.inDays]);
   }
 }

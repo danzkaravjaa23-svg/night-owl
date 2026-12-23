@@ -17,16 +17,17 @@ import '../../../core/widgets/night_owl_brand.dart';
 import '../../auth/providers/auth_provider.dart' show currentProfileProvider;
 import '../../feathers/services/feather_service.dart';
 import '../utils/app_links.dart';
+import '../../../core/l10n/tr.dart';
 
 /// What a friend gets: who invites them, and whose name to write when joining.
 String inviteMessage(String username) {
   final name = username.replaceAll('@', '').trim();
   // Бусад апп руу илгээх хэрэглэгчийн текст — emoji нь контент тул хэвээр.
-  const hello = '🦉 Night Owl UB — Улаанбаатарын шөнийн амьдралын апп. '
-      'Над дээр нэгдээрэй!';
+  final hello = tr('🦉 Night Owl UB — Улаанбаатарын шөнийн амьдралын апп. '
+      'Над дээр нэгдээрэй!');
   return name.isEmpty
       ? hello
-      : '$hello Бүртгүүлэхдээ урьсан хүнээр @$name гэж бичээрэй.';
+      : tr('{0} Бүртгүүлэхдээ урьсан хүнээр @{1} гэж бичээрэй.', [hello, name]);
 }
 
 /// Найзаа урих — урилгын холбоос хуваалцах/хуулах bottom sheet.
@@ -50,9 +51,9 @@ Future<void> showInviteSheet(BuildContext context) async {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const NightOwlMark(size: 44),
             const SizedBox(height: 12),
-            Text('Найзаа урих', style: AppTextStyles.h2),
+            Text(tr('Найзаа урих'), style: AppTextStyles.h2),
             const SizedBox(height: 6),
-            Text('Урилгын холбоосоо найзууддаа илгээгээрэй',
+            Text(tr('Урилгын холбоосоо найзууддаа илгээгээрэй'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary)),
@@ -81,7 +82,7 @@ Future<void> showInviteSheet(BuildContext context) async {
 
             // Хуваалцах — primary (DS-03)
             GradientButton(
-              label: 'Хуваалцах',
+              label: tr('Хуваалцах'),
               icon: Icon(AppIcons.share),
               onPressed: () async {
                 // Tap дотор синхрон шалгана (web share-д шаардлагатай)
@@ -95,12 +96,12 @@ Future<void> showInviteSheet(BuildContext context) async {
                     await Clipboard.setData(ClipboardData(text: link));
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Холбоос хуулагдлаа')));
+                          SnackBar(content: Text(tr('Холбоос хуулагдлаа'))));
                     }
                   } catch (_) {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('Хуулж чадсангүй — $link')));
+                          content: Text(tr('Хуулж чадсангүй — {0}', [link]))));
                     }
                   }
                 }
@@ -123,13 +124,13 @@ Future<void> showInviteSheet(BuildContext context) async {
 
             // Холбоос хуулах — secondary
             OutlineButton(
-              label: 'Холбоос хуулах',
+              label: tr('Холбоос хуулах'),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: link));
                 if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Холбоос хуулагдлаа')));
+                      SnackBar(content: Text(tr('Холбоос хуулагдлаа'))));
                 }
               },
             ),
@@ -156,7 +157,7 @@ class _FeatherHint extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.x3),
       child: Text(
-          'Найз тань бүртгүүлэхдээ @$name гэж бичээд ${rules.friendDays} өөр өдөр ашиглавал танд ${featherCount(rules.invite)} өд орно.',
+          tr('Найз тань бүртгүүлэхдээ @{0} гэж бичээд {1} өөр өдөр ашиглавал танд {2} өд орно.', [name, rules.friendDays, featherCount(rules.invite)]),
           textAlign: TextAlign.center,
           style: AppTextStyles.bodySm.copyWith(color: AppColors.accentText)),
     );

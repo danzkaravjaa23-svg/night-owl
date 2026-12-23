@@ -30,10 +30,10 @@ Map<String, Set<String>> _venueTypeKeys() => {
       'Venue.typeLabel': _keysIn('lib/models/venue.dart',
           RegExp(r'typeLabel\s*=>\s*switch\s*\(\s*type\s*\)\s*\{'), _switchArm),
       'map categories': _keysIn('lib/features/map/screens/map_screen.dart',
-          RegExp(r'_categories\s*=\s*\{'), _mapKey),
+          RegExp(r'_categories\s*=>\s*\{'), _mapKey),
       'venue editor types': _keysIn(
           'lib/features/profile/screens/venue_edit_screen.dart',
-          RegExp(r'_kVenueTypes\s*=\s*<String,\s*String>\s*\{'),
+          RegExp(r'_kVenueTypes\s*=>\s*<String,\s*String>\s*\{'),
           _mapKey),
     };
 

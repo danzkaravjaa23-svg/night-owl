@@ -8,6 +8,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/gradient_button.dart';
 import 'auth_ui.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Scrolls the whole form when the keyboard or large text reduces available space.
 class AuthFormScaffold extends StatelessWidget {
@@ -45,7 +46,7 @@ class AuthFormScaffold extends StatelessWidget {
                         icon: AppIcons.back,
                         iconSize: 24,
                         onTap: onBack,
-                        tooltip: 'Буцах',
+                        tooltip: tr('Буцах'),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -125,10 +126,10 @@ class _PasswordFormState extends State<PasswordForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const FieldLabel('Шинэ нууц үг'),
+              FieldLabel(tr('Шинэ нууц үг')),
               const SizedBox(height: 8),
               Semantics(
-                  label: 'Шинэ нууц үг',
+                  label: tr('Шинэ нууц үг'),
                   child: TextFormField(
                     key: const ValueKey('new-password'),
                     controller: _password,
@@ -141,12 +142,12 @@ class _PasswordFormState extends State<PasswordForm> {
                     textInputAction: TextInputAction.next,
                     onFieldSubmitted: (_) => _confirmFocus.requestFocus(),
                     decoration: authInputDec(
-                      hint: 'Шинэ нууц үг',
+                      hint: tr('Шинэ нууц үг'),
                       icon: Icons.lock_outline_rounded,
                       suffix: IconButton(
                         tooltip: _visible
-                            ? 'Нууц үгийг нуух'
-                            : 'Нууц үгийг харуулах',
+                            ? tr('Нууц үгийг нуух')
+                            : tr('Нууц үгийг харуулах'),
                         onPressed: widget.busy
                             ? null
                             : () => setState(() => _visible = !_visible),
@@ -158,14 +159,14 @@ class _PasswordFormState extends State<PasswordForm> {
                     validator: Validators.password,
                   )),
               const SizedBox(height: 8),
-              Text('Хамгийн багадаа $kPasswordMinLength тэмдэгт.',
+              Text(tr('Хамгийн багадаа {0} тэмдэгт.', [kPasswordMinLength]),
                   style: AppTextStyles.bodyXs
                       .copyWith(color: AppColors.textSecondary, height: 1.5)),
               const SizedBox(height: 20),
-              const FieldLabel('Нууц үг давтах'),
+              FieldLabel(tr('Нууц үг давтах')),
               const SizedBox(height: 8),
               Semantics(
-                  label: 'Нууц үг давтах',
+                  label: tr('Нууц үг давтах'),
                   child: TextFormField(
                     key: const ValueKey('confirm-password'),
                     controller: _confirm,
@@ -179,7 +180,7 @@ class _PasswordFormState extends State<PasswordForm> {
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => _submit(),
                     decoration: authInputDec(
-                        hint: 'Дахин бичнэ үү',
+                        hint: tr('Дахин бичнэ үү'),
                         icon: Icons.lock_outline_rounded),
                     validator: (value) =>
                         Validators.confirmPassword(value, _password.text),
@@ -191,7 +192,7 @@ class _PasswordFormState extends State<PasswordForm> {
               const SizedBox(height: 24),
               GradientButton(
                 key: const ValueKey('save-password'),
-                label: 'Нууц үг шинэчлэх',
+                label: tr('Нууц үг шинэчлэх'),
                 busy: widget.busy,
                 onPressed: _submit,
               ),

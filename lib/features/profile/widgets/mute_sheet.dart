@@ -7,6 +7,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../feed/providers/feed_provider.dart';
 import '../../feed/providers/stories_provider.dart';
 import '../services/safety_controls.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Instagram "Mute": choose to stop seeing someone's posts and/or stories in
 /// the feed. They are not told, and their profile still shows everything.
@@ -46,7 +47,7 @@ class _MuteSheetState extends ConsumerState<_MuteSheet> {
       if (mounted) {
         setState(() {
           _value = before;
-          _error = 'Хадгалж чадсангүй. Дахин оролдоно уу.';
+          _error = tr('Хадгалж чадсангүй. Дахин оролдоно уу.');
         });
       }
     } finally {
@@ -68,20 +69,20 @@ class _MuteSheetState extends ConsumerState<_MuteSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('@${widget.username}-г дуугүй болгох',
+              Text(tr('@{0}-г дуугүй болгох', [widget.username]),
                   style: AppTextStyles.h3),
               const SizedBox(height: 6),
               Text(
-                  'Дуугүй болгосноо @${widget.username} мэдэхгүй. '
-                  'Профайл руу нь орж бүх зүйлийг нь харж болно.',
+                  tr('Дуугүй болгосноо @{0} мэдэхгүй. '
+                  'Профайл руу нь орж бүх зүйлийг нь харж болно.', [widget.username]),
                   style: AppTextStyles.bodySm
                       .copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 8),
               SwitchListTile(
                   key: const ValueKey('mute-posts'),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Нийтлэл'),
-                  subtitle: const Text('Feed-д нийтлэл нь харагдахгүй'),
+                  title: Text(tr('Нийтлэл')),
+                  subtitle: Text(tr('Feed-д нийтлэл нь харагдахгүй')),
                   value: current.posts,
                   onChanged: loading || _busy
                       ? null
@@ -90,8 +91,8 @@ class _MuteSheetState extends ConsumerState<_MuteSheet> {
               SwitchListTile(
                   key: const ValueKey('mute-stories'),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Story'),
-                  subtitle: const Text('Story-ний мөрөнд харагдахгүй'),
+                  title: Text(tr('Story##many')),
+                  subtitle: Text(tr('Story-ний мөрөнд харагдахгүй')),
                   value: current.stories,
                   onChanged: loading || _busy
                       ? null
@@ -131,10 +132,10 @@ Future<void> setStoryHiddenFrom(BuildContext context,
     container.invalidate(storyHiddenProvider);
     messenger.showSnackBar(SnackBar(
         content: Text(hidden
-            ? 'Таны story @$username-д харагдахгүй боллоо.'
-            : 'Таны story @$username-д дахин харагдана.')));
+            ? tr('Таны story @{0}-д харагдахгүй боллоо.', [username])
+            : tr('Таны story @{0}-д дахин харагдана.', [username]))));
   } catch (_) {
     messenger.showSnackBar(
-        const SnackBar(content: Text('Хадгалж чадсангүй. Дахин оролдоно уу.')));
+        SnackBar(content: Text(tr('Хадгалж чадсангүй. Дахин оролдоно уу.'))));
   }
 }

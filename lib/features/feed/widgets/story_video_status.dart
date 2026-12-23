@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Shared native/web loading and recovery surface. Never exposes backend URLs.
 class StoryVideoStatus extends StatelessWidget {
@@ -21,13 +22,13 @@ class StoryVideoStatus extends StatelessWidget {
     return Stack(fit: StackFit.expand, children: [
       const ColoredBox(color: Colors.black),
       behind,
-      const Center(
+      Center(
           child: SizedBox(
               width: 28,
               height: 28,
               child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  semanticsLabel: 'Видео ачаалж байна',
+                  semanticsLabel: tr('Видео ачаалж байна'),
                   color: Colors.white70))),
     ]);
   }
@@ -40,8 +41,8 @@ class StoryVideoStatus extends StatelessWidget {
                     const Icon(Icons.videocam_off_outlined,
                         color: Colors.white70, size: 36),
                     const SizedBox(height: 12),
-                    const Text('Видео ачаалж чадсангүй',
-                        style: TextStyle(color: Colors.white)),
+                    Text(tr('Видео ачаалж чадсангүй'),
+                        style: const TextStyle(color: Colors.white)),
                     const SizedBox(height: 8),
                     // Үргэлж хар гадаргуу (reels, story) — theme-ийн
                     // accentText нь Day горимд хар дээр бүдэг тул Night-ийнх.
@@ -50,10 +51,10 @@ class StoryVideoStatus extends StatelessWidget {
                         style: TextButton.styleFrom(
                             foregroundColor: AppColors.accentTextDark),
                         icon: const Icon(Icons.refresh),
-                        label: const Text('Дахин оролдох')),
+                        label: Text(tr('Дахин оролдох'))),
                   ])
-                : const CircularProgressIndicator(
-                    semanticsLabel: 'Видео ачаалж байна',
+                : CircularProgressIndicator(
+                    semanticsLabel: tr('Видео ачаалж байна'),
                     color: Colors.white70)),
       );
 }

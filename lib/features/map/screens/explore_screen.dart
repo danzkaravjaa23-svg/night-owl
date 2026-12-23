@@ -7,6 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../events/widgets/featured_events_section.dart';
 import '../../feed/widgets/explore_reels_section.dart';
 import 'map_screen.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Keep the interactive map mounted while browsing events and short videos.
 class ExploreScreen extends StatefulWidget {
@@ -90,11 +91,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                  Text('Эвент, богино видео үзэх',
+                                  Text(tr('Эвент, богино видео үзэх'),
                                       style: AppTextStyles.labelLg.copyWith(
                                           color: AppColors.textPrimary)),
                                   const SizedBox(height: 4),
-                                  Text('Багийн сонголт · Газруудын бичлэг',
+                                  Text(tr('Багийн сонголт · Газруудын бичлэг'),
                                       style: AppTextStyles.bodyXs.copyWith(
                                           color: AppColors.textSecondary,
                                           height: 1.4)),
@@ -116,7 +117,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     TextButton.icon(
                         onPressed: _showMap,
                         icon: const Icon(Icons.map_outlined),
-                        label: const Text('Газрын зураг руу буцах')),
+                        label: Text(tr('Газрын зураг руу буцах'))),
                     const SizedBox(height: 24),
                   ]),
                 ]));

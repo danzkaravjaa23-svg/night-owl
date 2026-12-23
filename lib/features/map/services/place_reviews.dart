@@ -10,6 +10,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart'
     show socialVersionProvider;
 import '../providers/venue_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 /// A place that can be reviewed: a registered venue (its id) or a place
 /// of the map's OpenStreetMap catalogue ('osm:node:123').
@@ -118,7 +119,7 @@ class PlaceReviewService {
       List<String> keptPhotos = const [],
       List<Uint8List> newPhotos = const []}) async {
     final me = client.auth.currentUser?.id;
-    if (me == null) throw StateError('Нэвтэрнэ үү');
+    if (me == null) throw StateError(tr('Нэвтэрнэ үү'));
     if (rating < 1 || rating > 5) throw ArgumentError('rating');
     if (keptPhotos.length + newPhotos.length > maxReviewPhotos) {
       throw ArgumentError('photos');

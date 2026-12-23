@@ -39,6 +39,8 @@ import '../../../models/user_profile.dart';
 import '../../../core/providers/user_settings_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart'
     show showUserOptionsSheet;
+import '../../../core/l10n/tr.dart';
+import '../widgets/message_text.dart' show shownBody;
 
 class DmListScreen extends ConsumerWidget {
   const DmListScreen({super.key});
@@ -593,7 +595,9 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
       final partner = c['partner'] as Map?;
       final username = partner?['username'] as String? ?? '';
       return username.toLowerCase().contains(query) ||
-          (c['last_msg'] as String? ?? '').toLowerCase().contains(query);
+          shownBody(c['last_msg'] as String? ?? '')
+              .toLowerCase()
+              .contains(query);
     }).toList();
   }
 
@@ -603,7 +607,9 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     return _groups
         .where((g) =>
             (g['name'] as String? ?? '').toLowerCase().contains(query) ||
-            (g['last_msg'] as String? ?? '').toLowerCase().contains(query))
+            shownBody(g['last_msg'] as String? ?? '')
+                .toLowerCase()
+                .contains(query))
         .toList();
   }
 
@@ -618,12 +624,12 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
             content: Text(next
-                ? 'Идэвхтэй төлөв асаалттай: бусад таныг онлайн гэж харна'
-                : 'Идэвхтэй төлөв унтарсан: таныг онлайн гэж харуулахгүй')));
+                ? tr('Идэвхтэй төлөв асаалттай: бусад таныг онлайн гэж харна')
+                : tr('Идэвхтэй төлөв унтарсан: таныг онлайн гэж харуулахгүй'))));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Тохиргоо хадгалж чадсангүй')));
+          SnackBar(content: Text(tr('Тохиргоо хадгалж чадсангүй'))));
     }
   }
 
@@ -658,7 +664,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               GlassIconButton(
                   icon: AppIcons.back,
                   iconSize: 24,
-                  tooltip: 'Буцах',
+                  tooltip: tr('Буцах'),
                   onTap: () => context.pop()),
               const SizedBox(width: 8),
             ],
@@ -668,13 +674,13 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Instagram Direct: one compact bold title, no tagline.
-                Text('Мессеж',
+                Text(tr('Мессеж'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.h2.copyWith(
                         fontWeight: FontWeight.w800, letterSpacing: -0.3)),
                 if (unreadCount > 0)
-                  Text('$unreadCount шинэ',
+                  Text(tr('{0} шинэ', [unreadCount]),
                       style: AppTextStyles.bodySm.copyWith(
                           color: AppColors.accentText,
                           fontWeight: FontWeight.w600,
@@ -689,7 +695,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
             GlassIconButton(
                 icon: Icons.edit_square,
                 iconSize: 21,
-                tooltip: 'Групп чат үүсгэх',
+                tooltip: tr('Групп чат үүсгэх'),
                 onTap: _newGroup),
           ]),
         )),
@@ -700,7 +706,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
           child: SearchField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _search = v.trim()),
-              hint: 'Нэр эсвэл мессежээр хайх'),
+              hint: tr('Нэр эсвэл мессежээр хайх')),
         ),
         const SizedBox(height: 4),
 
@@ -734,7 +740,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                 ] else
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-                    child: Text('Хайлтын илэрц', style: AppTextStyles.h3),
+                    child: Text(tr('Хайлтын илэрц'), style: AppTextStyles.h3),
                   ),
                 // Groups I am asked to join: answered here, also by somebody
                 // who has no chat yet.
@@ -763,7 +769,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                           })))
                 else ...[
                   if (filteredGroups.isNotEmpty && !_showArchived) ...[
-                    _sectionHeader('Групп чат',
+                    _sectionHeader(tr('Групп чат'),
                         trailing: '${filteredGroups.length}'),
                     for (final g in filteredGroups)
                       _GroupTile(
@@ -780,7 +786,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                         onTap: () => setState(() => _showArchived = true)),
                   if (filtered.isNotEmpty) ...[
                     if (!_showArchived || _search.isNotEmpty)
-                      _sectionHeader('Мессежүүд', top: 12),
+                      _sectionHeader(tr('Мессежүүд'), top: 12),
                     for (final c in filtered)
                       _ConvoTile(
                           key: ValueKey(c['partner_id']),
@@ -864,9 +870,9 @@ class _ConvoTileState extends State<_ConvoTile> {
       }
     } catch (_) {
       if (context.mounted && _active) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
-                style: TextStyle(color: Colors.white)),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+                style: const TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
       }
     } finally {
@@ -892,8 +898,8 @@ class _ConvoTileState extends State<_ConvoTile> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
               e.toString().contains('Pin limit')
-                  ? 'Дээд тал нь 3 чат pin хийж болно.'
-                  : 'Амжилтгүй боллоо. Дахин оролдоно уу.',
+                  ? tr('Дээд тал нь 3 чат pin хийж болно.')
+                  : tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
               style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
@@ -915,14 +921,14 @@ class _ConvoTileState extends State<_ConvoTile> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
             content: Text(archived
-                ? 'Чатыг архивлалаа. Жагсаалтын "Архивласан чат"-аас олно.'
-                : 'Чатыг архиваас гаргалаа'),
+                ? tr('Чатыг архивлалаа. Жагсаалтын "Архивласан чат"-аас олно.')
+                : tr('Чатыг архиваас гаргалаа')),
             duration: const Duration(seconds: 3)));
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
-              style: TextStyle(color: Colors.white)),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+              style: const TextStyle(color: Colors.white)),
           backgroundColor: AppColors.dangerFill));
     }
   }
@@ -938,12 +944,12 @@ class _ConvoTileState extends State<_ConvoTile> {
       ..showSnackBar(ok
           ? SnackBar(
               content: Text(muted
-                  ? 'Энэ чатын мэдэгдлийг хаалаа. Мессеж нь ирсээр байна.'
-                  : 'Энэ чатын мэдэгдлийг нээлээ'),
+                  ? tr('Энэ чатын мэдэгдлийг хаалаа. Мессеж нь ирсээр байна.')
+                  : tr('Энэ чатын мэдэгдлийг нээлээ')),
               duration: const Duration(seconds: 3))
-          : const SnackBar(
-              content: Text('Амжилтгүй боллоо. Дахин оролдоно уу.',
-                  style: TextStyle(color: Colors.white)),
+          : SnackBar(
+              content: Text(tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+                  style: const TextStyle(color: Colors.white)),
               backgroundColor: AppColors.dangerFill));
   }
 
@@ -966,7 +972,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                 if (!isRead)
                   _OptTile(
                       icon: Icons.mark_chat_read_outlined,
-                      label: 'Уншсан болгох',
+                      label: tr('Уншсан болгох'),
                       onTap: () async {
                         Navigator.pop(sheetCtx);
                         await _setRead(context, partnerId, true);
@@ -975,7 +981,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                 else
                   _OptTile(
                       icon: Icons.mark_chat_unread_outlined,
-                      label: 'Уншаагүй болгох',
+                      label: tr('Уншаагүй болгох'),
                       onTap: () async {
                         Navigator.pop(sheetCtx);
                         await _setRead(context, partnerId, false);
@@ -983,7 +989,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                       }),
                 _OptTile(
                     icon: AppIcons.message,
-                    label: 'Чат нээх',
+                    label: tr('Чат нээх'),
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       if (context.mounted && _active) {
@@ -992,7 +998,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                     }),
                 _OptTile(
                     icon: AppIcons.profile,
-                    label: 'Профайл харах',
+                    label: tr('Профайл харах'),
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       if (context.mounted && _active) {
@@ -1005,8 +1011,8 @@ class _ConvoTileState extends State<_ConvoTile> {
                           ? Icons.push_pin_outlined
                           : Icons.push_pin_rounded,
                       label: convo['pinned'] == true
-                          ? 'Pin-ийг болиулах'
-                          : 'Дээр pin хийх',
+                          ? tr('Pin-ийг болиулах')
+                          : tr('Дээр pin хийх'),
                       onTap: () async {
                         Navigator.pop(sheetCtx);
                         await _chatState(context, partnerId,
@@ -1018,8 +1024,8 @@ class _ConvoTileState extends State<_ConvoTile> {
                         ? Icons.unarchive_outlined
                         : Icons.archive_outlined,
                     label: convo['archived'] == true
-                        ? 'Архиваас гаргах'
-                        : 'Архивлах',
+                        ? tr('Архиваас гаргах')
+                        : tr('Архивлах'),
                     onTap: () async {
                       Navigator.pop(sheetCtx);
                       await _archive(
@@ -1035,7 +1041,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                       icon: muted
                           ? Icons.notifications_active_outlined
                           : Icons.notifications_off_outlined,
-                      label: muted ? 'Мэдэгдлийг нээх' : 'Мэдэгдлийг хаах',
+                      label: muted ? tr('Мэдэгдлийг нээх') : tr('Мэдэгдлийг хаах'),
                       onTap: () async {
                         Navigator.pop(sheetCtx);
                         await _mute(context, partnerId, !muted);
@@ -1043,7 +1049,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                 }),
                 _OptTile(
                     icon: Icons.delete_outline_rounded,
-                    label: 'Чатыг устгах',
+                    label: tr('Чатыг устгах'),
                     onTap: () async {
                       Navigator.pop(sheetCtx);
                       final ok = await showDialog<bool>(
@@ -1051,13 +1057,13 @@ class _ConvoTileState extends State<_ConvoTile> {
                         builder: (d) => AlertDialog(
                           backgroundColor: AppColors.bgElevated,
                           title:
-                              Text('Чатыг устгах уу?', style: AppTextStyles.h3),
-                          content: const Text(
-                              'Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.'),
+                              Text(tr('Чатыг устгах уу?'), style: AppTextStyles.h3),
+                          content: Text(
+                              tr('Энэ чат зөвхөн таны жагсаалтаас устана. Нөгөө хүн шинэ мессеж бичвэл дахин гарч ирнэ.')),
                           actions: [
                             TextButton(
                                 onPressed: () => Navigator.pop(d, false),
-                                child: const Text('Болих')),
+                                child: Text(tr('Болих'))),
                             // Устгах баталгаажуулалт — dangerFill дээр
                             // цагаан (DS-03).
                             FilledButton(
@@ -1065,7 +1071,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                                 style: FilledButton.styleFrom(
                                     backgroundColor: AppColors.dangerFill,
                                     foregroundColor: Colors.white),
-                                child: const Text('Устгах')),
+                                child: Text(tr('Устгах'))),
                           ],
                         ),
                       );
@@ -1078,7 +1084,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                 _OptTile(
                     key: const ValueKey('chat-block-report'),
                     icon: Icons.block,
-                    label: 'Блоклох, мэдээлэх, дуугүй болгох',
+                    label: tr('Блоклох, мэдээлэх, дуугүй болгох'),
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       if (context.mounted && _active) {
@@ -1114,11 +1120,11 @@ class _ConvoTileState extends State<_ConvoTile> {
         button: true,
         label: [
           request == 'incoming'
-              ? 'Мессежийн хүсэлт, таны зөвшөөрлийг хүлээж байна'
+              ? tr('Мессежийн хүсэлт, таны зөвшөөрлийг хүлээж байна')
               : request == 'requested'
-                  ? 'Илгээсэн мессежийн хүсэлт, хариу хүлээж байна'
-                  : 'Яриа',
-          if (!isRead) 'уншаагүй',
+                  ? tr('Илгээсэн мессежийн хүсэлт, хариу хүлээж байна')
+                  : tr('Яриа'),
+          if (!isRead) tr('уншаагүй'),
         ].join(', '),
         // Уншаагүй яриаг тод нэр, accent цаг, тоон тэмдэг хэлнэ — мөрийг
         // бүтнээр нь будсан зурвас байхгүй.
@@ -1171,7 +1177,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                                     const SizedBox(width: 4),
                                     Icon(Icons.push_pin_rounded,
                                         size: 13,
-                                        semanticLabel: 'Pin хийсэн',
+                                        semanticLabel: tr('Pin хийсэн'),
                                         color: AppColors.textTertiary),
                                   ],
                                   Consumer(
@@ -1189,7 +1195,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                                                           'chat-muted-$partnerId'),
                                                       size: 13,
                                                       semanticLabel:
-                                                          'Мэдэгдэл хаасан',
+                                                          tr('Мэдэгдэл хаасан'),
                                                       color: AppColors
                                                           .textTertiary))
                                           : const SizedBox.shrink()),
@@ -1212,7 +1218,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                         const SizedBox(height: 5),
                         Text.rich(
                             _lastWords(ScreenCache.key(ownerId, partnerId),
-                                '${isMe ? 'Та: ' : ''}$lastMsg'),
+                                '${isMe ? tr('Та: ') : ''}${shownBody(lastMsg)}'),
                             maxLines: 1,
                             style: AppTextStyles.bodySm.copyWith(
                                 color: isRead
@@ -1268,11 +1274,11 @@ class _ConvoTileState extends State<_ConvoTile> {
     final t = DateTime.tryParse(iso);
     if (t == null) return '';
     final d = DateTime.now().toUtc().difference(t.toUtc());
-    if (d.inMinutes < 1) return 'сая';
-    if (d.inMinutes < 60) return '${d.inMinutes}м';
-    if (d.inHours < 24) return '${d.inHours}ц';
-    if (d.inDays < 7) return '${d.inDays}ө';
-    return '${(d.inDays / 7).floor()}дх';
+    if (d.inMinutes < 1) return tr('сая');
+    if (d.inMinutes < 60) return tr('{0}м', [d.inMinutes]);
+    if (d.inHours < 24) return tr('{0}ц', [d.inHours]);
+    if (d.inDays < 7) return tr('{0}ө', [d.inDays]);
+    return tr('{0}дх', [(d.inDays / 7).floor()]);
   }
 }
 
@@ -1293,7 +1299,7 @@ class _RequestChip extends StatelessWidget {
           color: incoming
               ? AppColors.accentStart.withValues(alpha: .16)
               : AppColors.quiet),
-      child: Text(incoming ? 'Хүсэлт' : 'Хүлээгдэж буй',
+      child: Text(incoming ? tr('Хүсэлт') : tr('Хүлээгдэж буй'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.bodyXs.copyWith(
@@ -1329,15 +1335,15 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => states.EmptyState(
         icon: isSearching ? Icons.search_off_rounded : AppIcons.message,
-        title: isSearching ? 'Тохирох мессеж олдсонгүй' : 'Мессеж алга байна',
+        title: isSearching ? tr('Тохирох мессеж олдсонгүй') : tr('Мессеж алга байна'),
         subtitle: isSearching
-            ? 'Хэрэглэгчийн нэр эсвэл мессежийн өөр үгээр хайгаарай.'
-            : 'Найзаа хайж, профайлаас нь мессеж бичээрэй.',
+            ? tr('Хэрэглэгчийн нэр эсвэл мессежийн өөр үгээр хайгаарай.')
+            : tr('Найзаа хайж, профайлаас нь мессеж бичээрэй.'),
         action: TextButton.icon(
           onPressed:
               isSearching ? onClearSearch : () => context.push('/search'),
           icon: Icon(isSearching ? AppIcons.close : AppIcons.search, size: 20),
-          label: Text(isSearching ? 'Хайлтыг цэвэрлэх' : 'Хүн хайх'),
+          label: Text(isSearching ? tr('Хайлтыг цэвэрлэх') : tr('Хүн хайх')),
         ),
       );
 }
@@ -1353,8 +1359,8 @@ class _ErrorState extends StatelessWidget {
             child: OwlLoading(
                 size: 56,
                 state: OwlLoadingState.error,
-                message: 'Ачаалж чадсангүй',
-                detail: 'Холболтоо шалгаад дахин оролдоорой.',
+                message: tr('Ачаалж чадсангүй'),
+                detail: tr('Холболтоо шалгаад дахин оролдоорой.'),
                 onRetry: onRetry)),
       );
 }
@@ -1380,13 +1386,13 @@ class _RefreshError extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  Text('Шинэчилж чадсангүй', style: AppTextStyles.labelLg),
+                  Text(tr('Шинэчилж чадсангүй'), style: AppTextStyles.labelLg),
                   const SizedBox(height: 3),
-                  Text('Өмнөх ярианууд хэвээр байна.',
+                  Text(tr('Өмнөх ярианууд хэвээр байна.'),
                       style: AppTextStyles.bodySm),
                   TextButton(
                       onPressed: onRetry,
-                      child: Text('Дахин оролдох',
+                      child: Text(tr('Дахин оролдох'),
                           style: AppTextStyles.btnSm
                               .copyWith(color: AppColors.accentText))),
                 ])),
@@ -1404,7 +1410,7 @@ class _ListSkeleton extends StatelessWidget {
         // The pulsing rows alone say "loading" (a spinner and a caption on
         // top of them read as two loaders); screen readers get the words.
         child: Semantics(
-          label: 'Яриануудыг ачаалж байна',
+          label: tr('Яриануудыг ачаалж байна'),
           liveRegion: true,
           child: SkeletonPulse(
               child: Column(children: [
@@ -1479,7 +1485,7 @@ class _GroupTileState extends State<_GroupTile> {
 
   @override
   Widget build(BuildContext context) {
-    final name = group['name'] as String? ?? 'Групп';
+    final name = group['name'] as String? ?? tr('Групп');
     final last = group['last_msg'] as String?;
     // Convo мөртэй ижил бүтэц — ДАВХАРЛАСАН групп avatar (stacked) + chevron
     return InkWell(
@@ -1535,7 +1541,9 @@ class _GroupTileState extends State<_GroupTile> {
                     _lastWords(
                         ScreenCache.key(SupabaseService.currentUser?.id,
                             group['id'] as String),
-                        last ?? 'Группийн яриа эхлүүлээрэй'),
+                        last == null
+                            ? tr('Группийн яриа эхлүүлээрэй')
+                            : shownBody(last)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodySm
@@ -1557,7 +1565,7 @@ TextSpan _lastWords(String? chat, String last) {
       ? TextSpan(text: last)
       : TextSpan(children: [
           TextSpan(
-              text: 'Ноорог: ',
+              text: tr('Ноорог: '),
               style: TextStyle(
                   color: AppColors.danger, fontWeight: FontWeight.w600)),
           TextSpan(text: draft),
@@ -1574,11 +1582,11 @@ class _ActivityPill extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         button: true,
         toggled: active,
-        label: 'Идэвхтэй төлөв',
+        label: tr('Идэвхтэй төлөв'),
         child: Tooltip(
           message: active
-              ? 'Идэвхтэй төлөв асаалттай. Дарж унтраана'
-              : 'Идэвхтэй төлөв унтарсан. Дарж асаана',
+              ? tr('Идэвхтэй төлөв асаалттай. Дарж унтраана')
+              : tr('Идэвхтэй төлөв унтарсан. Дарж асаана'),
           child: InkWell(
             key: const ValueKey('activity-pill'),
             borderRadius: AppRadii.pillR,
@@ -1602,7 +1610,7 @@ class _ActivityPill extends StatelessWidget {
                 if (MediaQuery.sizeOf(context).width >= 380 &&
                     MediaQuery.textScalerOf(context).scale(1) <= 1.3) ...[
                   const SizedBox(width: 6),
-                  Text(active ? 'Идэвхтэй' : 'Нуусан',
+                  Text(active ? tr('Идэвхтэй') : tr('Нуусан'),
                       style: AppTextStyles.bodyXs.copyWith(
                           color: active
                               ? AppColors.textPrimary
@@ -1637,7 +1645,7 @@ class _ArchiveRow extends StatelessWidget {
                     size: 20, color: AppColors.textSecondary),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: Text('Архивласан чат',
+                    child: Text(tr('Архивласан чат'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyMd.copyWith(
@@ -1654,7 +1662,7 @@ class _ArchiveRow extends StatelessWidget {
                           gradient: AppColors.accentGradient),
                       alignment: Alignment.center,
                       child: Text(unread > 9 ? '9+' : '$unread',
-                          semanticsLabel: '$unread уншаагүй',
+                          semanticsLabel: tr('{0} уншаагүй', [unread]),
                           style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11,
@@ -1682,11 +1690,11 @@ class _ArchiveHeader extends StatelessWidget {
         child: Row(children: [
           IconButton(
               key: const ValueKey('archive-back'),
-              tooltip: 'Мессежүүд рүү буцах',
+              tooltip: tr('Мессежүүд рүү буцах'),
               onPressed: onBack,
               icon: Icon(AppIcons.back, color: AppColors.textPrimary)),
           Expanded(
-              child: Text('Архивласан чат',
+              child: Text(tr('Архивласан чат'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.labelLg.copyWith(

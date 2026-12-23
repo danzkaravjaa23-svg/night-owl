@@ -15,6 +15,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../profile/services/people_service.dart';
 import '../providers/group_provider.dart';
 import 'search_field.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Групп чат үүсгэх sheet — нэр + гишүүд сонгох.
 /// Амжилттай бол {'id': ..., 'name': ...} буцаана (нэрийг refetch хүлээлгүй
@@ -160,7 +161,7 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
     if (gid == null) {
       setState(() {
         _busy = false;
-        _error = 'Групп үүсгэж чадсангүй';
+        _error = tr('Групп үүсгэж чадсангүй');
       });
       return;
     }
@@ -183,13 +184,13 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
           child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text(
-                    'Нэвтрэх бүртгэл өөрчлөгдсөн. Групп үүсгэх цонхыг дахин нээнэ үү.',
+                Text(
+                    tr('Нэвтрэх бүртгэл өөрчлөгдсөн. Групп үүсгэх цонхыг дахин нээнэ үү.'),
                     textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Хаах')),
+                    child: Text(tr('Хаах'))),
               ])));
     }
     final canCreate = _active &&
@@ -210,10 +211,10 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
           // the subtitle collapses so the member list and create button
           // still fit on short phones. ──
           AppSheetHeader(
-              title: 'Групп чат үүсгэх',
+              title: tr('Групп чат үүсгэх'),
               // Who does not follow me is asked first and joins on a yes.
               subtitle:
-                  keyboardOpen ? null : 'Таныг дагадаггүй хүнд урилга очно'),
+                  keyboardOpen ? null : tr('Таныг дагадаггүй хүнд урилга очно')),
           const SizedBox(height: 8),
 
           // Группийн нэр — шилэн pill талбар
@@ -222,7 +223,7 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
               child: SearchField(
                 controller: _nameCtrl,
                 onChanged: (_) => setState(() {}),
-                hint: 'Группийн нэр...',
+                hint: tr('Группийн нэр...'),
                 icon: Icons.groups_rounded,
               )),
           const SizedBox(height: 10),
@@ -251,7 +252,7 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
               child: SearchField(
                 controller: _searchCtrl,
                 onChanged: _onSearchChanged,
-                hint: 'Гишүүн хайх...',
+                hint: tr('Гишүүн хайх...'),
               )),
 
           // Хэрэглэгчид
@@ -266,10 +267,10 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                               padding: AppSpacing.pageH,
                               child: Text(
                                   _failed
-                                      ? 'Ачаалж чадсангүй. Холболтоо шалгана уу.'
+                                      ? tr('Ачаалж чадсангүй. Холболтоо шалгана уу.')
                                       : _byName
-                                          ? 'Хэрэглэгч олдсонгүй'
-                                          : 'Та хэнийг ч дагаагүй байна. Нэрээр нь хайж нэмээрэй.',
+                                          ? tr('Хэрэглэгч олдсонгүй')
+                                          : tr('Та хэнийг ч дагаагүй байна. Нэрээр нь хайж нэмээрэй.'),
                                   textAlign: TextAlign.center,
                                   style: AppTextStyles.bodyMd.copyWith(
                                       color: AppColors.textSecondary))))
@@ -285,8 +286,8 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                                       0),
                                   child: Text(
                                       _byName
-                                          ? 'Хайлтын үр дүн'
-                                          : 'Таны дагадаг хүмүүс',
+                                          ? tr('Хайлтын үр дүн')
+                                          : tr('Таны дагадаг хүмүүс'),
                                       style: AppTextStyles.labelSm.copyWith(
                                           color: AppColors.textSecondary)));
                             }
@@ -348,8 +349,8 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                                       .copyWith(color: AppColors.danger)))),
                     GradientButton(
                       label: _selected.isEmpty
-                          ? 'Гишүүн сонгоно уу'
-                          : 'Групп үүсгэх (${_selected.length + 1})',
+                          ? tr('Гишүүн сонгоно уу')
+                          : tr('Групп үүсгэх ({0})', [_selected.length + 1]),
                       busy: _busy,
                       onPressed: canCreate ? _create : null,
                     ),

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/user_profile.dart';
 import '../../../core/services/push_service.dart';
+import '../../../core/l10n/tr.dart';
 
 // ─── Current auth user ───
 final authUserProvider = StreamProvider<User?>((ref) {
@@ -84,7 +85,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
   Future<void> updateProfile(Map<String, dynamic> updates) async {
     // Session дууссан үед null байж болно — crash хийхгүй
     final user = SupabaseService.currentUser;
-    if (user == null) throw StateError('Нэвтэрнэ үү');
+    if (user == null) throw StateError(tr('Нэвтэрнэ үү'));
     await SupabaseService.client
         .from('profiles')
         .update({...updates, 'updated_at': DateTime.now().toUtc().toIso8601String()})

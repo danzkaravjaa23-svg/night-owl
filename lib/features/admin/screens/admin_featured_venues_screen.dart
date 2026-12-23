@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../map/providers/featured_venues_provider.dart';
 import '../../map/providers/venue_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 typedef _Row = ({
   String id,
@@ -68,21 +69,21 @@ class _State extends ConsumerState<AdminFeaturedVenuesScreen> {
         context: context,
         builder: (d) => AlertDialog(
           backgroundColor: AppColors.bgElevated,
-          title: Text('Онцлох болгох', style: AppTextStyles.h3),
+          title: Text(tr('Онцлох болгох'), style: AppTextStyles.h3),
           content: TextField(
             controller: ctrl,
             maxLength: 80,
-            decoration: const InputDecoration(
-                labelText: 'Богино тайлбар (заавал биш)',
+            decoration: InputDecoration(
+                labelText: tr('Богино тайлбар (заавал биш)'),
                 hintText: 'Dining · Lounge · Karaoke'),
           ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(d, false),
-                child: const Text('Болих')),
+                child: Text(tr('Болих'))),
             FilledButton(
                 onPressed: () => Navigator.pop(d, true),
-                child: const Text('Онцлох')),
+                child: Text(tr('Онцлох'))),
           ],
         ),
       );
@@ -102,12 +103,12 @@ class _State extends ConsumerState<AdminFeaturedVenuesScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(e.code == '22023'
-              ? 'Эхлээд энэ газрыг батлах шаардлагатай.'
-              : 'Хадгалж чадсангүй. Дахин оролдоно уу.')));
+              ? tr('Эхлээд энэ газрыг батлах шаардлагатай.')
+              : tr('Хадгалж чадсангүй. Дахин оролдоно уу.'))));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Хадгалж чадсангүй. Дахин оролдоно уу.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Хадгалж чадсангүй. Дахин оролдоно уу.'))));
     } finally {
       if (mounted) setState(() => _saving = null);
     }
@@ -120,10 +121,10 @@ class _State extends ConsumerState<AdminFeaturedVenuesScreen> {
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
         backgroundColor: AppColors.bgBase,
-        title: Text('Онцлох газрууд', style: AppTextStyles.h3),
+        title: Text(tr('Онцлох газрууд'), style: AppTextStyles.h3),
         actions: [
           IconButton(
-              tooltip: 'Шинэчлэх',
+              tooltip: tr('Шинэчлэх'),
               onPressed: _refresh,
               icon: const Icon(Icons.refresh_rounded)),
         ],
@@ -135,16 +136,16 @@ class _State extends ConsumerState<AdminFeaturedVenuesScreen> {
           if (mounted) _refresh();
         },
         icon: const Icon(Icons.add_location_alt_outlined),
-        label: const Text('Газар нэмэх'),
+        label: Text(tr('Газар нэмэх')),
       ),
       body: venues.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Ачаалж чадсангүй', style: AppTextStyles.bodyMd),
+            Text(tr('Ачаалж чадсангүй'), style: AppTextStyles.bodyMd),
             const SizedBox(height: 8),
             OutlinedButton(
-                onPressed: _refresh, child: const Text('Дахин оролдох')),
+                onPressed: _refresh, child: Text(tr('Дахин оролдох'))),
           ]),
         ),
         data: (rows) => rows.isEmpty
@@ -152,7 +153,7 @@ class _State extends ConsumerState<AdminFeaturedVenuesScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(32),
                   child: Text(
-                      'Одоогоор газар алга. "Газар нэмэх" товчоор эхний газраа нэмээрэй.',
+                      tr('Одоогоор газар алга. "Газар нэмэх" товчоор эхний газраа нэмээрэй.'),
                       textAlign: TextAlign.center,
                       style: AppTextStyles.bodyMd
                           .copyWith(color: AppColors.textSecondary)),
@@ -168,8 +169,8 @@ class _State extends ConsumerState<AdminFeaturedVenuesScreen> {
                   final approved = r.status == 'approved';
                   final note = [
                     if (r.type.isNotEmpty) r.type,
-                    if (!approved) 'шалгалтад байгаа',
-                    if (!r.hasLocation) 'байршилгүй',
+                    if (!approved) tr('шалгалтад байгаа'),
+                    if (!r.hasLocation) tr('байршилгүй'),
                     if (r.featured && (r.tagline ?? '').isNotEmpty) r.tagline!,
                   ].join(' · ');
                   return ListTile(

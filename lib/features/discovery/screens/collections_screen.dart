@@ -18,6 +18,7 @@ import '../widgets/venue_picker.dart';
 import 'discovery_screen.dart';
 import '../../profile/utils/app_links.dart';
 import '../../../core/share/share_sheet.dart';
+import '../../../core/l10n/tr.dart';
 
 class CollectionsScreen extends ConsumerStatefulWidget {
   final String userId;
@@ -71,19 +72,19 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     final title = await showDialog<String>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Шинэ цуглуулга'),
+                title: Text(tr('Шинэ цуглуулга')),
                 content: TextField(
                     onChanged: (v) => value = v,
                     maxLength: 80,
                     autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Нэр')),
+                    decoration: InputDecoration(labelText: tr('Нэр'))),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
-                      child: const Text('Болих')),
+                      child: Text(tr('Болих'))),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, value.trim()),
-                      child: const Text('Үүсгэх'))
+                      child: Text(tr('Үүсгэх')))
                 ]));
     if (title != null && title.isNotEmpty) {
       await _change(() async {
@@ -96,19 +97,19 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Цуглуулгыг устгах уу?'),
+                title: Text(tr('Цуглуулгыг устгах уу?')),
                 content: Text(row['title'] as String),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Болих')),
+                      child: Text(tr('Болих'))),
                   // Destructive confirmation (DS-03): white on dangerFill.
                   FilledButton(
                       style: FilledButton.styleFrom(
                           backgroundColor: AppColors.dangerFill,
                           foregroundColor: Colors.white),
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Устгах'))
+                      child: Text(tr('Устгах')))
                 ]));
     if (yes == true) {
       await _change(() => _service.deleteCollection(row['id'] as String));
@@ -141,14 +142,14 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     if (requestKey != _requestKey) _reload();
     return Scaffold(
         appBar: AppHeader.title(
-            title: 'Газрын цуглуулга',
+            title: tr('Газрын цуглуулга'),
             compact: true,
             fallbackLocation: '/discovery',
             actions: [
               if (_own)
                 GlassIconButton(
                     icon: AppIcons.add,
-                    tooltip: 'Цуглуулга нэмэх',
+                    tooltip: tr('Цуглуулга нэмэх'),
                     onTap: _busy ? null : _create)
             ]),
         body: FutureBuilder<List<JsonRow>>(
@@ -170,21 +171,21 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
               if (data.isEmpty) {
                 // Someone else's page, or one shared list that is gone.
                 if (!_own || widget.collectionId != null) {
-                  return const EmptyState(
-                      icon: Icons.bookmarks_outlined, title: 'Цуглуулга алга');
+                  return EmptyState(
+                      icon: Icons.bookmarks_outlined, title: tr('Цуглуулга алга##No collections'));
                 }
                 // My own empty page says what this is for and how to start.
                 return EmptyState(
                     icon: AppIcons.collection,
-                    title: 'Цуглуулга алга',
-                    subtitle: 'Дуртай газруудаа нэг дор цуглуулаад '
-                        'найзуудтайгаа хуваалцаарай.',
+                    title: tr('Цуглуулга алга'),
+                    subtitle: tr('Дуртай газруудаа нэг дор цуглуулаад '
+                        'найзуудтайгаа хуваалцаарай.'),
                     action: GradientButton(
                         key: const ValueKey('collections-create'),
                         size: GradientButtonSize.md,
                         fullWidth: false,
                         icon: const Icon(AppIcons.add),
-                        label: 'Цуглуулга үүсгэх',
+                        label: tr('Цуглуулга үүсгэх'),
                         onPressed: _busy ? null : _create));
               }
               return ListView(
@@ -216,24 +217,24 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                     title: Text(row['title'] as String,
                         style: AppTextStyles.title),
                     subtitle: Text(row['is_public'] == true
-                        ? 'Нийтийн цуглуулга'
-                        : 'Зөвхөн надад'),
+                        ? tr('Нийтийн цуглуулга')
+                        : tr('Зөвхөн надад')),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (row['is_public'] == true)
                         IconButton(
-                            tooltip: 'Хуваалцах',
+                            tooltip: tr('Хуваалцах'),
                             icon: Icon(AppIcons.share),
                             onPressed: () => _share(row)),
                       if (!_own)
                         IconButton(
-                            tooltip: 'Цуглуулгыг мэдээлэх',
+                            tooltip: tr('Цуглуулгыг мэдээлэх'),
                             icon: const Icon(Icons.flag_outlined),
                             onPressed: () => showReportSheet(context,
                                 targetType: 'collection',
                                 targetId: row['id'] as String)),
                       if (_own)
                         PopupMenuButton<String>(
-                            tooltip: 'Цуглуулгын үйлдэл',
+                            tooltip: tr('Цуглуулгын үйлдэл'),
                             icon: const Icon(AppIcons.more),
                             onSelected: (v) {
                               if (v == 'delete') {
@@ -248,10 +249,10 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                                   PopupMenuItem(
                                       value: 'visibility',
                                       child: Text(row['is_public'] == true
-                                          ? 'Хувийн болгох'
-                                          : 'Нийтийн болгох')),
-                                  const PopupMenuItem(
-                                      value: 'delete', child: Text('Устгах'))
+                                          ? tr('Хувийн болгох')
+                                          : tr('Нийтийн болгох'))),
+                                  PopupMenuItem(
+                                      value: 'delete', child: Text(tr('Устгах')))
                                 ])
                     ])),
                 if (_own)
@@ -266,13 +267,13 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                       leading: const Icon(AppIcons.venue),
                       title: Text((item['venue_catalog'] as Map?)?['name']
                               as String? ??
-                          'Газар'),
+                          tr('Газар')),
                       subtitle: Text(item['note'] as String? ?? ''),
                       onTap: () => context.push(
                           '/place/${Uri.encodeComponent(item['venue_ref'] as String)}'),
                       trailing: _own
                           ? IconButton(
-                              tooltip: 'Цуглуулгаас хасах',
+                              tooltip: tr('Цуглуулгаас хасах'),
                               icon: const Icon(Icons.remove_circle_outline),
                               onPressed: _busy
                                   ? null
@@ -287,7 +288,7 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                       child: OutlineButton(
                           size: GradientButtonSize.md,
                           icon: const Icon(Icons.add_location_alt_outlined),
-                          label: 'Газар нэмэх',
+                          label: tr('Газар нэмэх'),
                           onPressed: _busy ? null : () => _addPlace(row))),
               ])));
 }

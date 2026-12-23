@@ -1,11 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/l10n/tr.dart';
 
-const savedPostReadError =
-    'Хадгалсан төлөвийг шалгаж чадсангүй. Дахин оролдоорой.';
-const savedPostRefreshError =
-    'Өөрчлөлт хадгалагдсан. Жагсаалтыг дахин татаж чадсангүй.';
+String get savedPostReadError => tr('Хадгалсан төлөвийг шалгаж чадсангүй. Дахин оролдоорой.');
+String get savedPostRefreshError => tr('Өөрчлөлт хадгалагдсан. Жагсаалтыг дахин татаж чадсангүй.');
 
 /// Хадгалсан постын id-ийн олонлог
 final savedPostIdsProvider = FutureProvider<Set<String>>((ref) async {
@@ -23,7 +22,7 @@ class SavedService {
   /// null = амжилттай, String = Монгол алдааны мессеж (snackbar-т)
   static Future<String?> toggle(String postId, bool currentlySaved) async {
     final me = SupabaseService.currentUser?.id;
-    if (me == null) return 'Нэвтэрнэ үү';
+    if (me == null) return tr('Нэвтэрнэ үү');
     try {
       if (currentlySaved) {
         await SupabaseService.client
@@ -39,8 +38,8 @@ class SavedService {
       return null;
     } catch (_) {
       return currentlySaved
-          ? 'Хадгалснаа хасаж чадсангүй'
-          : 'Хадгалж чадсангүй. Дахин оролдоно уу';
+          ? tr('Хадгалснаа хасаж чадсангүй')
+          : tr('Хадгалж чадсангүй. Дахин оролдоно уу');
     }
   }
 }

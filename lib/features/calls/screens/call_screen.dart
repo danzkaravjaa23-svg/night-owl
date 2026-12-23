@@ -19,6 +19,7 @@ import '../services/call_kit.dart';
 import '../services/call_sounds.dart';
 import '../services/call_video_filters.dart';
 import '../services/camera_switch.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Who is on the other end of a call, and which way it rings.
 class CallArgs {
@@ -237,14 +238,14 @@ class _CallScreenState extends ConsumerState<CallScreen>
     } else if (widget.args.outgoing) {
       _ringTimer = Timer(ringFor, () {
         if (_stage == _Stage.ringingOut) {
-          _finish('Хариу өгсөнгүй', missed: true);
+          _finish(tr('Хариу өгсөнгүй'), missed: true);
         }
       });
       _join();
     } else {
       HapticFeedback.heavyImpact();
       _ringTimer = Timer(ringFor, () {
-        if (_stage == _Stage.ringingIn) _close('Дуудлага дууссан');
+        if (_stage == _Stage.ringingIn) _close(tr('Дуудлага дууссан'));
       });
     }
     _syncSound();
@@ -289,7 +290,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
         if (_stage == _Stage.ringingIn) {
           _decline();
         } else if (answered) {
-          _finish('Дуудлага дууслаа');
+          _finish(tr('Дуудлага дууслаа'));
         }
         // Otherwise a late system ring for the call taken here was
         // declined: the call goes on.
@@ -348,20 +349,20 @@ class _CallScreenState extends ConsumerState<CallScreen>
       case 'accepted':
         if (!widget.args.outgoing && _stage == _Stage.ringingIn && !_busy) {
           // On another phone of mine. Not _finish: that would end it there.
-          _close('Өөр утсан дээр хариулсан');
+          _close(tr('Өөр утсан дээр хариулсан'));
         } else {
           _answered();
         }
       case 'declined':
         _close(widget.args.outgoing
-            ? 'Дуудлагаас татгалзлаа'
-            : 'Дуудлага дууссан');
+            ? tr('Дуудлагаас татгалзлаа')
+            : tr('Дуудлага дууссан'));
       case 'cancelled':
-        _close('Дуудлага цуцлагдлаа');
+        _close(tr('Дуудлага цуцлагдлаа'));
       case 'missed':
-        _close('Хариу өгсөнгүй');
+        _close(tr('Хариу өгсөнгүй'));
       case 'ended':
-        _close('Дуудлага дууслаа');
+        _close(tr('Дуудлага дууслаа'));
     }
   }
 
@@ -387,7 +388,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     // The other app was closed while it rang, or died on its way in.
     if (_partner == null) {
       _ringTimer = Timer(aloneFor, () {
-        if (_partner == null) _finish('Дуудлага дууссан');
+        if (_partner == null) _finish(tr('Дуудлага дууссан'));
       });
     }
     _syncSound();
@@ -417,11 +418,11 @@ class _CallScreenState extends ConsumerState<CallScreen>
         ..on<lk.ParticipantDisconnectedEvent>((event) {
           if (event.participant.identity == widget.args.partnerId &&
               _stage == _Stage.connected) {
-            _finish('Дуудлага дууслаа');
+            _finish(tr('Дуудлага дууслаа'));
           }
         })
         ..on<lk.RoomDisconnectedEvent>((_) {
-          if (_stage != _Stage.ended) _close('Холболт тасарлаа');
+          if (_stage != _Stage.ended) _close(tr('Холболт тасарлаа'));
         });
       await lk.Hardware.instance.setSpeakerphoneOn(_speaker);
       if (_room != room) return; // The call ended meanwhile.
@@ -442,7 +443,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
       if (mounted) setState(() {});
     } catch (error) {
       if (!mounted) return;
-      _finish(error is MediaFailure ? error.message : 'Холбогдож чадсангүй');
+      _finish(error is MediaFailure ? error.message : tr('Холбогдож чадсангүй'));
     }
   }
 
@@ -511,7 +512,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
       await _media.answerCall(widget.args.callId, accept: true);
       await _join();
     } catch (error) {
-      _close(error is MediaFailure ? error.message : 'Холбогдож чадсангүй');
+      _close(error is MediaFailure ? error.message : tr('Холбогдож чадсангүй'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -528,7 +529,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     try {
       await _media.answerCall(widget.args.callId, accept: false);
     } catch (_) {}
-    _close('Дуудлагаас татгалзлаа');
+    _close(tr('Дуудлагаас татгалзлаа'));
   }
 
   /// Ends the call on the server, then closes.
@@ -605,11 +606,11 @@ class _CallScreenState extends ConsumerState<CallScreen>
       .firstOrNull;
 
   String get _status => switch (_stage) {
-        _Stage.ringingOut => 'Дуудаж байна…',
+        _Stage.ringingOut => tr('Дуудаж байна…'),
         _Stage.ringingIn => widget.args.video
-            ? 'Видео дуудлага ирж байна'
-            : 'Дуут дуудлага ирж байна',
-        _Stage.connecting => 'Холбогдож байна…',
+            ? tr('Видео дуудлага ирж байна')
+            : tr('Дуут дуудлага ирж байна'),
+        _Stage.connecting => tr('Холбогдож байна…'),
         _Stage.connected => _elapsed(),
         _Stage.ended => _endText,
       };
@@ -654,8 +655,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (on) _awake.inCall(true);
     if (!on && tell) {
       ScaffoldMessenger.of(context).showSnackBar(permissionHint(
-          'Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
-          'зөвшөөрлийг шалгана уу.'));
+          tr('Микрофон асаж чадсангүй. Тохиргоонд микрофоны '
+          'зөвшөөрлийг шалгана уу.')));
     }
   }
 
@@ -690,8 +691,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (_cameraRefused) {
       setState(() => _cameraOn = false);
       ScaffoldMessenger.of(context).showSnackBar(permissionHint(
-          'Камер асаж чадсангүй. Тохиргоонд камерын '
-          'зөвшөөрлийг шалгана уу.'));
+          tr('Камер асаж чадсангүй. Тохиргоонд камерын '
+          'зөвшөөрлийг шалгана уу.')));
     } else if (!_video) {
       // Only once it really runs: a voice call stays one when the camera is
       // refused.
@@ -758,7 +759,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
           height: size.height,
           child: Semantics(
             button: true,
-            label: 'Дуудлага руу буцах',
+            label: tr('Дуудлага руу буцах'),
             child: GestureDetector(
               key: const ValueKey('call-small'),
               onTap: () => _layer.setSmall(widget.args.callId, false),
@@ -916,7 +917,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
                             child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 10),
-                                child: Text(filter.label,
+                                child: Text(tr(filter.label),
                                     style: AppTextStyles.labelMd.copyWith(
                                         color: chosen
                                             ? Colors.black
@@ -934,7 +935,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
                         key: const ValueKey('call-decline'),
                         icon: Icons.call_end_rounded,
                         color: AppColors.error,
-                        label: 'Татгалзах',
+                        label: tr('Татгалзах'),
                         onTap: _decline),
                     _RoundButton(
                         key: const ValueKey('call-accept'),
@@ -942,7 +943,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
                             ? Icons.videocam_rounded
                             : Icons.call_rounded,
                         color: const Color(0xFF2BB673),
-                        label: 'Хүлээн авах',
+                        label: tr('Хүлээн авах'),
                         onTap: _accept),
                   ])
             else if (_stage != _Stage.ended)
@@ -956,12 +957,12 @@ class _CallScreenState extends ConsumerState<CallScreen>
                         icon: _micOn
                             ? Icons.mic_rounded
                             : Icons.mic_off_rounded,
-                        label: _micOn ? 'Дуу' : 'Дуугүй',
+                        label: _micOn ? tr('Дуу') : tr('Дуугүй'),
                         onTap: _toggleMic),
                     _RoundButton(
                         key: const ValueKey('call-speaker'),
                         icon: Icons.volume_up_rounded,
-                        label: 'Чанга яригч',
+                        label: tr('Чанга яригч'),
                         on: _speaker,
                         onTap: _toggleSpeaker),
                     // In a voice call once it is answered: nobody is shown
@@ -972,13 +973,13 @@ class _CallScreenState extends ConsumerState<CallScreen>
                           icon: _cameraOn
                               ? Icons.videocam_rounded
                               : Icons.videocam_off_rounded,
-                          label: 'Камер',
+                          label: tr('Камер'),
                           onTap: _toggleCamera),
                     if (_video) ...[
                       _RoundButton(
                           key: const ValueKey('call-flip'),
                           icon: Icons.cameraswitch_rounded,
-                          label: 'Эргүүлэх',
+                          label: tr('Эргүүлэх'),
                           onTap: _flip),
                       if (_filters.supported)
                         _RoundButton(
@@ -992,8 +993,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
                         key: const ValueKey('call-end'),
                         icon: Icons.call_end_rounded,
                         color: AppColors.error,
-                        label: 'Таслах',
-                        onTap: () => _finish('Дуудлага дууслаа')),
+                        label: tr('Таслах'),
+                        onTap: () => _finish(tr('Дуудлага дууслаа'))),
                   ]),
             const SizedBox(height: 36),
           ]),
@@ -1004,7 +1005,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
               left: 14,
               child: Semantics(
                 button: true,
-                label: 'Жижигрүүлэх',
+                label: tr('Жижигрүүлэх'),
                 child: Material(
                   color: Colors.white.withValues(alpha: 0.16),
                   shape: const CircleBorder(),

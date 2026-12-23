@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 int _int(Object? value, [int fallback = 0]) =>
     value is num ? value.toInt() : fallback;
@@ -39,7 +40,7 @@ class FeatherPartner {
   final bool staff;
   FeatherPartner(Map<String, dynamic> row)
       : ref = '${row['ref']}',
-        name = row['name'] as String? ?? 'Газар',
+        name = row['name'] as String? ?? tr('Газар'),
         staff = row['staff'] == true;
 }
 
@@ -125,14 +126,14 @@ enum InviterAnswer {
   unavailable;
 
   String get message => switch (this) {
-        ok => 'Баярлалаа! Найз тань танаас болж өд авна.',
-        already => 'Та урьсан хүнээ аль хэдийн бичсэн байна.',
-        late => 'Урьсан хүнээ бичих хугацаа дууссан байна.',
-        notFound => 'Ийм нэртэй хүн олдсонгүй. Нэрийг нь шалгана уу.',
-        self => 'Өөрийнхөө нэрийг биш, урьсан хүнийхээ нэрийг бичээрэй.',
-        newer => 'Энэ хүн танаас хойш бүртгүүлсэн байна.',
-        off => 'Өд түр зогссон байна.',
-        unavailable => 'Холбогдож чадсангүй. Дахин оролдоно уу.',
+        ok => tr('Баярлалаа! Найз тань танаас болж өд авна.'),
+        already => tr('Та урьсан хүнээ аль хэдийн бичсэн байна.'),
+        late => tr('Урьсан хүнээ бичих хугацаа дууссан байна.'),
+        notFound => tr('Ийм нэртэй хүн олдсонгүй. Нэрийг нь шалгана уу.'),
+        self => tr('Өөрийнхөө нэрийг биш, урьсан хүнийхээ нэрийг бичээрэй.'),
+        newer => tr('Энэ хүн танаас хойш бүртгүүлсэн байна.'),
+        off => tr('Өд түр зогссон байна.'),
+        unavailable => tr('Холбогдож чадсангүй. Дахин оролдоно уу.'),
       };
 }
 
@@ -152,13 +153,13 @@ class FeatherVisit {
   /// Why there are no feathers.
   String get message => switch (status) {
         'wrong' =>
-          'Код буруу эсвэл хугацаа нь дууссан байна. Ажилтнаас шинэ кодыг нь аваарай.',
-        'slow' => 'Хэт олон удаа оролдлоо. Нэг цагийн дараа дахин оролдоорой.',
-        'already' => 'Та өнөө шөнийн өдөө аль хэдийн авсан байна.',
-        'staff' => 'Ажилтан өөрийн газраас өд авахгүй.',
-        'full' => 'Энэ сарын өд дууссан байна. Дараа сард дахин нээгдэнэ.',
-        'off' => 'Өд түр зогссон байна.',
-        _ => 'Холбогдож чадсангүй. Дахин оролдоно уу.',
+          tr('Код буруу эсвэл хугацаа нь дууссан байна. Ажилтнаас шинэ кодыг нь аваарай.'),
+        'slow' => tr('Хэт олон удаа оролдлоо. Нэг цагийн дараа дахин оролдоорой.'),
+        'already' => tr('Та өнөө шөнийн өдөө аль хэдийн авсан байна.'),
+        'staff' => tr('Ажилтан өөрийн газраас өд авахгүй.'),
+        'full' => tr('Энэ сарын өд дууссан байна. Дараа сард дахин нээгдэнэ.'),
+        'off' => tr('Өд түр зогссон байна.'),
+        _ => tr('Холбогдож чадсангүй. Дахин оролдоно уу.'),
       };
 }
 
@@ -173,7 +174,7 @@ class AdminFeatherVenue {
   final List<({String id, String username})> staff;
   AdminFeatherVenue(Map<String, dynamic> row)
       : ref = '${row['ref']}',
-        name = row['name'] as String? ?? 'Газар',
+        name = row['name'] as String? ?? tr('Газар'),
         active = row['active'] == true,
         tonight = _int(row['tonight']),
         month = _int(row['month']),
@@ -257,7 +258,7 @@ class FeatherService {
     final row =
         (await _ask('feather_venue_code', {'p_ref': ref}) as Map).cast();
     return (
-      name: row['name'] as String? ?? 'Газар',
+      name: row['name'] as String? ?? tr('Газар'),
       code: row['code'] as String,
       seconds: _int(row['seconds'], 1),
     );

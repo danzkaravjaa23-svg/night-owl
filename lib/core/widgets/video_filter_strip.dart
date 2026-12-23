@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_radii.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../l10n/tr.dart';
 
 /// [child] with the colours of photo filter [index]; 0 changes nothing.
 class FilteredColours extends StatelessWidget {
@@ -93,7 +94,7 @@ class VideoFilterStrip extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.x1),
-                  Text(i == 0 ? 'Эх' : kPhotoFilters[i].name,
+                  Text(i == 0 ? tr('Эх') : kPhotoFilters[i].name,
                       style: AppTextStyles.labelSm.copyWith(
                           color: chosen ? ink : ink.withValues(alpha: .7))),
                 ]),

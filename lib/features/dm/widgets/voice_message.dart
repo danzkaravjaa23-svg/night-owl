@@ -16,6 +16,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/permission_hint.dart';
 import '../../calls/screens/call_screen.dart' show callLayerProvider;
 import '../services/chat_attachments.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Begins a voice message. It stands where the send button appears once
 /// something is written.
@@ -28,7 +29,7 @@ class VoiceStartButton extends StatelessWidget {
         dimension: 44,
         child: IconButton(
             key: const ValueKey('voice-start'),
-            tooltip: 'Дуут мессеж бичих',
+            tooltip: tr('Дуут мессеж бичих'),
             style: IconButton.styleFrom(backgroundColor: AppColors.bgSurface),
             onPressed: onTap,
             icon: Icon(Icons.mic_rounded,
@@ -77,18 +78,18 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
     if (ref.read(callLayerProvider) != null) {
       // The call has the microphone.
       await Future<void>.value();
-      return _close('Дуудлагын үеэр дуут мессеж бичих боломжгүй.');
+      return _close(tr('Дуудлагын үеэр дуут мессеж бичих боломжгүй.'));
     }
     try {
       await VoiceRecorder.instance.start();
     } on VoiceNotAllowed {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(permissionHint(
-            'Микрофоны зөвшөөрөл алга. Утасны тохиргооноос Night Owl-д зөвшөөрнө үү.'));
+            tr('Микрофоны зөвшөөрөл алга. Утасны тохиргооноос Night Owl-д зөвшөөрнө үү.')));
       }
       return _close();
     } catch (_) {
-      return _close('Дуу бичиж чадсангүй. Дахин оролдоно уу.');
+      return _close(tr('Дуу бичиж чадсангүй. Дахин оролдоно уу.'));
     }
     if (!mounted) {
       // Left the chat while the phone was asking for permission.
@@ -126,10 +127,10 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
     } catch (_) {}
     if (!mounted) return;
     if (clip == null) {
-      return _close('Дуу бичиж чадсангүй. Дахин оролдоно уу.');
+      return _close(tr('Дуу бичиж чадсангүй. Дахин оролдоно уу.'));
     }
     if (clip.length < const Duration(milliseconds: 700)) {
-      return _close('Хэт богино байна. Дахин бичнэ үү.');
+      return _close(tr('Хэт богино байна. Дахин бичнэ үү.'));
     }
     setState(() => _clip = clip);
   }
@@ -193,7 +194,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
       child: Row(children: [
         IconButton(
             key: const ValueKey('voice-cancel'),
-            tooltip: 'Дуут мессежийг устгах',
+            tooltip: tr('Дуут мессежийг устгах'),
             onPressed: _sending ? null : _throwAway,
             icon: Icon(Icons.delete_outline_rounded, color: AppColors.danger)),
         const SizedBox(width: AppSpacing.x1),
@@ -234,7 +235,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
         const SizedBox(width: AppSpacing.x2),
         Semantics(
           button: true,
-          label: 'Дуут мессеж илгээх',
+          label: tr('Дуут мессеж илгээх'),
           child: GestureDetector(
             key: const ValueKey('voice-send'),
             behavior: HitTestBehavior.opaque,
@@ -361,7 +362,7 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
       if (!mounted) return;
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Дуут мессежийг тоглуулж чадсангүй')));
+          SnackBar(content: Text(tr('Дуут мессежийг тоглуулж чадсангүй'))));
     }
   }
 
@@ -404,7 +405,7 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
       decoration: widget.decoration,
       child: Row(children: [
         IconButton(
-            tooltip: playing ? 'Түр зогсоох' : 'Дуут мессеж сонсох',
+            tooltip: playing ? tr('Түр зогсоох') : tr('Дуут мессеж сонсох'),
             onPressed: _toggle,
             icon: _loading
                 ? SizedBox(

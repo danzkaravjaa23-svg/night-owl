@@ -153,7 +153,7 @@ void main() {
 
   testWidgets('a refused post is editable again and publishes as a new row',
       (tester) async {
-    publisher.failure = const PublicationRejected();
+    publisher.failure = PublicationRejected();
     await pumpPost(tester);
     // The caption sits under the preview: scroll it into view first.
     final captionField = find.byType(TextField, skipOffstage: false).first;
@@ -191,7 +191,7 @@ void main() {
     expect(find.widgetWithText(GradientButton, 'Дахин шалгах'), findsOneWidget);
 
     // The first insert may have committed, so this refusal proves nothing.
-    publisher.failure = const PublicationRejected();
+    publisher.failure = PublicationRejected();
     await tester.tap(find.widgetWithText(GradientButton, 'Дахин шалгах'));
     await tester.pumpAndSettle();
 
@@ -207,7 +207,7 @@ void main() {
 
   testWidgets('a refused story is editable again and publishes as a new row',
       (tester) async {
-    publisher.failure = const PublicationRejected();
+    publisher.failure = PublicationRejected();
     await pumpStory(tester);
     await tester.tap(find.text('Story-д хуваалцах'));
     await tester.pumpAndSettle();
@@ -242,7 +242,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Дахин шалгах'), findsOneWidget);
 
-    publisher.failure = const PublicationRejected();
+    publisher.failure = PublicationRejected();
     await tester.tap(find.text('Дахин шалгах'));
     await tester.pumpAndSettle();
 

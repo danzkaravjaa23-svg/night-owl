@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/tr.dart';
 
 /// Preserve web deployment paths while stripping OAuth codes/tokens from the
 /// return URL. Native callbacks match the platform URL scheme registration.
@@ -65,12 +66,12 @@ String oauthCallbackErrorMessage(String? code) => switch (code) {
       'flow_state_not_found' ||
       'flow_state_expired' ||
       'otp_expired' =>
-        'Холбоосоор нэвтэрч чадсангүй. Имэйл, нууц үгээрээ нэвтэрнэ үү. '
-            'Нууц үгээ мартсан бол шинэ холбоос аваад, энэ утсан дээрээ нээгээрэй.',
+        tr('Холбоосоор нэвтэрч чадсангүй. Имэйл, нууц үгээрээ нэвтэрнэ үү. '
+            'Нууц үгээ мартсан бол шинэ холбоос аваад, энэ утсан дээрээ нээгээрэй.'),
       'access_denied' =>
-        'Нэвтрэлт цуцлагдлаа. Дахин оролдох эсвэл өөр аргаар нэвтэрнэ үү.',
+        tr('Нэвтрэлт цуцлагдлаа. Дахин оролдох эсвэл өөр аргаар нэвтэрнэ үү.'),
       'provider_disabled' =>
-        'Энэ нэвтрэх арга одоогоор идэвхгүй байна. Өөр аргаар нэвтэрнэ үү.',
+        tr('Энэ нэвтрэх арга одоогоор идэвхгүй байна. Өөр аргаар нэвтэрнэ үү.'),
       _ =>
-        'Нэвтрэх холбоос хүчингүй эсвэл хугацаа нь дууссан байна. Дахин нэвтэрнэ үү.',
+        tr('Нэвтрэх холбоос хүчингүй эсвэл хугацаа нь дууссан байна. Дахин нэвтэрнэ үү.'),
     };

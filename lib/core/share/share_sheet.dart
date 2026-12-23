@@ -12,11 +12,12 @@ import '../widgets/app_avatar.dart';
 import '../widgets/app_sheet.dart';
 import 'app_share.dart';
 import 'share_chats.dart';
+import '../l10n/tr.dart';
 
 export 'app_share.dart' show ShareContent;
 
-const shareCopiedText = 'Холбоос хуулагдлаа';
-String shareCopyFailedText(String link) => 'Хуулж чадсангүй — $link';
+String get shareCopiedText => tr('Холбоос хуулагдлаа');
+String shareCopyFailedText(String link) => tr('Хуулж чадсангүй — {0}', [link]);
 
 /// An extra target in the share sheet's last row, e.g. "Story-доо нэмэх".
 /// The sheet closes first, then [onSelected] runs.
@@ -157,7 +158,7 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppSheetHeader(
-                title: 'Хуваалцах',
+                title: tr('Хуваалцах'),
                 subtitle: widget.content.title,
                 showClose: true),
             if (widget.chatMessage != null)
@@ -182,7 +183,7 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
             _TargetRow(children: [
               _ShareTarget(
                 key: const ValueKey('share-copy'),
-                label: 'Холбоос хуулах',
+                label: tr('Холбоос хуулах'),
                 mark: const _ActionMark(AppIcons.link),
                 onTap: _copy,
               ),
@@ -190,7 +191,7 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
                 Builder(
                   builder: (target) => _ShareTarget(
                     key: const ValueKey('share-system'),
-                    label: 'Бусад',
+                    label: tr('Бусад'),
                     mark: const _ActionMark(AppIcons.more),
                     onTap: () => _system(shareOriginOf(target)),
                   ),
@@ -246,8 +247,8 @@ class _ChatRowState extends ConsumerState<_ChatRow> {
       ok = false;
       // It may still have arrived: a blind second tap would send it twice.
       if (error is TimeoutException) {
-        failed = 'Илгээсэн эсэхийг баталж чадсангүй. '
-            'Давтан илгээхээс өмнө яриагаа шалгаарай.';
+        failed = tr('Илгээсэн эсэхийг баталж чадсангүй. '
+            'Давтан илгээхээс өмнө яриагаа шалгаарай.');
       }
     }
     if (!mounted) {
@@ -274,10 +275,10 @@ class _ChatRowState extends ConsumerState<_ChatRow> {
             for (final chat in chats)
               _ShareTarget(
                 key: ValueKey('share-chat-${chat.id}'),
-                label: _sent.contains(chat.id) ? 'Илгээсэн' : chat.name,
+                label: _sent.contains(chat.id) ? tr('Илгээсэн') : chat.name,
                 semanticLabel: _sent.contains(chat.id)
-                    ? '${chat.name}, илгээсэн'
-                    : '${chat.name} руу илгээх',
+                    ? tr('{0}, илгээсэн', [chat.name])
+                    : tr('{0} руу илгээх', [chat.name]),
                 mark: _ChatMark(
                     chat: chat,
                     sending: _sending.contains(chat.id),

@@ -12,6 +12,7 @@ import '../../../models/user_profile.dart';
 import '../screens/highlight_edit_screen.dart';
 import '../screens/story_viewer_screen.dart';
 import '../services/highlights.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The highlights of one person as a row of circles on their profile. My own
 /// row starts with "+"; somebody else's is not there while it is empty.
@@ -37,8 +38,8 @@ class _HighlightsRowState extends ConsumerState<HighlightsRow> {
     if (!mounted) return;
     setState(() => _opening = null);
     if (stories.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Highlight-ийг нээж чадсангүй. Дахин оролдоно уу.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Highlight-ийг нээж чадсангүй. Дахин оролдоно уу.'))));
       return;
     }
     final edit = await Navigator.of(context, rootNavigator: true).push<bool>(
@@ -74,7 +75,7 @@ class _HighlightsRowState extends ConsumerState<HighlightsRow> {
             _Circle(
                 key: const ValueKey('highlight-new'),
                 label: 'Highlight',
-                hint: 'Шинэ highlight',
+                hint: tr('Шинэ highlight'),
                 onTap: () => editHighlight(context, null),
                 child:
                     Icon(AppIcons.add, color: AppColors.textPrimary, size: 26)),
@@ -176,8 +177,8 @@ Future<bool> addToHighlight(BuildContext context, Story story) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final service = container.read(highlightsServiceProvider);
   final messenger = ScaffoldMessenger.of(context);
-  void failed() => messenger.showSnackBar(const SnackBar(
-      content: Text('Highlight-д нэмж чадсангүй. Дахин оролдоно уу.')));
+  void failed() => messenger.showSnackBar(SnackBar(
+      content: Text(tr('Highlight-д нэмж чадсангүй. Дахин оролдоно уу.'))));
   final List<StoryHighlight> mine;
   try {
     mine = await service.of(story.userId);
@@ -195,13 +196,13 @@ Future<bool> addToHighlight(BuildContext context, Story story) async {
           builder: (sheet) => SafeArea(
                 top: false,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const AppSheetHeader(title: 'Highlight-д нэмэх'),
+                  AppSheetHeader(title: tr('Highlight-д нэмэх')),
                   Flexible(
                       child: ListView(shrinkWrap: true, children: [
                     ListTile(
                         key: const ValueKey('highlight-add-new'),
                         leading: const Icon(AppIcons.add),
-                        title: const Text('Шинэ highlight'),
+                        title: Text(tr('Шинэ highlight')),
                         onTap: () => Navigator.pop(sheet, 'new')),
                     for (final highlight in mine)
                       ListTile(
@@ -235,6 +236,6 @@ Future<bool> addToHighlight(BuildContext context, Story story) async {
   }
   container.invalidate(highlightsProvider(story.userId));
   messenger.showSnackBar(
-      SnackBar(content: Text('"${choice.title}" highlight-д нэмэгдлээ')));
+      SnackBar(content: Text(tr('"{0}" highlight-д нэмэгдлээ', [choice.title]))));
   return true;
 }

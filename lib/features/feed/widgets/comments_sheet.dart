@@ -21,6 +21,7 @@ import '../../../core/widgets/app_sheet.dart';
 import 'likers_sheet.dart';
 import 'tag_suggestions.dart';
 import 'tagged_text.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Instagram-style comments sheet: the list and the input in one place.
 /// It opens for reading: the keyboard comes up only when the person taps the
@@ -50,7 +51,7 @@ Future<bool> confirmDeleteComment(
       top: false,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         AppSheetHeader(
-          title: 'Сэтгэгдэл устгах уу?',
+          title: tr('Сэтгэгдэл устгах уу?'),
           subtitle:
               '"${body.length > 60 ? '${body.substring(0, 60)}…' : body}"',
         ),
@@ -59,7 +60,7 @@ Future<bool> confirmDeleteComment(
           child: Row(children: [
             Expanded(
               child: OutlineButton(
-                label: 'Болих',
+                label: tr('Болих'),
                 onPressed: () => Navigator.of(sheetContext).pop(),
               ),
             ),
@@ -73,7 +74,7 @@ Future<bool> confirmDeleteComment(
                     backgroundColor: AppColors.dangerFill,
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(52)),
-                child: const Text('Устгах'),
+                child: Text(tr('Устгах')),
               ),
             ),
           ]),
@@ -151,7 +152,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     final text = _ctrl.text.trim();
     if (text.isEmpty || _sending) return;
     if (SupabaseService.currentUser == null) {
-      _say('Нэвтэрнэ үү', failed: true);
+      _say(tr('Нэвтэрнэ үү'), failed: true);
       return;
     }
     setState(() {
@@ -265,7 +266,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                 backgroundColor: Colors.transparent,
                 resizeToAvoidBottomInset: false,
                 body: Column(children: [
-          Text('Сэтгэгдэл', style: AppTextStyles.labelLg),
+          Text(tr('Сэтгэгдэл'), style: AppTextStyles.labelLg),
           const SizedBox(height: 8),
           Divider(height: 1, color: AppColors.hairline),
           Expanded(
@@ -277,23 +278,23 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2))),
               error: (_, __) => Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('Сэтгэгдэл ачаалж чадсангүй',
+                Text(tr('Сэтгэгдэл ачаалж чадсангүй'),
                     style: AppTextStyles.bodySm
                         .copyWith(color: AppColors.textSecondary)),
                 TextButton(
                     key: const ValueKey('comment-sheet-retry'),
                     onPressed: () =>
                         ref.invalidate(commentsProvider(widget.postId)),
-                    child: const Text('Дахин оролдох')),
+                    child: Text(tr('Дахин оролдох'))),
               ])),
               data: (all) {
                 final list = _ordered(all);
                 if (list.isEmpty) {
                   return Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text('Сэтгэгдэл алга байна', style: AppTextStyles.h3),
+                      Text(tr('Сэтгэгдэл алга байна'), style: AppTextStyles.h3),
                       const SizedBox(height: 6),
-                      Text('Эхний сэтгэгдлийг та бичээрэй.',
+                      Text(tr('Эхний сэтгэгдлийг та бичээрэй.'),
                           style: AppTextStyles.bodySm
                               .copyWith(color: AppColors.textSecondary)),
                     ]),
@@ -340,14 +341,14 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               child: Row(children: [
                 Expanded(
                   child: Text(
-                      '${UserProfile.labelOf(_replyTo!.author)}-д хариулж байна',
+                      tr('{0}-д хариулж байна', [UserProfile.labelOf(_replyTo!.author)]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.bodySm
                           .copyWith(color: AppColors.textSecondary)),
                 ),
                 IconButton(
-                  tooltip: 'Болих',
+                  tooltip: tr('Болих'),
                   icon: const Icon(Icons.close_rounded, size: 18),
                   onPressed: () => setState(() {
                     _replyTo = null;
@@ -407,7 +408,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _send(),
                     decoration: InputDecoration(
-                      hintText: 'Сэтгэгдэл бичих…',
+                      hintText: tr('Сэтгэгдэл бичих…'),
                       counterText: '',
                       isDense: true,
                       filled: true,
@@ -430,7 +431,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Илгээх'),
+                        : Text(tr('Илгээх')),
                   ),
                 ),
               ]),
@@ -521,16 +522,16 @@ class _CommentTile extends StatelessWidget {
             const SizedBox(height: 2),
             TaggedText(comment.body, style: AppTextStyles.bodyMd),
             Wrap(children: [
-              _action('Хариулах', onReply),
+              _action(tr('Хариулах'), onReply),
               isOwn
-                  ? _action('Устгах', onDelete)
-                  : _action('Мэдээлэх', onReport),
+                  ? _action(tr('Устгах'), onDelete)
+                  : _action(tr('Мэдээлэх'), onReport),
             ]),
           ]),
         ),
         Semantics(
           button: true,
-          label: liked ? 'Лайкаа болиулах' : 'Лайк',
+          label: liked ? tr('Лайкаа болиулах') : tr('Лайк'),
           child: InkWell(
             onTap: onLike,
             onLongPress: onLikers,

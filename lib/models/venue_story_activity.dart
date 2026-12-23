@@ -1,3 +1,5 @@
+import '../core/l10n/tr.dart';
+
 /// Map activity describes readable tagged content, never live attendance.
 enum VenueStoryLevel {
   sleeping,
@@ -13,10 +15,10 @@ enum VenueStoryLevel {
   }
 
   String get label => switch (this) {
-        sleeping => 'Нойрмог',
-        waking => 'Сэрж байна',
-        lively => 'Идэвхтэй',
-        onFire => 'Галтай',
+        sleeping => tr('Нойрмог'),
+        waking => tr('Сэрж байна'),
+        lively => tr('Идэвхтэй##Lively'),
+        onFire => tr('Галтай'),
       };
 
   String get rangeLabel => switch (this) {
@@ -34,7 +36,8 @@ class VenueStoryActivity {
 
   /// Keeping the total-count constructor preserves existing story-only callers.
   int get storyCount => count - postCount;
-  String get breakdownLabel => '$storyCount story · $postCount post';
+  String get breakdownLabel =>
+      '${tr('{0} story', [storyCount])} · ${tr('{0} post', [postCount])}';
 
   /// Calendar date in Ulaanbaatar, represented without a device-timezone shift.
   final DateTime? day;

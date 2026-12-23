@@ -7,6 +7,7 @@ import '../../../models/post.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../post/services/content_publication.dart'
     show savedModerationStatus;
+import '../../../core/l10n/tr.dart';
 
 /// Bumped when the "Нийтлэл" tab is tapped while the feed is already shown:
 /// the feed scrolls to the top and refreshes (Instagram home tap).
@@ -253,7 +254,7 @@ class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
   /// as pending so the post never claims to be public when it may not be.
   Future<String> editCaption(String postId, String caption) async {
     final user = SupabaseService.currentUser;
-    if (user == null) throw StateError('Нэвтэрнэ үү');
+    if (user == null) throw StateError(tr('Нэвтэрнэ үү'));
     final trimmed = caption.trim();
     final saved = await SupabaseService.client
         .from('posts')

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/user_profile.dart';
 import 'block_report_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// A row of `profiles`: id, username, full_name, avatar_url, is_verified.
 typedef PersonRow = Map<String, dynamic>;
@@ -27,10 +28,10 @@ class SuggestedPerson {
       UserProfile.nameToShow(username, profile['full_name'] as String?);
 
   String get reason => followsMe
-      ? 'Таныг дагадаг'
+      ? tr('Таныг дагадаг')
       : shared > 0
-          ? '$shared нийтлэг'
-          : 'Night Owl-д шинэ';
+          ? tr('{0} нийтлэг', [shared])
+          : tr('Night Owl-д шинэ');
 }
 
 /// Orders the people to suggest: first the ones who follow me, then the ones

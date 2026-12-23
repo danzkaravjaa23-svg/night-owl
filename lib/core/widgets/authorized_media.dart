@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart' as cached;
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/discovery/services/discovery_service.dart';
 import '../services/media_access.dart';
+import '../l10n/tr.dart';
 
 /// Signed addresses that are still good, shared by every picture on screen.
 /// Without this a picture scrolled back into view, or a tab opened again,
@@ -230,7 +231,7 @@ class _AuthorizedMediaState extends ConsumerState<AuthorizedMedia>
     if (_error != null) {
       return widget.error?.call() ??
           IconButton(
-              tooltip: 'Медиа дахин ачаалах',
+              tooltip: tr('Медиа дахин ачаалах'),
               onPressed: () {
                 _retryAvailable = true;
                 _sign();
@@ -302,7 +303,7 @@ class AuthorizedImage extends StatelessWidget {
             SizedBox(width: width, height: height),
         error: () =>
             errorWidget?.call(
-                context, imageUrl, StateError('Медиа үзэх боломжгүй')) ??
+                context, imageUrl, StateError(tr('Медиа үзэх боломжгүй'))) ??
             const Icon(Icons.lock_outline),
         builder: image);
   }

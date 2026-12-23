@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator;
+import '../l10n/tr.dart';
 
 // An iPhone asks for a permission once and Android twice; after that only the
 // phone's settings for this app can change the answer. A browser has no such
@@ -19,7 +20,7 @@ SnackBar permissionHint(String message, {double lift = 0}) => SnackBar(
       persist: false,
       action: kIsWeb
           ? null
-          : const SnackBarAction(label: 'Тохиргоо', onPressed: _openSettings),
+          : SnackBarAction(label: tr('Тохиргоо'), onPressed: _openSettings),
     );
 
 /// The same way out under a message that stays on the page. White for the
@@ -35,5 +36,5 @@ class PhoneSettingsButton extends StatelessWidget {
           style: TextButton.styleFrom(
               foregroundColor: color, minimumSize: const Size(64, 44)),
           onPressed: _openSettings,
-          child: const Text('Тохиргоо нээх'));
+          child: Text(tr('Тохиргоо нээх')));
 }

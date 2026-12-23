@@ -6,6 +6,7 @@ import '../theme/app_radii.dart';
 import '../theme/app_text_styles.dart';
 import 'sculpted_icon.dart';
 import 'app_motion.dart';
+import '../l10n/tr.dart';
 
 /// Шилэн дугуй icon товч — апп даяар НЭГ хувилбар.
 /// (Өмнө нь ижил зорилготой 9 хувийн класс байсан: дүүргэлт нь bgElevated .72 /
@@ -85,9 +86,9 @@ class _GlassIconButtonState extends State<GlassIconButton> {
   String? get _semanticLabel {
     final tooltip = widget.tooltip;
     final status = _hasCount
-        ? '${widget.badgeCount} шинэ'
+        ? tr('{0} шинэ', [widget.badgeCount])
         : _hasDot
-            ? 'шинэ'
+            ? tr('шинэ')
             : null;
     final parts = [
       if (tooltip != null && tooltip.isNotEmpty) tooltip,

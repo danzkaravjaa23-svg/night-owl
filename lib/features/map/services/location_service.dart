@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../../core/l10n/tr.dart';
 
 class LocationFailure implements Exception {
   final String message;
@@ -26,21 +27,21 @@ class LocationService {
     final override = currentOverride;
     if (override != null) return override();
     if (!await Geolocator.isLocationServiceEnabled()) {
-      throw const LocationFailure(
-          'Төхөөрөмжийн байршлын үйлчилгээг асаана уу.');
+      throw LocationFailure(
+          tr('Төхөөрөмжийн байршлын үйлчилгээг асаана уу.'));
     }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
     if (permission == LocationPermission.deniedForever) {
-      throw const LocationFailure(
-          'Тохиргооноос Night Owl-ийн байршлын зөвшөөрлийг нээнэ үү.',
+      throw LocationFailure(
+          tr('Тохиргооноос Night Owl-ийн байршлын зөвшөөрлийг нээнэ үү.'),
           refused: true);
     }
     if (permission == LocationPermission.denied) {
-      throw const LocationFailure(
-          'Байршлын зөвшөөрөл олгоогүй байна. Газруудыг хайж болно.');
+      throw LocationFailure(
+          tr('Байршлын зөвшөөрөл олгоогүй байна. Газруудыг хайж болно.'));
     }
     try {
       final position = await Geolocator.getCurrentPosition(
@@ -48,8 +49,8 @@ class LocationService {
           timeLimit: const Duration(seconds: 15));
       return (latitude: position.latitude, longitude: position.longitude);
     } catch (_) {
-      throw const LocationFailure(
-          'Байршил авч чадсангүй. Сүлжээ болон зөвшөөрлөө шалгана уу.');
+      throw LocationFailure(
+          tr('Байршил авч чадсангүй. Сүлжээ болон зөвшөөрлөө шалгана уу.'));
     }
   }
 

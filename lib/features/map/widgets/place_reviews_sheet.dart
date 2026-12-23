@@ -14,6 +14,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../services/place_reviews.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Where a review's photos come from: the camera (one) or the library
 /// (up to [limit]). Tests replace it; it never touches anything else.
@@ -76,10 +77,10 @@ class _PlaceReviewsSheetState extends ConsumerState<PlaceReviewsSheet> {
     if (status == null || !mounted) return;
     ref.invalidate(placeReviewsProvider(widget.place));
     setState(() => _answer = switch (status) {
-          'pending' => 'Шалгалтад илгээлээ. Баталсны дараа бусдад харагдана.',
-          'deleted' => 'Сэтгэгдлийг устгалаа.',
-          'rejected' => ContentReviewStrings.mn.rejected,
-          _ => 'Сэтгэгдэл нийтлэгдлээ.',
+          'pending' => tr('Шалгалтад илгээлээ. Баталсны дараа бусдад харагдана.'),
+          'deleted' => tr('Сэтгэгдлийг устгалаа.'),
+          'rejected' => ContentReviewStrings.rejected,
+          _ => tr('Сэтгэгдэл нийтлэгдлээ.'),
         });
   }
 
@@ -104,18 +105,18 @@ class _PlaceReviewsSheetState extends ConsumerState<PlaceReviewsSheet> {
               _Stars(value: reviews.average.round(), size: 16),
               const SizedBox(width: 6),
               Text(
-                  '${reviews.average.toStringAsFixed(1)} · '
-                  '${reviews.count} сэтгэгдэл',
+                  tr('{0} · '
+                  '{1} сэтгэгдэл', [reviews.average.toStringAsFixed(1), reviews.count]),
                   key: const ValueKey('place-reviews-summary'),
                   style: AppTextStyles.bodySm
                       .copyWith(color: AppColors.textSecondary)),
             ] else
               Text(
                   reviews != null
-                      ? 'Сэтгэгдэл алга'
+                      ? tr('Сэтгэгдэл алга')
                       : state.hasError
                           ? ''
-                          : 'Ачаалж байна…',
+                          : tr('Ачаалж байна…'),
                   style: AppTextStyles.bodySm
                       .copyWith(color: AppColors.textSecondary)),
           ]),
@@ -131,8 +132,8 @@ class _PlaceReviewsSheetState extends ConsumerState<PlaceReviewsSheet> {
                     ? Icons.rate_review_outlined
                     : Icons.edit_outlined),
                 label: Text(mine == null
-                    ? 'Сэтгэгдэл бичих'
-                    : 'Миний сэтгэгдлийг засах')),
+                    ? tr('Сэтгэгдэл бичих')
+                    : tr('Миний сэтгэгдлийг засах'))),
           ),
           if (_answer != null)
             Padding(
@@ -152,14 +153,14 @@ class _PlaceReviewsSheetState extends ConsumerState<PlaceReviewsSheet> {
               child: TextButton.icon(
                   onPressed: () => ref.invalidate(placeReviewsProvider(place)),
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Ачаалж чадсангүй. Дахин оролдох'))),
+                  label: Text(tr('Ачаалж чадсангүй. Дахин оролдох')))),
           data: (reviews) => reviews.count == 0
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(32),
                     child: Text(
-                        'Энэ газрын анхны сэтгэгдлийг та бичээрэй. '
-                        'Зурагтай ч, зураггүй ч болно.',
+                        tr('Энэ газрын анхны сэтгэгдлийг та бичээрэй. '
+                        'Зурагтай ч, зураггүй ч болно.'),
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.textSecondary)),
@@ -190,7 +191,7 @@ class _ReviewTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = review.username ?? 'Хэрэглэгч';
+    final name = review.username ?? tr('Хэрэглэгч');
     return Column(
         key: ValueKey('place-review-${review.id}'),
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,13 +220,13 @@ class _ReviewTile extends StatelessWidget {
                   ]),
                 ])),
             IconButton(
-                tooltip: mine ? 'Засах' : 'Мэдэгдэх',
+                tooltip: mine ? tr('Засах') : tr('Мэдэгдэх'),
                 onPressed: mine
                     ? onEdit
                     : () => showReportSheet(context,
                         targetType: 'review',
                         targetId: review.id,
-                        title: 'Энэ сэтгэгдлийг юунд мэдээлэх вэ?'),
+                        title: tr('Энэ сэтгэгдлийг юунд мэдээлэх вэ?')),
                 icon: Icon(mine ? Icons.edit_outlined : Icons.flag_outlined,
                     size: 19, color: AppColors.textSecondary)),
           ]),
@@ -285,10 +286,10 @@ class _ReviewTile extends StatelessWidget {
 
 String _ago(DateTime time) {
   final diff = DateTime.now().difference(time);
-  if (diff.inMinutes < 1) return 'Одоо';
-  if (diff.inHours < 1) return '${diff.inMinutes}м өмнө';
-  if (diff.inDays < 1) return '${diff.inHours}ц өмнө';
-  if (diff.inDays < 7) return '${diff.inDays} өдрийн өмнө';
+  if (diff.inMinutes < 1) return tr('Одоо');
+  if (diff.inHours < 1) return tr('{0}м өмнө', [diff.inMinutes]);
+  if (diff.inDays < 1) return tr('{0}ц өмнө', [diff.inHours]);
+  if (diff.inDays < 7) return tr('{0} өдрийн өмнө', [diff.inDays]);
   final d = time.toLocal();
   return '${d.year}.${d.month.toString().padLeft(2, '0')}.'
       '${d.day.toString().padLeft(2, '0')}';
@@ -346,7 +347,7 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
     } catch (_) {
       if (mounted) {
         setState(() => _error =
-            'Зураг авч чадсангүй. Зөвшөөрлөө шалгаад дахин оролдоно уу.');
+            tr('Зураг авч чадсангүй. Зөвшөөрлөө шалгаад дахин оролдоно уу.'));
       }
     }
   }
@@ -369,7 +370,7 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
     } catch (_) {
       if (mounted) {
         setState(() =>
-            _error = 'Хадгалж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.');
+            _error = tr('Хадгалж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -382,17 +383,17 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
     final yes = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-              title: const Text('Сэтгэгдлийг устгах уу?'),
-              content: const Text('Зурагнууд нь хамт устна.'),
+              title: Text(tr('Сэтгэгдлийг устгах уу?')),
+              content: Text(tr('Зурагнууд нь хамт устна.')),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('Болих')),
+                    child: Text(tr('Болих'))),
                 TextButton(
                     key: const ValueKey('place-review-delete-confirm'),
                     onPressed: () => Navigator.pop(dialog, true),
-                    child: const Text('Устгах',
-                        style: TextStyle(color: AppColors.error))),
+                    child: Text(tr('Устгах'),
+                        style: const TextStyle(color: AppColors.error))),
               ],
             ));
     if (yes != true || !mounted) return;
@@ -404,7 +405,7 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'Устгаж чадсангүй. Дахин оролдоно уу.';
+          _error = tr('Устгаж чадсангүй. Дахин оролдоно уу.');
         });
       }
     }
@@ -430,12 +431,12 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
       appBar: AppBar(
         backgroundColor: AppColors.bgBase,
         title: Text(
-            widget.existing == null ? 'Сэтгэгдэл бичих' : 'Сэтгэгдэл засах'),
+            widget.existing == null ? tr('Сэтгэгдэл бичих') : tr('Сэтгэгдэл засах')),
         actions: [
           if (widget.existing != null)
             IconButton(
                 key: const ValueKey('place-review-delete'),
-                tooltip: 'Устгах',
+                tooltip: tr('Устгах'),
                 onPressed: _busy ? null : _delete,
                 icon: const Icon(Icons.delete_outline)),
         ],
@@ -447,7 +448,7 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
             Text(widget.name,
                 style: AppTextStyles.h3.copyWith(color: AppColors.textPrimary)),
             const SizedBox(height: 16),
-            Text('Үнэлгээ',
+            Text(tr('Үнэлгээ'),
                 style: AppTextStyles.labelLg
                     .copyWith(color: AppColors.textSecondary)),
             const SizedBox(height: 4),
@@ -455,7 +456,7 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
               for (var i = 1; i <= 5; i++)
                 IconButton(
                   key: ValueKey('review-star-$i'),
-                  tooltip: '$i од',
+                  tooltip: tr('{0} од', [i]),
                   iconSize: 38,
                   onPressed: _busy
                       ? null
@@ -479,11 +480,11 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
               minLines: 3,
               maxLength: 1000,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                  hintText: 'Энэ газар ямар байсан бэ? (заавал биш)'),
+              decoration: InputDecoration(
+                  hintText: tr('Энэ газар ямар байсан бэ? (заавал биш)')),
             ),
             const SizedBox(height: 8),
-            Text('Зураг (заавал биш, $maxReviewPhotos хүртэл)',
+            Text(tr('Зураг (заавал биш, {0} хүртэл)', [maxReviewPhotos]),
                 style: AppTextStyles.labelLg
                     .copyWith(color: AppColors.textSecondary)),
             const SizedBox(height: 8),
@@ -493,12 +494,12 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
                 _AddTile(
                     key: const ValueKey('review-add-photo'),
                     icon: Icons.add_photo_alternate_outlined,
-                    label: 'Сан',
+                    label: tr('Сан'),
                     onTap: _busy ? null : () => _addPhotos(camera: false)),
                 _AddTile(
                     key: const ValueKey('review-take-photo'),
                     icon: Icons.photo_camera_outlined,
-                    label: 'Камер',
+                    label: tr('Камер'),
                     onTap: _busy ? null : () => _addPhotos(camera: true)),
               ],
             ]),
@@ -518,10 +519,10 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(_rating == 0
-                      ? 'Эхлээд од сонгоно уу'
+                      ? tr('Эхлээд од сонгоно уу')
                       : widget.existing == null
-                          ? 'Нийтлэх'
-                          : 'Хадгалах'),
+                          ? tr('Нийтлэх')
+                          : tr('Хадгалах')),
             ),
           ],
         ),
@@ -549,7 +550,7 @@ class _PhotoTile extends StatelessWidget {
               // a screen reader hears what it does.
               child: Semantics(
                 button: true,
-                label: 'Зургийг хасах',
+                label: tr('Зургийг хасах'),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onRemove,

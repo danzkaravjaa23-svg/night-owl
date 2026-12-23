@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import 'tagged_text.dart';
+import '../../../core/l10n/tr.dart';
 
 // Shown over a story, not drawn into its picture. The viewer and the editor
 // both use these, so the author sees what others will.
@@ -62,8 +63,8 @@ class StoryMusicLabel extends StatelessWidget {
                   constraints: BoxConstraints(
                       maxWidth: MediaQuery.of(context).size.width * 0.6),
                   child: Text(
-                      [title, artist]
-                          .where((e) => e != null && e.isNotEmpty)
+                      [if (title != null) tr(title!), if (artist != null) artist!]
+                          .where((e) => e.isNotEmpty)
                           .join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

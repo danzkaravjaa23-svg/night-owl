@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/l10n/tr.dart';
 
 int _camCounter = 0;
 
@@ -96,7 +97,7 @@ class _WebCameraScreenState extends State<_WebCameraScreen> {
       if (mounted) setState(() { _ready = true; _error = null; });
       _startDraw();
     } catch (_) {
-      if (mounted) setState(() => _error = 'Камер нээх боломжгүй.\nЗөвшөөрөл олгоно уу.');
+      if (mounted) setState(() => _error = tr('Камер нээх боломжгүй.\nЗөвшөөрөл олгоно уу.'));
     }
   }
 
@@ -164,7 +165,7 @@ class _WebCameraScreenState extends State<_WebCameraScreen> {
         SafeArea(child: Align(alignment: Alignment.topLeft, child: Padding(
           padding: const EdgeInsets.all(8),
           child: IconButton(
-            tooltip: 'Хаах',
+            tooltip: tr('Хаах'),
             onPressed: () { _stop(); Navigator.of(context).pop(); },
             icon: const Icon(AppIcons.close, color: Colors.white, size: 26))))),
 

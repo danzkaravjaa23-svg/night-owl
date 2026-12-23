@@ -14,6 +14,7 @@ import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
 import '../services/auth_provider_settings.dart';
 import '../../../core/services/push_service.dart';
+import '../../../core/l10n/tr.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -31,11 +32,11 @@ class _LoginScreenState extends State<LoginScreen> {
       passwordJustReset = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-              'Нууц үг амжилттай шинэчлэгдлээ. Шинэ нууц үгээрээ нэвтэрнэ үү.'),
-          backgroundColor: Color(0xFF1E8E5A),
-          duration: Duration(seconds: 6),
+              tr('Нууц үг амжилттай шинэчлэгдлээ. Шинэ нууц үгээрээ нэвтэрнэ үү.')),
+          backgroundColor: const Color(0xFF1E8E5A),
+          duration: const Duration(seconds: 6),
         ));
       });
     }
@@ -97,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       if (res.session == null) {
         setState(() =>
-            _error = 'Нэвтрэх боломжгүй. Имэйл баталгаажаагүй байж магадгүй.');
+            _error = tr('Нэвтрэх боломжгүй. Имэйл баталгаажаагүй байж магадгүй.'));
         return;
       }
       context.go(destination);
@@ -107,20 +108,20 @@ class _LoginScreenState extends State<LoginScreen> {
       final m = e.message.toLowerCase();
       setState(() {
         if (m.contains('invalid login') || m.contains('credentials')) {
-          _error = 'Имэйл эсвэл нууц үг буруу байна.';
+          _error = tr('Имэйл эсвэл нууц үг буруу байна.');
         } else if (m.contains('email not confirmed') || m.contains('confirm')) {
-          _error = 'Имэйл хаягаа баталгаажуулаагүй байна.';
+          _error = tr('Имэйл хаягаа баталгаажуулаагүй байна.');
           _unconfirmed = true;
         } else if (m.contains('rate limit') || m.contains('too many')) {
-          _error = 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.';
+          _error = tr('Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.');
         } else {
-          _error = 'Нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.';
+          _error = tr('Нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.');
         }
       });
     } catch (e) {
       if (mounted) {
         setState(
-            () => _error = 'Нэвтрэхэд алдаа гарлаа. Сүлжээгээ шалгана уу.');
+            () => _error = tr('Нэвтрэхэд алдаа гарлаа. Сүлжээгээ шалгана уу.'));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -130,11 +131,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _sendMailAgain() async {
     if (_authBusy) return;
     setState(() => _loading = true);
-    var said = 'Захидлыг дахин илгээлээ. Спам хавтсаа ч шалгаарай.';
+    var said = tr('Захидлыг дахин илгээлээ. Спам хавтсаа ч шалгаарай.');
     try {
       await signUpWithEmail(_emailCtrl.text, _pwCtrl.text);
     } catch (_) {
-      said = 'Илгээж чадсангүй. Минутын дараа дахин оролдоно уу.';
+      said = tr('Илгээж чадсангүй. Минутын дараа дахин оролдоно уу.');
     }
     if (!mounted) return;
     setState(() => _loading = false);
@@ -155,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         setState(() => _error = error is AuthProviderCheckFailure
             ? error.message
-            : 'Google-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.');
+            : tr('Google-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.'));
       }
     } finally {
       if (mounted) setState(() => _gLoading = false);
@@ -190,11 +191,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(children: [
                     const NightOwlMark(size: 56),
                     const SizedBox(height: 12),
-                    Text('Тавтай морил', style: AppTextStyles.h1),
+                    Text(tr('Тавтай морил'), style: AppTextStyles.h1),
                     const SizedBox(height: 6),
                     Padding(
                       padding: AppSpacing.pageH,
-                      child: Text('Бүртгэлтэй имэйл, нууц үгээрээ нэвтэрнэ үү.',
+                      child: Text(tr('Бүртгэлтэй имэйл, нууц үгээрээ нэвтэрнэ үү.'),
                           textAlign: TextAlign.center,
                           style: AppTextStyles.bodyMd
                               .copyWith(color: AppColors.textSecondary)),
@@ -225,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const FieldLabel('Имэйл'),
+                                          FieldLabel(tr('Имэйл')),
                                           const SizedBox(height: 8),
                                           TextFormField(
                                             enabled: !_authBusy,
@@ -247,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                     Icons.mail_outline_rounded),
                                             validator: (v) => v!.contains('@')
                                                 ? null
-                                                : 'Имэйл хаяг буруу байна',
+                                                : tr('Имэйл хаяг буруу байна'),
                                           ),
                                         ],
                                       ),
@@ -261,7 +262,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const FieldLabel('Нууц үг'),
+                                          FieldLabel(tr('Нууц үг')),
                                           const SizedBox(height: 8),
                                           TextFormField(
                                             enabled: !_authBusy,
@@ -276,12 +277,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                                 TextInputAction.done,
                                             onFieldSubmitted: (_) => _signIn(),
                                             decoration: authInputDec(
-                                              hint: 'Нууц үгээ бичнэ үү',
+                                              hint: tr('Нууц үгээ бичнэ үү'),
                                               icon: Icons.lock_outline_rounded,
                                               suffix: IconButton(
                                                 tooltip: _showPw
-                                                    ? 'Нууц үгийг нуух'
-                                                    : 'Нууц үгийг харуулах',
+                                                    ? tr('Нууц үгийг нуух')
+                                                    : tr('Нууц үгийг харуулах'),
                                                 onPressed: () => setState(
                                                     () => _showPw = !_showPw),
                                                 icon: Icon(
@@ -299,7 +300,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             // хуучин богино нууц үгтэй хэрэглэгчийг түгжихгүй
                                             validator: (v) => v!.isNotEmpty
                                                 ? null
-                                                : 'Нууц үгээ оруулна уу',
+                                                : tr('Нууц үгээ оруулна уу'),
                                           ),
                                         ],
                                       ),
@@ -315,8 +316,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                             'resend-confirmation'),
                                         onPressed:
                                             _authBusy ? null : _sendMailAgain,
-                                        child: const Text(
-                                            'Баталгаажуулах захидлыг дахин авах'),
+                                        child: Text(
+                                            tr('Баталгаажуулах захидлыг дахин авах')),
                                       ),
 
                                     const SizedBox(height: 6),
@@ -335,7 +336,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             padding: const EdgeInsets.symmetric(
                                                 horizontal: 12, vertical: 12),
                                           ),
-                                          child: Text('Нууц үг мартсан уу?',
+                                          child: Text(tr('Нууц үг мартсан уу?'),
                                               style: AppTextStyles.bodySm
                                                   .copyWith(
                                                       color: AppColors.neonCyan,
@@ -350,8 +351,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                       index: 5,
                                       child: GradientButton(
                                         label: _loading
-                                            ? 'Нэвтэрч байна...'
-                                            : 'Нэвтрэх',
+                                            ? tr('Нэвтэрч байна...')
+                                            : tr('Нэвтрэх'),
                                         onPressed: _authBusy ? null : _signIn,
                                         trailing: _loading
                                             ? const BtnSpinner()
@@ -368,8 +369,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                           index: 7,
                                           child: _GhostBtn(
                                             label: _gLoading
-                                                ? 'Түр хүлээнэ үү...'
-                                                : 'Google-ээр үргэлжлүүлэх',
+                                                ? tr('Түр хүлээнэ үү...')
+                                                : tr('Google-ээр үргэлжлүүлэх'),
                                             leading: _gLoading
                                                 ? const BtnSpinner()
                                                 : const GoogleMark(),
@@ -400,7 +401,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               alignment: WrapAlignment.center,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Text('Шинэ хэрэглэгч үү? ',
+                                Text(tr('Шинэ хэрэглэгч үү? '),
                                     style: AppTextStyles.bodyMd.copyWith(
                                         color: AppColors.textSecondary)),
                                 TextButton(
@@ -408,7 +409,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ? null
                                       : () => swapAuthPage(
                                           context, AppRoutes.register),
-                                  child: Text('Бүртгүүлэх',
+                                  child: Text(tr('Бүртгүүлэх'),
                                       style: AppTextStyles.labelLg
                                           .copyWith(color: AppColors.neonCyan)),
                                 ),

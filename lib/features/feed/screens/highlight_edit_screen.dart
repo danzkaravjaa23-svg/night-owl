@@ -13,6 +13,7 @@ import '../../../models/story.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/highlights.dart';
 import '../widgets/highlights_row.dart' show HighlightCover;
+import '../../../core/l10n/tr.dart';
 
 /// Opens my [highlight] to change it, or a new one with the stories [chosen].
 /// True when something was saved.
@@ -78,8 +79,8 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
       setState(() {
         _busy = false;
         _error = error is PostgrestException && error.code == '23514'
-            ? 'Энэ нэрийг хэрэглэх боломжгүй. Холбоос, утасны дугаар, '
-                'зохисгүй үггүй нэр өгөөрэй.'
+            ? tr('Энэ нэрийг хэрэглэх боломжгүй. Холбоос, утасны дугаар, '
+                'зохисгүй үггүй нэр өгөөрэй.')
             : failed;
       });
     }
@@ -89,38 +90,38 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
     final title = _title.text.trim();
     if (title.isEmpty || _chosen.isEmpty) {
       return setState(() => _error = title.isEmpty
-          ? 'Highlight-даа нэр өгөөрэй.'
-          : 'Ядаж нэг story сонгоорой.');
+          ? tr('Highlight-даа нэр өгөөрэй.')
+          : tr('Ядаж нэг story сонгоорой.'));
     }
     await _run(
         (service) => service.save(
             id: widget.highlight?.id, title: title, stories: _chosen.toList()),
-        'Хадгалж чадсангүй. Дахин оролдоно уу.');
+        tr('Хадгалж чадсангүй. Дахин оролдоно уу.'));
   }
 
   Future<void> _delete() async {
     final sure = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-              title: const Text('Highlight-ийг устгах уу?'),
-              content: const Text(
-                  'Профайлаас алга болно. Story-нууд нь таны архивт үлдэнэ.'),
+              title: Text(tr('Highlight-ийг устгах уу?')),
+              content: Text(
+                  tr('Профайлаас алга болно. Story-нууд нь таны архивт үлдэнэ.')),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('Болих')),
+                    child: Text(tr('Болих'))),
                 FilledButton(
                     key: const ValueKey('highlight-delete-confirm'),
                     style: FilledButton.styleFrom(
                         backgroundColor: AppColors.dangerFill,
                         foregroundColor: Colors.white),
                     onPressed: () => Navigator.pop(dialog, true),
-                    child: const Text('Устгах')),
+                    child: Text(tr('Устгах'))),
               ],
             ));
     if (sure != true || !mounted) return;
     await _run((service) => service.delete(widget.highlight!.id),
-        'Устгаж чадсангүй. Дахин оролдоно уу.');
+        tr('Устгаж чадсангүй. Дахин оролдоно уу.'));
   }
 
   @override
@@ -128,12 +129,12 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
         backgroundColor: AppColors.bgBase,
         appBar: AppHeader.title(
             title:
-                widget.highlight == null ? 'Шинэ highlight' : 'Highlight засах',
+                widget.highlight == null ? tr('Шинэ highlight') : tr('Highlight засах'),
             actions: [
               if (widget.highlight != null)
                 IconButton(
                     key: const ValueKey('highlight-delete'),
-                    tooltip: 'Устгах',
+                    tooltip: tr('Устгах'),
                     onPressed: _busy ? null : _delete,
                     icon: Icon(Icons.delete_outline_rounded,
                         color: AppColors.danger)),
@@ -149,8 +150,8 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
                 maxLength: HighlightsService.maxTitle,
                 textInputAction: TextInputAction.done,
                 style: AppTextStyles.bodyMd,
-                decoration: const InputDecoration(
-                    labelText: 'Нэр', hintText: 'Жишээ нь: Зун, Найзууд'),
+                decoration: InputDecoration(
+                    labelText: tr('Нэр'), hintText: tr('Жишээ нь: Зун, Найзууд')),
               ),
             ),
             Padding(
@@ -158,8 +159,8 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
                 child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                        'Story-гоо сонгоорой · ${_chosen.length} сонгосон. '
-                        'Хугацаа нь дууссан story ч энд байна.',
+                        tr('Story-гоо сонгоорой · {0} сонгосон. '
+                        'Хугацаа нь дууссан story ч энд байна.', [_chosen.length]),
                         style: AppTextStyles.bodySm
                             .copyWith(color: AppColors.textSecondary)))),
             const SizedBox(height: AppSpacing.x3),
@@ -178,7 +179,7 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
                                   _stories = _load();
                                 }),
                             child:
-                                const Text('Ачаалж чадсангүй. Дахин оролдох')));
+                                Text(tr('Ачаалж чадсангүй. Дахин оролдох'))));
                   }
                   final stories = snap.data ?? const [];
                   if (stories.isEmpty) {
@@ -186,8 +187,8 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
                         child: Padding(
                             padding: const EdgeInsets.all(AppSpacing.x8),
                             child: Text(
-                                'Танд story алга. Story оруулсны дараа эндээс '
-                                'сонгож профайл дээрээ хадгалаарай.',
+                                tr('Танд story алга. Story оруулсны дараа эндээс '
+                                'сонгож профайл дээрээ хадгалаарай.'),
                                 textAlign: TextAlign.center,
                                 style: AppTextStyles.bodyMd.copyWith(
                                     color: AppColors.textSecondary))));
@@ -217,7 +218,7 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
                 padding: const EdgeInsets.fromLTRB(AppSpacing.page,
                     AppSpacing.x3, AppSpacing.page, AppSpacing.x3),
                 child: GradientButton(
-                    label: 'Хадгалах', busy: _busy, onPressed: _save)),
+                    label: tr('Хадгалах'), busy: _busy, onPressed: _save)),
           ]),
         ),
       );

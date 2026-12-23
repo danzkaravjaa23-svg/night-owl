@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:device_preview/device_preview.dart';
 
+import 'core/l10n/language_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_fonts.dart';
 import 'core/theme/theme_provider.dart';
@@ -23,6 +24,7 @@ import 'core/widgets/theme_reveal.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/widgets/auth_ui.dart' show closeSignInSheet;
 import 'features/calls/widgets/call_layer.dart';
+import 'core/l10n/tr.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,6 +48,7 @@ Future<void> main() async {
   // Supabase
   await SupabaseService.initialize();
   await AuthReturn.restore();
+  await LanguageNotifier.restore();
 
   // Push clean-up that must also run with no shell on screen: finish an
   // unregister that was offline earlier, and stop this phone receiving an
@@ -74,9 +77,9 @@ Future<void> main() async {
   );
 }
 
-/// Апп одоохондоо зөвхөн монгол хэлээр гарна (тестүүд ч үүнийг ашиглана).
+/// The languages of the app; the first one is the one it starts in.
 const nightOwlLocale = Locale('mn');
-const nightOwlSupportedLocales = <Locale>[nightOwlLocale];
+const nightOwlSupportedLocales = <Locale>[nightOwlLocale, Locale('en')];
 const nightOwlLocalizationsDelegates = GlobalMaterialLocalizations.delegates;
 
 class NightOwlApp extends ConsumerStatefulWidget {
@@ -106,7 +109,7 @@ class _NightOwlAppState extends ConsumerState<NightOwlApp> with WidgetsBindingOb
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _messengerKey.currentState?.showSnackBar(SnackBar(
-        content: Text('Нэвтрэлт: $message'),
+        content: Text(tr('Нэвтрэлт: {0}', [message])),
       ));
     });
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -127,6 +130,7 @@ class _NightOwlAppState extends ConsumerState<NightOwlApp> with WidgetsBindingOb
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final language = ref.watch(languageProvider);
 
     // A sign-in while the app is open; a start already signed in is counted
     // in initState. What belongs to an account (feed, saved, profile) watches
@@ -143,9 +147,9 @@ class _NightOwlAppState extends ConsumerState<NightOwlApp> with WidgetsBindingOb
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: _messengerKey,
 
-      // Одоохондоо зөвхөн монгол хэл: огноо/цаг сонгогч, хуулах/буулгах
-      // цэс зэрэг Material/Cupertino системийн текст монголоор гарна.
-      locale: nightOwlLocale,
+      // Огноо/цаг сонгогч, хуулах/буулгах цэс зэрэг Material/Cupertino
+      // системийн текст ч аппын хэлээр гарна.
+      locale: Locale(language),
       supportedLocales: nightOwlSupportedLocales,
       localizationsDelegates: nightOwlLocalizationsDelegates,
       // Веб/desktop дээр утасны өргөнөөр голлуулна (MobileFrame).

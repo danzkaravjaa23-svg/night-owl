@@ -4,6 +4,7 @@
 library;
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Одоогийн deploy origin (ж: https://nightowl-ub.netlify.app).
 /// Веб биш орчинд (native апп, тест) fallback хаяг буцаана.
@@ -29,6 +30,7 @@ String postLink(String postId) => '${appOrigin()}/#/post/${Uri.encodeComponent(p
 
 /// The message a post is sent to a chat with ("send to a chat" in the
 /// share sheet): the chat shows the link, and tapping it opens the post.
+/// Sent in Mongolian; the reader's phone translates it (shownBody).
 String postChatMessage(String postId) => 'Пост хуваалцлаа: ${postLink(postId)}';
 
 /// The same for a profile: tapping the link in the chat opens the profile.
@@ -43,16 +45,16 @@ String _handle(String? username) => (username ?? '').replaceAll('@', '').trim();
 /// Хуваалцах цонхны гарчиг ба мессежийн эхний мөр.
 String postShareTitle(String? username, {bool video = false}) {
   final name = _handle(username);
-  final kind = video ? 'бичлэг' : 'пост';
-  return name.isEmpty ? 'Night Owl дээрх $kind' : '@$name-ийн $kind · Night Owl';
+  final kind = video ? tr('бичлэг') : tr('пост');
+  return name.isEmpty ? tr('Night Owl дээрх {0}', [kind]) : tr('@{0}-ийн {1} · Night Owl', [name, kind]);
 }
 
 String profileShareTitle(String? username) {
   final name = _handle(username);
-  return name.isEmpty ? 'Night Owl профайл' : '@$name · Night Owl';
+  return name.isEmpty ? tr('Night Owl профайл') : '@$name · Night Owl';
 }
 
 String placeShareTitle(String? name) {
   final place = (name ?? '').trim();
-  return place.isEmpty ? 'Night Owl дээрх газар' : '$place · Night Owl';
+  return place.isEmpty ? tr('Night Owl дээрх газар') : '$place · Night Owl';
 }

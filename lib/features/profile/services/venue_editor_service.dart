@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../post/services/content_publication.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Keeps a venue draft and its network credentials bound to one login.
 class VenueEditorService {
@@ -50,7 +51,7 @@ class VenueEditorService {
       PublicationSession session, Uint8List bytes) async {
     session.check();
     if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
-      throw const PublicationFailure('Зураг хоосон эсвэл 5MB-ээс том байна.');
+      throw PublicationFailure(tr('Зураг хоосон эсвэл 5MB-ээс том байна.'));
     }
     final type = ContentPublicationService.imageType(bytes);
     final path =
@@ -67,8 +68,8 @@ class VenueEditorService {
           .timeout(requestTimeout);
       session.check();
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const PublicationFailure(
-            'Зураг илгээж чадсангүй. Дахин оролдоно уу');
+        throw PublicationFailure(
+            tr('Зураг илгээж чадсангүй. Дахин оролдоно уу'));
       }
       return client.storage.from('venues').getPublicUrl(path);
     } finally {
@@ -82,8 +83,8 @@ class VenueEditorService {
       {String? venueId}) async {
     session.check();
     if (row['owner_id'] != session.ownerId) {
-      throw const PublicationFailure(
-          'Газрын эзний мэдээлэл өөрчлөгдсөн байна.');
+      throw PublicationFailure(
+          tr('Газрын эзний мэдээлэл өөрчлөгдсөн байна.'));
     }
     final root = client.rest.url.replaceFirst(RegExp(r'/$'), '');
     final uri = Uri.parse('$root/venues').replace(queryParameters: {
@@ -102,7 +103,7 @@ class VenueEditorService {
           .timeout(requestTimeout);
       session.check();
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const PublicationFailure('Хадгалж чадсангүй. Дахин оролдоно уу');
+        throw PublicationFailure(tr('Хадгалж чадсангүй. Дахин оролдоно уу'));
       }
       final rows = jsonDecode(response.body);
       if (rows is! List ||
@@ -110,7 +111,7 @@ class VenueEditorService {
           rows.single is! Map ||
           rows.single['id'] is! String ||
           (venueId != null && rows.single['id'] != venueId)) {
-        throw const PublicationFailure('Хадгалж чадсангүй. Дахин оролдоно уу');
+        throw PublicationFailure(tr('Хадгалж чадсангүй. Дахин оролдоно уу'));
       }
       return savedModerationStatus(rows);
     } finally {

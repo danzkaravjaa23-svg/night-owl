@@ -11,6 +11,7 @@ import '../../../core/services/supabase_service.dart' show passwordJustReset;
 import '../services/account_credentials_service.dart';
 import '../widgets/password_form.dart';
 import '../../../core/services/push_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Recovery changes only the captured account, then clears that local session.
 class ResetPasswordScreen extends StatefulWidget {
@@ -55,7 +56,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             _loading = false;
             _formVersion++;
             _error =
-                'Шинэ сэргээх холбоос нээгдлээ. Шинэ нууц үгээ оруулна уу.';
+                tr('Шинэ сэргээх холбоос нээгдлээ. Шинэ нууц үгээ оруулна уу.');
           });
         }
         return;
@@ -124,7 +125,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (_owner == null ||
         Supabase.instance.client.auth.currentUser?.id != _owner) {
       setState(() => _error =
-          'Холбоосын хугацаа дууссан эсвэл бүртгэл солигдсон байна. Нууц үг сэргээхийг дахин хүсээрэй.');
+          tr('Холбоосын хугацаа дууссан эсвэл бүртгэл солигдсон байна. Нууц үг сэргээхийг дахин хүсээрэй.'));
       return;
     }
     final operation = ++_operation;
@@ -137,7 +138,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           .updatePassword(password, ownerId: _owner!);
       if (!mounted || operation != _operation || _sessionChanged) return;
       if (!applied || Supabase.instance.client.auth.currentUser?.id != _owner) {
-        setState(() => _error = 'Бүртгэл солигдсон байна. Дахин нэвтэрнэ үү.');
+        setState(() => _error = tr('Бүртгэл солигдсон байна. Дахин нэвтэрнэ үү.'));
         return;
       }
       TextInput.finishAutofillContext(shouldSave: true);
@@ -149,7 +150,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     } catch (_) {
       if (mounted && operation == _operation) {
         setState(() => _error =
-            'Нууц үг шинэчилснийг баталж чадсангүй. Дахин оролдоно уу.');
+            tr('Нууц үг шинэчилснийг баталж чадсангүй. Дахин оролдоно уу.'));
       }
     } finally {
       if (mounted && operation == _operation) setState(() => _loading = false);
@@ -163,13 +164,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           if (!didPop && !_loading) _back();
         },
         child: AuthFormScaffold(
-          title: 'Шинэ нууц үг',
-          description: 'Нууц үгээ шинэчилсний дараа дахин нэвтэрнэ.',
+          title: tr('Шинэ нууц үг'),
+          description: tr('Нууц үгээ шинэчилсний дараа дахин нэвтэрнэ.'),
           icon: Icons.password_rounded,
           onBack: _loading ? null : _back,
           child: _sessionChanged
-              ? const AuthErrorBox(
-                  'Нэвтрэх төлөв өөрчлөгдсөн эсвэл баталгаажуулж чадсангүй. Нэвтрэх хэсэг рүү буцаж, зөв бүртгэлээрээ сэргээх холбоосоо дахин нээнэ үү.')
+              ? AuthErrorBox(
+                  tr('Нэвтрэх төлөв өөрчлөгдсөн эсвэл баталгаажуулж чадсангүй. Нэвтрэх хэсэг рүү буцаж, зөв бүртгэлээрээ сэргээх холбоосоо дахин нээнэ үү.'))
               : PasswordForm(
                   key: ValueKey(_formVersion),
                   busy: _loading,

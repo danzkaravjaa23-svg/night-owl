@@ -11,6 +11,7 @@ import '../theme/app_text_styles.dart';
 import 'glass_icon_button.dart';
 import 'night_owl_brand.dart';
 import 'premium_surface.dart' show NightOwlAtmosphere;
+import '../l10n/tr.dart';
 
 enum _AppHeaderVariant { brand, title, media }
 
@@ -241,7 +242,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                 ? GlassIconButton(
                     icon: AppIcons.back,
                     iconSize: 24,
-                    tooltip: 'Буцах',
+                    tooltip: tr('Буцах'),
                     onMedia: isMedia,
                     onTap: onBack ??
                         (() => goBack(context,

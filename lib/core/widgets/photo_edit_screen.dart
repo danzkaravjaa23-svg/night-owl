@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import 'photo_editor.dart';
+import '../l10n/tr.dart';
 
 /// Opens [photo] to be cropped, given a colour look, drawn and written on.
 /// Returns the new JPEG, [photo] itself when nothing was changed, or null
@@ -41,8 +42,8 @@ class _PhotoEditScreenState extends State<PhotoEditScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Зургийг засаж чадсангүй. Дахин оролдоно уу.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Зургийг засаж чадсангүй. Дахин оролдоно уу.'))));
     }
   }
 
@@ -58,7 +59,7 @@ class _PhotoEditScreenState extends State<PhotoEditScreen> {
                 padding: const EdgeInsets.all(AppSpacing.x1),
                 child: Row(children: [
                   IconButton(
-                      tooltip: 'Болих',
+                      tooltip: tr('Болих'),
                       onPressed:
                           _busy ? null : () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close_rounded,
@@ -73,7 +74,7 @@ class _PhotoEditScreenState extends State<PhotoEditScreen> {
                               dimension: 18,
                               child: CircularProgressIndicator(
                                   strokeWidth: 2, color: Colors.white))
-                          : Text('Болсон',
+                          : Text(tr('Болсон'),
                               style: AppTextStyles.labelLg
                                   .copyWith(color: Colors.white))),
                 ]),

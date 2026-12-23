@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -113,7 +114,7 @@ void main() {
     addTearDown(settingsClient.close);
     await tester.pumpWidget(AuthProviderSettingsScope(
         settings: AuthProviderSettings(client: settingsClient),
-        child: MaterialApp.router(
+        child: ProviderScope(child: MaterialApp.router(
             routerConfig: router,
             theme: ThemeData(
                 brightness: dark ? Brightness.dark : Brightness.light),
@@ -121,7 +122,7 @@ void main() {
                 data: MediaQuery.of(context).copyWith(
                     textScaler: TextScaler.linear(scale),
                     disableAnimations: true),
-                child: child!))));
+                child: child!)))));
     await tester.pumpAndSettle();
   }
 
@@ -512,7 +513,7 @@ void main() {
     final pending = Completer<void>();
     final busy = <bool>[];
     var calls = 0;
-    Widget screen(bool enabled) => MaterialApp(
+    Widget screen(bool enabled) => ProviderScope(child: MaterialApp(
         home: Scaffold(
             body: AppleSignInButton(
                 enabled: enabled,
@@ -520,7 +521,7 @@ void main() {
                 onSignIn: () {
                   calls++;
                   return pending.future;
-                })));
+                }))));
     await tester.pumpWidget(screen(false));
     expect(tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
         isNull);
@@ -544,8 +545,8 @@ void main() {
         'auth error box uses the ${dark ? 'night' : 'day'} danger colour',
         (tester) async {
       AppColors.isDarkMode = dark;
-      await tester.pumpWidget(const MaterialApp(
-          home: Scaffold(body: AuthErrorBox('Fixture алдаа'))));
+      await tester.pumpWidget(const ProviderScope(child: MaterialApp(
+          home: Scaffold(body: AuthErrorBox('Fixture алдаа')))));
       final danger = dark ? AppColors.dangerDark : AppColors.dangerLight;
       expect(tester.widget<Text>(find.text('Fixture алдаа')).style?.color,
           danger);

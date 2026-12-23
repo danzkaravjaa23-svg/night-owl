@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import 'app_motion.dart';
+import '../l10n/tr.dart';
 
 enum OwlLoadingState { loading, success, error }
 
@@ -74,9 +75,9 @@ class _OwlLoadingState extends State<OwlLoading>
   String get _message =>
       widget.message ??
       switch (widget.state) {
-        OwlLoadingState.loading => 'Ачаалж байна',
-        OwlLoadingState.success => 'Амжилттай',
-        OwlLoadingState.error => 'Ачаалж чадсангүй',
+        OwlLoadingState.loading => tr('Ачаалж байна'),
+        OwlLoadingState.success => tr('Амжилттай'),
+        OwlLoadingState.error => tr('Ачаалж чадсангүй'),
       };
 
   @override
@@ -168,7 +169,7 @@ class _OwlLoadingState extends State<OwlLoading>
                 child: TextButton.icon(
               onPressed: widget.onRetry,
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Дахин оролдох'),
+              label: Text(tr('Дахин оролдох')),
             )),
           ),
       ],

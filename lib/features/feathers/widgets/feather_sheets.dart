@@ -9,6 +9,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/feather_icon.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../services/feather_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Asks who invited me. True once the server knows.
 Future<bool> showInviterSheet(BuildContext context) async =>
@@ -84,7 +85,7 @@ class _InviterSheetState extends ConsumerState<_InviterSheet> {
   Future<void> _send() async {
     if (_busy) return;
     if (_name.text.replaceAll('@', '').trim().isEmpty) {
-      setState(() => _problem = 'Урьсан хүнийхээ нэрийг бичээрэй.');
+      setState(() => _problem = tr('Урьсан хүнийхээ нэрийг бичээрэй.'));
       return;
     }
     setState(() {
@@ -106,9 +107,9 @@ class _InviterSheetState extends ConsumerState<_InviterSheet> {
 
   @override
   Widget build(BuildContext context) => _SheetBody(children: [
-        const AppSheetHeader(
-            title: 'Хэн таныг урьсан бэ?',
-            subtitle: 'Найзынхаа хэрэглэгчийн нэрийг бичнэ үү.'),
+        AppSheetHeader(
+            title: tr('Хэн таныг урьсан бэ?'),
+            subtitle: tr('Найзынхаа хэрэглэгчийн нэрийг бичнэ үү.')),
         Padding(
           padding: AppSpacing.pageH,
           child:
@@ -126,16 +127,16 @@ class _InviterSheetState extends ConsumerState<_InviterSheet> {
               onSubmitted: (_) => _send(),
               style:
                   AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
-              decoration: const InputDecoration(
-                  hintText: '@нэр',
+              decoration: InputDecoration(
+                  hintText: tr('@нэр'),
                   counterText: '',
-                  prefixIcon: Icon(Icons.alternate_email_rounded)),
+                  prefixIcon: const Icon(Icons.alternate_email_rounded)),
             ),
             if (_problem != null) _Problem(_problem!),
             const SizedBox(height: AppSpacing.x4),
             GradientButton(
                 key: const ValueKey('inviter-send'),
-                label: 'Илгээх',
+                label: tr('Илгээх'),
                 busy: _busy,
                 onPressed: _send),
           ]),
@@ -166,7 +167,7 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
   Future<void> _send() async {
     if (_busy) return;
     if (_code.text.length != 6) {
-      setState(() => _problem = 'Код 6 оронтой тоо байна.');
+      setState(() => _problem = tr('Код 6 оронтой тоо байна.'));
       return;
     }
     setState(() {
@@ -195,10 +196,10 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
       _visit == null ? _ask() : _thanks(_visit!);
 
   Widget _ask() => _SheetBody(children: [
-        const AppSheetHeader(
-            title: 'Газрын код',
+        AppSheetHeader(
+            title: tr('Газрын код'),
             subtitle:
-                'Ажилтнаас кодыг нь асуугаарай. Код минут тутам солигдоно.'),
+                tr('Ажилтнаас кодыг нь асуугаарай. Код минут тутам солигдоно.')),
         Padding(
           padding: AppSpacing.pageH,
           child:
@@ -227,7 +228,7 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
             const SizedBox(height: AppSpacing.x4),
             GradientButton(
                 key: const ValueKey('feather-code-send'),
-                label: 'Өд авах',
+                label: tr('Өд авах'),
                 busy: _busy,
                 onPressed: _send),
           ]),
@@ -238,18 +239,18 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
         const SizedBox(height: AppSpacing.x2),
         Center(child: FeatherIcon(size: 64, color: AppColors.accentText)),
         const SizedBox(height: AppSpacing.x3),
-        Text('+${featherCount(visit.amount + visit.content)} өд',
+        Text(tr('+{0} өд', [featherCount(visit.amount + visit.content)]),
             textAlign: TextAlign.center, style: AppTextStyles.displayMd),
         const SizedBox(height: AppSpacing.x2),
         Padding(
           padding: AppSpacing.pageH,
           child: Text(
               [
-                if (visit.venue != null) '${visit.venue}. Сайхан амраарай!',
+                if (visit.venue != null) tr('{0}. Сайхан амраарай!', [visit.venue]),
                 if (visit.content > 0)
-                  'Өнөө шөнийн story, пост тань бас тооцогдлоо.'
+                  tr('Өнөө шөнийн story, пост тань бас тооцогдлоо.')
                 else if (widget.rules.content > 0)
-                  'Эндээсээ story эсвэл пост оруулбал дахиад +${featherCount(widget.rules.content)} өд.',
+                  tr('Эндээсээ story эсвэл пост оруулбал дахиад +{0} өд.', [featherCount(widget.rules.content)]),
               ].join('\n'),
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMd
@@ -260,7 +261,7 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
           padding: AppSpacing.pageH,
           child: GradientButton(
               key: const ValueKey('feather-code-done'),
-              label: 'Болсон',
+              label: tr('Болсон'),
               onPressed: () => Navigator.of(context).pop()),
         ),
       ]);
@@ -269,28 +270,28 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
 /// The lines of the rules; the numbers come from the server.
 List<(String, String)> featherRuleLines(FeatherRules r) => [
       (
-        'Өд гэж юу вэ?',
-        'Night Owl-ийн урамшууллын оноо. Одоо туршилтын үе: өд мөнгө биш, зарах, бусдад шилжүүлэх боломжгүй. Туршилт дуусахад бүгд тэглэгдэнэ. Дараа нь юунд хэрэглэхийг аппаар зарлана.'
+        tr('Өд гэж юу вэ?'),
+        tr('Night Owl-ийн урамшууллын оноо. Одоо туршилтын үе: өд мөнгө биш, зарах, бусдад шилжүүлэх боломжгүй. Туршилт дуусахад бүгд тэглэгдэнэ. Дараа нь юунд хэрэглэхийг аппаар зарлана.')
       ),
       (
-        'Найзаа урих: +${featherCount(r.invite)}',
-        'Найз тань бүртгүүлснээсээ хойш ${r.claimDays} хоногийн дотор таны @нэрийг бичиж, ${r.friendWindow} хоногийн дотор ${r.friendDays} өөр өдөр аппаа нээвэл танд өд орно. Сард ${r.invitesPerMonth} хүртэл найз. Зөвхөн урьсан хүнд өгнө.'
+        tr('Найзаа урих: +{0}', [featherCount(r.invite)]),
+        tr('Найз тань бүртгүүлснээсээ хойш {0} хоногийн дотор таны @нэрийг бичиж, {1} хоногийн дотор {2} өөр өдөр аппаа нээвэл танд өд орно. Сард {3} хүртэл найз. Зөвхөн урьсан хүнд өгнө.', [r.claimDays, r.friendWindow, r.friendDays, r.invitesPerMonth])
       ),
       (
-        'Түнш газарт очих: +${featherCount(r.visit)}',
-        'Ажилтны утсан дээрх 6 оронтой кодыг оруулна. Нэг шөнө нэг удаа. Шөнө өглөөний 6 цагт дуусна. Юм худалдаж авах шаардлагагүй.'
+        tr('Түнш газарт очих: +{0}', [featherCount(r.visit)]),
+        tr('Ажилтны утсан дээрх 6 оронтой кодыг оруулна. Нэг шөнө нэг удаа. Шөнө өглөөний 6 цагт дуусна. Юм худалдаж авах шаардлагагүй.')
       ),
       (
-        'Story, пост: +${featherCount(r.content)}',
-        'Тэр шөнөө кодоо оруулсан газраа байршлаар нь сонгоод зураг, бичлэг оруулбал өгнө. Нэг шөнө нэг удаа. Story-гоо 24 цаг болохоос, постоо ${r.holdDays} хоногоос өмнө устгавал өд буцна.'
+        tr('Story, пост: +{0}', [featherCount(r.content)]),
+        tr('Тэр шөнөө кодоо оруулсан газраа байршлаар нь сонгоод зураг, бичлэг оруулбал өгнө. Нэг шөнө нэг удаа. Story-гоо 24 цаг болохоос, постоо {0} хоногоос өмнө устгавал өд буцна.', [r.holdDays])
       ),
       (
-        'Баталгаажих',
-        'Шинэ өд ${r.holdDays} хоног хүлээгдээд баталгаажна. Хуурамч бүртгэл, код дамжуулах зэргээр цуглуулсан өдийг цуцална. Сард нийт тараах өд хязгаартай.'
+        tr('Баталгаажих'),
+        tr('Шинэ өд {0} хоног хүлээгдээд баталгаажна. Хуурамч бүртгэл, код дамжуулах зэргээр цуглуулсан өдийг цуцална. Сард нийт тараах өд хязгаартай.', [r.holdDays])
       ),
       (
         'Apple, Google',
-        'Apple болон Google энэ урамшуулалд оролцоогүй, ивээн тэтгээгүй.'
+        tr('Apple болон Google энэ урамшуулалд оролцоогүй, ивээн тэтгээгүй.')
       ),
     ];
 
@@ -300,7 +301,7 @@ class _RulesSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _SheetBody(children: [
-        const AppSheetHeader(title: 'Өдийн дүрэм'),
+        AppSheetHeader(title: tr('Өдийн дүрэм')),
         for (final (title, text) in featherRuleLines(rules))
           Padding(
             padding: const EdgeInsets.fromLTRB(

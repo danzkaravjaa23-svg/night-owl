@@ -11,6 +11,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../profile/services/people_service.dart';
 import '../services/hashtags.dart';
+import '../../../core/l10n/tr.dart';
 
 typedef _Suggestion = ({String tag, String? note, String? avatarUrl});
 
@@ -117,7 +118,7 @@ class _TagSuggestionsState extends ConsumerState<TagSuggestions> {
   Future<List<_Suggestion>> _tags(String query) async => [
         for (final entry
             in await ref.read(hashtagServiceProvider).popular(prefix: query))
-          (tag: '#${entry.tag}', note: '${entry.posts} пост', avatarUrl: null)
+          (tag: '#${entry.tag}', note: tr('{0} пост', [entry.posts]), avatarUrl: null)
       ];
 
   void _pick(String tag) {

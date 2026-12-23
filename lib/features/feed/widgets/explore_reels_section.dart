@@ -9,6 +9,7 @@ import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../providers/reels_provider.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Lightweight, paused previews within Explore's parent scroll view.
 /// Opening a card passes its real post ID to the vertical reel viewer.
@@ -36,14 +37,14 @@ class ExploreReelsSection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 22, 12, 4),
           child: LayoutBuilder(builder: (context, constraints) {
-            final title = Text('Богино бичлэгүүд',
+            final title = Text(tr('Богино бичлэгүүд'),
                 style: TextStyle(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w800,
                     fontSize: 20));
             final action = TextButton(
               onPressed: () => _open(context),
-              child: const Text('Бүгдийг үзэх'),
+              child: Text(tr('Бүгдийг үзэх')),
             );
             if (constraints.maxWidth < 340 ||
                 MediaQuery.textScalerOf(context).scale(20) > 24) {
@@ -56,25 +57,25 @@ class ExploreReelsSection extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Text('Газруудын уур амьсгалыг ойроос мэдрээрэй.',
+          child: Text(tr('Газруудын уур амьсгалыг ойроос мэдрээрэй.'),
               style: TextStyle(
                   color: AppColors.textSecondary, fontSize: 13, height: 1.4)),
         ),
         reels.when(
           skipLoadingOnRefresh: false,
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
+          loading: () => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
             child: Center(
                 child:
-                    OwlLoading(message: 'Бичлэгүүдийг ачаалж байна', size: 44)),
+                    OwlLoading(message: tr('Бичлэгүүдийг ачаалж байна'), size: 44)),
           ),
           error: (_, __) => Padding(
             padding: const EdgeInsets.all(20),
             child: Center(
                 child: OwlLoading(
               state: OwlLoadingState.error,
-              message: 'Бичлэгүүдийг ачаалж чадсангүй',
-              detail: 'Холболтоо шалгаад дахин оролдоорой.',
+              message: tr('Бичлэгүүдийг ачаалж чадсангүй'),
+              detail: tr('Холболтоо шалгаад дахин оролдоорой.'),
               size: 44,
               onRetry: () => ref.invalidate(reelsProvider),
             )),
@@ -93,13 +94,13 @@ class ExploreReelsSection extends ConsumerWidget {
                     Icon(AppIcons.shortVideo,
                         color: AppColors.neonCyan, size: 32),
                     const SizedBox(height: 10),
-                    Text('Шинэ бичлэгүүд удахгүй',
+                    Text(tr('Шинэ бичлэгүүд удахгүй'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color: AppColors.textPrimary,
                             fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    Text('Газруудын нийтэлсэн богино бичлэгүүд энд харагдана.',
+                    Text(tr('Газруудын нийтэлсэн богино бичлэгүүд энд харагдана.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color: AppColors.textSecondary, height: 1.4)),
@@ -140,7 +141,7 @@ class _ReelPreview extends StatelessWidget {
       width: 176,
       child: Semantics(
         button: true,
-        label: '$username. ${caption.isEmpty ? 'Богино бичлэг үзэх' : caption}',
+        label: '$username. ${caption.isEmpty ? tr('Богино бичлэг үзэх') : caption}',
         child: PressFeedback(
             child: Material(
           color: AppColors.bgElevatedDark,

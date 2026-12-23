@@ -19,6 +19,7 @@ import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../services/saved_collections_service.dart';
 import '../widgets/saved_collections_widgets.dart';
+import '../../../core/l10n/tr.dart';
 
 class SavedPostsScreen extends ConsumerStatefulWidget {
   const SavedPostsScreen({super.key});
@@ -126,9 +127,9 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
         // ── Header — AppHeader.title: буцах + гарчиг + постын тоо (DS-06).
         // Pop хийх хуудасгүй (deep link) үед профайл руу буцна.
         AppHeader.title(
-          title: 'Хадгалсан',
+          title: tr('Хадгалсан'),
           subtitle: !_loading && !_error && _posts.isNotEmpty
-              ? '${_posts.length} пост'
+              ? tr('{0} пост', [_posts.length])
               : null,
           fallbackLocation: AppRoutes.profile,
         ),
@@ -142,16 +143,16 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
                       Icon(Icons.wifi_off_outlined,
                           size: 48, color: AppColors.textTertiary),
                       const SizedBox(height: 12),
-                      Text('Алдаа гарлаа', style: AppTextStyles.h2),
+                      Text(tr('Алдаа гарлаа'), style: AppTextStyles.h2),
                       const SizedBox(height: 6),
-                      Text('Хадгалсан постуудыг ачаалж чадсангүй',
+                      Text(tr('Хадгалсан постуудыг ачаалж чадсангүй'),
                           style: AppTextStyles.bodyMd
                               .copyWith(color: AppColors.textSecondary)),
                       const SizedBox(height: 18),
                       // Алдааны төлвийн primary CTA — мэдэгдэл, хайлтын
                       // дэлгэцтэй ижил GradientButton (md) (DS-03)
                       GradientButton(
-                        label: 'Дахин оролдох',
+                        label: tr('Дахин оролдох'),
                         size: GradientButtonSize.md,
                         fullWidth: false,
                         onPressed: () {
@@ -179,10 +180,10 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
                                 SizedBox(
                                     height: MediaQuery.of(context).size.height *
                                         0.1),
-                                const EmptyState(
+                                EmptyState(
                                   icon: AppIcons.save,
-                                  title: 'Хадгалсан пост алга',
-                                  subtitleWidget: _SaveHint(),
+                                  title: tr('Хадгалсан пост алга'),
+                                  subtitleWidget: const _SaveHint(),
                                 ),
                               ],
                             )
@@ -240,7 +241,7 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
       padding: const EdgeInsets.only(bottom: 14),
       child: Semantics(
         button: true,
-        label: 'Пост нээх',
+        label: tr('Пост нээх'),
         child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
@@ -305,7 +306,7 @@ class _AllSavedHeading extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.page, AppSpacing.x5, AppSpacing.page, AppSpacing.x3),
-      child: Text('Бүх хадгалсан',
+      child: Text(tr('Бүх хадгалсан'),
           style: AppTextStyles.title.copyWith(color: AppColors.textPrimary)),
     );
   }
@@ -320,15 +321,15 @@ class _SaveHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text.rich(
         TextSpan(children: [
-          const TextSpan(text: 'Постын '),
+          TextSpan(text: tr('Постын ')),
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Icon(AppIcons.save,
                 size: 18,
                 color: AppColors.textSecondary,
-                semanticLabel: 'хадгалах'),
+                semanticLabel: tr('хадгалах')),
           ),
-          const TextSpan(text: ' товч дарж хадгална'),
+          TextSpan(text: tr(' товч дарж хадгална')),
         ]),
         textAlign: TextAlign.center,
         style: AppTextStyles.bodyMd

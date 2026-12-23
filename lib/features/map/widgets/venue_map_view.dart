@@ -19,6 +19,7 @@ import '../../../models/venue_story_activity.dart';
 import 'map_controller.dart';
 import 'venue_map_label_layout.dart';
 import 'venue_story_badge.dart';
+import '../../../core/l10n/tr.dart';
 
 class VenueMapMarker {
   final String id;
@@ -441,7 +442,7 @@ class _VenueMapState extends State<GoogleMapView> {
                 math.min(560, MediaQuery.sizeOf(sheetContext).height * .72),
             child: Column(children: [
               AppSheetHeader(
-                  title: '${group.members.length} ойролцоох газар',
+                  title: tr('{0} ойролцоох газар', [group.members.length]),
                   subtitle: widget.activityCounts == null
                       ? null
                       : _mapActivity(group.members.map((v) => v.id),
@@ -464,9 +465,9 @@ class _VenueMapState extends State<GoogleMapView> {
                             shape: BoxShape.circle, color: Color(0xFF211737)),
                         child: const NightOwlMark(size: 26)),
                     title:
-                        Text(venue.name.isEmpty ? 'Нэргүй газар' : venue.name),
+                        Text(venue.name.isEmpty ? tr('Нэргүй газар') : venue.name),
                     subtitle: Text(widget.activityCounts == null
-                        ? 'Газрын дэлгэрэнгүйг нээх'
+                        ? tr('Газрын дэлгэрэнгүйг нээх')
                         : _mapActivity([venue.id], widget.activityCounts,
                                 widget.activityPostCounts)!
                             .breakdownLabel),
@@ -599,11 +600,11 @@ class _VenueMapState extends State<GoogleMapView> {
             right: 12,
             top: 12,
             child: Column(children: [
-              _control(Icons.add, 'Томруулах', () => _zoom(1)),
+              _control(Icons.add, tr('Томруулах'), () => _zoom(1)),
               const SizedBox(height: 6),
-              _control(Icons.remove, 'Жижигрүүлэх', () => _zoom(-1)),
+              _control(Icons.remove, tr('Жижигрүүлэх##Zoom out'), () => _zoom(-1)),
               const SizedBox(height: 6),
-              _control(Icons.center_focus_strong, 'Бүх газрыг харах', _fit),
+              _control(Icons.center_focus_strong, tr('Бүх газрыг харах'), _fit),
             ])),
       Positioned(
           left: 4,
@@ -635,7 +636,7 @@ class _VenueMapState extends State<GoogleMapView> {
                     padding: const EdgeInsets.all(10),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text(
-                          'Газрын зургийн хэсэг ачаалсангүй. Сүлжээгээ шалгаарай.',
+                          tr('Газрын зургийн хэсэг ачаалсангүй. Сүлжээгээ шалгаарай.'),
                           style: TextStyle(
                               color: AppColors.textSecondary, fontSize: 12)),
                       TextButton.icon(
@@ -649,7 +650,7 @@ class _VenueMapState extends State<GoogleMapView> {
                                   ? AppColors.neonCyanDark
                                   : AppColors.neonCyanLight,
                               onDark: dark),
-                          label: const Text('Зураг дахин ачаалах')),
+                          label: Text(tr('Зураг дахин ачаалах'))),
                     ])))),
     ]);
   }
@@ -812,7 +813,7 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
               width: 28,
               height: 28,
               child: Semantics(
-                  label: 'Миний байршил',
+                  label: tr('Миний байршил'),
                   child: Container(
                       decoration: BoxDecoration(
                           color: const Color(0xFF2563EB),
@@ -828,7 +829,7 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
   /// "Shashlik House" for one venue, "Shashlik House +2" for a bubble.
   static String _labelOf(VenueMarkerGroup group) {
     final name = group.members.first.name.trim();
-    final shown = name.isEmpty ? 'Нэргүй газар' : name;
+    final shown = name.isEmpty ? tr('Нэргүй газар') : name;
     return group.isCluster ? '$shown +${group.members.length - 1}' : shown;
   }
 
@@ -910,7 +911,7 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
   Marker _venuePin(VenueMapMarker venue) {
     final activity = _mapActivity(
         [venue.id], widget.activityCounts, widget.activityPostCounts);
-    final name = venue.name.trim().isEmpty ? 'Нэргүй газар' : venue.name.trim();
+    final name = venue.name.trim().isEmpty ? tr('Нэргүй газар') : venue.name.trim();
     final selected = venue.id == widget.selectedId;
     final showLabel = _visibleLabelIds.contains(venue.id);
     final pinHeight = activity == null ? 64.0 : 96.0;
@@ -1094,11 +1095,11 @@ class _VenueGroupBubble extends StatelessWidget {
     );
     return Tooltip(
         message:
-            '$count газар${activity == null ? '' : ' · ${activity!.breakdownLabel}'} · Газруудыг харах',
+            tr('{0} газар{1} · Газруудыг харах', [count, activity == null ? '' : ' · ${activity!.breakdownLabel}']),
         child: Semantics(
             button: true,
             label:
-                '$count ойролцоох газар${activity == null ? '' : ', ${activity!.breakdownLabel}'}',
+                tr('{0} ойролцоох газар{1}', [count, activity == null ? '' : ', ${activity!.breakdownLabel}']),
             child: PressFeedback(
                 pressedScale: .96,
                 hover: false,

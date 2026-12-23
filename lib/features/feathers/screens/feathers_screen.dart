@@ -18,6 +18,7 @@ import '../../../core/widgets/settings_rows.dart';
 import '../../profile/widgets/invite_sheet.dart';
 import '../services/feather_service.dart';
 import '../widgets/feather_sheets.dart';
+import '../../../core/l10n/tr.dart';
 
 /// "Өд": how many feathers I have, how to get more, and where they came from.
 class FeathersScreen extends ConsumerWidget {
@@ -30,28 +31,28 @@ class FeathersScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppHeader.title(
-          title: 'Өд',
+          title: tr('Өд'),
           fallbackLocation: AppRoutes.profile,
           actions: [
             if (mine != null)
               GlassIconButton(
                   icon: Icons.info_outline_rounded,
-                  tooltip: 'Өдийн дүрэм',
+                  tooltip: tr('Өдийн дүрэм'),
                   onTap: () => showFeatherRules(context, mine.rules)),
           ]),
       body: feathers.when(
         skipLoadingOnRefresh: true,
         loading: () =>
-            const Center(child: OwlLoading(message: 'Өдийг тоолж байна')),
+            Center(child: OwlLoading(message: tr('Өдийг тоолж байна'))),
         error: (_, __) => Center(
             child: OwlLoading(
                 state: OwlLoadingState.error,
-                message: 'Өдийг ачаалж чадсангүй',
+                message: tr('Өдийг ачаалж чадсангүй'),
                 onRetry: () => ref.invalidate(feathersProvider))),
         data: (data) => data == null
-            ? const EmptyState(
+            ? EmptyState(
                 icon: Icons.hourglass_empty_rounded,
-                title: 'Өд удахгүй нээгдэнэ')
+                title: tr('Өд удахгүй нээгдэнэ'))
             : RefreshIndicator(
                 // The colours every other pull-to-refresh of the app has.
                 color: AppColors.accentText,
@@ -109,8 +110,8 @@ class _Page extends ConsumerWidget {
         under,
         Text(
             data.enabled
-                ? 'Туршилтын үе: өд одоогоор мөнгө биш, туршилт дуусахад тэглэгдэнэ. Юунд хэрэглэхийг дараа зарлана.'
-                : 'Өд цуглуулах түр зогссон байна. Цуглуулсан өд тань хэвээрээ.',
+                ? tr('Туршилтын үе: өд одоогоор мөнгө биш, туршилт дуусахад тэглэгдэнэ. Юунд хэрэглэхийг дараа зарлана.')
+                : tr('Өд цуглуулах түр зогссон байна. Цуглуулсан өд тань хэвээрээ.'),
             style:
                 AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
         if (data.canNameInviter) ...[
@@ -119,22 +120,22 @@ class _Page extends ConsumerWidget {
             SettingsRow(
                 key: const ValueKey('feathers-inviter'),
                 icon: Icons.waving_hand_outlined,
-                title: 'Хэн таныг урьсан бэ?',
-                subtitle: 'Найзынхаа нэрийг бичвэл тэр танаас болж өд авна.',
+                title: tr('Хэн таныг урьсан бэ?'),
+                subtitle: tr('Найзынхаа нэрийг бичвэл тэр танаас болж өд авна.'),
                 onTap: () => _inviter(context, ref)),
           ]),
         ],
         if (data.enabled) ...[
           between,
-          const SettingsSectionLabel('Өд цуглуулах'),
+          SettingsSectionLabel(tr('Өд цуглуулах')),
           under,
           SettingsCard(children: [
             SettingsRow(
                 key: const ValueKey('feathers-invite'),
                 icon: Icons.person_add_alt_1_outlined,
-                title: 'Найзаа урих',
+                title: tr('Найзаа урих'),
                 subtitle:
-                    'Найз тань ${rules.friendDays} өөр өдөр ашиглахад өд орно.',
+                    tr('Найз тань {0} өөр өдөр ашиглахад өд орно.', [rules.friendDays]),
                 trailing: _Plus(rules.invite),
                 onTap: () => showInviteSheet(context)),
             if (data.partners.isNotEmpty) ...[
@@ -142,10 +143,10 @@ class _Page extends ConsumerWidget {
               SettingsRow(
                   key: const ValueKey('feathers-visit'),
                   icon: AppIcons.venue,
-                  title: 'Түнш газарт очих',
+                  title: tr('Түнш газарт очих'),
                   subtitle: data.visitedTonight
-                      ? 'Өнөө шөнийн өдөө авсан. Маргааш дахин ирээрэй.'
-                      : '$places. Ажилтнаас кодоо асуугаад оруулна.',
+                      ? tr('Өнөө шөнийн өдөө авсан. Маргааш дахин ирээрэй.')
+                      : tr('{0}. Ажилтнаас кодоо асуугаад оруулна.', [places]),
                   trailing: data.visitedTonight
                       ? Icon(AppIcons.selected, color: AppColors.success)
                       : _Plus(rules.visit),
@@ -154,16 +155,16 @@ class _Page extends ConsumerWidget {
               const SettingsDivider(),
               SettingsRow(
                   icon: Icons.add_a_photo_outlined,
-                  title: 'Тэндээс story, пост',
+                  title: tr('Тэндээс story, пост'),
                   subtitle:
-                      'Кодоо оруулсан шөнөө газрыг нь байршлаар сонгож оруулна.',
+                      tr('Кодоо оруулсан шөнөө газрыг нь байршлаар сонгож оруулна.'),
                   trailing: _Plus(rules.content)),
             ],
           ]),
         ],
         if (mine.isNotEmpty) ...[
           between,
-          const SettingsSectionLabel('Ажилтанд'),
+          SettingsSectionLabel(tr('Ажилтанд')),
           under,
           SettingsCard(children: [
             for (final (i, place) in mine.indexed) ...[
@@ -172,14 +173,14 @@ class _Page extends ConsumerWidget {
                   key: ValueKey('feathers-show-${place.ref}'),
                   icon: Icons.pin_outlined,
                   title: place.name,
-                  subtitle: 'Зочдод үзүүлэх кодоо нээх',
+                  subtitle: tr('Зочдод үзүүлэх кодоо нээх'),
                   onTap: () => context.push(AppRoutes.featherCode(place.ref))),
             ],
           ]),
         ],
         if (data.friends.isNotEmpty) ...[
           between,
-          const SettingsSectionLabel('Урьсан найзууд'),
+          SettingsSectionLabel(tr('Урьсан найзууд')),
           under,
           SettingsCard(children: [
             for (final (i, friend) in data.friends.indexed) ...[
@@ -189,12 +190,12 @@ class _Page extends ConsumerWidget {
           ]),
         ],
         between,
-        const SettingsSectionLabel('Түүх'),
+        SettingsSectionLabel(tr('Түүх')),
         under,
         if (data.entries.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.x4),
-            child: Text('Эхний өдөө цуглуулаарай.',
+            child: Text(tr('Эхний өдөө цуглуулаарай.'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary)),
@@ -225,7 +226,7 @@ class _Total extends StatelessWidget {
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Миний өд',
+              Text(tr('Миний өд'),
                   style: AppTextStyles.labelLg.copyWith(color: Colors.white)),
               const SizedBox(height: AppSpacing.x1),
               FittedBox(
@@ -239,7 +240,7 @@ class _Total extends StatelessWidget {
               if (data.waiting > 0) ...[
                 const SizedBox(height: AppSpacing.x1),
                 Text(
-                    '${featherCount(data.waiting)} нь баталгаажихыг хүлээж байна',
+                    tr('{0} нь баталгаажихыг хүлээж байна', [featherCount(data.waiting)]),
                     style: AppTextStyles.bodySm.copyWith(color: Colors.white)),
               ],
             ]),
@@ -266,7 +267,7 @@ class _FriendRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = friend.username.isEmpty ? 'Найз' : friend.username;
+    final name = friend.username.isEmpty ? tr('Найз') : friend.username;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.x2),
       leading: AppAvatar(
@@ -277,10 +278,10 @@ class _FriendRow extends StatelessWidget {
           style: AppTextStyles.labelLg),
       subtitle: Text(
           friend.done
-              ? 'Идэвхтэй болсон'
+              ? tr('Идэвхтэй болсон')
               : friend.missed
-                  ? 'Хугацаандаа идэвхтэй болоогүй'
-                  : 'Идэвхтэй болохыг нь хүлээж байна',
+                  ? tr('Хугацаандаа идэвхтэй болоогүй')
+                  : tr('Идэвхтэй болохыг нь хүлээж байна'),
           style: AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
       trailing: friend.done
           ? Icon(AppIcons.selected, color: AppColors.success)
@@ -305,19 +306,19 @@ class FeatherEntryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final place = entry.venue ?? 'Түнш газар';
+    final place = entry.venue ?? tr('Түнш газар');
     final what = switch (entry.kind) {
       FeatherKind.invite => entry.friend == null
-          ? 'Найзаа урьсан'
-          : 'Найзаа урьсан: ${entry.friend}',
-      FeatherKind.visit => '$place: очсон',
-      FeatherKind.content => '$place: story, пост',
+          ? tr('Найзаа урьсан')
+          : tr('Найзаа урьсан: {0}', [entry.friend]),
+      FeatherKind.visit => tr('{0}: очсон', [place]),
+      FeatherKind.content => tr('{0}: story, пост', [place]),
     };
     final state = entry.voided
-        ? 'Цуцлагдсан'
+        ? tr('Цуцлагдсан')
         : entry.waiting
-            ? 'Баталгаажих: ${_day(entry.countsFrom)}'
-            : 'Баталгаажсан';
+            ? tr('Баталгаажих: {0}', [_day(entry.countsFrom)])
+            : tr('Баталгаажсан##Confirmed');
     return SettingsRow(
       icon: switch (entry.kind) {
         FeatherKind.invite => Icons.person_add_alt_1_outlined,
@@ -363,10 +364,10 @@ class FeatherCard extends ConsumerWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${featherCount(mine.total)} өд',
+                      Text(tr('{0} өд', [featherCount(mine.total)]),
                           style: AppTextStyles.labelLg),
                       const SizedBox(height: AppSpacing.x1),
-                      Text('Найзаа урьж цуглуулаарай',
+                      Text(tr('Найзаа урьж цуглуулаарай'),
                           style: AppTextStyles.bodySm),
                     ]),
               ),
@@ -400,15 +401,15 @@ class PartnerPlaceCard extends ConsumerWidget {
           key: const ValueKey('partner-place'),
           icon: Icons.redeem_outlined,
           title: staff
-              ? 'Зочдод код үзүүлэх'
+              ? tr('Зочдод код үзүүлэх')
               : done
-                  ? 'Өнөө шөнийн өдөө авсан'
-                  : 'Энд ирээд ${featherCount(mine.rules.visit)} өд аваарай',
+                  ? tr('Өнөө шөнийн өдөө авсан')
+                  : tr('Энд ирээд {0} өд аваарай', [featherCount(mine.rules.visit)]),
           subtitle: staff
-              ? 'Өдийн түнш газар. Код минут тутам солигдоно.'
+              ? tr('Өдийн түнш газар. Код минут тутам солигдоно.')
               : done
-                  ? 'Эндээсээ story, пост оруулбал +${featherCount(mine.rules.content)} өд.'
-                  : 'Ажилтнаас кодоо асуугаад энд оруулна.',
+                  ? tr('Эндээсээ story, пост оруулбал +{0} өд.', [featherCount(mine.rules.content)])
+                  : tr('Ажилтнаас кодоо асуугаад энд оруулна.'),
           onTap: done
               ? null
               : staff

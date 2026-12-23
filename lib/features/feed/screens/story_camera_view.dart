@@ -13,6 +13,7 @@ import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/video_filter_strip.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The first step of a story on a phone: the camera, at once. A tap takes a
 /// photo, a hold (or the "Бичлэг" mode) records up to a minute, and the
@@ -160,9 +161,9 @@ class _StoryCameraViewState extends State<StoryCameraView>
     } on CameraException catch (error) {
       _refused = error.code.startsWith('CameraAccess');
       why = _refused
-          ? 'Камерын зөвшөөрөл хаалттай байна. Утасны Тохиргоо › Night Owl '
-              'дотроос камерыг асаагаарай.'
-          : 'Камер нээгдсэнгүй.';
+          ? tr('Камерын зөвшөөрөл хаалттай байна. Утасны Тохиргоо › Night Owl '
+              'дотроос камерыг асаагаарай.')
+          : tr('Камер нээгдсэнгүй.');
     } catch (_) {
       // No camera on this device.
     }
@@ -288,7 +289,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
       final file = await camera.takePicture();
       if (mounted) await widget.onShot(file, video: false, filter: _filter);
     } on CameraException {
-      _say('Зураг авч чадсангүй. Дахин оролдоно уу.');
+      _say(tr('Зураг авч чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -312,7 +313,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
     } on CameraException {
       _keepAwake(false);
       if (mounted) setState(() => _recording = false);
-      _say('Бичлэг эхэлсэнгүй. Дахин оролдоно уу.');
+      _say(tr('Бичлэг эхэлсэнгүй. Дахин оролдоно уу.'));
       return;
     }
     if (!mounted || _camera != camera) return;
@@ -321,7 +322,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
       _saidSilent = true;
       // Above the button that stops the recording.
       ScaffoldMessenger.of(context).showSnackBar(permissionHint(
-          'Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.',
+          tr('Микрофоны зөвшөөрөлгүй тул бичлэг дуугүй.'),
           lift: 150));
     }
     if (_stopAsked) return _finish(camera);
@@ -375,7 +376,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
       if (!mounted) return;
       await widget.onShot(file, video: true, filter: _filter);
     } on CameraException {
-      _say('Бичлэг хадгалагдсангүй. Дахин оролдоно уу.');
+      _say(tr('Бичлэг хадгалагдсангүй. Дахин оролдоно уу.'));
     } finally {
       _keepAwake(false);
       if (mounted) {
@@ -436,7 +437,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                 GlassIconButton(
                     icon: AppIcons.close,
                     onMedia: true,
-                    tooltip: 'Хаах',
+                    tooltip: tr('Хаах'),
                     onTap: widget.onClose),
                 const Spacer(),
                 if (_recording)
@@ -445,7 +446,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                       text: '0:${'${_recorded.inSeconds}'.padLeft(2, '0')}',
                       red: true)
                 else if (_busy || widget.preparing)
-                  const _Pill(text: 'Бэлдэж байна…'),
+                  _Pill(text: tr('Бэлдэж байна…')),
                 const Spacer(),
                 if (!_front)
                   GlassIconButton(
@@ -453,7 +454,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                           ? Icons.flash_on_rounded
                           : Icons.flash_off_rounded,
                       onMedia: true,
-                      tooltip: _flash ? 'Флаш унтраах' : 'Флаш асаах',
+                      tooltip: _flash ? tr('Флаш унтраах') : tr('Флаш асаах'),
                       onTap: _toggleFlash),
               ]),
               const Spacer(),
@@ -470,7 +471,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                     _Mode(
                         key: ValueKey(
                             video ? 'story-mode-video' : 'story-mode-photo'),
-                        text: video ? 'Бичлэг' : 'Зураг',
+                        text: video ? tr('Бичлэг##Video') : tr('Зураг'),
                         chosen: _videoMode == video,
                         onTap: () => setState(() => _videoMode = video)),
                 ]),
@@ -479,7 +480,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                 _Side(
                     key: const ValueKey('story-camera-gallery'),
                     icon: Icons.photo_library_outlined,
-                    label: 'Сан',
+                    label: tr('Сан'),
                     onTap: _recording || _busy ? null : widget.onGallery),
                 _Side(
                     key: const ValueKey('story-camera-filters'),
@@ -493,12 +494,12 @@ class _StoryCameraViewState extends State<StoryCameraView>
                 _Side(
                     key: const ValueKey('story-camera-flip'),
                     icon: Icons.cameraswitch_outlined,
-                    label: 'Эргүүлэх',
+                    label: tr('Эргүүлэх'),
                     onTap: _recording || _busy ? null : _flip),
                 _Side(
                     key: const ValueKey('story-camera-text'),
                     icon: Icons.text_fields_rounded,
-                    label: 'Текст',
+                    label: tr('Текст'),
                     onTap: _recording || _busy ? null : widget.onText),
               ]),
               const SizedBox(height: AppSpacing.x3),
@@ -519,7 +520,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                               _Bottom(
                                   key: const ValueKey('story-camera-drafts'),
                                   icon: Icons.inventory_2_outlined,
-                                  label: 'Ноорог',
+                                  label: tr('Ноорог'),
                                   onTap: _busy ? null : widget.onDrafts),
                             ],
                           ]),
@@ -536,10 +537,10 @@ class _StoryCameraViewState extends State<StoryCameraView>
     return Semantics(
       button: true,
       label: _recording
-          ? 'Бичлэг зогсоох'
+          ? tr('Бичлэг зогсоох')
           : _videoMode
-              ? 'Бичлэг эхлүүлэх'
-              : 'Зураг авах',
+              ? tr('Бичлэг эхлүүлэх')
+              : tr('Зураг авах'),
       excludeSemantics: true,
       onTap: _tapped,
       child: GestureDetector(

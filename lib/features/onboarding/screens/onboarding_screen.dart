@@ -15,6 +15,8 @@ import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/night_city.dart';
 import '../../../core/widgets/night_owl_brand.dart';
+import '../../../core/l10n/tr.dart';
+import '../../../core/widgets/language_button.dart';
 
 /// The three pages a new person sees first: the places, the people, and what
 /// the app asks for. One night city lies behind all of them.
@@ -27,15 +29,15 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _titles = [
-    'Оройн\nгазраа ол',
-    'Мөчөө\nхуваалц',
-    'Сонголт\nтаных',
+  static List<String> get _titles => [
+    tr('Оройн\nгазраа ол'),
+    tr('Мөчөө\nхуваалц'),
+    tr('Сонголт\nтаных'),
   ];
-  static const _texts = [
-    'Улаанбаатарын бар, клуб, караоке, рестораныг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.',
-    'Зураг, бичлэг, story нийтэлж, найзуудтайгаа чатлаж, дуут болон видео дуудлагаар ойр байгаарай.',
-    'Эдгээр зөвшөөрлийг зөвхөн хэрэг болсон үед хүснэ. Үгүй гэсэн ч аппаа үргэлжлүүлэн ашиглаж болно.',
+  static List<String> get _texts => [
+    tr('Улаанбаатарын бар, клуб, караоке, рестораныг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.'),
+    tr('Зураг, бичлэг, story нийтэлж, найзуудтайгаа чатлаж, дуут болон видео дуудлагаар ойр байгаарай.'),
+    tr('Эдгээр зөвшөөрлийг зөвхөн хэрэг болсон үед хүснэ. Үгүй гэсэн ч аппаа үргэлжлүүлэн ашиглаж болно.'),
   ];
 
   static int _index(int slide) => slide.clamp(1, _titles.length) - 1;
@@ -109,13 +111,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: NightCity(
                       pan: page / (_titles.length - 1),
                       dim: page.clamp(0.0, 1.0),
-                      pins: const [
-                        CityPin(Offset(716, 417), 140, Icons.local_bar_rounded,
-                            'Бар'),
-                        CityPin(Offset(842, 414), 238, Icons.mic_rounded,
-                            'Караоке'),
-                        CityPin(Offset(954, 405), 156,
-                            Icons.headphones_rounded, 'Клуб'),
+                      pins: [
+                        CityPin(const Offset(716, 417), 140, Icons.local_bar_rounded,
+                            tr('Бар')),
+                        CityPin(const Offset(842, 414), 238, Icons.mic_rounded,
+                            tr('Караоке')),
+                        CityPin(const Offset(954, 405), 156,
+                            Icons.headphones_rounded, tr('Клуб')),
                       ],
                       pinOpacity: 1 - page * 2,
                     ),
@@ -129,7 +131,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         padding: const EdgeInsets.fromLTRB(AppSpacing.page,
                             AppSpacing.x6, AppSpacing.page, AppSpacing.x5),
                         child: GradientButton(
-                          label: last ? 'Эхлэх' : 'Үргэлжлүүлэх',
+                          label: last ? tr('Эхлэх') : tr('Үргэлжлүүлэх'),
                           onPressed: last ? _finish : () => _show(_page + 1),
                           trailing: const Icon(Icons.arrow_forward_rounded,
                               color: Colors.white, size: 19),
@@ -178,7 +180,7 @@ class _TopBar extends StatelessWidget {
         child: Column(children: [
           Semantics(
             liveRegion: true,
-            label: 'Танилцуулга, $count-ын ${page.round() + 1}',
+            label: tr('Танилцуулга, {0}-ын {1}', [count, page.round() + 1]),
             excludeSemantics: true,
             child: Padding(
               padding: const EdgeInsets.only(right: AppSpacing.x2),
@@ -215,10 +217,11 @@ class _TopBar extends StatelessWidget {
                   onPressed: onSkip,
                   style: TextButton.styleFrom(
                       foregroundColor: AppColors.textPrimaryDark),
-                  child: const Text('Алгасах'),
+                  child: Text(tr('Алгасах')),
                 ),
               ),
             ),
+            const LanguageButton(),
           ]),
         ]),
       );
@@ -312,12 +315,12 @@ class _FriendsArt extends StatelessWidget {
             const Positioned(right: 74, top: 6, child: _Story(1, 78)),
             const Positioned(right: 4, top: 58, child: _Story(0, 62)),
             const Positioned(right: 82, top: 104, child: _Story(3, 54)),
-            const Positioned(
-                right: 34, top: 196, child: _Bubble('Өнөө орой хаашаа вэ?')),
-            const Positioned(
+            Positioned(
+                right: 34, top: 196, child: _Bubble(tr('Өнөө орой хаашаа вэ?'))),
+            Positioned(
                 right: 0,
                 top: 252,
-                child: _Bubble('Караоке орцгооё', mine: true)),
+                child: _Bubble(tr('Караоке орцгооё'), mine: true)),
           ]),
         ),
       );
@@ -429,14 +432,14 @@ class _Bubble extends StatelessWidget {
 class _ChoiceArt extends StatelessWidget {
   const _ChoiceArt();
 
-  static const _rows = [
-    (AppIcons.venueActive, 'Байршил', 'Ойр байгаа газруудыг харахад'),
+  static List<(IconData, String, String)> get _rows => [
+    (AppIcons.venueActive, tr('Байршил'), tr('Ойр байгаа газруудыг харахад')),
     (
       Icons.photo_camera_rounded,
-      'Камер, микрофон',
-      'Story, Live, дуудлага хийхэд'
+      tr('Камер, микрофон'),
+      tr('Story, Live, дуудлага хийхэд')
     ),
-    (Icons.photo_library_rounded, 'Зураг', 'Зөвхөн таны сонгосныг авна'),
+    (Icons.photo_library_rounded, tr('Зураг##Photos'), tr('Зөвхөн таны сонгосныг авна')),
   ];
 
   @override

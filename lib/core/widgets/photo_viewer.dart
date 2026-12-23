@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'authorized_media.dart';
+import '../l10n/tr.dart';
 
 /// Full-screen photo with pinch-zoom; an optional action under it
 /// (for example "Профайл харах").
@@ -50,7 +51,7 @@ class _PhotoViewer extends StatelessWidget {
           top: MediaQuery.paddingOf(context).top + 8,
           left: 8,
           child: IconButton(
-            tooltip: 'Хаах',
+            tooltip: tr('Хаах'),
             onPressed: () => Navigator.of(context).pop(),
             icon:
                 const Icon(Icons.close_rounded, color: Colors.white, size: 28),

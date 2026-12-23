@@ -25,22 +25,7 @@ import '../providers/venue_provider.dart';
 import '../services/place_reviews.dart';
 import '../widgets/place_reviews_sheet.dart';
 import '../../../models/venue.dart';
-
-const _kMonths = [
-  '',
-  '1-р сар',
-  '2-р сар',
-  '3-р сар',
-  '4-р сар',
-  '5-р сар',
-  '6-р сар',
-  '7-р сар',
-  '8-р сар',
-  '9-р сар',
-  '10-р сар',
-  '11-р сар',
-  '12-р сар'
-];
+import '../../../core/l10n/tr.dart';
 
 // Мянгатын таслалтай үнэ (₮12,000)
 String _fmtPrice(int n) {
@@ -138,7 +123,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
     final name = _venue?['name'] as String? ?? '';
     // origin-г орхивол Google Maps хэрэглэгчийн одоогийн байршлыг ашиглана
     final dest =
-        venue.hasLocation ? '${venue.lat},${venue.lng}' : '$name, Улаанбаатар';
+        venue.hasLocation ? '${venue.lat},${venue.lng}' : tr('{0}, Улаанбаатар', [name]);
     try {
       final opened = await launchUrl(
           Uri.https('www.google.com', '/maps/dir/',
@@ -146,12 +131,12 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
           mode: LaunchMode.externalApplication);
       if (!opened && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Чиглэл нээж чадсангүй')));
+            SnackBar(content: Text(tr('Чиглэл нээж чадсангүй'))));
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Чиглэл нээж чадсангүй')));
+            SnackBar(content: Text(tr('Чиглэл нээж чадсангүй'))));
       }
     }
   }
@@ -159,7 +144,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
   void _openReviews() {
     showPlaceReviews(context,
             place: (id: widget.venueId),
-            name: _venue?['name'] as String? ?? 'Газар')
+            name: _venue?['name'] as String? ?? tr('Газар'))
         .then((_) {
       if (mounted) _load(); // хаагдахад дундаж шинэчлэх
     });
@@ -184,8 +169,8 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
       ref.read(refreshVenueCatalogProvider)();
       messenger.showSnackBar(SnackBar(
           content: Text(checkedIn
-              ? 'Та энэ газраас гарлаа'
-              : 'Тэмдэглэлээ (4 цаг). Таны нэр хэнд ч харагдахгүй.')));
+              ? tr('Та энэ газраас гарлаа')
+              : tr('Тэмдэглэлээ (4 цаг). Таны нэр хэнд ч харагдахгүй.'))));
     }
   }
 
@@ -199,7 +184,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
     if (_loading && _venue == null) return _skeleton();
     if (_error || _notFound) return _problemView();
 
-    final name = _venue?['name'] as String? ?? 'Газар';
+    final name = _venue?['name'] as String? ?? tr('Газар');
     final type = _venue?['venue_type'] as String?;
     final district = _venue?['district'] as String?;
     final desc = _venue?['description'] as String?;
@@ -291,7 +276,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                           GlassIconButton(
                               icon: Icons.directions_rounded,
                               onMedia: true,
-                              tooltip: 'Чиглэл',
+                              tooltip: tr('Чиглэл'),
                               onTap: _openDirections),
                         ])),
               ])),
@@ -343,7 +328,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
           const SizedBox(width: 8),
           Text(avg.toStringAsFixed(1), style: AppTextStyles.h3),
           const SizedBox(width: 6),
-          Text('($count үнэлгээ)',
+          Text(tr('({0} үнэлгээ)', [count]),
               style: AppTextStyles.bodySm
                   .copyWith(color: AppColors.textSecondary)),
         ]),
@@ -380,13 +365,13 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
         _checkInButton(checkedIn),
         const SizedBox(height: 10),
         OutlineButton(
-            label: 'Үнэлгээ',
+            label: tr('Үнэлгээ##Reviews'),
             icon: const Icon(Icons.star_outline_rounded, size: 18),
             onPressed: _openReviews),
         if (_ownerId != null && _ownerId != _myId) ...[
           const SizedBox(height: 10),
           OutlineButton(
-              label: 'Эзэнтэй чатлах',
+              label: tr('Эзэнтэй чатлах'),
               icon: const Icon(AppIcons.message, size: 18),
               onPressed: () => context.push('/dm/$_ownerId')),
         ],
@@ -409,9 +394,9 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                   onPressed: () => showReportSheet(context,
                       targetType: 'venue', targetId: widget.venueId),
                   icon: const Icon(Icons.flag_outlined),
-                  label: const Text('Газрын мэдээллийг мэдээлэх'))),
+                  label: Text(tr('Газрын мэдээллийг мэдээлэх')))),
         if (desc != null && desc.isNotEmpty) ...[
-          _sectionHeader('Танилцуулга'),
+          _sectionHeader(tr('Танилцуулга##About')),
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(desc,
@@ -419,7 +404,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                       .copyWith(color: AppColors.textPrimary, height: 1.5))),
         ],
         // АМЬДРАЛ — сүүлийн сэтгэгдлүүд (карт хэлбэрээр)
-        _sectionHeader('Амьдрал · Сэтгэгдэл', onSeeAll: _openReviews),
+        _sectionHeader(tr('Амьдрал · Сэтгэгдэл'), onSeeAll: _openReviews),
         if (reviews == null || reviews.count == 0)
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -439,8 +424,8 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                         // which, and can try again.
                         child: Text(
                             reviews == null
-                                ? 'Сэтгэгдлүүдийг харах'
-                                : 'Сэтгэгдэл байхгүй — анхных нь бай!',
+                                ? tr('Сэтгэгдлүүдийг харах')
+                                : tr('Сэтгэгдэл байхгүй — анхных нь бай!'),
                             style: AppTextStyles.bodySm
                                 .copyWith(color: AppColors.textSecondary))),
                     Icon(AppIcons.forward, color: AppColors.neonCyan, size: 18),
@@ -454,7 +439,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                 child: _ReviewCard(review: r)),
         // ЭВЕНТҮҮД
         if (_events.isNotEmpty) ...[
-          _sectionHeader('Эвентүүд'),
+          _sectionHeader(tr('Эвентүүд')),
           for (final e in _events)
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -478,7 +463,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                       height: 44,
                       alignment: Alignment.center,
                       padding: const EdgeInsets.only(left: 16),
-                      child: Text('Бүгд →',
+                      child: Text(tr('Бүгд →'),
                           style: AppTextStyles.labelSm.copyWith(
                               color: AppColors.neonCyan, letterSpacing: 0)))),
           ]),
@@ -528,7 +513,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                       child: GlassIconButton(
                           icon: AppIcons.back,
                           onMedia: true,
-                          tooltip: 'Буцах',
+                          tooltip: tr('Буцах'),
                           onTap: _goBack)))),
         ]),
       );
@@ -551,13 +536,13 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
                 color: AppColors.textTertiary,
                 size: 48),
             const SizedBox(height: 16),
-            Text(_notFound ? 'Газар олдсонгүй' : 'Ачаалж чадсангүй',
+            Text(_notFound ? tr('Газар олдсонгүй') : tr('Ачаалж чадсангүй'),
                 style: AppTextStyles.h2),
             const SizedBox(height: 8),
             Text(
                 _notFound
-                    ? 'Энэ газар устсан эсвэл холбоос хуучирсан байна'
-                    : 'Сүлжээгээ шалгаад дахин оролдоно уу',
+                    ? tr('Энэ газар устсан эсвэл холбоос хуучирсан байна')
+                    : tr('Сүлжээгээ шалгаад дахин оролдоно уу'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary)),
@@ -565,13 +550,13 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
             // Хуудасны primary (DS-03): бусад алдааны төлөвтэй ижил md pill.
             if (_notFound)
               GradientButton(
-                  label: 'Буцах',
+                  label: tr('Буцах'),
                   size: GradientButtonSize.md,
                   fullWidth: false,
                   onPressed: _goBack)
             else
               GradientButton(
-                  label: 'Дахин оролдох',
+                  label: tr('Дахин оролдох'),
                   size: GradientButtonSize.md,
                   fullWidth: false,
                   onPressed: _load),
@@ -592,24 +577,28 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
   // байрлана, учир нь хагас өргөнд "Та энд байна · Гарах" шошго тасардаг.
   Widget _checkInButton(bool checkedIn) => checkedIn
       ? OutlineButton(
-          label: 'Та энд байна · Гарах',
+          label: tr('Та энд байна · Гарах'),
           icon: _checkinBusy
               ? const SizedBox.square(
                   dimension: 18, child: OwlLoading(size: 18, compact: true))
               : Icon(Icons.where_to_vote, size: 20, color: AppColors.lime),
           onPressed: _checkinBusy ? null : _toggleCheckIn)
       : GradientButton(
-          label: 'Энд ирснээ тэмдэглэх',
+          label: tr('Энд ирснээ тэмдэглэх'),
           icon: const Icon(Icons.where_to_vote_outlined, size: 20),
           busy: _checkinBusy,
           onPressed: _toggleCheckIn);
 
   Widget _eventTile(Map<String, dynamic> e) {
-    final starts = DateTime.tryParse(e['starts_at'] as String? ?? '');
+    final starts = DateTime.tryParse(e['starts_at'] as String? ?? '')?.toLocal();
     final dateStr = starts == null
         ? ''
-        : '${starts.toLocal().day} ${_kMonths[starts.toLocal().month]}, '
-            '${starts.toLocal().hour.toString().padLeft(2, '0')}:${starts.toLocal().minute.toString().padLeft(2, '0')}';
+        : tr('{0}-р сарын {1}, {2}:{3}', [
+            starts.month,
+            starts.day,
+            starts.hour.toString().padLeft(2, '0'),
+            starts.minute.toString().padLeft(2, '0'),
+          ]);
     final price = e['price'] as int? ?? 0;
     return _Tap(
       onTap: () => showEventDetailSheet(
@@ -664,7 +653,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
               ])),
           Padding(
               padding: const EdgeInsets.only(right: 14),
-              child: Text(price == 0 ? 'Үнэгүй' : _fmtPrice(price),
+              child: Text(price == 0 ? tr('Үнэгүй') : _fmtPrice(price),
                   style: AppTextStyles.bodyXs.copyWith(
                       color: AppColors.textPrimary,
                       fontWeight: FontWeight.w700))),
@@ -687,7 +676,7 @@ class _ReviewCard extends StatelessWidget {
   const _ReviewCard({required this.review});
   @override
   Widget build(BuildContext context) {
-    final username = (review.username ?? 'Хэрэглэгч').replaceAll('@', '');
+    final username = (review.username ?? tr('Хэрэглэгч')).replaceAll('@', '');
     final mine = review.userId == SupabaseService.currentUser?.id;
     return Container(
       padding: const EdgeInsets.all(14),
@@ -710,7 +699,7 @@ class _ReviewCard extends StatelessWidget {
           _starsRow(review.rating),
           if (!mine)
             IconButton(
-                tooltip: 'Үнэлгээг мэдээлэх',
+                tooltip: tr('Үнэлгээг мэдээлэх'),
                 onPressed: () => showReportSheet(context,
                     targetType: 'review', targetId: review.id),
                 icon: const Icon(Icons.flag_outlined, size: 18)),

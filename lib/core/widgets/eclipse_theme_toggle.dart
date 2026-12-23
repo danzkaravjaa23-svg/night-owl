@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'app_motion.dart';
+import '../l10n/tr.dart';
 
 /// Dimensional sun/moon control using the Night Owl violet palette.
 /// Movement runs during a mode change; the settled control stays still.
@@ -109,9 +110,9 @@ class _EclipseThemeToggleState extends State<EclipseThemeToggle>
     return Semantics(
       toggled: _target,
       enabled: enabled,
-      label: 'Шөнийн горим',
+      label: tr('Шөнийн горим'),
       child: Tooltip(
-        message: _target ? 'Өдрийн горимд шилжих' : 'Шөнийн горимд шилжих',
+        message: _target ? tr('Өдрийн горимд шилжих') : tr('Шөнийн горимд шилжих'),
         excludeFromSemantics: true,
         child: TextButton(
           onPressed: enabled ? _tap : null,

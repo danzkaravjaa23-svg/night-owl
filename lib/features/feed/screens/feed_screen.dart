@@ -52,6 +52,7 @@ import '../services/post_story_card.dart' show sharePostToStory;
 import '../../live/providers/live_provider.dart' show activeLivesProvider;
 import '../../../core/constants/story_music.dart' show StorySong;
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Query string-ийг хасаад нийтлэг isVideoUrl-ээр шалгана —
 /// бүх дэлгэц дээр видео ангилал нэг мөр байх ёстой
@@ -174,11 +175,11 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     ),
                   ),
                   if (feedAsync.isLoading && feedAsync.valueOrNull == null) ...[
-                    const SliverToBoxAdapter(
+                    SliverToBoxAdapter(
                         child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 18),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
                       child: OwlLoading(
-                          size: 40, message: 'Нийтлэлүүдийг ачаалж байна'),
+                          size: 40, message: tr('Нийтлэлүүдийг ачаалж байна')),
                     )),
                     SliverList.builder(
                         itemCount: 2, itemBuilder: (_, __) => _SkeletonCard())
@@ -250,9 +251,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                               }
                               if (!ok && context.mounted) {
                                 ScaffoldMessenger.of(context)
-                                    .showSnackBar(const SnackBar(
+                                    .showSnackBar(SnackBar(
                                   content: Text(
-                                      'Лайк хадгалж чадсангүй. Дахин оролдоно уу.'),
+                                      tr('Лайк хадгалж чадсангүй. Дахин оролдоно уу.')),
                                 ));
                               }
                             },
@@ -297,7 +298,7 @@ class _FeedSearch extends StatelessWidget {
         child: Semantics(
           key: const ValueKey('feed-search'),
           button: true,
-          label: 'Хүн, газар хайх',
+          label: tr('Хүн, газар хайх'),
           excludeSemantics: true,
           onTap: () => context.push('/search?typing=1'),
           child: _Press(
@@ -314,7 +315,7 @@ class _FeedSearch extends StatelessWidget {
                     size: 20, color: AppColors.textSecondary),
                 const SizedBox(width: AppSpacing.x2),
                 Expanded(
-                    child: Text('Хүн, газар, #hashtag хайх',
+                    child: Text(tr('Хүн, газар, #hashtag хайх'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyMd
@@ -395,7 +396,7 @@ class _FeedToolbar extends StatelessWidget {
               child: Align(
                   alignment: Alignment.centerLeft,
                   child: PopupMenuButton<String>(
-                    tooltip: 'Нийтлэлийн шүүлтүүр',
+                    tooltip: tr('Нийтлэлийн шүүлтүүр'),
                     position: PopupMenuPosition.under,
                     menuPadding: const EdgeInsets.all(AppSpacing.x2),
                     constraints: const BoxConstraints(minWidth: 280),
@@ -415,14 +416,14 @@ class _FeedToolbar extends StatelessWidget {
                     },
                     color: AppColors.bgElevated,
                     itemBuilder: (_) => [
-                      _choice('all', Icons.auto_awesome_rounded, 'Бүх нийтлэл',
-                          'Хотын шинэ зураг, бичлэг',
+                      _choice('all', Icons.auto_awesome_rounded, tr('Бүх нийтлэл'),
+                          tr('Хотын шинэ зураг, бичлэг'),
                           chosen: !followingOnly),
-                      _choice('following', Icons.favorite_rounded, 'Дагаж буй',
-                          'Зөвхөн таны дагадаг хүмүүс',
+                      _choice('following', Icons.favorite_rounded, tr('Дагаж буй'),
+                          tr('Зөвхөн таны дагадаг хүмүүс'),
                           chosen: followingOnly),
-                      _choice('events', Icons.celebration_rounded, 'Эвентүүд',
-                          'Ойрын үдэшлэг, тоглолт'),
+                      _choice('events', Icons.celebration_rounded, tr('Эвентүүд'),
+                          tr('Ойрын үдэшлэг, тоглолт')),
                     ],
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 44),
@@ -435,7 +436,7 @@ class _FeedToolbar extends StatelessWidget {
                                 child: Semantics(
                                     header: true,
                                     child: Text(
-                                        followingOnly ? 'Дагаж буй' : 'Нийтлэл',
+                                        followingOnly ? tr('Дагаж буй') : tr('Нийтлэл##Feed'),
                                         key: const ValueKey('feed-title'),
                                         maxLines: 1,
                                         style: AppTextStyles.h2.copyWith(
@@ -449,7 +450,7 @@ class _FeedToolbar extends StatelessWidget {
                     ),
                   ))),
           IconButton(
-            tooltip: 'Reels',
+            tooltip: tr('Reels'),
             onPressed: () => context.push(AppRoutes.reels),
             icon: SculptedIcon(Icons.movie_rounded,
                 color: AppColors.textSecondary, size: 22),
@@ -470,20 +471,20 @@ class _FeedEventsSheet extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         // "Хаах" нь sheet-ийн өөрийн context-оор pop хийнэ.
-        const AppSheetHeader(title: 'Эвентүүд', showClose: true),
+        AppSheetHeader(title: tr('Эвентүүд'), showClose: true),
         if (events.hasError)
           Padding(
               padding: const EdgeInsets.all(20),
               child: Column(children: [
-                const Text('Эвентүүдийг ачаалж чадсангүй.'),
+                Text(tr('Эвентүүдийг ачаалж чадсангүй.')),
                 TextButton(
                     onPressed: () => ref.invalidate(upcomingEventsProvider),
-                    child: const Text('Дахин оролдох')),
+                    child: Text(tr('Дахин оролдох'))),
               ]))
         else if (!events.isLoading && (events.valueOrNull?.isEmpty ?? true))
           Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Удахгүй болох эвент одоогоор алга.',
+              child: Text(tr('Удахгүй болох эвент одоогоор алга.'),
                   style: AppTextStyles.bodyMd))
         else
           const EventsRail(),
@@ -505,7 +506,7 @@ class _FeedTopBar extends ConsumerWidget {
         const ThemeToggleButton(),
         GlassIconButton(
           icon: AppIcons.notifications,
-          tooltip: 'Мэдэгдэл',
+          tooltip: tr('Мэдэгдэл'),
           badgeCount: unread,
           onTap: () => context.push(AppRoutes.notifications),
         ),
@@ -606,7 +607,7 @@ class _PostCardState extends ConsumerState<_PostCard>
       actions: [
         ShareAction(
             key: const ValueKey('share-to-story'),
-            label: 'Story-доо нэмэх',
+            label: tr('Story-доо нэмэх'),
             icon: Icons.add_circle_outline_rounded,
             onSelected: () {
               if (mounted) sharePostToStory(context, ref, widget.post);
@@ -624,17 +625,17 @@ class _PostCardState extends ConsumerState<_PostCard>
     if (!mounted) return;
     if (now == null) {
       setState(() => _repostOverride = before);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Repost хийж чадсангүй. Дахин оролдоно уу.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Repost хийж чадсангүй. Дахин оролдоно уу.'))));
       return;
     }
     setState(() => _repostOverride = now);
     ref.invalidate(repostIdsProvider);
     if (now) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content:
-              Text('Repost хийлээ. Таны профайлын Repost хэсэгт харагдана.'),
-          duration: Duration(seconds: 2)));
+              Text(tr('Repost хийлээ. Таны профайлын Repost хэсэгт харагдана.')),
+          duration: const Duration(seconds: 2)));
     }
   }
 
@@ -677,7 +678,7 @@ class _PostCardState extends ConsumerState<_PostCard>
   void _openCollections() {
     if (SupabaseService.currentUser == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Нэвтэрнэ үү')));
+          .showSnackBar(SnackBar(content: Text(tr('Нэвтэрнэ үү'))));
       return;
     }
     HapticFeedback.mediumImpact();
@@ -693,7 +694,7 @@ class _PostCardState extends ConsumerState<_PostCard>
     try {
       if (owner == null) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Нэвтэрнэ үү')));
+            .showSnackBar(SnackBar(content: Text(tr('Нэвтэрнэ үү'))));
         return;
       }
       if (ref.read(sessionUserIdProvider) != owner) return;
@@ -889,7 +890,7 @@ class _PostCardState extends ConsumerState<_PostCard>
               ),
             ),
             Tooltip(
-              message: 'Бусад',
+              message: tr('Бусад'),
               child: _Press(
                 onTap: () => showPostOptionsSheet(
                   context,
@@ -965,7 +966,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                         bottom: 10,
                         child: Semantics(
                           button: true,
-                          label: _feedMuted.value ? 'Дуу асаах' : 'Дуу хаах',
+                          label: _feedMuted.value ? tr('Дуу асаах') : tr('Дуу хаах'),
                           child: GestureDetector(
                             onTap: _toggleFeedSound,
                             child: Container(
@@ -1066,7 +1067,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                     Semantics(
                       button: true,
                       toggled: liked,
-                      label: 'Таалагдах',
+                      label: tr('Таалагдах'),
                       child: _ActionBtn(
                         onTap: () {
                           HapticFeedback.lightImpact();
@@ -1081,7 +1082,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                     ),
                     Semantics(
                       button: true,
-                      label: 'Сэтгэгдэл',
+                      label: tr('Сэтгэгдэл'),
                       child: _ActionBtn(
                         onTap: () =>
                             showCommentsSheet(context, widget.post.id),
@@ -1091,7 +1092,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                       ),
                     ),
                     Tooltip(
-                      message: 'Хуваалцах',
+                      message: tr('Хуваалцах'),
                       child: _ActionBtn(
                         // Чат руу илгээх, Messenger, Facebook, Instagram,
                         // Telegram г.м. руу шууд, эсвэл холбоос хуулах.
@@ -1104,7 +1105,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                     // Repost (not on my own posts), Instagram-style.
                     if (showRepost)
                       Tooltip(
-                        message: _reposted ? 'Repost-ийг болиулах' : 'Repost',
+                        message: _reposted ? tr('Repost-ийг болиулах') : 'Repost',
                         child: _ActionBtn(
                           onTap: _toggleRepost,
                           icon: Icons.repeat_rounded,
@@ -1117,7 +1118,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                     const Spacer(),
                     // Хадгалах — баруун талд ганцаараа
                     Tooltip(
-                      message: _saved ? 'Хадгалснаас хасах' : 'Хадгалах',
+                      message: _saved ? tr('Хадгалснаас хасах') : tr('Хадгалах'),
                       // Урт даралт цуглуулгын цонхонд — tooltip hover-оор л.
                       triggerMode: TooltipTriggerMode.manual,
                       child: _Press(
@@ -1156,13 +1157,13 @@ class _PostCardState extends ConsumerState<_PostCard>
                         if (likes.isNotEmpty)
                           GestureDetector(
                             onLongPress: _openLikers,
-                            child: Text('$likes лайк',
+                            child: Text(tr('{0} лайк', [likes]),
                                 style: AppTextStyles.bodySm),
                           ),
                         if (comments.isNotEmpty)
                           GestureDetector(
                             onTap: openPost,
-                            child: Text('$comments сэтгэгдэл',
+                            child: Text(tr('{0} сэтгэгдэл', [comments]),
                                 style: AppTextStyles.bodySm),
                           ),
                       ]),
@@ -1213,7 +1214,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                       if (over && !_captionOpen)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text('дэлгэрэнгүй',
+                          child: Text(tr('дэлгэрэнгүй'),
                               style: AppTextStyles.bodySm.copyWith(
                                   color: AppColors.textTertiary,
                                   fontWeight: FontWeight.w500)),
@@ -1237,8 +1238,8 @@ class _PostCardState extends ConsumerState<_PostCard>
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Text(
                     widget.post.commentsCount == 1
-                        ? '1 сэтгэгдэл харах'
-                        : 'Бүх ${widget.post.formattedComments} сэтгэгдлийг харах',
+                        ? tr('1 сэтгэгдэл харах')
+                        : tr('Бүх {0} сэтгэгдлийг харах', [widget.post.formattedComments]),
                     style: AppTextStyles.bodySm
                         .copyWith(color: AppColors.textTertiary)),
               ),
@@ -1569,7 +1570,7 @@ class _FeedFooter extends StatelessWidget {
               child: OwlLoading(
                   size: 36,
                   state: OwlLoadingState.error,
-                  message: 'Нийтлэлүүдийг ачаалж чадсангүй',
+                  message: tr('Нийтлэлүүдийг ачаалж чадсангүй'),
                   onRetry: () => notifier.loadFeed()),
             );
           }
@@ -1583,14 +1584,14 @@ class _FeedFooter extends StatelessWidget {
                     padding: const EdgeInsets.all(24),
                     child: Center(
                         child: fetching
-                            ? const OwlLoading(
+                            ? OwlLoading(
                                 size: 32,
-                                message: 'Дараагийн нийтлэлүүдийг ачаалж байна')
+                                message: tr('Дараагийн нийтлэлүүдийг ачаалж байна'))
                             : TextButton.icon(
                                 onPressed: () => notifier.loadFeed(),
                                 icon: const Icon(Icons.expand_more_rounded),
-                                label: const Text(
-                                    'Дараагийн нийтлэлүүдийг ачаалах'))),
+                                label: Text(
+                                    tr('Дараагийн нийтлэлүүдийг ачаалах')))),
                   ),
                 );
               }
@@ -1599,7 +1600,7 @@ class _FeedFooter extends StatelessWidget {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
                 child: Center(
-                  child: Text('Одоогийн нийтлэлүүдийг бүгдийг үзлээ.',
+                  child: Text(tr('Одоогийн нийтлэлүүдийг бүгдийг үзлээ.'),
                       style: AppTextStyles.bodySm
                           .copyWith(color: AppColors.textTertiary)),
                 ),
@@ -1623,19 +1624,19 @@ class _EmptyFeed extends StatelessWidget {
   Widget build(BuildContext context) => EmptyState(
         illustration: 'assets/images/illustrations/empty_feed.svg',
         title: followingOnly
-            ? 'Дагаж буй хүмүүсийн нийтлэл'
-            : 'Нийтлэл алга байна',
+            ? tr('Дагаж буй хүмүүсийн нийтлэл')
+            : tr('Нийтлэл алга байна'),
         subtitle: followingOnly
-            ? 'Таны дагадаг хүмүүсийн шинэ нийтлэл энд харагдана. Бүх нийтлэлээс сонирхол нэгтэй хүмүүсээ олоорой.'
-            : 'Өнөө шөнийн мөчөө хамгийн түрүүнд хуваалцаарай.',
+            ? tr('Таны дагадаг хүмүүсийн шинэ нийтлэл энд харагдана. Бүх нийтлэлээс сонирхол нэгтэй хүмүүсээ олоорой.')
+            : tr('Өнөө шөнийн мөчөө хамгийн түрүүнд хуваалцаарай.'),
         action: followingOnly
             ? TextButton.icon(
                 onPressed: onBrowse,
                 icon: const Icon(Icons.explore_outlined),
-                label: const Text('Бүх нийтлэл үзэх'))
+                label: Text(tr('Бүх нийтлэл үзэх')))
             // Хоосон төлвийн primary CTA — нэг GradientButton (DS-03)
             : GradientButton(
-                label: 'Зураг оруулах',
+                label: tr('Зураг оруулах'),
                 icon: const Icon(AppIcons.add, size: 18),
                 size: GradientButtonSize.md,
                 fullWidth: false,
@@ -1657,8 +1658,8 @@ class _ErrorView extends StatelessWidget {
           child: OwlLoading(
               size: 56,
               state: OwlLoadingState.error,
-              message: 'Нийтлэлүүдийг ачаалж чадсангүй',
-              detail: 'Холболтоо шалгаад дахин оролдоорой.',
+              message: tr('Нийтлэлүүдийг ачаалж чадсангүй'),
+              detail: tr('Холболтоо шалгаад дахин оролдоорой.'),
               onRetry: onRetry),
         ),
       );

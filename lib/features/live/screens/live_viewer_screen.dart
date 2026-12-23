@@ -19,6 +19,7 @@ import '../../../models/user_profile.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
+import '../../../core/l10n/tr.dart';
 
 enum _Stage { connecting, watching, ended, failed }
 
@@ -124,7 +125,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
       setState(() {
         _stage = _Stage.failed;
         _error =
-            error is MediaFailure ? error.message : 'Live-д нэгдэж чадсангүй.';
+            error is MediaFailure ? error.message : tr('Live-д нэгдэж чадсангүй.');
       });
     }
   }
@@ -198,7 +199,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
   /// report says that it was one.
   void _hostMenu() => showUserOptionsSheet(context,
       userId: _hostId!,
-      username: (_hostUsername ?? 'хэрэглэгч').replaceAll('@', ''),
+      username: (_hostUsername ?? tr('хэрэглэгч')).replaceAll('@', ''),
       reportNote: 'Live үзэж байхдаа мэдээлсэн (${widget.liveId})',
       onBlocked: _close);
 
@@ -246,12 +247,12 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
                           switch (_stage) {
                             _Stage.connecting ||
                             _Stage.watching when calling =>
-                              'Дуудлагын үеэр live үзэх боломжгүй.',
-                            _Stage.connecting => 'Холбогдож байна…',
-                            _Stage.watching => 'Видео ачаалж байна…',
-                            _Stage.ended => 'Live дууслаа',
+                              tr('Дуудлагын үеэр live үзэх боломжгүй.'),
+                            _Stage.connecting => tr('Холбогдож байна…'),
+                            _Stage.watching => tr('Видео ачаалж байна…'),
+                            _Stage.ended => tr('Live дууслаа'),
                             _Stage.failed =>
-                              _error ?? 'Live-д нэгдэж чадсангүй.',
+                              _error ?? tr('Live-д нэгдэж чадсангүй.'),
                           },
                           key: const ValueKey('live-viewer-status'),
                           textAlign: TextAlign.center,
@@ -264,13 +265,13 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
                         FilledButton(
                             key: const ValueKey('live-viewer-retry'),
                             onPressed: _retry,
-                            child: const Text('Дахин оролдох')),
+                            child: Text(tr('Дахин оролдох'))),
                       ] else if (_stage == _Stage.ended) ...[
                         const SizedBox(height: AppSpacing.x5),
                         FilledButton(
                             key: const ValueKey('live-viewer-close'),
                             onPressed: _close,
-                            child: const Text('Хаах')),
+                            child: Text(tr('Хаах'))),
                       ],
                     ]),
                   ),
@@ -296,7 +297,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
                       icon: AppIcons.back,
                       iconSize: 24,
                       onMedia: true,
-                      tooltip: 'Буцах',
+                      tooltip: tr('Буцах'),
                       onTap: _close),
                   const SizedBox(width: 4),
                   AppAvatar(
@@ -344,7 +345,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
                         icon: AppIcons.more,
                         iconSize: 24,
                         onMedia: true,
-                        tooltip: 'Мэдээлэх, блоклох',
+                        tooltip: tr('Мэдээлэх, блоклох'),
                         onTap: _hostMenu),
                 ]),
               ),

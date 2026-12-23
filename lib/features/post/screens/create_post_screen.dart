@@ -34,6 +34,7 @@ import '../services/content_publication.dart';
 import '../widgets/text_post_card.dart';
 import '../widgets/post_music.dart';
 import '../../../core/constants/story_music.dart' show StorySong;
+import '../../../core/l10n/tr.dart';
 
 const int _maxImages = 10;
 
@@ -133,7 +134,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       !_loading && !_picking && _pendingRow == null && _session.isCurrent;
   // Never leave a silent tap: say why the draft cannot continue.
   void _explainSessionChanged() =>
-      _fail('Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.');
+      _fail(tr('Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.'));
 
   void _fail(String message) => setState(() => _error = message);
 
@@ -161,28 +162,28 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   Future<void> _requestClose() async {
     if (_loading || _picking) {
-      _toast('Илгээх эсвэл файл сонгох үйлдэл дуусахыг хүлээнэ үү.');
+      _toast(tr('Илгээх эсвэл файл сонгох үйлдэл дуусахыг хүлээнэ үү.'));
       return;
     }
     if (_hasDraft) {
       final discard = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-                title: const Text('Нооргоос гарах уу?'),
+                title: Text(tr('Нооргоос гарах уу?')),
                 content: Text(_pendingRow == null
-                    ? 'Сонгосон медиа, бичсэн тайлбар энэ дэлгэцээс гарахад хадгалагдахгүй.'
-                    : 'Нийтлэлийн төлөв тодорхойгүй байна. Feed-ээ шалгана уу; гарснаар серверийн хүсэлт цуцлагдахгүй.'),
+                    ? tr('Сонгосон медиа, бичсэн тайлбар энэ дэлгэцээс гарахад хадгалагдахгүй.')
+                    : tr('Нийтлэлийн төлөв тодорхойгүй байна. Feed-ээ шалгана уу; гарснаар серверийн хүсэлт цуцлагдахгүй.')),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Үргэлжлүүлэх')),
+                      child: Text(tr('Үргэлжлүүлэх##Stay'))),
                   // Ноорог хаях баталгаа — dangerFill дээр цагаан (DS-03)
                   FilledButton(
                       style: FilledButton.styleFrom(
                           backgroundColor: AppColors.dangerFill,
                           foregroundColor: Colors.white),
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Гарах'))
+                      child: Text(tr('Гарах')))
                 ],
               ));
       if (!mounted || discard != true) return;
@@ -221,7 +222,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     }
     if (_freeSlots(append: append) <= 0) return;
     if (video && _freeVideoSlots(append: append) <= 0) {
-      _toast('Нэг постод $_maxVideos хүртэл видео оруулна.');
+      _toast(tr('Нэг постод {0} хүртэл видео оруулна.', [_maxVideos]));
       return;
     }
     _videoCtrl?.pause();
@@ -236,7 +237,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(permissionHint(
-            'Камер нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.'));
+            tr('Камер нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.')));
       }
     } finally {
       if (mounted) setState(() => _picking = false);
@@ -275,7 +276,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               imagesOnly: _freeVideoSlots(append: append) <= 0);
       await _acceptMedia(picked, append: append);
     } catch (_) {
-      if (mounted) _fail('Медиа сонгож чадсангүй. Дахин оролдоно уу.');
+      if (mounted) _fail(tr('Медиа сонгож чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -331,10 +332,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     }
     if (accepted.isEmpty) {
       _fail(tooLong.isNotEmpty
-          ? 'Видео хэт урт байна. 2 минутаас богино видео сонгоно уу.'
+          ? tr('Видео хэт урт байна. 2 минутаас богино видео сонгоно уу.')
           : widget.videoOnly
-              ? '${_pickableVideoMb}MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'
-              : 'Тохирох файл алга. Нэг пост 10 хүртэл файл, үүнээс 5 хүртэл видео; зураг 25MB, видео ${_pickableVideoMb}MB хүртэл.');
+              ? tr('{0}MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.', [_pickableVideoMb])
+              : tr('Тохирох файл алга. Нэг пост 10 хүртэл файл, үүнээс 5 хүртэл видео; зураг 25MB, видео {0}MB хүртэл.', [_pickableVideoMb]));
       return;
     }
     // Validate replacement before releasing the existing draft.
@@ -355,7 +356,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     });
     if (accepted.length < picked.length) {
       _toast(
-          'Зөвшөөрөгдсөн ${accepted.length} файл нэмлээ. Бусдыг нь төрөл, хэмжээ, урт эсвэл тооны хязгаараар (10 файл, 5 видео) алгаслаа.');
+          tr('Зөвшөөрөгдсөн {0} файл нэмлээ. Бусдыг нь төрөл, хэмжээ, урт эсвэл тооны хязгаараар (10 файл, 5 видео) алгаслаа.', [accepted.length]));
     }
     await _previewVideoAt(_page);
   }
@@ -383,7 +384,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       }
     } catch (_) {
       if (mounted && _session.isCurrent && identical(_videoFile, file)) {
-        _toast('Видео урьдчилан тоглуулах боломжгүй байна.');
+        _toast(tr('Видео урьдчилан тоглуулах боломжгүй байна.'));
       }
     }
     controller.dispose();
@@ -404,7 +405,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       setState(() => _media[at] = file);
       revokePreviewUrl(before.previewUrl);
     } catch (_) {
-      if (mounted) _toast('Зургийг засаж чадсангүй. Дахин оролдоно уу.');
+      if (mounted) _toast(tr('Зургийг засаж чадсангүй. Дахин оролдоно уу.'));
     }
   }
 
@@ -446,14 +447,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     if (_loading || _picking || _choosingVenue) return;
     if (!_session.isCurrent) {
       setState(() => _error =
-          'Нэвтрэх хаяг өөрчлөгдсөн байна. Нооргийг өөр хаягаар нийтлэхгүй.');
+          tr('Нэвтрэх хаяг өөрчлөгдсөн байна. Нооргийг өөр хаягаар нийтлэхгүй.'));
       return;
     }
     final textOnly = _textPost;
     if (_media.isEmpty && !textOnly) {
       setState(() => _error = widget.videoOnly
-          ? 'Видео сонгоно уу'
-          : 'Зураг, видео сонгох эсвэл бичвэрээ бичнэ үү');
+          ? tr('Видео сонгоно уу')
+          : tr('Зураг, видео сонгох эсвэл бичвэрээ бичнэ үү'));
       return;
     }
     final media = List<PickedMediaFile>.of(_media);
@@ -561,7 +562,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     } catch (error) {
       var message = error is PublicationFailure
           ? error.message
-          : 'Илгээж чадсангүй. Ноорог хэвээр байна; дахин оролдоно уу.';
+          : tr('Илгээж чадсангүй. Ноорог хэвээр байна; дахин оролдоно уу.');
       if (error is PublicationRejected) {
         // This request saved nothing, so the draft is editable again and the
         // next attempt uploads it under a new id. After an unanswered attempt
@@ -605,10 +606,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         appBar: AppBar(
           backgroundColor: AppColors.bgBase,
           leading: IconButton(
-              tooltip: 'Хаах',
+              tooltip: tr('Хаах'),
               onPressed: (_loading || _picking) ? null : _requestClose,
               icon: const Icon(AppIcons.close)),
-          title: Text(widget.videoOnly ? 'Богино видео' : 'Шинэ пост',
+          title: Text(widget.videoOnly ? tr('Богино видео') : tr('Шинэ пост'),
               style: AppTextStyles.title),
         ),
         body: Column(children: [
@@ -620,15 +621,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 cacheExtent: 2000,
                 children: [
               if (_picking)
-                const Padding(
-                    padding: EdgeInsets.only(bottom: 16),
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
                     child: Row(children: [
-                      SizedBox(
+                      const SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2)),
-                      SizedBox(width: 12),
-                      Expanded(child: Text('Медиа сонгож байна…'))
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(tr('Медиа сонгож байна…')))
                     ])),
               // ── Media picker / carousel preview ──
               // One list child whatever it shows: the fields below keep their
@@ -678,7 +679,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       Expanded(
                           child: OutlineButton(
                               key: const ValueKey('post-take-photo'),
-                              label: 'Зураг авах',
+                              label: tr('Зураг авах'),
                               size: GradientButtonSize.md,
                               icon: const Icon(Icons.photo_camera_outlined,
                                   size: 18),
@@ -690,7 +691,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     Expanded(
                         child: OutlineButton(
                             key: const ValueKey('post-record-video'),
-                            label: 'Бичлэг хийх',
+                            label: tr('Бичлэг хийх'),
                             size: GradientButtonSize.md,
                             icon: const Icon(Icons.videocam_outlined, size: 18),
                             onPressed: _canEdit
@@ -703,8 +704,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     padding: const EdgeInsets.only(top: 10),
                     child: Text(
                         _textPost
-                            ? 'Зураггүй пост: бичвэр тань энэ өнгөт карт болж нийтлэгдэнэ.'
-                            : 'Зураггүй бол доор бичвэрээ бичээд шууд хуваалцаж болно.',
+                            ? tr('Зураггүй пост: бичвэр тань энэ өнгөт карт болж нийтлэгдэнэ.')
+                            : tr('Зураггүй бол доор бичвэрээ бичээд шууд хуваалцаж болно.'),
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyXs
                             .copyWith(color: AppColors.textSecondary)),
@@ -774,7 +775,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
               const SizedBox(height: 24),
 
-              Text('ТАЙЛБАР',
+              Text(tr('ТАЙЛБАР'),
                   style: AppTextStyles.labelSm.copyWith(
                       color: AppColors.textSecondary, letterSpacing: 0.8)),
               const SizedBox(height: 8),
@@ -785,7 +786,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 maxLength: 300,
                 style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
                 decoration: InputDecoration(
-                    hintText: 'Өнөө шөнө юу болов? #hashtag, @нэр бичиж болно',
+                    hintText: tr('Өнөө шөнө юу болов? #hashtag, @нэр бичиж болно'),
                     counterStyle: AppTextStyles.bodyXs
                         .copyWith(color: AppColors.textTertiary)),
               ),
@@ -798,7 +799,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               const SizedBox(height: 20),
 
               if (_musicAllowed) ...[
-                Text('ДУУ',
+                Text(tr('ДУУ'),
                     style: AppTextStyles.labelSm.copyWith(
                         color: AppColors.textSecondary, letterSpacing: 0.8)),
                 const SizedBox(height: 8),
@@ -827,8 +828,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       Expanded(
                           child: Text(
                               _song == null
-                                  ? 'Дуу нэмэх (сонголтоор)'
-                                  : '${_song!.title} · ${_song!.artist}',
+                                  ? tr('Дуу нэмэх (сонголтоор)')
+                                  : '${tr(_song!.title)} · ${_song!.artist}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.bodyMd.copyWith(
@@ -837,7 +838,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                       : AppColors.textTertiary))),
                       if (_song != null)
                         IconButton(
-                            tooltip: 'Дууг хасах',
+                            tooltip: tr('Дууг хасах'),
                             onPressed: _canEdit
                                 ? () => setState(() => _song = null)
                                 : null,
@@ -851,7 +852,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 const SizedBox(height: 20),
               ],
 
-              Text('БАЙРШИЛ',
+              Text(tr('БАЙРШИЛ'),
                   style: AppTextStyles.labelSm.copyWith(
                       color: AppColors.textSecondary, letterSpacing: 0.8)),
               const SizedBox(height: 8),
@@ -877,14 +878,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         size: 20),
                     const SizedBox(width: 10),
                     Expanded(
-                        child: Text(_venueName ?? 'Байршил нэмэх (сонголтоор)',
+                        child: Text(_venueName ?? tr('Байршил нэмэх (сонголтоор)'),
                             style: AppTextStyles.bodyMd.copyWith(
                                 color: _venueName != null
                                     ? AppColors.textPrimary
                                     : AppColors.textTertiary))),
                     if (_venueName != null)
                       IconButton(
-                          tooltip: 'Байршлыг хасах',
+                          tooltip: tr('Байршлыг хасах'),
                           onPressed: _canEdit
                               ? () => setState(() {
                                     _venueName = null;
@@ -902,8 +903,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               const SizedBox(height: 8),
               Text(
                 widget.videoOnly
-                    ? 'Байршилтай видео газрын хэмнэлд 7 хоног тооцогдоно. Видео болон байршил хэвээр үлдэнэ.'
-                    : 'Байршилтай пост газрын хэмнэлд 7 хоног тооцогдоно. Пост болон байршил хэвээр үлдэнэ.',
+                    ? tr('Байршилтай видео газрын хэмнэлд 7 хоног тооцогдоно. Видео болон байршил хэвээр үлдэнэ.')
+                    : tr('Байршилтай пост газрын хэмнэлд 7 хоног тооцогдоно. Пост болон байршил хэвээр үлдэнэ.'),
                 style:
                     AppTextStyles.bodyXs.copyWith(color: AppColors.textSecondary),
               ),
@@ -947,12 +948,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       key: const ValueKey('post-publish'),
                       busy: _loading,
                       label: _pendingRow != null
-                          ? 'Дахин шалгах'
+                          ? tr('Дахин шалгах')
                           : widget.videoOnly
-                              ? 'Reel хуваалцах'
+                              ? tr('Reel хуваалцах')
                               : _media.length > 1
-                                  ? 'Хуваалцах (${_media.length})'
-                                  : 'Хуваалцах',
+                                  ? tr('Хуваалцах ({0})', [_media.length])
+                                  : tr('Хуваалцах'),
                       onPressed: (!_canShare || _loading || _picking) ? null : _post,
                     ),
                   ]),
@@ -986,7 +987,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         backgroundColor: Colors.white24,
                         strokeWidth: 4)),
                 const SizedBox(height: 10),
-                Text('Илгээж байна...',
+                Text(tr('Илгээж байна...'),
                     style:
                         AppTextStyles.bodySm.copyWith(color: Colors.white70)),
               ]),
@@ -1004,7 +1005,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 Semantics(
                   button: true,
                   selected: i == _textStyle,
-                  label: 'Дэвсгэр өнгө ${i + 1}',
+                  label: tr('Дэвсгэр өнгө {0}', [i + 1]),
                   child: _Press(
                     key: ValueKey('text-post-style-$i'),
                     onTap:
@@ -1032,7 +1033,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             key: const ValueKey('text-post-pick-media'),
             onPressed: _canEdit ? _chooseMedia : null,
             icon: const Icon(Icons.perm_media_outlined, size: 18),
-            label: const Text('Зураг сонгох')),
+            label: Text(tr('Зураг сонгох'))),
       ]);
 
   Widget _buildPreview() {
@@ -1131,7 +1132,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       const Icon(Icons.auto_awesome_rounded,
                           color: Colors.white, size: 16),
                       const SizedBox(width: AppSpacing.x2),
-                      Text('Засах, filter',
+                      Text(tr('Засах, filter'),
                           style: AppTextStyles.labelMd
                               .copyWith(color: Colors.white)),
                     ]),
@@ -1240,8 +1241,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 const SizedBox(height: 4),
                 Text(
                     _media.length > 1
-                        ? 'Илгээж байна ${_uploadIndex + 1}/${_media.length}...'
-                        : 'Илгээж байна...',
+                        ? tr('Илгээж байна {0}/{1}...', [_uploadIndex + 1, _media.length])
+                        : tr('Илгээж байна...'),
                     style:
                         AppTextStyles.bodyMd.copyWith(color: Colors.white70)),
               ])),
@@ -1258,10 +1259,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       final venue = await pickDiscoveryVenue(
         context,
         selectedRef: _venueRef,
-        title: widget.videoOnly ? 'Видеоны байршил' : 'Постын байршил',
+        title: widget.videoOnly ? tr('Видеоны байршил') : tr('Постын байршил'),
         helperText: widget.videoOnly
-            ? 'Нийтэлснээс хойш 7 хоног газрын хэмнэлд тооцогдоно. Видео болон байршил хэвээр үлдэнэ.'
-            : 'Нийтэлснээс хойш 7 хоног газрын хэмнэлд тооцогдоно. Пост болон байршил хэвээр үлдэнэ.',
+            ? tr('Нийтэлснээс хойш 7 хоног газрын хэмнэлд тооцогдоно. Видео болон байршил хэвээр үлдэнэ.')
+            : tr('Нийтэлснээс хойш 7 хоног газрын хэмнэлд тооцогдоно. Пост болон байршил хэвээр үлдэнэ.'),
         loader: widget.venueLoader,
       );
       if (venue != null && mounted && _canEdit) {
@@ -1393,7 +1394,7 @@ class _PickerPlaceholder extends StatelessWidget {
 
   /// The length counts where the phone makes a large video smaller.
   String get _limit =>
-      '${canCompressVideo ? '2 минут, ' : ''}${_pickableVideoMb}MB хүртэл';
+      tr('{0}{1}MB хүртэл', [canCompressVideo ? tr('2 минут, ') : '', _pickableVideoMb]);
 
   @override
   Widget build(BuildContext context) => Column(
@@ -1415,13 +1416,13 @@ class _PickerPlaceholder extends StatelessWidget {
                 size: 38),
           ),
           const SizedBox(height: 16),
-          Text(videoOnly ? 'Видео сонгох' : 'Зураг, видео сонгох (10 хүртэл)',
+          Text(videoOnly ? tr('Видео сонгох') : tr('Зураг, видео сонгох (10 хүртэл)'),
               style: AppTextStyles.labelLg, textAlign: TextAlign.center),
           const SizedBox(height: 6),
           Text(
               videoOnly
-                  ? 'Нэг видео · $_limit\nMP4, MOV, WebM'
-                  : 'Зураг 25MB · Видео $_limit\nMP4, MOV, WebM, JPG, PNG',
+                  ? tr('Нэг видео · {0}\nMP4, MOV, WebM', [_limit])
+                  : tr('Зураг 25MB · Видео {0}\nMP4, MOV, WebM, JPG, PNG', [_limit]),
               textAlign: TextAlign.center,
               style:
                   AppTextStyles.bodyXs.copyWith(color: AppColors.textTertiary)),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../services/auth_provider_settings.dart';
 import 'auth_ui.dart' show AppleSignInButton, OrDivider;
+import '../../../core/l10n/tr.dart';
 
 /// Allows auth routes and their sign-in actions to share the same settings
 /// source. Outside a supplied scope the app-wide public-settings cache is used.
@@ -77,7 +78,7 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                   child: Center(
                       child: Semantics(
                           liveRegion: true,
-                          child: Text('Нэвтрэх нэмэлт аргуудыг шалгаж байна…',
+                          child: Text(tr('Нэвтрэх нэмэлт аргуудыг шалгаж байна…'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                   color: Theme.of(context).brightness ==
@@ -94,7 +95,7 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                     Semantics(
                         liveRegion: true,
                         child: Text(
-                            'Apple, Google нэвтрэлтийг шалгаж чадсангүй.',
+                            tr('Apple, Google нэвтрэлтийг шалгаж чадсангүй.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: Theme.of(context).brightness ==
@@ -107,7 +108,7 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                         style: TextButton.styleFrom(
                             minimumSize: const Size(48, 48)),
                         icon: const Icon(Icons.refresh),
-                        label: const Text('Дахин шалгах')),
+                        label: Text(tr('Дахин шалгах'))),
                   ])));
         }
         final providers = snapshot.requireData;

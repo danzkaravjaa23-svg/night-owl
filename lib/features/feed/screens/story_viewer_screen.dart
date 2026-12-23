@@ -35,6 +35,7 @@ import '../../map/providers/venue_story_activity_provider.dart';
 import '../../../core/constants/story_music.dart';
 import '../../../core/widgets/owl_sticker.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 class StoryViewerScreen extends StatefulWidget {
   final List<StoryRing> rings;
@@ -273,8 +274,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     const SizedBox(width: 8),
                     Text(
                         snap.hasError
-                            ? 'Ачаалж чадсангүй'
-                            : '${rows.length} хүн үзсэн',
+                            ? tr('Ачаалж чадсангүй')
+                            : tr('{0} хүн үзсэн', [rows.length]),
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, fontSize: 16)),
                   ]),
@@ -291,7 +292,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                           onPressed: () => setSheet(() {
                                 future = load();
                               }),
-                          child: const Text('Дахин оролдох')),
+                          child: Text(tr('Дахин оролдох'))),
                     ),
                   ),
                 if (rows.isNotEmpty)
@@ -301,11 +302,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         key: const ValueKey('story-viewers-search'),
                         controller: search,
                         onChanged: (_) => setSheet(() {}),
-                        hint: 'Нэрээр хайх...'),
+                        hint: tr('Нэрээр хайх...')),
                   ),
                 if (rows.isNotEmpty && shown.isEmpty)
-                  const Padding(
-                      padding: EdgeInsets.all(24), child: Text('Олдсонгүй')),
+                  Padding(
+                      padding: const EdgeInsets.all(24), child: Text(tr('Олдсонгүй'))),
                 Flexible(
                   child: ListView.builder(
                     shrinkWrap: true,
@@ -322,7 +323,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         // The quickest way to keep somebody from my stories.
                         trailing: IconButton(
                             key: ValueKey('story-hide-${r['viewer_id']}'),
-                            tooltip: 'Story-гоо нуух',
+                            tooltip: tr('Story-гоо нуух'),
                             icon: const Icon(Icons.visibility_off_outlined),
                             onPressed: () => _hideMineFrom(
                                 sheet, '${r['viewer_id']}', name)),
@@ -354,19 +355,19 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           ListTile(
               key: const ValueKey('story-highlight'),
               leading: const Icon(Icons.bookmark_add_outlined),
-              title: const Text('Highlight-д нэмэх'),
-              subtitle: const Text('24 цагийн дараа ч профайлд үлдэнэ'),
+              title: Text(tr('Highlight-д нэмэх')),
+              subtitle: Text(tr('24 цагийн дараа ч профайлд үлдэнэ')),
               onTap: () => Navigator.pop(sheet, 'highlight')),
           ListTile(
               key: const ValueKey('story-edit'),
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('Засах'),
-              subtitle: const Text('Тайлбар, байршил, тэмдэглэсэн хүмүүс'),
+              title: Text(tr('Засах')),
+              subtitle: Text(tr('Тайлбар, байршил, тэмдэглэсэн хүмүүс')),
               onTap: () => Navigator.pop(sheet, 'edit')),
           ListTile(
               key: const ValueKey('story-delete'),
               leading: const Icon(Icons.delete_outline_rounded),
-              title: const Text('Устгах'),
+              title: Text(tr('Устгах')),
               iconColor: AppColors.dangerDark,
               textColor: AppColors.dangerDark,
               onTap: () => Navigator.pop(sheet, 'delete')),
@@ -386,17 +387,17 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final sure = await showDialog<bool>(
       context: sheet,
       builder: (dialog) => AlertDialog(
-        title: Text('Story-гоо @$name-с нуух уу?'),
-        content: const Text('Таны бүх story түүнд харагдахгүй. Тэр мэдэхгүй. '
-            'Тохиргоо › Нууцлал дотроос буцааж болно.'),
+        title: Text(tr('Story-гоо @{0}-с нуух уу?', [name])),
+        content: Text(tr('Таны бүх story түүнд харагдахгүй. Тэр мэдэхгүй. '
+            'Тохиргоо › Нууцлал дотроос буцааж болно.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           FilledButton(
               key: const ValueKey('story-hide-confirm'),
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Нуух')),
+              child: Text(tr('Нуух'))),
         ],
       ),
     );
@@ -419,19 +420,19 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           ListTile(
               key: const ValueKey('story-mute'),
               leading: const Icon(Icons.volume_off_outlined),
-              title: Text('@$name-ийн story-г нуух'),
-              subtitle: const Text('Мөрөнд дахин гарахгүй. Тэр мэдэхгүй.'),
+              title: Text(tr('@{0}-ийн story-г нуух', [name])),
+              subtitle: Text(tr('Мөрөнд дахин гарахгүй. Тэр мэдэхгүй.')),
               onTap: () => Navigator.pop(sheet, 'mute')),
           ListTile(
               key: const ValueKey('story-hide-mine'),
               leading: const Icon(Icons.visibility_off_outlined),
-              title: Text('Story-гоо @$name-с нуух'),
-              subtitle: const Text('Таны story түүнд харагдахгүй'),
+              title: Text(tr('Story-гоо @{0}-с нуух', [name])),
+              subtitle: Text(tr('Таны story түүнд харагдахгүй')),
               onTap: () => Navigator.pop(sheet, 'hide')),
           ListTile(
               key: const ValueKey('story-report'),
               leading: const Icon(Icons.flag_outlined),
-              title: const Text('Мэдээлэх'),
+              title: Text(tr('Мэдээлэх')),
               iconColor: AppColors.dangerDark,
               textColor: AppColors.dangerDark,
               onTap: () => Navigator.pop(sheet, 'report')),
@@ -465,11 +466,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           posts: before[userId]?.posts ?? false, stories: true);
       refreshAfterMute(container.invalidate);
     } catch (_) {
-      _say('Хадгалж чадсангүй. Дахин оролдоно уу.', failed: true);
+      _say(tr('Хадгалж чадсангүй. Дахин оролдоно уу.'), failed: true);
       return false;
     }
     if (!mounted) return true;
-    _say('@$name-ийн story мөрөнд харагдахгүй боллоо');
+    _say(tr('@{0}-ийн story мөрөнд харагдахгүй боллоо', [name]));
     _nextRing();
     return true;
   }
@@ -487,7 +488,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         ],
         hasUnseenStories: ring.hasUnseenStories));
     _refreshPlaces();
-    _say('Story засагдлаа');
+    _say(tr('Story засагдлаа'));
   }
 
   /// True when the story is gone and the next one, or nothing, is showing.
@@ -495,19 +496,19 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final sure = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Story-г устгах уу?'),
-        content: const Text('Бүх хүнээс алга болно. Буцааж болохгүй.'),
+        title: Text(tr('Story-г устгах уу?')),
+        content: Text(tr('Бүх хүнээс алга болно. Буцааж болохгүй.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           FilledButton(
               key: const ValueKey('story-delete-confirm'),
               style: FilledButton.styleFrom(
                   backgroundColor: AppColors.dangerFill,
                   foregroundColor: Colors.white),
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Устгах')),
+              child: Text(tr('Устгах'))),
         ],
       ),
     );
@@ -515,12 +516,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     try {
       await StoryService.delete(story.id);
     } catch (_) {
-      _say('Устгаж чадсангүй. Дахин оролдоно уу.', failed: true);
+      _say(tr('Устгаж чадсангүй. Дахин оролдоно уу.'), failed: true);
       return false;
     }
     if (!mounted) return true;
     _refreshPlaces();
-    _say('Story устлаа');
+    _say(tr('Story устлаа'));
     final ring = _currentRing;
     final left = [
       for (final other in ring.stories)
@@ -602,9 +603,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     try {
       await DiscoveryService().send(authorId, text, story: _currentStory.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Илгээлээ'),
-            duration: Duration(seconds: 1),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Илгээлээ')),
+            duration: const Duration(seconds: 1),
             behavior: SnackBarBehavior.floating));
       }
     } catch (error) {
@@ -617,8 +618,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(
                 unsure
-                    ? 'Илгээсэн эсэхийг баталж чадсангүй. Давтан илгээхээс өмнө яриагаа шалгаарай.'
-                    : 'Илгээж чадсангүй',
+                    ? tr('Илгээсэн эсэхийг баталж чадсангүй. Давтан илгээхээс өмнө яриагаа шалгаарай.')
+                    : tr('Илгээж чадсангүй'),
                 style: const TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
       }
@@ -1063,7 +1064,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                 Expanded(
                     child: Semantics(
                   button: true,
-                  label: 'Профайл нээх',
+                  label: tr('Профайл нээх'),
                   child: GestureDetector(
                     key: const ValueKey('story-author'),
                     behavior: HitTestBehavior.opaque,
@@ -1113,7 +1114,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                 )),
                 if (story.closeFriends)
                   Semantics(
-                    label: 'Ойрын найзуудын story',
+                    label: tr('Ойрын найзуудын story'),
                     child: Container(
                         key: const ValueKey('story-close-friends'),
                         padding: const EdgeInsets.all(5),
@@ -1127,8 +1128,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   IconButton(
                       key: const ValueKey('story-menu'),
                       tooltip: widget.highlight == null
-                          ? 'Засах, устгах'
-                          : 'Highlight засах',
+                          ? tr('Засах, устгах')
+                          : tr('Highlight засах'),
                       icon: Icon(
                           widget.highlight == null
                               ? AppIcons.more
@@ -1140,7 +1141,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                 else
                   IconButton(
                       key: const ValueKey('story-other-menu'),
-                      tooltip: 'Нуух, мэдээлэх',
+                      tooltip: tr('Нуух, мэдээлэх'),
                       icon: const Icon(AppIcons.more, color: Colors.white),
                       onPressed: _otherStoryMenu),
                 // Sound on/off: a video's own sound or a photo's music.
@@ -1151,7 +1152,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         final muted = isVideo ? m : _userMuted;
                         return Semantics(
                           button: true,
-                          label: muted ? 'Дуу асаах' : 'Дуу хаах',
+                          label: muted ? tr('Дуу асаах') : tr('Дуу хаах'),
                           child: _Pressable(
                               onTap: _toggleMute,
                               // 11 + 22 + 11: a 44 px target.
@@ -1170,7 +1171,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                 // Хаах 32 — 40px+ хүрэлтийн талбай
                 Semantics(
                   button: true,
-                  label: 'Хаах',
+                  label: tr('Хаах'),
                   child: _Pressable(
                     onTap: _close,
                     child: const Padding(
@@ -1223,7 +1224,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                       if (mounted && !_closed) _resume();
                                     },
                                     child: _storyPill(Icons.grid_view_rounded,
-                                        'Нийтлэлийг харах'),
+                                        tr('Нийтлэлийг харах')),
                                   ),
                                 ),
                               ),
@@ -1306,7 +1307,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                   },
                                   icon: const Icon(Icons.visibility_outlined,
                                       size: 20),
-                                  label: const Text('Хэн үзсэн'),
+                                  label: Text(tr('Хэн үзсэн')),
                                 ),
                               ),
                             // ── Түргэн реакц — Instagram маягийн emoji мөр
@@ -1391,7 +1392,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                   onSubmitted: _sendReply,
                                                   decoration: InputDecoration(
                                                     hintText:
-                                                        'Мессеж илгээх...',
+                                                        tr('Мессеж илгээх...'),
                                                     hintStyle: TextStyle(
                                                         color: Colors.white
                                                             .withValues(
@@ -1418,7 +1419,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                 Semantics(
                                   button: true,
                                   toggled: _likedMap[story.id] ?? false,
-                                  label: 'Таалагдах',
+                                  label: tr('Таалагдах'),
                                   child: _Pressable(
                                     onTap: _toggleLike,
                                     child: Container(
@@ -1455,7 +1456,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                 // Илгээх — градиент дугуй CTA + glow
                                 Semantics(
                                   button: true,
-                                  label: 'Илгээх',
+                                  label: tr('Илгээх'),
                                   child: _Pressable(
                                       onTap: () => _sendReply(_replyCtrl.text),
                                       child: Container(
@@ -1508,9 +1509,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   String _timeAgo(DateTime dt) {
     final diff = DateTime.now().difference(dt);
     // Not "0м өмнө": posts and comments say "Одоо" too.
-    if (diff.inSeconds < 60) return 'Одоо';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}м өмнө';
-    return '${diff.inHours}ц өмнө';
+    if (diff.inSeconds < 60) return tr('Одоо');
+    if (diff.inMinutes < 60) return tr('{0}м өмнө', [diff.inMinutes]);
+    return tr('{0}ц өмнө', [diff.inHours]);
   }
 }
 

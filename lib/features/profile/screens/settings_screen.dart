@@ -25,6 +25,8 @@ import '../../../core/widgets/update_notice.dart' show installedBuildProvider;
 import '../../auth/services/account_metadata_service.dart';
 import '../../../core/services/push_service.dart';
 import '../../notifications/push_nudge.dart';
+import '../../../core/l10n/language_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The commit of an Android test build (tools/deployment/build_android.ps1).
 const _buildLabel = String.fromEnvironment('BUILD_LABEL');
@@ -83,10 +85,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       final applied = await (widget.metadataService ?? AccountMetadataService())
           .update({'discovery_analytics_consent': value}, ownerId: owner);
       if (!mounted || owner != ref.read(sessionUserIdProvider)) return;
-      if (!applied) _toast('Хаяг өөрчлөгдсөн байна. Дахин нэвтэрч оролдоорой.');
+      if (!applied) _toast(tr('Хаяг өөрчлөгдсөн байна. Дахин нэвтэрч оролдоорой.'));
     } catch (_) {
       if (mounted && owner == ref.read(sessionUserIdProvider)) {
-        _toast('Зөвшөөрлийг хадгалж чадсангүй. Дахин оролдоорой.');
+        _toast(tr('Зөвшөөрлийг хадгалж чадсангүй. Дахин оролдоорой.'));
       }
     } finally {
       if (mounted) setState(() => _savingConsent = false);
@@ -109,7 +111,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       if (Supabase.instance.client.auth.currentUser == null) {
         context.go(AppRoutes.authLanding);
       } else {
-        _toast('Гарч чадсангүй. Холболтоо шалгаад дахин оролдоорой.');
+        _toast(tr('Гарч чадсангүй. Холболтоо шалгаад дахин оролдоорой.'));
       }
     } finally {
       AuthReturn.leaving = false;
@@ -129,7 +131,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     try {
       await ref.read(userSettingsProvider.notifier).setNotifications(v);
     } catch (_) {
-      if (mounted) _toast('Тохиргоо хадгалж чадсангүй');
+      if (mounted) _toast(tr('Тохиргоо хадгалж чадсангүй'));
     }
   }
 
@@ -137,7 +139,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     try {
       await ref.read(userSettingsProvider.notifier).setSound(value);
     } catch (_) {
-      if (mounted) _toast('Тохиргоо хадгалж чадсангүй');
+      if (mounted) _toast(tr('Тохиргоо хадгалж чадсангүй'));
     }
   }
 
@@ -150,7 +152,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       try {
         await ref.read(userSettingsProvider.notifier).setPush(value);
       } catch (_) {
-        if (mounted) _toast('Тохиргоо хадгалж чадсангүй');
+        if (mounted) _toast(tr('Тохиргоо хадгалж чадсангүй'));
         return;
       }
     }
@@ -173,7 +175,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     try {
       message = await _runPushTest(registration);
     } catch (_) {
-      message = 'Одоогоор шалгах боломжгүй байна.';
+      message = tr('Одоогоор шалгах боломжгүй байна.');
     }
     if (!mounted) return;
     setState(() => _testingPush = false);
@@ -184,11 +186,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final request = await registration.requestTest();
     if (request['ok'] != true) {
       return switch (request['reason']) {
-        'no_device' => 'Энэ утас бүртгэгдээгүй байна. '
-            'Push мэдэгдлийг унтраагаад дахин асаана уу.',
-        'rate_limited' => 'Түр хүлээгээд дахин оролдоно уу.',
-        'disabled' => 'Push одоогоор идэвхгүй байна.',
-        _ => 'Одоогоор шалгах боломжгүй байна.',
+        'no_device' => tr('Энэ утас бүртгэгдээгүй байна. '
+            'Push мэдэгдлийг унтраагаад дахин асаана уу.'),
+        'rate_limited' => tr('Түр хүлээгээд дахин оролдоно уу.'),
+        'disabled' => tr('Push одоогоор идэвхгүй байна.'),
+        _ => tr('Одоогоор шалгах боломжгүй байна.'),
       };
     }
     final id = request['id'];
@@ -201,15 +203,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       final result = await registration.testResult(id);
       switch (result['state']) {
         case 'accepted':
-          return 'Apple хүлээн авлаа. Мэдэгдэл хэдхэн секундэд ирнэ.';
+          return tr('Apple хүлээн авлаа. Мэдэгдэл хэдхэн секундэд ирнэ.');
         case 'failed':
           final detail = _pushTestFailure(result['results']);
           return detail == null
-              ? 'Илгээж чадсангүй.'
-              : 'Илгээж чадсангүй ($detail).';
+              ? tr('Илгээж чадсангүй.')
+              : tr('Илгээж чадсангүй ({0}).', [detail]);
       }
     }
-    return 'Хариу хүлээгдэж байна. Мэдэгдэл ирэх эсэхийг харна уу.';
+    return tr('Хариу хүлээгдэж байна. Мэдэгдэл ирэх эсэхийг харна уу.');
   }
 
   /// Apple's first stated reason, else the first HTTP status.
@@ -228,7 +230,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     try {
       await ref.read(userSettingsProvider.notifier).setActivity(value);
     } catch (_) {
-      if (mounted) _toast('Тохиргоо хадгалж чадсангүй');
+      if (mounted) _toast(tr('Тохиргоо хадгалж чадсангүй'));
     }
   }
 
@@ -237,8 +239,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       await ref.read(themeModeProvider.notifier).setMode(mode);
     } catch (_) {
       if (mounted) {
-        _toast('Өнгөний горим хадгалж чадсангүй. Дахин оролдоно уу.');
+        _toast(tr('Өнгөний горим хадгалж чадсангүй. Дахин оролдоно уу.'));
       }
+    }
+  }
+
+  Future<void> _setLanguage(String language) async {
+    try {
+      await ref.read(languageProvider.notifier).choose(language);
+    } catch (_) {
+      if (mounted) _toast(tr('Тохиргоо хадгалж чадсангүй'));
     }
   }
 
@@ -267,8 +277,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(children: [
-              const AppHeader.title(
-                  title: 'Тохиргоо', fallbackLocation: AppRoutes.profile),
+              AppHeader.title(
+                  title: tr('Тохиргоо'), fallbackLocation: AppRoutes.profile),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -285,47 +295,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       _AppearanceChooser(
                           selected: themeMode, onChanged: _setThemeMode),
                     ]),
+                    const SizedBox(height: 12),
+                    SettingsCard(children: [
+                      _LanguageChooser(
+                          selected: ref.watch(languageProvider),
+                          onChanged: _setLanguage),
+                    ]),
                     const SizedBox(height: 28),
-                    const SettingsSectionLabel('Таны бүртгэл'),
+                    SettingsSectionLabel(tr('Таны бүртгэл')),
                     const SizedBox(height: 12),
                     SettingsCard(children: [
                       SettingsRow(
                           icon: AppIcons.profile,
-                          title: 'Профайл засах',
-                          subtitle: 'Нэр, зураг, танилцуулга',
+                          title: tr('Профайл засах'),
+                          subtitle: tr('Нэр, зураг, танилцуулга'),
                           onTap: _openEditProfile),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.lock_outline,
-                          title: 'Нууц үг солих',
+                          title: tr('Нууц үг солих'),
                           onTap: () => context.push(AppRoutes.changePassword)),
                     ]),
                     const SizedBox(height: 28),
-                    const SettingsSectionLabel('Нууцлал ба мэдэгдэл'),
+                    SettingsSectionLabel(tr('Нууцлал ба мэдэгдэл')),
                     const SizedBox(height: 12),
                     SettingsCard(children: [
                       SettingsRow(
                           icon: Icons.lock_person_outlined,
-                          title: 'Нууцлал, хүсэлтүүд',
-                          subtitle: 'Хэн холбогдох, дуугүй болгосон, блоклосон',
+                          title: tr('Нууцлал, хүсэлтүүд'),
+                          subtitle: tr('Хэн холбогдох, дуугүй болгосон, блоклосон'),
                           onTap: () => context.push('/privacy'),
                           enabled: !profileAsync.isLoading),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: AppIcons.notifications,
-                          title: 'Апп доторх мэдэгдэл',
-                          subtitle: 'Энэ төхөөрөмж дээр',
+                          title: tr('Апп доторх мэдэгдэл'),
+                          subtitle: tr('Энэ төхөөрөмж дээр'),
                           onTap: () => _setNotifLikes(!notifLikes),
                           trailing: SettingsSwitch(
                               value: notifLikes, onChanged: _setNotifLikes)),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.music_note_outlined,
-                          title: 'Мэдэгдлийн дуу',
+                          title: tr('Мэдэгдлийн дуу'),
                           subtitle: notifLikes
-                              ? 'Шинэ мессеж, мэдэгдэлд зөөлөн дуу. '
-                                  'Утасны чимээгүй горимыг дагана.'
-                              : 'Апп доторх мэдэгдэл асаалттай үед ажиллана',
+                              ? tr('Шинэ мессеж, мэдэгдэлд зөөлөн дуу. '
+                                  'Утасны чимээгүй горимыг дагана.')
+                              : tr('Апп доторх мэдэгдэл асаалттай үед ажиллана'),
                           enabled: notifLikes,
                           onTap: () => _setSound(!notifSound),
                           trailing: SettingsSwitch(
@@ -335,10 +351,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       if (pushSupported) ...[
                         SettingsRow(
                             icon: Icons.notifications_active_outlined,
-                            title: 'Push мэдэгдэл',
+                            title: tr('Push мэдэгдэл'),
                             subtitle: _pushStatus == 'denied'
-                                ? 'iPhone-ий Тохиргоо → Мэдэгдэл хэсгээс зөвшөөрнө үү'
-                                : 'Апп хаалттай үед ч мессеж, мэдэгдэл ирнэ',
+                                ? tr('iPhone-ий Тохиргоо → Мэдэгдэл хэсгээс зөвшөөрнө үү')
+                                : tr('Апп хаалттай үед ч мессеж, мэдэгдэл ирнэ'),
                             onTap: () => _setPush(!pushOn),
                             trailing: SettingsSwitch(
                                 value: pushOn, onChanged: _setPush)),
@@ -353,8 +369,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           const SettingsDivider(),
                           SettingsRow(
                               icon: Icons.send_outlined,
-                              title: 'Туршилтын мэдэгдэл илгээх',
-                              subtitle: 'Энэ утсанд push ирж байгааг шалгана',
+                              title: tr('Туршилтын мэдэгдэл илгээх'),
+                              subtitle: tr('Энэ утсанд push ирж байгааг шалгана'),
                               enabled: !_testingPush,
                               onTap: _sendTestPush,
                               trailing: _testingPush
@@ -367,16 +383,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         ],
                         const SettingsDivider(),
                       ] else if (isPhoneApp) ...[
-                        const SettingsRow(
+                        SettingsRow(
                             icon: Icons.notifications_off_outlined,
-                            title: 'Push мэдэгдэл',
+                            title: tr('Push мэдэгдэл'),
                             subtitle: pushMissingHint),
                         const SettingsDivider(),
                       ],
                       SettingsRow(
                           icon: Icons.radar_outlined,
-                          title: 'Идэвхтэй төлөв',
-                          subtitle: 'Энэ төхөөрөмжөөс идэвхтэй төлөв харуулах',
+                          title: tr('Идэвхтэй төлөв'),
+                          subtitle: tr('Энэ төхөөрөмжөөс идэвхтэй төлөв харуулах'),
                           onTap: () => _setActivityStatus(!activityStatus),
                           trailing: SettingsSwitch(
                               value: activityStatus,
@@ -384,11 +400,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.insights_outlined,
-                          title: 'Хэрэглээний статистик',
+                          title: tr('Хэрэглээний статистик'),
                           subtitle:
-                              'Сайжруулахад туслах зорилгоор нээсэн хуудас, '
+                              tr('Сайжруулахад туслах зорилгоор нээсэн хуудас, '
                               'хадгалалт зэрэг үйлдлийг бүртгэхийг зөвшөөрнө. '
-                              'Сонголттой, хүссэн үедээ унтрааж болно.',
+                              'Сонголттой, хүссэн үедээ унтрааж болно.'),
                           enabled: owner != null && !_savingConsent,
                           onTap: () => _setAnalyticsConsent(!analytics),
                           trailing: SettingsSwitch(
@@ -405,54 +421,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           true) ...[
                         SettingsRow(
                             icon: Icons.admin_panel_settings_outlined,
-                            title: 'Админ панел',
+                            title: tr('Админ панел'),
                             subtitle:
-                                'Гомдол, хэрэглэгч, контент ба үйлдлийн түүх',
+                                tr('Гомдол, хэрэглэгч, контент ба үйлдлийн түүх'),
                             onTap: () => context.push(AppRoutes.adminPanel)),
                         const SettingsDivider(),
                       ],
                       SettingsRow(
                           icon: Icons.business_center_outlined,
-                          title: 'Бизнес самбар',
-                          subtitle: 'Газрынхаа мэдээллийг удирдах',
+                          title: tr('Бизнес самбар'),
+                          subtitle: tr('Газрынхаа мэдээллийг удирдах'),
                           onTap: () => context.push(AppRoutes.business)),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.redeem_outlined,
                           glyph: const FeatherIcon(),
-                          title: 'Өд',
-                          subtitle: 'Найзаа урьж, газар очиж цуглуулах',
+                          title: tr('Өд'),
+                          subtitle: tr('Найзаа урьж, газар очиж цуглуулах'),
                           onTap: () => context.push(AppRoutes.feathers)),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.person_add_alt_1_outlined,
-                          title: 'Найзаа урих',
+                          title: tr('Найзаа урих'),
                           onTap: () => context.push(AppRoutes.invite)),
                     ]),
                     const SizedBox(height: 28),
-                    const SettingsSectionLabel('Тусламж ба мэдээлэл'),
+                    SettingsSectionLabel(tr('Тусламж ба мэдээлэл')),
                     const SizedBox(height: 12),
                     SettingsCard(children: [
                       SettingsRow(
                           icon: Icons.help_outline,
-                          title: 'Тусламж',
+                          title: tr('Тусламж'),
                           onTap: () =>
                               openAppPolicy(context, AppPolicy.support)),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.privacy_tip_outlined,
-                          title: 'Нууцлалын бодлого',
+                          title: tr('Нууцлалын бодлого'),
                           onTap: () =>
                               openAppPolicy(context, AppPolicy.privacy)),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.description_outlined,
-                          title: 'Үйлчилгээний нөхцөл',
+                          title: tr('Үйлчилгээний нөхцөл'),
                           onTap: () => openAppPolicy(context, AppPolicy.terms)),
                       const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.article_outlined,
-                          title: 'Лицензүүд',
+                          title: tr('Лицензүүд'),
                           onTap: () => showLicensePage(
                               context: context,
                               applicationName: 'Night Owl UB',
@@ -463,7 +479,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       SettingsRow(
                           key: const ValueKey('settings-version'),
                           icon: Icons.account_tree_outlined,
-                          title: 'Хувилбар · Үнэгүй',
+                          title: tr('Хувилбар · Үнэгүй'),
                           value: '1.0.0${switch (build?.toString() ?? _buildLabel) {
                             '' => '',
                             final which => ' ($which)'
@@ -473,7 +489,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     const SizedBox(height: 28),
                     // Буцаах боломжтой үйлдэл — secondary pill (DS-03)
                     OutlineButton(
-                        label: _signingOut ? 'Гарч байна…' : 'Гарах',
+                        label: _signingOut ? tr('Гарч байна…') : tr('Гарах##Sign out'),
                         icon: const Icon(Icons.logout, size: 20),
                         onPressed: _signingOut ? null : _signOut),
                     const SizedBox(height: 12),
@@ -486,7 +502,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 horizontal: 16, vertical: 14)),
                         icon:
                             const Icon(Icons.person_remove_outlined, size: 20),
-                        label: const Text('Бүртгэл устгах',
+                        label: Text(tr('Бүртгэл устгах'),
                             textAlign: TextAlign.center)),
                   ],
                 ),
@@ -499,6 +515,74 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 }
 
+/// One of a few choices that stand side by side.
+class _ChoiceTile extends StatelessWidget {
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+  const _ChoiceTile(
+      {super.key,
+      required this.selected,
+      required this.onTap,
+      required this.child});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+          color: selected
+              ? AppColors.silver.withValues(alpha: .08)
+              : AppColors.bgBase,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              side: BorderSide(
+                  width: selected ? 1.5 : 1,
+                  color: selected ? AppColors.silver : AppColors.hairline)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+              onTap: onTap,
+              child: Padding(padding: const EdgeInsets.all(10), child: child))));
+}
+
+/// Title and choices read the same in both languages, so whoever switched by
+/// mistake finds the way back.
+class _LanguageChooser extends StatelessWidget {
+  final String selected;
+  final ValueChanged<String> onChanged;
+  const _LanguageChooser({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Хэл · Language', style: AppTextStyles.h3),
+        const SizedBox(height: 14),
+        Row(children: [
+          for (final (code, name) in const [
+            ('mn', 'Монгол'),
+            ('en', 'English')
+          ]) ...[
+            if (code == 'en') const SizedBox(width: 8),
+            Expanded(
+                child: _ChoiceTile(
+                    key: ValueKey('language-$code'),
+                    selected: selected == code,
+                    onTap: () => onChanged(code),
+                    child: Container(
+                        constraints: const BoxConstraints(minHeight: 28),
+                        alignment: Alignment.center,
+                        child: Text(name,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.labelLg.copyWith(
+                                color: selected == code
+                                    ? AppColors.silver
+                                    : AppColors.textSecondary))))),
+          ],
+        ]),
+      ]));
+}
+
 class _AppearanceChooser extends StatelessWidget {
   final ThemeMode selected;
   final ValueChanged<ThemeMode> onChanged;
@@ -508,16 +592,16 @@ class _AppearanceChooser extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Харагдах байдал', style: AppTextStyles.h3),
+        Text(tr('Харагдах байдал'), style: AppTextStyles.h3),
         const SizedBox(height: 6),
-        Text('Өөрт эвтэйхэн горимоо сонгоорой.',
+        Text(tr('Өөрт эвтэйхэн горимоо сонгоорой.'),
             style: AppTextStyles.bodySm.copyWith(height: 1.45)),
         const SizedBox(height: 16),
         LayoutBuilder(builder: (context, constraints) {
-          const options = [
-            (ThemeMode.light, 'Өдөр'),
-            (ThemeMode.dark, 'Шөнө'),
-            (ThemeMode.system, 'Систем'),
+          final options = [
+            (ThemeMode.light, tr('Өдөр')),
+            (ThemeMode.dark, tr('Шөнө')),
+            (ThemeMode.system, tr('Систем')),
           ];
           final labelWidth = (constraints.maxWidth - 16) / 3 - 20;
           final stacked = options.any((option) {
@@ -537,26 +621,10 @@ class _AppearanceChooser extends StatelessWidget {
                   width: stacked
                       ? constraints.maxWidth
                       : (constraints.maxWidth - 16) / 3,
-                  child: Semantics(
-                      button: true,
+                  child: _ChoiceTile(
                       selected: selected == option.$1,
-                      child: Material(
-                          color: selected == option.$1
-                              ? AppColors.silver.withValues(alpha: .08)
-                              : AppColors.bgBase,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadii.md),
-                              side: BorderSide(
-                                  width: selected == option.$1 ? 1.5 : 1,
-                                  color: selected == option.$1
-                                      ? AppColors.silver
-                                      : AppColors.hairline)),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                              onTap: () => onChanged(option.$1),
-                              child: Padding(
-                                  padding: const EdgeInsets.all(10),
-                                  child: stacked
+                      onTap: () => onChanged(option.$1),
+                      child: stacked
                                       ? Row(children: [
                                           SizedBox(
                                               width: 64,
@@ -587,11 +655,11 @@ class _AppearanceChooser extends StatelessWidget {
                                                               ? AppColors.silver
                                                               : AppColors
                                                                   .textSecondary)),
-                                            ])))))),
+                                            ]))),
           ]);
         }),
         const SizedBox(height: 12),
-        Text('Систем горим төхөөрөмжийн тохиргоог дагана.',
+        Text(tr('Систем горим төхөөрөмжийн тохиргоог дагана.'),
             style: AppTextStyles.bodySm.copyWith(height: 1.45)),
       ]));
 }
@@ -667,11 +735,11 @@ class _ProfileCard extends StatelessWidget {
     final p = profile;
     final name = (p?.name?.trim().isNotEmpty ?? false)
         ? p!.name!.trim()
-        : (p?.username ?? 'Профайл');
+        : (p?.username ?? tr('Профайл'));
     final username = p?.username?.trim().replaceFirst(RegExp(r'^@+'), '');
     final sub = username != null && username.isNotEmpty
         ? '@$username'
-        : 'Мэдээллээ шинэчлэх';
+        : tr('Мэдээллээ шинэчлэх');
     final avatarUrl = p?.avatarUrl;
 
     return Material(
@@ -821,8 +889,8 @@ class _PushStatusLine extends StatelessWidget {
         Expanded(
             child: Text(
                 failed
-                    ? 'Бүртгэж чадсангүй. Дарж дахин оролдоно уу.'
-                    : 'Энэ утас бүртгэгдсэн',
+                    ? tr('Бүртгэж чадсангүй. Дарж дахин оролдоно уу.')
+                    : tr('Энэ утас бүртгэгдсэн'),
                 style:
                     AppTextStyles.bodySm.copyWith(color: color, height: 1.45))),
       ]),

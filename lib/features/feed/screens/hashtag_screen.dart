@@ -15,6 +15,7 @@ import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/hashtags.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The posts of one #hashtag, newest first.
 class HashtagScreen extends ConsumerWidget {
@@ -111,7 +112,7 @@ class _HashtagPostsState extends ConsumerState<_HashtagPosts> {
     final video = isVideoUrl(url);
     return Semantics(
       button: true,
-      label: 'Пост нээх',
+      label: tr('Пост нээх'),
       child: GestureDetector(
         key: ValueKey('tag-post-${post['id']}'),
         onTap: () => context.push('/post/${post['id']}'),
@@ -146,23 +147,23 @@ class _HashtagPostsState extends ConsumerState<_HashtagPosts> {
       return Center(
           child: EmptyState(
               icon: Icons.wifi_off_rounded,
-              title: 'Ачаалж чадсангүй',
-              subtitle: 'Холболтоо шалгаад дахин оролдоно уу.',
+              title: tr('Ачаалж чадсангүй'),
+              subtitle: tr('Холболтоо шалгаад дахин оролдоно уу.'),
               action: GradientButton(
-                  label: 'Дахин оролдох',
+                  label: tr('Дахин оролдох'),
                   size: GradientButtonSize.md,
                   fullWidth: false,
                   onPressed: _retry)));
     }
     if (_posts.isEmpty && !_done) {
-      return const Center(child: OwlLoading(message: 'Постуудыг ачаалж байна'));
+      return Center(child: OwlLoading(message: tr('Постуудыг ачаалж байна')));
     }
     if (_posts.isEmpty) {
-      return const Center(
+      return Center(
           child: EmptyState(
               icon: Icons.tag_rounded,
-              title: 'Пост алга байна',
-              subtitle: 'Энэ hashtag-тай пост одоохондоо алга.'));
+              title: tr('Пост алга байна'),
+              subtitle: tr('Энэ hashtag-тай пост одоохондоо алга.')));
     }
     return RefreshIndicator(
       color: AppColors.accentText,
@@ -189,7 +190,7 @@ class _HashtagPostsState extends ConsumerState<_HashtagPosts> {
                   ? Center(
                       child: TextButton(
                           onPressed: _retry,
-                          child: const Text('Дахин оролдох')))
+                          child: Text(tr('Дахин оролдох'))))
                   : _done
                       ? const SizedBox.shrink()
                       : const Center(child: OwlLoading(size: 28)),
@@ -209,7 +210,7 @@ class _HashtagPostsState extends ConsumerState<_HashtagPosts> {
             AppHeader.title(
                 title: '#${widget.tag}',
                 subtitle: _done && _posts.isNotEmpty
-                    ? '${_posts.length} пост'
+                    ? tr('{0} пост', [_posts.length])
                     : null),
             Expanded(child: _body()),
           ]),

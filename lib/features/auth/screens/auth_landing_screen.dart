@@ -15,6 +15,8 @@ import '../../profile/services/account_deletion_service.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
 import '../services/auth_provider_settings.dart';
+import '../../../core/l10n/tr.dart';
+import '../../../core/widgets/language_button.dart';
 
 class AuthLandingScreen extends StatefulWidget {
   final AccountDeletionService? deletionService;
@@ -59,7 +61,7 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(error is AuthProviderCheckFailure
                 ? error.message
-                : 'Google-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.')));
+                : tr('Google-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.'))));
       }
     } finally {
       if (mounted) setState(() => _gLoading = false);
@@ -88,9 +90,14 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
                             // Never less city than this over the words.
                             padding: EdgeInsets.fromLTRB(AppSpacing.page,
                                 AppSpacing.x6, AppSpacing.page, box.maxHeight * .24),
-                            child: const Align(
-                                alignment: Alignment.centerLeft,
-                                child: NightOwlBrand(size: 28, onDark: true)),
+                            child: const Row(children: [
+                              Expanded(
+                                  child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child:
+                                          NightOwlBrand(size: 28, onDark: true))),
+                              LanguageButton(),
+                            ]),
                           ),
                           NightCityWords(
                             child: Padding(
@@ -112,18 +119,18 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
   Widget _welcome(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Оройн газрууд.\nӨөрийн хүмүүс.',
+          Text(tr('Оройн газрууд.\nӨөрийн хүмүүс.'),
               textScaler: MediaQuery.textScalerOf(context)
                   .clamp(maxScaleFactor: 1.2),
               style: AppTextStyles.displayLg
                   .copyWith(color: AppColors.textPrimaryDark, height: 1.1)),
           const SizedBox(height: AppSpacing.x3),
-          Text('Үнэгүй бүртгэл. Үнэгүй хэрэглээ.',
+          Text(tr('Үнэгүй бүртгэл. Үнэгүй хэрэглээ.'),
               style: AppTextStyles.bodyLg
                   .copyWith(color: AppColors.textSecondaryDark)),
           const SizedBox(height: AppSpacing.x6),
           GradientButton(
-              label: 'Шинээр бүртгүүлэх',
+              label: tr('Шинээр бүртгүүлэх'),
               trailing: const Icon(Icons.arrow_forward_rounded,
                   color: Colors.white, size: 19),
               onPressed:
@@ -139,17 +146,17 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (_gLoading)
-                          const OwlLoading(
+                          OwlLoading(
                               size: 24,
                               compact: true,
-                              message: 'Google-ээр нэвтэрч байна')
+                              message: tr('Google-ээр нэвтэрч байна'))
                         else
                           const GoogleMark(),
                         const SizedBox(width: 10),
                         Flexible(
                             child: Text(_gLoading
-                                ? 'Түр хүлээнэ үү...'
-                                : 'Google-ээр үргэлжлүүлэх')),
+                                ? tr('Түр хүлээнэ үү...')
+                                : tr('Google-ээр үргэлжлүүлэх'))),
                       ])),
               appleButton: AppleSignInButton(
                   onDark: true,
@@ -160,12 +167,12 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
           const SizedBox(height: AppSpacing.x2),
           TextButton(
               onPressed: _authBusy ? null : () => context.push(AppRoutes.login),
-              child: const Text('Имэйлээр нэвтрэх')),
+              child: Text(tr('Имэйлээр нэвтрэх'))),
           TextButton.icon(
               onPressed: _authBusy ? null : () => context.go(AppRoutes.explore),
               // "Газрууд" tab-ын icon (DS-09)
               icon: const Icon(AppIcons.venue),
-              label: const Text('Бүртгэлгүйгээр газрууд үзэх')),
+              label: Text(tr('Бүртгэлгүйгээр газрууд үзэх'))),
           if (_hasPendingDeletion)
             TextButton.icon(
                 key: const ValueKey('auth-deletion-recovery'),
@@ -173,10 +180,10 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
                     ? null
                     : () => context.push(AppRoutes.deleteAccount),
                 icon: const Icon(Icons.restore_rounded),
-                label: const Text('Өмнөх устгалын төлөвийг шалгах')),
+                label: Text(tr('Өмнөх устгалын төлөвийг шалгах'))),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.x3),
-            child: Text('18+ · Хүндэтгэлтэй хамтын орчин',
+            child: Text(tr('18+ · Хүндэтгэлтэй хамтын орчин'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.caption
                     .copyWith(color: AppColors.textSecondaryDark)),

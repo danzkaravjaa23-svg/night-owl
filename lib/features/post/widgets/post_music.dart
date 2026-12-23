@@ -7,6 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../models/post.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The app's own track a post names; null without music or for a title
 /// this build does not have.
@@ -162,7 +163,7 @@ class PostMusicLabel extends StatelessWidget {
       Icon(Icons.music_note_rounded, size: 13, color: color),
       const SizedBox(width: 3),
       Flexible(
-          child: Text('${song.title} · ${song.artist}',
+          child: Text('${tr(song.title)} · ${song.artist}',
               key: const ValueKey('post-music-label'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -170,7 +171,7 @@ class PostMusicLabel extends StatelessWidget {
                   AppTextStyles.bodyXs.copyWith(fontSize: 12, color: color))),
     ]);
     return Semantics(
-        label: 'Дуу: ${song.title}, ${song.artist}',
+        label: tr('Дуу: {0}, {1}', [tr(song.title), song.artist]),
         button: onTap != null,
         excludeSemantics: true,
         child: onTap == null
@@ -232,7 +233,7 @@ class _SongSheetState extends State<_SongSheet> {
               children: [
                 Row(children: [
                   Expanded(
-                      child: Text('Дуу нэмэх',
+                      child: Text(tr('Дуу нэмэх'),
                           style: AppTextStyles.h3
                               .copyWith(color: AppColors.textPrimary))),
                   if (widget.current != null)
@@ -240,10 +241,10 @@ class _SongSheetState extends State<_SongSheet> {
                         key: const ValueKey('post-music-remove'),
                         onPressed: () =>
                             Navigator.pop(context, (song: null as StorySong?)),
-                        child: const Text('Хасах',
-                            style: TextStyle(color: AppColors.error))),
+                        child: Text(tr('Хасах'),
+                            style: const TextStyle(color: AppColors.error))),
                 ]),
-                Text('▶ дарж сонсоод, дуун дээр дарж сонгоно.',
+                Text(tr('▶ дарж сонсоод, дуун дээр дарж сонгоно.'),
                     style: AppTextStyles.bodyXs
                         .copyWith(color: AppColors.textSecondary)),
                 const SizedBox(height: 10),
@@ -278,7 +279,7 @@ class _SongSheetState extends State<_SongSheet> {
                             child: Row(children: [
                               IconButton(
                                   key: ValueKey('post-song-listen-$i'),
-                                  tooltip: listening ? 'Зогсоох' : 'Сонсох',
+                                  tooltip: listening ? tr('Зогсоох') : tr('Сонсох'),
                                   onPressed: () => _listen(song),
                                   icon: Icon(
                                       listening
@@ -292,7 +293,7 @@ class _SongSheetState extends State<_SongSheet> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                    Text(song.title,
+                                    Text(tr(song.title),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: AppTextStyles.bodyMd.copyWith(

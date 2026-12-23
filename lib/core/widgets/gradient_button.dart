@@ -33,6 +33,7 @@ import 'app_motion.dart';
 import 'owl_loading.dart';
 import 'premium_surface.dart';
 import 'sculpted_icon.dart';
+import '../l10n/tr.dart';
 
 /// Pill outline shared by the primary and secondary buttons.
 const BorderRadius _pillRadius =
@@ -217,7 +218,7 @@ class GradientButton extends StatelessWidget {
                       ? Semantics(
                           key: const ValueKey('busy'),
                           liveRegion: true,
-                          label: '$label: түр хүлээнэ үү',
+                          label: tr('{0}: түр хүлээнэ үү', [label]),
                           child: ExcludeSemantics(
                             child: Row(
                               mainAxisSize: MainAxisSize.min,

@@ -13,6 +13,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../providers/admin_console_provider.dart';
 import '../services/admin_console_service.dart';
+import '../../../core/l10n/tr.dart';
 
 class AdminScaffold extends StatelessWidget {
   final String title;
@@ -34,7 +35,7 @@ class AdminScaffold extends StatelessWidget {
             if (onRefresh != null)
               GlassIconButton(
                   icon: Icons.refresh_rounded,
-                  tooltip: 'Шинэчлэх',
+                  tooltip: tr('Шинэчлэх'),
                   onTap: onRefresh)
           ]),
       body: SafeArea(
@@ -78,11 +79,12 @@ class AdminCard extends StatelessWidget {
 }
 
 class AdminLoading extends StatelessWidget {
-  final String message;
-  const AdminLoading({super.key, this.message = 'Мэдээллийг уншиж байна…'});
+  final String? message;
+  const AdminLoading({super.key, this.message});
   @override
   Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.all(28), child: OwlLoading(message: message));
+      padding: const EdgeInsets.all(28),
+      child: OwlLoading(message: message ?? tr('Мэдээллийг уншиж байна…')));
 }
 
 class AdminMessage extends StatelessWidget {
@@ -114,7 +116,7 @@ class AdminMessage extends StatelessWidget {
               size: GradientButtonSize.md,
               fullWidth: false,
               icon: const Icon(Icons.refresh_rounded),
-              label: 'Дахин оролдох',
+              label: tr('Дахин оролдох'),
               onPressed: onRetry)
         ]
       ]));
@@ -148,28 +150,28 @@ String adminText(Map<String, dynamic> row, String field,
 
 String adminDate(dynamic value) {
   final date = value is String ? DateTime.tryParse(value)?.toLocal() : null;
-  if (date == null) return 'Огноо тодорхойгүй';
+  if (date == null) return tr('Огноо тодорхойгүй');
   String two(int number) => number.toString().padLeft(2, '0');
   return '${date.year}.${two(date.month)}.${two(date.day)} · ${two(date.hour)}:${two(date.minute)}';
 }
 
 String adminActionLabel(String action) => switch (action) {
-      'ban_user' => 'Хэрэглэгчийг хориглох',
-      'unban_user' => 'Хоригийг цуцлах',
-      'verify_user' => 'Баталгаажуулах',
-      'unverify_user' => 'Баталгаажуулалтыг цуцлах',
-      'delete_post' => 'Нийтлэлийг устгах',
-      'delete_comment' => 'Сэтгэгдлийг устгах',
-      'resolve_report' => 'Шийдвэрлэсэн гэж тэмдэглэх',
-      'dismiss_report' => 'Үндэслэлгүй гэж хаах',
-      'reopen_report' => 'Дахин нээх',
-      'void_feathers' => 'Өд цуцлах',
-      'feather_venue_on' => 'Өдийн түнш газар нэмэх',
-      'feather_venue_off' => 'Өдийн түнш газрыг зогсоох',
-      'feather_staff_on' => 'Код үзүүлэх ажилтан нэмэх',
-      'feather_staff_off' => 'Код үзүүлэх ажилтныг хасах',
-      'feathers_on' => 'Өдийг асаах',
-      'feathers_off' => 'Өдийг түр зогсоох',
+      'ban_user' => tr('Хэрэглэгчийг хориглох'),
+      'unban_user' => tr('Хоригийг цуцлах'),
+      'verify_user' => tr('Баталгаажуулах##Verify user'),
+      'unverify_user' => tr('Баталгаажуулалтыг цуцлах'),
+      'delete_post' => tr('Нийтлэлийг устгах'),
+      'delete_comment' => tr('Сэтгэгдлийг устгах'),
+      'resolve_report' => tr('Шийдвэрлэсэн гэж тэмдэглэх'),
+      'dismiss_report' => tr('Үндэслэлгүй гэж хаах'),
+      'reopen_report' => tr('Дахин нээх'),
+      'void_feathers' => tr('Өд цуцлах'),
+      'feather_venue_on' => tr('Өдийн түнш газар нэмэх'),
+      'feather_venue_off' => tr('Өдийн түнш газрыг зогсоох'),
+      'feather_staff_on' => tr('Код үзүүлэх ажилтан нэмэх'),
+      'feather_staff_off' => tr('Код үзүүлэх ажилтныг хасах'),
+      'feathers_on' => tr('Өдийг асаах'),
+      'feathers_off' => tr('Өдийг түр зогсоох'),
       _ => action,
     };
 
@@ -278,12 +280,12 @@ class _AdminActionDialogState extends State<_AdminActionDialog> {
                     const SizedBox(height: 10),
                     Text(
                         widget.action.startsWith('delete_')
-                            ? 'Устгасан контентыг сэргээх боломжгүй. Үйлдэл болон шалтгаан аудитын түүхэнд бүртгэгдэнэ.'
-                            : 'Үйлдэл болон шалтгаан аудитын түүхэнд бүртгэгдэнэ.',
+                            ? tr('Устгасан контентыг сэргээх боломжгүй. Үйлдэл болон шалтгаан аудитын түүхэнд бүртгэгдэнэ.')
+                            : tr('Үйлдэл болон шалтгаан аудитын түүхэнд бүртгэгдэнэ.'),
                         style: AppTextStyles.bodyMd.copyWith(height: 1.45)),
                     if (widget.reportId != null) ...[
                       const SizedBox(height: AppSpacing.x2),
-                      Text('Холбоотой мэдээллийг хамт шийдвэрлэнэ.',
+                      Text(tr('Холбоотой мэдээллийг хамт шийдвэрлэнэ.'),
                           style: AppTextStyles.bodySm)
                     ],
                     const SizedBox(height: AppSpacing.x5),
@@ -293,9 +295,9 @@ class _AdminActionDialogState extends State<_AdminActionDialog> {
                         minLines: 3,
                         maxLines: 5,
                         maxLength: 1000,
-                        decoration: const InputDecoration(
-                            labelText: 'Шалтгаан',
-                            hintText: 'Шийдвэрийн үндэслэлээ бичнэ үү')),
+                        decoration: InputDecoration(
+                            labelText: tr('Шалтгаан'),
+                            hintText: tr('Шийдвэрийн үндэслэлээ бичнэ үү'))),
                     if (_error != null)
                       Padding(
                           padding: const EdgeInsets.only(top: 10),
@@ -307,7 +309,7 @@ class _AdminActionDialogState extends State<_AdminActionDialog> {
             TextButton(
                 onPressed:
                     _busy ? null : () => Navigator.of(context).pop(false),
-                child: const Text('Болих')),
+                child: Text(tr('Болих'))),
             FilledButton(
                 // Destructive confirmation (DS-03): white on dangerFill.
                 style: adminActionDestructive(widget.action)
@@ -316,6 +318,6 @@ class _AdminActionDialogState extends State<_AdminActionDialog> {
                         foregroundColor: Colors.white)
                     : null,
                 onPressed: _busy || _uncertain ? null : _submit,
-                child: Text(_busy ? 'Хадгалж байна…' : 'Баталгаажуулах'))
+                child: Text(_busy ? tr('Хадгалж байна…') : tr('Баталгаажуулах')))
           ]));
 }

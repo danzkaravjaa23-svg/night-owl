@@ -11,6 +11,7 @@ import '../../live/screens/live_host_screen.dart' show GoLiveScreen;
 import '../../live/services/media_service.dart';
 import '../screens/call_screen.dart';
 import '../services/call_kit.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Who may be rung on this phone. Only a real session listens (tests and
 /// signed-out screens do not); tests replace it.
@@ -421,7 +422,7 @@ Future<void> startCallFlow(BuildContext context,
     messenger.showSnackBar(SnackBar(
         content: Text(error is MediaFailure
             ? error.message
-            : 'Залгаж чадсангүй. Дахин оролдоно уу.')));
+            : tr('Залгаж чадсангүй. Дахин оролдоно уу.'))));
   } finally {
     layer.starting = false;
   }

@@ -6,6 +6,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart'
     show socialVersionProvider;
 import 'event_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 /// An explicit server-side selection, never a property supplied by an event's
 /// organizer. Smaller ranks appear first; equal ranks use the event start time.
@@ -22,7 +23,7 @@ class FeatureEventsUnavailableException implements Exception {
   const FeatureEventsUnavailableException();
 
   @override
-  String toString() => 'Онцгой эвентийн хэсэг түр бэлэн биш байна.';
+  String toString() => tr('Онцгой эвентийн хэсэг түр бэлэн биш байна.');
 }
 
 final eventFeatureServiceProvider = Provider<EventFeatureService>(

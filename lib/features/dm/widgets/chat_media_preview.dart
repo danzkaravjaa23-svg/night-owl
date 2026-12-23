@@ -9,6 +9,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/photo_editor.dart';
 import '../services/chat_media.dart';
+import '../../../core/l10n/tr.dart';
 
 /// What the person confirmed in the preview: the (edited) photo or the
 /// video, and the text to send with it.
@@ -82,8 +83,8 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Зургийг засаж чадсангүй. Дахин оролдоно уу.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Зургийг засаж чадсангүй. Дахин оролдоно уу.'))));
     }
   }
 
@@ -110,7 +111,7 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
                   style: AppTextStyles.bodyMd.copyWith(color: Colors.white),
                   cursorColor: Colors.white,
                   decoration: InputDecoration(
-                      hintText: 'Тайлбар нэмэх…',
+                      hintText: tr('Тайлбар нэмэх…'),
                       hintStyle:
                           AppTextStyles.bodyMd.copyWith(color: Colors.white54),
                       counterText: '',
@@ -126,9 +127,9 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
           const SizedBox(width: 10),
           Semantics(
             button: true,
-            label: 'Илгээх',
+            label: tr('Илгээх'),
             child: Tooltip(
-              message: 'Илгээх',
+              message: tr('Илгээх'),
               child: InkWell(
                 key: const ValueKey('chat-preview-send'),
                 customBorder: const CircleBorder(),
@@ -179,13 +180,13 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
                 padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
                 child: Row(children: [
                   IconButton(
-                      tooltip: 'Болих',
+                      tooltip: tr('Болих'),
                       onPressed:
                           _busy ? null : () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close_rounded,
                           color: Colors.white, size: 28)),
                   Expanded(
-                      child: Text('${widget.recipient}-д илгээх',
+                      child: Text(tr('{0}-д илгээх', [widget.recipient]),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.labelLg

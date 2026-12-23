@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../services/group_invites.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The groups I am asked to join, in the chat list above the chats. Nothing
 /// is shown while there are none, or when they cannot be read.
@@ -45,8 +46,8 @@ class _GroupInvitesSectionState extends ConsumerState<GroupInvitesSection> {
     } else if (said != InviteAnswer.declined) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(said == null
-              ? 'Хариу илгээж чадсангүй. Дахин оролдоно уу.'
-              : 'Энэ группт нэгдэх боломжгүй болсон байна.')));
+              ? tr('Хариу илгээж чадсангүй. Дахин оролдоно уу.')
+              : tr('Энэ группт нэгдэх боломжгүй болсон байна.'))));
     }
   }
 
@@ -58,7 +59,7 @@ class _GroupInvitesSectionState extends ConsumerState<GroupInvitesSection> {
       Padding(
           padding: const EdgeInsets.fromLTRB(
               AppSpacing.page, AppSpacing.x6, AppSpacing.page, AppSpacing.x2),
-          child: Text('Группийн урилга',
+          child: Text(tr('Группийн урилга'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.labelLg.copyWith(
@@ -88,7 +89,7 @@ class _InviteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final people = invite.members > 0 ? ' · ${invite.members} гишүүн' : '';
+    final people = invite.members > 0 ? tr(' · {0} гишүүн', [invite.members]) : '';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.page, AppSpacing.x2, AppSpacing.x2, AppSpacing.x2),
@@ -108,7 +109,7 @@ class _InviteRow extends StatelessWidget {
               style:
                   AppTextStyles.labelLg.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: AppSpacing.x1),
-          Text('${invite.inviterName} урьсан$people',
+          Text(tr('{0} урьсан{1}', [invite.inviterName, people]),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.bodySm
@@ -123,10 +124,10 @@ class _InviteRow extends StatelessWidget {
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Нэгдэх')),
+                : Text(tr('Нэгдэх'))),
         IconButton(
             key: ValueKey('group-invite-decline-${invite.groupId}'),
-            tooltip: 'Татгалзах',
+            tooltip: tr('Татгалзах'),
             onPressed: enabled ? () => onAnswer(false) : null,
             icon: Icon(AppIcons.close, color: AppColors.textSecondary)),
       ]),

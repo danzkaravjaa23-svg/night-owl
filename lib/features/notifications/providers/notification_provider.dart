@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/providers/user_settings_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 class AppNotification {
   final String id;
@@ -51,7 +52,7 @@ List<AppNotification> activityNotifications(List<Map<String, dynamic>> rows) =>
 
 /// What happened, without the actor's name in front. The row prints the name
 /// itself, and the server's text starts with it too ("anna liked your post"),
-/// so the name used to appear twice.
+/// so the name used to appear twice. The server writes in Mongolian.
 String notificationText(String message, {String? username, String? actorName}) {
   final text = message.trim();
   for (final name in [username, actorName, 'Хэн нэгэн']) {
@@ -63,10 +64,43 @@ String notificationText(String message, {String? username, String? actorName}) {
     // The whole name, not the start of another word ("Night" in "Night Owl").
     if (text.length == name.length ||
         RegExp(r'[\s:]').hasMatch(text[name.length])) {
-      return text.substring(name.length).replaceFirst(RegExp(r'^\s*:?\s*'), '');
+      return _serverText(
+          text.substring(name.length).replaceFirst(RegExp(r'^\s*:?\s*'), ''));
     }
   }
-  return text;
+  return _serverText(text);
+}
+
+/// What the server says after the name (supabase/migrations).
+const serverSentences = {
+  'таны постыг лайкласан',
+  'таны сэтгэгдлийг лайкласан',
+  'таны постод сэтгэгдэл бичлээ',
+  'таны сэтгэгдэлд хариуллаа',
+  'таныг сэтгэгдэлдээ дурдлаа',
+  'таныг постдоо дурдлаа',
+  'таныг story-доо тэмдэглэлээ',
+  'таныг дагаж эхэллээ',
+  'таныг дагах хүсэлт илгээлээ',
+  'live эхлүүллээ',
+  'танд дуут дуудлага хийлээ',
+  'танд видео дуудлага хийлээ',
+  'таны урилгаар нэгдлээ',
+  // As older servers wrote them.
+  'таны постыг liked хийлээ',
+  'таны постод сэтгэгдэл үлдээлээ',
+  'таны сэтгэгдэлд хариулсан',
+};
+
+String _serverText(String text) {
+  if (serverSentences.contains(text)) return tr(text);
+  final feathers =
+      RegExp(r'^идэвхтэй боллоо\. Танд ([\d,]+) өд нэмэгдлээ$').firstMatch(text);
+  if (feathers != null) {
+    return tr('идэвхтэй боллоо. Танд {0} өд нэмэгдлээ', [feathers[1]]);
+  }
+  final group = RegExp(r'^таныг «(.*)» группт урьлаа$').firstMatch(text);
+  return group == null ? text : tr('таныг «{0}» группт урьлаа', [group[1]]);
 }
 
 // ─── Notifications stream ───

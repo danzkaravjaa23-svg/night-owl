@@ -74,6 +74,7 @@ import '../../features/feed/screens/reels_screen.dart';
 import '../../features/feed/screens/create_reel_screen.dart';
 import '../../features/events/screens/create_event_screen.dart';
 import 'keyboard_observer.dart';
+import '../l10n/tr.dart';
 
 // ─── Route names ───
 abstract class AppRoutes {
@@ -595,10 +596,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       body: SafeArea(
         child: EmptyState(
           icon: Icons.explore_off_rounded,
-          title: 'Хуудас олдсонгүй',
-          subtitle: 'Хайсан хуудас устсан эсвэл холбоос буруу байна.',
+          title: tr('Хуудас олдсонгүй'),
+          subtitle: tr('Хайсан хуудас устсан эсвэл холбоос буруу байна.'),
           action: GradientButton(
-            label: 'Нүүр рүү буцах',
+            label: tr('Нүүр рүү буцах'),
             size: GradientButtonSize.md,
             fullWidth: false,
             onPressed: () => context.go(AppRoutes.feed),

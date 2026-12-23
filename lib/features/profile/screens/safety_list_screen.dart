@@ -8,6 +8,7 @@ import '../../discovery/services/discovery_service.dart';
 import '../services/block_report_service.dart';
 import '../services/safety_controls.dart';
 import '../widgets/mute_sheet.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The three lists Instagram keeps in Settings: muted, story hidden from,
 /// and blocked accounts, each with a way to undo.
@@ -15,23 +16,23 @@ enum SafetyList { muted, storyHidden, blocked }
 
 extension on SafetyList {
   String get title => switch (this) {
-        SafetyList.muted => 'Дуугүй болгосон',
-        SafetyList.storyHidden => 'Story-гоо нуусан',
-        SafetyList.blocked => 'Блоклосон',
+        SafetyList.muted => tr('Дуугүй болгосон'),
+        SafetyList.storyHidden => tr('Story-гоо нуусан'),
+        SafetyList.blocked => tr('Блоклосон'),
       };
   String get empty => switch (this) {
-        SafetyList.muted => 'Та хэнийг ч дуугүй болгоогүй байна.',
-        SafetyList.storyHidden => 'Таны story бүх дагагчид харагдана.',
-        SafetyList.blocked => 'Та хэнийг ч блоклоогүй байна.',
+        SafetyList.muted => tr('Та хэнийг ч дуугүй болгоогүй байна.'),
+        SafetyList.storyHidden => tr('Таны story бүх дагагчид харагдана.'),
+        SafetyList.blocked => tr('Та хэнийг ч блоклоогүй байна.'),
       };
   String get about => switch (this) {
         SafetyList.muted =>
-          'Эдгээр хүмүүсийн нийтлэл эсвэл story таны feed-д харагдахгүй. '
-              'Тэд үүнийг мэдэхгүй.',
+          tr('Эдгээр хүмүүсийн нийтлэл эсвэл story таны feed-д харагдахгүй. '
+              'Тэд үүнийг мэдэхгүй.'),
         SafetyList.storyHidden =>
-          'Эдгээр хүмүүс таны story-г харахгүй. Тэд үүнийг мэдэхгүй.',
+          tr('Эдгээр хүмүүс таны story-г харахгүй. Тэд үүнийг мэдэхгүй.'),
         SafetyList.blocked =>
-          'Блоклосон хүн таныг олж, мессеж бичиж, контентыг тань харж чадахгүй.',
+          tr('Блоклосон хүн таныг олж, мессеж бичиж, контентыг тань харж чадахгүй.'),
       };
 }
 
@@ -84,24 +85,24 @@ class _SafetyListScreenState extends ConsumerState<SafetyListScreen> {
       }
       if (mounted) _reload();
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Хадгалж чадсангүй. Дахин оролдоно уу.')));
+      messenger.showSnackBar(SnackBar(
+          content: Text(tr('Хадгалж чадсангүй. Дахин оролдоно уу.'))));
     } finally {
       if (mounted) setState(() => _busy.remove(account.id));
     }
   }
 
   String _undoLabel(SafetyAccount account) => switch (widget.list) {
-        SafetyList.muted => 'Дуутай болгох',
-        SafetyList.storyHidden => 'Харуулах',
-        SafetyList.blocked => 'Блок цуцлах',
+        SafetyList.muted => tr('Дуутай болгох'),
+        SafetyList.storyHidden => tr('Харуулах'),
+        SafetyList.blocked => tr('Блок цуцлах'),
       };
 
   String? _detail(SafetyAccount account) => switch (widget.list) {
         SafetyList.muted => switch (account.mute) {
-            MuteState(posts: true, stories: true) => 'Нийтлэл, story',
-            MuteState(posts: true) => 'Нийтлэл',
-            MuteState(stories: true) => 'Story',
+            MuteState(posts: true, stories: true) => tr('Нийтлэл, story'),
+            MuteState(posts: true) => tr('Нийтлэл'),
+            MuteState(stories: true) => tr('Story##many'),
             _ => null,
           },
         _ => null,
@@ -121,7 +122,7 @@ class _SafetyListScreenState extends ConsumerState<SafetyListScreen> {
                   child: TextButton.icon(
                       onPressed: _reload,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Ачаалж чадсангүй. Дахин оролдох')));
+                      label: Text(tr('Ачаалж чадсангүй. Дахин оролдох'))));
             }
             final accounts = snap.data ?? const [];
             return ListView(children: [
@@ -147,7 +148,7 @@ class _SafetyListScreenState extends ConsumerState<SafetyListScreen> {
                           : account.username[0].toUpperCase(),
                       size: 44),
                   title: Text(account.username.isEmpty
-                      ? 'Хэрэглэгч'
+                      ? tr('Хэрэглэгч')
                       : account.username),
                   subtitle:
                       _detail(account) == null ? null : Text(_detail(account)!),

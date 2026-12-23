@@ -7,6 +7,7 @@ import '../../../core/widgets/permission_hint.dart';
 import '../../map/services/location_service.dart';
 import '../../map/widgets/location_picker.dart';
 import '../services/chat_attachments.dart';
+import '../../../core/l10n/tr.dart';
 
 /// What can be added to a chat from its "+" button.
 enum ChatAttachment { cameraPhoto, cameraVideo, gallery, file, location, poll }
@@ -31,20 +32,20 @@ Future<ChatAttachment?> showChatAttachSheet(BuildContext context,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             row(ChatAttachment.cameraPhoto, 'camera-photo',
-                Icons.photo_camera_outlined, 'Зураг авах'),
+                Icons.photo_camera_outlined, tr('Зураг авах')),
             row(ChatAttachment.cameraVideo, 'camera-video',
-                Icons.videocam_outlined, 'Бичлэг хийх', '60 секунд хүртэл'),
+                Icons.videocam_outlined, tr('Бичлэг хийх'), tr('60 секунд хүртэл')),
             if (gallery)
               row(ChatAttachment.gallery, 'attach-gallery',
-                  Icons.photo_library_outlined, 'Зургийн сангаас'),
+                  Icons.photo_library_outlined, tr('Зургийн сангаас')),
             if (ChatFiles.instance.available)
               row(ChatAttachment.file, 'attach-file', Icons.attach_file_rounded,
-                  'Файл', 'PDF, Word, Excel, PowerPoint, текст, zip'),
+                  tr('Файл'), tr('PDF, Word, Excel, PowerPoint, текст, zip')),
             row(ChatAttachment.location, 'attach-location',
-                Icons.location_on_outlined, 'Байршил'),
+                Icons.location_on_outlined, tr('Байршил')),
             if (poll)
               row(ChatAttachment.poll, 'attach-poll', Icons.poll_outlined,
-                  'Санал асуулга'),
+                  tr('Санал асуулга')),
             const SizedBox(height: AppSpacing.x2),
           ]),
         ),
@@ -71,9 +72,9 @@ Future<PickedPlace?> chooseChatLocation(BuildContext context) async {
   if (!context.mounted) return null;
   return pickPlace(context,
       here: here == null ? null : LatLng(here.latitude, here.longitude),
-      title: 'Байршил илгээх',
+      title: tr('Байршил илгээх'),
       hint: here == null
-          ? 'Газрын зургийг хөдөлгөж илгээх газраа улаан цэгт тааруулна уу.'
-          : 'Улаан цэг таны байгаа газар дээр байна. Доороос газрын нэрийг сонгоно уу.',
-      confirm: 'Энэ байршлыг илгээх');
+          ? tr('Газрын зургийг хөдөлгөж илгээх газраа улаан цэгт тааруулна уу.')
+          : tr('Улаан цэг таны байгаа газар дээр байна. Доороос газрын нэрийг сонгоно уу.'),
+      confirm: tr('Энэ байршлыг илгээх'));
 }

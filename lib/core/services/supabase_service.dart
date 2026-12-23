@@ -6,6 +6,7 @@ import '../config/backend_config.dart';
 import 'scoped_pkce_storage.dart';
 import '../utils/auth_callback.dart';
 import '../utils/auth_callback_location.dart';
+import '../l10n/tr.dart';
 
 /// Нэвтрэх үйлчилгээний буцах холбоосын алдааг хэрэглэгчид тайлбарлана.
 final authCallbackError = ValueNotifier<String?>(null);
@@ -76,8 +77,8 @@ class SupabaseService {
           pendingPasswordRecovery = true;
         } catch (_) {
           authCallbackError.value =
-              'Сэргээх холбоос хүчингүй эсвэл хугацаа нь дууссан байна. '
-              'Нууц үг сэргээхийг дахин хүсээрэй.';
+              tr('Сэргээх холбоос хүчингүй эсвэл хугацаа нь дууссан байна. '
+              'Нууц үг сэргээхийг дахин хүсээрэй.');
         }
       }
     }
@@ -131,7 +132,7 @@ class SupabaseService {
           // again; one who comes back from a mail or Google has to know.
           if (activeClient.auth.currentUser == null) {
             authCallbackError.value =
-                'Холболт тасарлаа. Интернэтээ шалгаад дахин оролдоно уу.';
+                tr('Холболт тасарлаа. Интернэтээ шалгаад дахин оролдоно уу.');
           }
           return;
         }

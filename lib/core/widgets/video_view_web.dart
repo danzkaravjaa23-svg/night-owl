@@ -5,6 +5,7 @@ import 'dart:ui_web' as ui_web;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import '../services/media_access.dart';
+import '../l10n/tr.dart';
 
 const _videoViewType = 'nightowl-video';
 int _viewCounter = 0;
@@ -301,7 +302,7 @@ class _VideoViewState extends State<VideoView> {
                   child: Padding(
                     padding: const EdgeInsets.all(8),
                     child: IconButton.filled(
-                      tooltip: _playing ? 'Түр зогсоох' : 'Тоглуулах',
+                      tooltip: _playing ? tr('Түр зогсоох') : tr('Тоглуулах'),
                       onPressed: _togglePlay,
                       style: IconButton.styleFrom(
                         minimumSize: const Size(48, 48),

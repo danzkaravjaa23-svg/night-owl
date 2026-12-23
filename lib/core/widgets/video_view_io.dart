@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../theme/app_colors.dart';
 import '../services/media_access.dart';
+import '../l10n/tr.dart';
 
 /// Android/iOS дээр video_player (ExoPlayer/AVPlayer) — API нь веб хувилбартай ижил.
 class VideoView extends StatefulWidget {
@@ -513,7 +514,7 @@ class _VideoViewState extends State<VideoView> {
           // Sits above the seek strip so a tap on it never seeks.
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 30),
           child: IconButton.filled(
-            tooltip: _playing ? 'Түр зогсоох' : 'Тоглуулах',
+            tooltip: _playing ? tr('Түр зогсоох') : tr('Тоглуулах'),
             onPressed: _failed ? null : _toggle,
             style: IconButton.styleFrom(
               minimumSize: const Size(48, 48),

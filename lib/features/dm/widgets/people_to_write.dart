@@ -10,6 +10,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../models/user_profile.dart';
 import '../../profile/services/people_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Under the chats an inbox search found: everybody else with that name, so
 /// a person who was never written to is found in the same field. A tap opens
@@ -95,7 +96,7 @@ class _PeopleToWriteState extends ConsumerState<PeopleToWrite> {
       Padding(
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.page, AppSpacing.x3, AppSpacing.page, AppSpacing.x1),
-        child: Text('Бусад хүмүүс', style: AppTextStyles.h3),
+        child: Text(tr('Бусад хүмүүс'), style: AppTextStyles.h3),
       ),
       for (final person in people) _row(person),
     ]);

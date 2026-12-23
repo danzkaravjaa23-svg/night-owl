@@ -4,14 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 // Private saved-post collections. `saved_posts` stays the single source of
 // truth for "Бүх хадгалсан"; a collection is a named subset of the posts the
 // owner has saved (supabase/migrations/202611290001_saved_collections.sql).
 
 /// Mongolian copy used by the UI when the backend is missing.
-const savedCollectionsUnavailableText =
-    'Шинэ боломжийн серверийн шинэчлэлт хийгдээгүй байна.';
+String get savedCollectionsUnavailableText => tr('Шинэ боломжийн серверийн шинэчлэлт хийгдээгүй байна.');
 const int savedCollectionNameMax = 40;
 const int savedCollectionsMax = 100;
 
@@ -67,13 +67,13 @@ class SavedCollectionsFailure implements Exception {
   const SavedCollectionsFailure(this.code);
 
   String get message => switch (code) {
-        'duplicate' => 'Ийм нэртэй цуглуулга аль хэдийн байна',
-        'limit' => 'Цуглуулга 100-аас олон байж болохгүй',
-        'invalid' => 'Нэр 1-40 тэмдэгт байна',
-        'forbidden' => 'Энэ үйлдлийг хийх эрх алга',
-        'not_found' => 'Цуглуулга олдсонгүй',
-        'signed_out' => 'Нэвтэрнэ үү',
-        _ => 'Холбогдож чадсангүй. Дахин оролдоорой.',
+        'duplicate' => tr('Ийм нэртэй цуглуулга аль хэдийн байна'),
+        'limit' => tr('Цуглуулга 100-аас олон байж болохгүй'),
+        'invalid' => tr('Нэр 1-40 тэмдэгт байна'),
+        'forbidden' => tr('Энэ үйлдлийг хийх эрх алга'),
+        'not_found' => tr('Цуглуулга олдсонгүй'),
+        'signed_out' => tr('Нэвтэрнэ үү'),
+        _ => tr('Холбогдож чадсангүй. Дахин оролдоорой.'),
       };
 
   @override
@@ -85,10 +85,10 @@ class SavedCollectionsFailure implements Exception {
 /// Counts user-perceived characters, like `TextField.maxLength`.
 String? validateCollectionName(String raw) {
   final name = raw.trim();
-  if (name.isEmpty) return 'Нэр оруулна уу';
+  if (name.isEmpty) return tr('Нэр оруулна уу');
   if (Characters(name).length > savedCollectionNameMax ||
       name.runes.length > _serverNameMax) {
-    return 'Нэр 40 тэмдэгтээс ихгүй байна';
+    return tr('Нэр 40 тэмдэгтээс ихгүй байна');
   }
   return null;
 }

@@ -17,6 +17,7 @@ import '../../events/widgets/events_rail.dart';
 import '../providers/admin_console_provider.dart';
 import '../services/admin_console_service.dart';
 import '../widgets/admin_widgets.dart';
+import '../../../core/l10n/tr.dart';
 
 final _scopedSelectionsProvider =
     FutureProvider.autoDispose<List<FeaturedEventSelection>>((ref) async {
@@ -90,14 +91,14 @@ class _AdminFeaturedEventsState
       ref.invalidate(featuredEventsProvider);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-              featured ? 'Онцгой эвентэд нэмлээ' : 'Онцгой эвентээс хаслаа')));
+              featured ? tr('Онцгой эвентэд нэмлээ') : tr('Онцгой эвентээс хаслаа'))));
     } catch (error) {
       if (!mounted || owner != _owner) return;
       setState(() => _error = error is AdminConsoleFailure
           ? error.message
           : error is FeatureEventsUnavailableException
-              ? 'Эвент сонгох үйлчилгээ хараахан бэлэн болоогүй байна.'
-              : 'Өөрчлөлтийг хадгалж чадсангүй. Эрх болон холболтоо шалгаад дахин оролдоно уу.');
+              ? tr('Эвент сонгох үйлчилгээ хараахан бэлэн болоогүй байна.')
+              : tr('Өөрчлөлтийг хадгалж чадсангүй. Эрх болон холболтоо шалгаад дахин оролдоно уу.'));
     } finally {
       if (mounted) setState(() => _saving = null);
     }
@@ -114,31 +115,31 @@ class _AdminFeaturedEventsState
     return Scaffold(
         backgroundColor: AppColors.bgBase,
         appBar: AppHeader.title(
-            title: 'Онцгой эвентүүд',
+            title: tr('Онцгой эвентүүд'),
             compact: true,
             fallbackLocation: AppRoutes.explore,
             actions: [
               if (admin)
                 GlassIconButton(
                     icon: Icons.refresh_rounded,
-                    tooltip: 'Шинэчлэх',
+                    tooltip: tr('Шинэчлэх'),
                     onTap: _saving == null ? _refresh : null),
             ]),
         body: access == null && profile.isLoading
             ? Center(
                 child:
-                    OwlLoading(message: 'Эрхийг шалгаж байна…', onDark: dark))
+                    OwlLoading(message: tr('Эрхийг шалгаж байна…'), onDark: dark))
             : access == null && profile.hasError
                 ? Center(
                     child: TextButton(
                         onPressed: () => ref.invalidate(currentProfileProvider),
-                        child: const Text(
-                            'Эрхийг шалгаж чадсангүй. Дахин оролдох')))
+                        child: Text(
+                            tr('Эрхийг шалгаж чадсангүй. Дахин оролдох'))))
                 : !admin
-                    ? const EmptyState(
+                    ? EmptyState(
                         icon: Icons.lock_outline_rounded,
                         title:
-                            'Энэ хэсэг зөвхөн Night Owl-ийн админд нээлттэй.')
+                            tr('Энэ хэсэг зөвхөн Night Owl-ийн админд нээлттэй.'))
                     : _content(context));
   }
 
@@ -150,7 +151,7 @@ class _AdminFeaturedEventsState
         (selections.isLoading && !selections.hasValue)) {
       return Center(
           child:
-              OwlLoading(message: 'Эвентүүдийг ачаалж байна…', onDark: dark));
+              OwlLoading(message: tr('Эвентүүдийг ачаалж байна…'), onDark: dark));
     }
     if (candidates.hasError || selections.hasError) {
       return Center(
@@ -161,8 +162,8 @@ class _AdminFeaturedEventsState
                   onDark: dark,
                   message: selections.error
                           is FeatureEventsUnavailableException
-                      ? 'Эвент сонгох үйлчилгээ хараахан бэлэн болоогүй байна.'
-                      : 'Эвентүүдийг ачаалж чадсангүй.',
+                      ? tr('Эвент сонгох үйлчилгээ хараахан бэлэн болоогүй байна.')
+                      : tr('Эвентүүдийг ачаалж чадсангүй.'),
                   onRetry: _refresh)));
     }
     final events = candidates.requireValue;
@@ -172,19 +173,19 @@ class _AdminFeaturedEventsState
     final disabled =
         _saving != null || candidates.isLoading || selections.isLoading;
     return ListView(padding: const EdgeInsets.all(AppSpacing.page), children: [
-      const AdminIntro(
-          title: 'Night Owl-ийн багийн сонголт',
+      AdminIntro(
+          title: tr('Night Owl-ийн багийн сонголт'),
           subtitle:
-              'Онцолсон эвентүүд Газрууд хэсэгт бүх хэрэглэгчид харагдана. Дууссан эвентүүд автоматаар харагдахаа болино.'),
+              tr('Онцолсон эвентүүд Газрууд хэсэгт бүх хэрэглэгчид харагдана. Дууссан эвентүүд автоматаар харагдахаа болино.')),
       if (_error != null)
         Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.x3),
             child: Text(_error!,
                 style: AppTextStyles.bodySm.copyWith(color: AppColors.danger))),
       if (events.isEmpty)
-        const EmptyState(
+        EmptyState(
             icon: Icons.event_busy_outlined,
-            title: 'Удахгүй болох эвент одоогоор алга.'),
+            title: tr('Удахгүй болох эвент одоогоор алга.')),
       for (final event in events)
         Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.x3),
@@ -197,7 +198,7 @@ class _AdminFeaturedEventsState
                           Text(event.title, style: AppTextStyles.title),
                           const SizedBox(height: 6),
                           Text(
-                              '${event.venueName ?? "Газар тодорхойгүй"} · ${_date(event.startsAt)}',
+                              '${event.venueName ?? tr("Газар тодорхойгүй")} · ${_date(event.startsAt)}',
                               style: AppTextStyles.caption),
                           const SizedBox(height: AppSpacing.x3),
                           Wrap(
@@ -208,7 +209,7 @@ class _AdminFeaturedEventsState
                                 TextButton(
                                     onPressed: () =>
                                         showEventDetailSheet(context, event),
-                                    child: const Text('Дэлгэрэнгүй')),
+                                    child: Text(tr('Дэлгэрэнгүй'))),
                                 _featureButton(event.id,
                                     featured: selected.contains(event.id),
                                     disabled: disabled),
@@ -216,12 +217,12 @@ class _AdminFeaturedEventsState
                         ])))),
       if (unseen.isNotEmpty) ...[
         const SizedBox(height: AppSpacing.x4),
-        const SettingsSectionLabel('Өмнөх сонголтууд'),
+        SettingsSectionLabel(tr('Өмнөх сонголтууд')),
         const SizedBox(height: AppSpacing.x1),
         Padding(
             padding: const EdgeInsets.only(left: 6),
             child: Text(
-                'Жагсаалтад байхгүй өмнөх эвентүүдийн сонголтыг эндээс цэвэрлэж болно.',
+                tr('Жагсаалтад байхгүй өмнөх эвентүүдийн сонголтыг эндээс цэвэрлэж болно.'),
                 style: AppTextStyles.caption)),
         const SizedBox(height: AppSpacing.x3),
         SettingsCard(children: [
@@ -229,16 +230,16 @@ class _AdminFeaturedEventsState
             if (id != unseen.first) const SettingsDivider(),
             // The text button gets its own line: as a row trailing it never
             // wraps, so large text pushed the title to zero width.
-            const SettingsRow(
-                icon: Icons.event_outlined, title: 'Өмнө сонгосон эвент'),
+            SettingsRow(
+                icon: Icons.event_outlined, title: tr('Өмнө сонгосон эвент')),
             Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
                     key: ValueKey('feature-event-$id'),
                     onPressed: disabled ? null : () => _setFeatured(id, false),
                     child: Text(_saving == id
-                        ? 'Хадгалж байна…'
-                        : 'Сонголтоос хасах'))),
+                        ? tr('Хадгалж байна…')
+                        : tr('Сонголтоос хасах')))),
           ],
         ]),
       ],
@@ -260,7 +261,7 @@ class _AdminFeaturedEventsState
           size: GradientButtonSize.sm,
           fullWidth: false,
           icon: const Icon(Icons.star_rounded),
-          label: saving ? 'Хадгалж байна…' : 'Онцлохоос хасах',
+          label: saving ? tr('Хадгалж байна…') : tr('Онцлохоос хасах'),
           onPressed: onPressed);
     }
     return GradientButton(
@@ -268,7 +269,7 @@ class _AdminFeaturedEventsState
         size: GradientButtonSize.sm,
         fullWidth: false,
         icon: const Icon(Icons.star_outline_rounded),
-        label: saving ? 'Хадгалж байна…' : 'Онцлох',
+        label: saving ? tr('Хадгалж байна…') : tr('Онцлох'),
         busy: saving,
         onPressed: onPressed);
   }

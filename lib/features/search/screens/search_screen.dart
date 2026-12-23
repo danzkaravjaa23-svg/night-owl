@@ -23,6 +23,7 @@ import '../../feed/services/hashtags.dart';
 import '../../profile/services/people_service.dart';
 import '../../profile/widgets/suggested_people.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
+import '../../../core/l10n/tr.dart';
 
 class SearchScreen extends ConsumerWidget {
   /// Opens with the keyboard up: the person tapped a search field.
@@ -270,9 +271,9 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
         // Deep link-ээр шууд орж ирсэн үед pop хийх юмгүй — feed рүү буцна.
         // Гар нээлттэй үед дэд мөрийг нууж зай хэмнэнэ.
         AppHeader.title(
-          title: 'Хайх',
+          title: tr('Хайх'),
           subtitle: MediaQuery.viewInsetsOf(context).bottom == 0
-              ? 'Хүн, газар, шинэ мэдрэмж'
+              ? tr('Хүн, газар, шинэ мэдрэмж')
               : null,
           atmosphere: true,
         ),
@@ -286,7 +287,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
               controller: _ctrl,
               onChanged: _search,
               autofocus: widget.typing,
-              hint: 'Хүн, газар, #hashtag хайх...'),
+              hint: tr('Хүн, газар, #hashtag хайх...')),
         ),
 
         // The header took the status bar; the lists below must not add it
@@ -329,10 +330,10 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (_recent.isNotEmpty) ...[
             Row(children: [
-              Expanded(child: _sectionLabel('Сүүлд хайсан')),
+              Expanded(child: _sectionLabel(tr('Сүүлд хайсан'))),
               TextButton(
                   onPressed: () => _saveRecent([]),
-                  child: const Text('Цэвэрлэх')),
+                  child: Text(tr('Цэвэрлэх'))),
               const SizedBox(width: 8),
             ]),
             for (final q in _recent)
@@ -347,20 +348,20 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.bodyMd),
                   trailing: IconButton(
-                      tooltip: 'Хасах',
+                      tooltip: tr('Хасах'),
                       onPressed: () => _saveRecent(
                           _recent.where((r) => r != q).toList()),
                       icon: Icon(AppIcons.close,
                           size: 18, color: AppColors.textTertiary)),
                   onTap: () => _applyTrend(q)),
           ],
-          _sectionLabel('Санал болгох хайлт'),
+          _sectionLabel(tr('Санал болгох хайлт')),
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final t in _trends)
                   _Pressable(
-                      onTap: () => _applyTrend(t),
+                      onTap: () => _applyTrend(tr(t)),
                       borderRadius: 999,
                       child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -374,7 +375,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
                                 size: 16, color: AppColors.neonCyan),
                             const SizedBox(width: 6),
                             Flexible(
-                                child: Text(t,
+                                child: Text(tr(t),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTextStyles.labelMd.copyWith(
@@ -382,7 +383,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
                           ]))),
               ])),
           if (_popularTags.isNotEmpty) ...[
-            _sectionLabel('Hashtag'),
+            _sectionLabel(tr('Hashtag')),
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -405,7 +406,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
           ],
           const SizedBox(height: 10),
           const SuggestedPeople(),
-          _sectionLabel('Шинэ нийтлэлүүд'),
+          _sectionLabel(tr('Шинэ нийтлэлүүд')),
         ])),
         _exploreGrid(),
       ]));
@@ -421,7 +422,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
           backgroundColor: AppColors.bgSurface,
           child: Icon(Icons.tag_rounded, color: AppColors.neonCyan)),
       title: Text('#${tag.tag}', style: AppTextStyles.labelLg),
-      subtitle: Text('${tag.posts} пост',
+      subtitle: Text(tr('{0} пост', [tag.posts]),
           style:
               AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
       onTap: () {
@@ -432,17 +433,17 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
   Widget _results() {
     // A new query owns its rows; old results cannot be tapped while loading.
     if (_loading && _users.isEmpty && _venues.isEmpty) {
-      return const Center(child: OwlLoading(message: 'Илэрц хайж байна'));
+      return Center(child: OwlLoading(message: tr('Илэрц хайж байна')));
     }
     if (_searchError) {
       return SingleChildScrollView(
           key: const PageStorageKey('search-error'),
           child: EmptyState(
               icon: Icons.wifi_off_rounded,
-              title: 'Хайж чадсангүй',
-              subtitle: 'Холболтоо шалгаад дахин оролдоно уу.',
+              title: tr('Хайж чадсангүй'),
+              subtitle: tr('Холболтоо шалгаад дахин оролдоно уу.'),
               action: GradientButton(
-                  label: 'Дахин оролдох',
+                  label: tr('Дахин оролдох'),
                   size: GradientButtonSize.md,
                   fullWidth: false,
                   onPressed: () => _search(_ctrl.text))));
@@ -452,15 +453,15 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
       return SingleChildScrollView(
           child: EmptyState(
               icon: Icons.search_off_rounded,
-              title: 'Илэрц олдсонгүй',
-              subtitle: 'Нэрээ шалгах эсвэл илүү богино үгээр хайж үзээрэй.',
+              title: tr('Илэрц олдсонгүй'),
+              subtitle: tr('Нэрээ шалгах эсвэл илүү богино үгээр хайж үзээрэй.'),
               action: TextButton.icon(
                 onPressed: () {
                   _ctrl.clear();
                   _search('');
                 },
                 icon: const Icon(AppIcons.close, size: 18),
-                label: const Text('Хайлтыг цэвэрлэх'),
+                label: Text(tr('Хайлтыг цэвэрлэх')),
               )));
     }
     return AnimatedOpacity(
@@ -476,18 +477,18 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
         Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 2),
             child: Text(
-                '${_users.length + _venues.length + _tags.length} илэрц',
+                tr('{0} илэрц', [_users.length + _venues.length + _tags.length]),
                 style: AppTextStyles.bodySm)),
         if (_tags.isNotEmpty) ...[
-          _sectionLabel('Hashtag'),
+          _sectionLabel(tr('Hashtag')),
           for (final tag in _tags) _tagTile(tag),
         ],
         if (_users.isNotEmpty) ...[
-          _sectionLabel('Хүмүүс'),
+          _sectionLabel(tr('Хүмүүс')),
           for (final u in _users) _userTile(u),
         ],
         if (_venues.isNotEmpty) ...[
-          _sectionLabel('Газрууд'),
+          _sectionLabel(tr('Газрууд')),
           for (final v in _venues) _venueTile(v),
         ],
         const SizedBox(height: 20),
@@ -608,14 +609,14 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.wifi_off_rounded, size: 44, color: AppColors.textTertiary),
         const SizedBox(height: 10),
-        Text('Алдаа гарлаа — дахин оролдоно уу',
+        Text(tr('Алдаа гарлаа — дахин оролдоно уу'),
             textAlign: TextAlign.center,
             style:
                 AppTextStyles.bodyMd.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: 12),
         // Нэгдсэн primary CTA — GradientButton (md)
         GradientButton(
-            label: 'Дахин оролдох',
+            label: tr('Дахин оролдох'),
             size: GradientButtonSize.md,
             fullWidth: false,
             onPressed: _loadExplore),
@@ -623,11 +624,11 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
     }
     if (_explore.isEmpty) {
       // Хоосон төлөв — апп даяарх нэгдсэн EmptyState (icon хувилбар)
-      return const SliverToBoxAdapter(
+      return SliverToBoxAdapter(
           child: EmptyState(
               icon: Icons.photo_library_outlined,
-              title: 'Пост алга байна',
-              subtitle: 'Одоохондоо нээж үзэх контент алга.'));
+              title: tr('Пост алга байна'),
+              subtitle: tr('Одоохондоо нээж үзэх контент алга.')));
     }
     return SliverPadding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -642,7 +643,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
         final likes = p['likes_count'] as int? ?? 0;
         return _Pressable(
           key: ValueKey('explore-post-${p['id']}'),
-          label: 'Пост нээх',
+          label: tr('Пост нээх'),
           onTap: () => context.push('/post/${p['id']}'),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadii.md),
@@ -768,11 +769,11 @@ class _SkeletonGrid extends StatelessWidget {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         slivers: [
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
               child: Padding(
-                  padding: EdgeInsets.only(bottom: 20),
+                  padding: const EdgeInsets.only(bottom: 20),
                   child:
-                      OwlLoading(size: 40, message: 'Постуудыг ачаалж байна'))),
+                      OwlLoading(size: 40, message: tr('Постуудыг ачаалж байна')))),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             sliver: SliverGrid.builder(

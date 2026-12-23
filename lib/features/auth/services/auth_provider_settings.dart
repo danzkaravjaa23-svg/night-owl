@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/l10n/tr.dart';
 
 class AuthProviderAvailability {
   final bool google, apple;
@@ -74,8 +75,8 @@ class AuthProviderSettings {
     } catch (_) {
       _cached = null;
       _checkedAt = null;
-      throw const AuthProviderCheckFailure(
-          'Apple, Google нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.');
+      throw AuthProviderCheckFailure(
+          tr('Apple, Google нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (_client == null) client.close();
     }
@@ -83,8 +84,8 @@ class AuthProviderSettings {
 
   Future<void> requireGoogle() async {
     if (!(await fetch(refresh: true)).google) {
-      throw const AuthProviderCheckFailure(
-          'Google нэвтрэлт одоогоор идэвхгүй байна. Имэйлээр нэвтэрнэ үү.');
+      throw AuthProviderCheckFailure(
+          tr('Google нэвтрэлт одоогоор идэвхгүй байна. Имэйлээр нэвтэрнэ үү.'));
     }
   }
 }

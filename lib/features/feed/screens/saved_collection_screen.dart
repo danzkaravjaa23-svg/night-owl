@@ -19,6 +19,7 @@ import '../../../core/widgets/network_video.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/saved_collections_service.dart';
 import '../widgets/saved_collections_widgets.dart';
+import '../../../core/l10n/tr.dart';
 
 /// One saved-posts collection: its posts in a grid, with rename, delete and
 /// "Цуглуулгаас хасах" (the post stays saved).
@@ -139,8 +140,8 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
     };
     await showCollectionNameSheet(
       context,
-      title: 'Нэр солих',
-      action: 'Хадгалах',
+      title: tr('Нэр солих'),
+      action: tr('Хадгалах'),
       initial: collection.name,
       submit: (name) async {
         if (taken.contains(name.toLowerCase())) {
@@ -157,20 +158,20 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
     final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Цуглуулгыг устгах уу?'),
+                title: Text(tr('Цуглуулгыг устгах уу?')),
                 content: Text(
-                    '"${collection.name}" устна. Постууд хадгалсан хэвээр үлдэнэ.'),
+                    tr('"{0}" устна. Постууд хадгалсан хэвээр үлдэнэ.', [collection.name])),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Болих')),
+                      child: Text(tr('Болих'))),
                   // Destructive confirmation (DS-03): white on dangerFill.
                   FilledButton(
                       style: FilledButton.styleFrom(
                           backgroundColor: AppColors.dangerFill,
                           foregroundColor: Colors.white),
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Устгах'))
+                      child: Text(tr('Устгах')))
                 ]));
     if (yes != true || !mounted) return;
     try {
@@ -193,12 +194,12 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
           AppSheetHeader(title: collection.name),
           ListTile(
               leading: Icon(Icons.edit_outlined, color: AppColors.textPrimary),
-              title: const Text('Нэр солих'),
+              title: Text(tr('Нэр солих')),
               onTap: () => Navigator.of(s).pop('rename')),
           ListTile(
               leading: Icon(Icons.delete_outline_rounded,
                   color: AppColors.danger),
-              title: Text('Цуглуулгыг устгах',
+              title: Text(tr('Цуглуулгыг устгах'),
                   style: TextStyle(color: AppColors.danger)),
               onTap: () => Navigator.of(s).pop('delete')),
           const SizedBox(height: AppSpacing.x2),
@@ -218,8 +219,8 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
               leading: Icon(AppIcons.collection, color: AppColors.textPrimary),
-              title: const Text('Цуглуулгаас хасах'),
-              subtitle: const Text('Пост хадгалсан хэвээр үлдэнэ'),
+              title: Text(tr('Цуглуулгаас хасах')),
+              subtitle: Text(tr('Пост хадгалсан хэвээр үлдэнэ')),
               onTap: () => Navigator.of(s).pop(true)),
           const SizedBox(height: AppSpacing.x2),
         ]),
@@ -239,7 +240,7 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
   String _message(Object error) => switch (error) {
         SavedCollectionsFailure failure => failure.message,
         SavedCollectionsUnavailable _ => savedCollectionsUnavailableText,
-        _ => 'Холбогдож чадсангүй. Дахин оролдоорой.',
+        _ => tr('Холбогдож чадсангүй. Дахин оролдоорой.'),
       };
 
   void _snack(String text) {
@@ -273,16 +274,16 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppHeader.title(
-                title: collection?.name ?? 'Цуглуулга',
+                title: collection?.name ?? tr('Цуглуулга'),
                 subtitle: collection == null
                     ? null
-                    : '${collection.postCount} пост',
+                    : tr('{0} пост', [collection.postCount]),
                 fallbackLocation: AppRoutes.saved,
                 actions: [
                   if (collection != null)
                     GlassIconButton(
                         icon: AppIcons.more,
-                        tooltip: 'Цуглуулгын үйлдэл',
+                        tooltip: tr('Цуглуулгын үйлдэл'),
                         onTap: () => _actions(collection, all)),
                 ],
               ),
@@ -300,22 +301,22 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
               child: CircularProgressIndicator(strokeWidth: 2)));
     }
     if (_unavailable) {
-      return const Center(
+      return Center(
         child: EmptyState(
             icon: AppIcons.collection,
-            title: 'Цуглуулга одоохондоо ажиллахгүй',
+            title: tr('Цуглуулга одоохондоо ажиллахгүй'),
             subtitle: savedCollectionsUnavailableText),
       );
     }
     if (_error) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Цуглуулгыг ачаалж чадсангүй',
+          Text(tr('Цуглуулгыг ачаалж чадсангүй'),
               style: AppTextStyles.bodyMd
                   .copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: AppSpacing.x4),
           GradientButton(
-              label: 'Дахин оролдох',
+              label: tr('Дахин оролдох'),
               size: GradientButtonSize.md,
               fullWidth: false,
               onPressed: _load),
@@ -334,11 +335,11 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 SizedBox(height: MediaQuery.sizeOf(context).height * 0.14),
-                const EmptyState(
+                EmptyState(
                   icon: AppIcons.collection,
-                  title: 'Цуглуулга хоосон',
+                  title: tr('Цуглуулга хоосон'),
                   subtitle:
-                      'Постыг хадгалаад "Цуглуулгад нэмэх"-ийг сонгоод энд нэмнэ.',
+                      tr('Постыг хадгалаад "Цуглуулгад нэмэх"-ийг сонгоод энд нэмнэ.'),
                 ),
               ],
             )
@@ -369,7 +370,7 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
     final video = isVideoUrl(url?.split('?').first);
     return Semantics(
       button: true,
-      label: 'Пост',
+      label: tr('Пост##Post'),
       child: GestureDetector(
         onTap: () async {
           await context.push('/post/$id');

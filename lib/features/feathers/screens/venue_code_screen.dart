@@ -12,6 +12,7 @@ import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../services/feather_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// For the staff of a partner place: the code to show to guests, a new one
 /// every minute. The phone stays awake while it is open.
@@ -86,7 +87,7 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppHeader.title(
-          title: code?.name ?? 'Газрын код',
+          title: code?.name ?? tr('Газрын код'),
           compact: true,
           fallbackLocation: AppRoutes.feathers),
       body: SafeArea(
@@ -96,18 +97,18 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
             child: _failed
                 // An old code would only send the guest away empty-handed.
                 ? Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('Кодыг авч чадсангүй. Сүлжээгээ шалгана уу.',
+                    Text(tr('Кодыг авч чадсангүй. Сүлжээгээ шалгана уу.'),
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyMd),
                     const SizedBox(height: AppSpacing.x4),
                     GradientButton(
                         size: GradientButtonSize.md,
                         fullWidth: false,
-                        label: 'Дахин оролдох',
+                        label: tr('Дахин оролдох'),
                         onPressed: _load),
                   ])
                 : code == null
-                    ? const OwlLoading(message: 'Кодыг бэлдэж байна')
+                    ? OwlLoading(message: tr('Кодыг бэлдэж байна'))
                     : _shown(code),
           ),
         ),
@@ -117,7 +118,7 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
 
   Widget _shown(FeatherCode code) =>
       Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Зочиндоо энэ кодыг үзүүлнэ үү',
+        Text(tr('Зочиндоо энэ кодыг үзүүлнэ үү'),
             textAlign: TextAlign.center,
             style:
                 AppTextStyles.bodyMd.copyWith(color: AppColors.textSecondary)),
@@ -142,12 +143,12 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
             color: AppColors.accentText,
             backgroundColor: AppColors.quiet),
         const SizedBox(height: AppSpacing.x3),
-        Text('$_left секундын дараа солигдоно',
+        Text(tr('{0} секундын дараа солигдоно', [_left]),
             style:
                 AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: AppSpacing.x8),
         Text(
-            'Зөвхөн энд ирсэн зочдод үзүүлээрэй. Зургийг нь авч явуулбал хуурамч өд цугларна.',
+            tr('Зөвхөн энд ирсэн зочдод үзүүлээрэй. Зургийг нь авч явуулбал хуурамч өд цугларна.'),
             textAlign: TextAlign.center,
             style:
                 AppTextStyles.bodySm.copyWith(color: AppColors.textTertiary)),

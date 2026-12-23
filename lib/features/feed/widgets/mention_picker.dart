@@ -12,6 +12,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../models/user_profile.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../profile/services/people_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// How many people one story can tag; the server keeps the same limit.
 const maxStoryMentions = 20;
@@ -22,13 +23,15 @@ const maxStoryMentions = 20;
 Future<({String id, String name})?> pickMention(BuildContext context,
         {Set<String> tagged = const {},
         bool dark = false,
-        String title = 'Хүн тэмдэглэх',
-        String subtitle = 'Тэмдэглэсэн хүнд мэдэгдэл очно.'}) =>
+        String? title,
+        String? subtitle}) =>
     showAppSheet<({String id, String name})>(
         context: context,
         dark: dark,
-        builder: (_) =>
-            _MentionPicker(tagged: tagged, title: title, subtitle: subtitle));
+        builder: (_) => _MentionPicker(
+            tagged: tagged,
+            title: title ?? tr('Хүн тэмдэглэх'),
+            subtitle: subtitle ?? tr('Тэмдэглэсэн хүнд мэдэгдэл очно.')));
 
 class _MentionPicker extends ConsumerStatefulWidget {
   final Set<String> tagged;
@@ -115,7 +118,7 @@ class _MentionPickerState extends ConsumerState<_MentionPicker> {
               onChanged: _typed,
               style: AppTextStyles.bodyMd.copyWith(color: scheme.onSurface),
               decoration: InputDecoration(
-                  hintText: 'Нэрээр хайх...',
+                  hintText: tr('Нэрээр хайх...'),
                   prefixIcon: Icon(AppIcons.search, color: scheme.outline),
                   filled: true,
                   fillColor: scheme.surface,
@@ -139,10 +142,10 @@ class _MentionPickerState extends ConsumerState<_MentionPicker> {
                               padding: const EdgeInsets.all(AppSpacing.x6),
                               child: Text(
                                   _failed
-                                      ? 'Сүлжээний алдаа. Дахин оролдоно уу.'
+                                      ? tr('Сүлжээний алдаа. Дахин оролдоно уу.')
                                       : _search.text.trim().isEmpty
-                                          ? 'Тэмдэглэх хүнийхээ нэрийг бичээрэй.'
-                                          : 'Хүн олдсонгүй.',
+                                          ? tr('Тэмдэглэх хүнийхээ нэрийг бичээрэй.')
+                                          : tr('Хүн олдсонгүй.'),
                                   textAlign: TextAlign.center,
                                   style: AppTextStyles.bodyMd.copyWith(
                                       color: scheme.onSurfaceVariant)),

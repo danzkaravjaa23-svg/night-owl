@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/supabase_service.dart';
 import '../auth/providers/auth_provider.dart';
+import '../../core/l10n/tr.dart';
 
 /// An unopened instant waiting for me.
 class InstantPreview {
@@ -33,7 +34,7 @@ class InstantPreview {
     return InstantPreview(
       id: id,
       userId: user,
-      username: name is String && name.trim().isNotEmpty ? name : 'Найз',
+      username: name is String && name.trim().isNotEmpty ? name : tr('Найз'),
       avatarUrl: row['avatar_url'] as String?,
       createdAt: created.toLocal(),
     );
@@ -135,8 +136,8 @@ class InstantsService {
 
   Future<void> send(Uint8List bytes, {String mime = 'image/jpeg'}) async {
     if (bytes.length > 700000) {
-      throw const InstantSendException(
-          'Зураг хэт том байна. Дахин дарж үзнэ үү.');
+      throw InstantSendException(
+          tr('Зураг хэт том байна. Дахин дарж үзнэ үү.'));
     }
     try {
       await client.rpc('send_instant', params: {
@@ -145,12 +146,12 @@ class InstantsService {
       }).timeout(_timeout);
     } on PostgrestException catch (e) {
       throw InstantSendException(e.code == '54000'
-          ? 'Өнөөдөр хэт олон "Яг Одоо" илгээлээ. Маргааш дахин оролдоорой.'
-          : 'Илгээж чадсангүй. Дахин оролдоно уу.');
+          ? tr('Өнөөдөр хэт олон "Яг Одоо" илгээлээ. Маргааш дахин оролдоорой.')
+          : tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
     } on TimeoutException {
-      throw const InstantSendException(
-          'Илгээсэн эсэхийг баталж чадсангүй. '
-          'Давтан илгээхээс өмнө Мессеж хуудасныхаа дээд эгнээг шалгаарай.',
+      throw InstantSendException(
+          tr('Илгээсэн эсэхийг баталж чадсангүй. '
+          'Давтан илгээхээс өмнө Мессеж хуудасныхаа дээд эгнээг шалгаарай.'),
           unsure: true);
     }
   }

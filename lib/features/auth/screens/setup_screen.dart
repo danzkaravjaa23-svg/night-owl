@@ -32,6 +32,7 @@ import '../../post/services/content_publication.dart'
     show savedModerationStatus;
 import '../widgets/auth_ui.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 /// A saved profile name wins over the one-time name supplied by Apple.
 @visibleForTesting
@@ -338,7 +339,7 @@ class _SetupScreenState extends State<SetupScreen> {
       });
     } catch (_) {
       if (mounted && _isSetupUser(user)) {
-        setState(() => _error = 'Зураг сонгож чадсангүй. Дахин оролдоорой.');
+        setState(() => _error = tr('Зураг сонгож чадсангүй. Дахин оролдоорой.'));
       }
     } finally {
       if (mounted) setState(() => _pickingAvatar = false);
@@ -395,7 +396,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final savedUser = user!;
     if (_needsAgreement && !_agreedCommunity) {
       setState(() => _error =
-          '18 нас хүрсэн бөгөөд хамтын орчны дүрмийг зөвшөөрч байгаагаа баталгаажуулна уу.');
+          tr('18 нас хүрсэн бөгөөд хамтын орчны дүрмийг зөвшөөрч байгаагаа баталгаажуулна уу.'));
       return;
     }
     final agreementRequired = _needsAgreement;
@@ -481,7 +482,7 @@ class _SetupScreenState extends State<SetupScreen> {
             invited == InviterAnswer.unavailable;
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
             content: Text(again
-                ? '${invited.message} Профайлынхаа "Өд" хэсгээс дахин бичиж болно.'
+                ? tr('{0} Профайлынхаа "Өд" хэсгээс дахин бичиж болно.', [invited.message])
                 : invited.message)));
       }
       if (widget.forceEdit) {
@@ -494,12 +495,12 @@ class _SetupScreenState extends State<SetupScreen> {
     } on PostgrestException catch (e) {
       if (!mounted || !_isSetupUser(savedUser)) return;
       setState(() => _error = e.code == '23505'
-          ? 'Энэ хэрэглэгчийн нэр аль хэдийн ашиглагдаж байна.'
-          : 'Хадгалахад алдаа гарлаа. Дахин оролдоно уу.');
+          ? tr('Энэ хэрэглэгчийн нэр аль хэдийн ашиглагдаж байна.')
+          : tr('Хадгалахад алдаа гарлаа. Дахин оролдоно уу.'));
     } catch (e) {
       if (mounted && _isSetupUser(savedUser)) {
         setState(
-            () => _error = 'Хадгалахад алдаа гарлаа. Сүлжээгээ шалгана уу.');
+            () => _error = tr('Хадгалахад алдаа гарлаа. Сүлжээгээ шалгана уу.'));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -520,7 +521,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final savedUser = user!;
     if (!_agreedCommunity) {
       setState(() => _error =
-          '18 нас хүрсэн бөгөөд хамтын орчны дүрмийг зөвшөөрч байгаагаа баталгаажуулна уу.');
+          tr('18 нас хүрсэн бөгөөд хамтын орчны дүрмийг зөвшөөрч байгаагаа баталгаажуулна уу.'));
       return;
     }
     setState(() {
@@ -549,7 +550,7 @@ class _SetupScreenState extends State<SetupScreen> {
     } catch (_) {
       if (mounted && _isSetupUser(savedUser)) {
         setState(
-            () => _error = 'Хадгалахад алдаа гарлаа. Сүлжээгээ шалгана уу.');
+            () => _error = tr('Хадгалахад алдаа гарлаа. Сүлжээгээ шалгана уу.'));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -574,7 +575,7 @@ class _SetupScreenState extends State<SetupScreen> {
         context.go(AppRoutes.authLanding);
       } else {
         setState(() =>
-            _error = 'Гарч чадсангүй. Холболтоо шалгаад дахин оролдоорой.');
+            _error = tr('Гарч чадсангүй. Холболтоо шалгаад дахин оролдоорой.'));
       }
     } finally {
       if (mounted) setState(() => _signingOut = false);
@@ -605,7 +606,7 @@ class _SetupScreenState extends State<SetupScreen> {
                       // Зөвхөн-зөвшөөрөл: буцах товчгүй (router буцааж
                       // энд л авчирна) — шалтгааныг шууд хэлнэ.
                       if (_consentOnly) ...[
-                        Text('Дүрэм шинэчлэгдлээ', style: AppTextStyles.h1),
+                        Text(tr('Дүрэм шинэчлэгдлээ'), style: AppTextStyles.h1),
                       ] else if (_isEditMode) ...[
                         Row(children: [
                           GlassBack(onTap: _back),
@@ -613,12 +614,12 @@ class _SetupScreenState extends State<SetupScreen> {
                           // дискээс 12px (AppHeader-тэй ижил).
                           const SizedBox(width: 10),
                           Expanded(
-                              child: Text('Профайл засах',
+                              child: Text(tr('Профайл засах'),
                                   style: AppTextStyles.h1)),
                         ]),
                       ] else ...[
-                        Text('Өөрийгөө', style: AppTextStyles.displayMd),
-                        Text('танилцуул',
+                        Text(tr('Өөрийгөө'), style: AppTextStyles.displayMd),
+                        Text(tr('танилцуул'),
                             style: AppTextStyles.displayMd.copyWith(
                                 fontStyle: FontStyle.italic,
                                 foreground: Paint()
@@ -629,8 +630,8 @@ class _SetupScreenState extends State<SetupScreen> {
                       const SizedBox(height: 6),
                       Text(
                           _consentOnly
-                              ? 'Үргэлжлүүлэхийн өмнө 18+ болон хамтын орчны дүрмийг зөвшөөрнө үү.'
-                              : 'Зураг, хэрэглэгчийн нэр, сонирхлоо нэмээрэй',
+                              ? tr('Үргэлжлүүлэхийн өмнө 18+ болон хамтын орчны дүрмийг зөвшөөрнө үү.')
+                              : tr('Зураг, хэрэглэгчийн нэр, сонирхлоо нэмээрэй'),
                           style: AppTextStyles.bodyMd
                               .copyWith(color: AppColors.textSecondary)),
                     ],
@@ -665,14 +666,14 @@ class _SetupScreenState extends State<SetupScreen> {
         padding: const EdgeInsets.all(24),
         child: Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const AuthErrorBox(
-              'Нэвтэрсэн бүртгэл өөрчлөгдлөө. Профайлаа дахин нээгээрэй.'),
+          AuthErrorBox(
+              tr('Нэвтэрсэн бүртгэл өөрчлөгдлөө. Профайлаа дахин нээгээрэй.')),
           const SizedBox(height: 18),
           TextButton(
               onPressed: () => context.go(SupabaseService.currentUser == null
                   ? AppRoutes.authLanding
                   : AppRoutes.profile),
-              child: const Text('Буцах')),
+              child: Text(tr('Буцах'))),
         ])),
       );
 
@@ -689,7 +690,7 @@ class _SetupScreenState extends State<SetupScreen> {
           Icon(Icons.wifi_off_rounded, color: AppColors.warning, size: 16),
           const SizedBox(width: 8),
           Expanded(
-              child: Text('Профайл ачаалж чадсангүй',
+              child: Text(tr('Профайл ачаалж чадсангүй'),
                   style: AppTextStyles.bodySm
                       .copyWith(color: AppColors.warning))),
           TextButton(
@@ -697,7 +698,7 @@ class _SetupScreenState extends State<SetupScreen> {
             style: TextButton.styleFrom(
                 minimumSize: const Size(44, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 8)),
-            child: Text('Дахин оролдох',
+            child: Text(tr('Дахин оролдох'),
                 style: AppTextStyles.labelSm
                     .copyWith(color: AppColors.neonCyan, letterSpacing: 0)),
           ),
@@ -712,12 +713,12 @@ class _SetupScreenState extends State<SetupScreen> {
           boxShadow: AppColors.shadowSoft,
           borderRadius: BorderRadius.circular(AppRadii.lg)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('18+ · Хүндэтгэлтэй хамтын орчин', style: AppTextStyles.h3),
+        Text(tr('18+ · Хүндэтгэлтэй хамтын орчин'), style: AppTextStyles.h3),
         const SizedBox(height: 8),
         Text(
-            'Night Owl нь насанд хүрсэн хэрэглэгчдэд зориулагдсан. '
+            tr('Night Owl нь насанд хүрсэн хэрэглэгчдэд зориулагдсан. '
             'Дарамт, үзэн ядалт, бэлгийн ил тод болон хууль бус контент хориотой. '
-            'Асуудалтай контентыг мэдээлж, хэрэглэгчийг блоклож болно.',
+            'Асуудалтай контентыг мэдээлж, хэрэглэгчийг блоклож болно.'),
             style: AppTextStyles.bodySm),
         Material(
             color: Colors.transparent,
@@ -725,8 +726,8 @@ class _SetupScreenState extends State<SetupScreen> {
                 key: const ValueKey('setup-community-agreement'),
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: const Text(
-                    'Би 18 нас хүрсэн бөгөөд нөхцөл, нууцлалын бодлого болон эдгээр дүрмийг зөвшөөрч байна.'),
+                title: Text(
+                    tr('Би 18 нас хүрсэн бөгөөд нөхцөл, нууцлалын бодлого болон эдгээр дүрмийг зөвшөөрч байна.')),
                 value: _agreedCommunity,
                 onChanged: enabled
                     ? (value) =>
@@ -755,7 +756,7 @@ class _SetupScreenState extends State<SetupScreen> {
             const SizedBox(height: 28),
             GradientButton(
               key: const ValueKey('setup-save'),
-              label: _loading ? 'Хадгалж байна...' : 'Зөвшөөрч үргэлжлүүлэх',
+              label: _loading ? tr('Хадгалж байна...') : tr('Зөвшөөрч үргэлжлүүлэх'),
               onPressed: _canAgree ? _agreeOnly : null,
               trailing: _loading ? const BtnSpinner() : null,
             ),
@@ -765,7 +766,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 key: const ValueKey('setup-sign-out'),
                 onPressed: _loading || _signingOut ? null : _signOut,
                 style: TextButton.styleFrom(minimumSize: const Size(88, 44)),
-                child: Text(_signingOut ? 'Гарч байна…' : 'Гарах',
+                child: Text(_signingOut ? tr('Гарч байна…') : tr('Гарах##Sign out'),
                     textAlign: TextAlign.center),
               ),
             ),
@@ -780,7 +781,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     minimumSize: const Size(88, 44),
                     foregroundColor: AppColors.textTertiary,
                     textStyle: AppTextStyles.bodyXs),
-                child: const Text('Бүртгэл устгах',
+                child: Text(tr('Бүртгэл устгах'),
                     textAlign: TextAlign.center),
               ),
             ),
@@ -797,13 +798,13 @@ class _SetupScreenState extends State<SetupScreen> {
             onPressed: _canEdit ? _pickAvatar : null,
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
             label: Text(_pickingAvatar
-                ? 'Зураг сонгож байна...'
-                : 'Өөрийн зураг оруулах'),
+                ? tr('Зураг сонгож байна...')
+                : tr('Өөрийн зураг оруулах')),
           )),
           const SizedBox(height: 16),
-          Text('Өөртөө тохирох дүрээ сонго', style: AppTextStyles.h3),
+          Text(tr('Өөртөө тохирох дүрээ сонго'), style: AppTextStyles.h3),
           const SizedBox(height: 6),
-          Text('Шар шувуунаас сонгох эсвэл өөрийн зургаа оруулаарай.',
+          Text(tr('Шар шувуунаас сонгох эсвэл өөрийн зургаа оруулаарай.'),
               style: AppTextStyles.bodySm
                   .copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: 14),
@@ -815,7 +816,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 SizedBox(
                     width: width,
                     child: Semantics(
-                      label: preset.label,
+                      label: tr(preset.label),
                       button: true,
                       selected:
                           _avatarBytes == null && _avatarUrl == preset.value,
@@ -867,7 +868,7 @@ class _SetupScreenState extends State<SetupScreen> {
                                                     size: 14))),
                                     ]),
                                     const SizedBox(height: 10),
-                                    Text(preset.label,
+                                    Text(tr(preset.label),
                                         textAlign: TextAlign.center,
                                         style: AppTextStyles.labelMd.copyWith(
                                             color: AppColors.textPrimary,
@@ -905,32 +906,32 @@ class _SetupScreenState extends State<SetupScreen> {
                         children: [
                           Text(
                               _draftLoadFailed
-                                  ? 'Илгээсэн өөрчлөлтийг ачаалж чадсангүй'
+                                  ? tr('Илгээсэн өөрчлөлтийг ачаалж чадсангүй')
                                   : _reviewStatus == 'rejected'
-                                      ? 'Профайлын өөрчлөлтийг зөвшөөрөөгүй'
-                                      : 'Профайлыг шалгаж байна',
+                                      ? tr('Профайлын өөрчлөлтийг зөвшөөрөөгүй')
+                                      : tr('Профайлыг шалгаж байна'),
                               style: AppTextStyles.labelLg),
                           const SizedBox(height: 6),
                           Text(
                               _draftLoadFailed
-                                  ? 'Доорх нь өмнө баталсан мэдээлэл. Илгээсэн өөрчлөлтөө алдахгүй байхын тулд дахин ачаалаад засварлана уу.'
+                                  ? tr('Доорх нь өмнө баталсан мэдээлэл. Илгээсэн өөрчлөлтөө алдахгүй байхын тулд дахин ачаалаад засварлана уу.')
                                   : _draftCandidateLoaded
-                                      ? 'Доорх нь таны шалгалтад илгээсэн өөрчлөлт. Баталсны дараа нийтэд харагдана.'
+                                      ? tr('Доорх нь таны шалгалтад илгээсэн өөрчлөлт. Баталсны дараа нийтэд харагдана.')
                                       : _publicProfileReady
-                                          ? 'Доорх нь өмнө баталсан профайл. Шинэ өөрчлөлт оруулж дахин шалгуулж болно.'
-                                          : 'Доорх нь таны анхны профайл. Баталсны дараа бусдад харагдана.',
+                                          ? tr('Доорх нь өмнө баталсан профайл. Шинэ өөрчлөлт оруулж дахин шалгуулж болно.')
+                                          : tr('Доорх нь таны анхны профайл. Баталсны дараа бусдад харагдана.'),
                               style: AppTextStyles.bodySm),
                           if (_publicProfile != null) ...[
                             const SizedBox(height: 8),
                             Text(
-                                'Одоо нийтэд харагдах: @${_publicProfile!['username'] ?? ''} · ${resolveSetupName(profile: _publicProfile)}',
+                                tr('Одоо нийтэд харагдах: @{0} · {1}', [_publicProfile!['username'] ?? '', resolveSetupName(profile: _publicProfile)]),
                                 style: AppTextStyles.bodyXs),
                           ],
                           if (_draftLoadFailed)
                             TextButton(
                                 onPressed: _loadExistingProfile,
-                                child: const Text(
-                                    'Илгээсэн өөрчлөлтөө дахин ачаалах')),
+                                child: Text(
+                                    tr('Илгээсэн өөрчлөлтөө дахин ачаалах'))),
                         ]),
                   ),
                 ),
@@ -1011,7 +1012,7 @@ class _SetupScreenState extends State<SetupScreen> {
               _avatarChoices(),
               const SizedBox(height: 28),
 
-              const FieldLabel('Нэр'),
+              FieldLabel(tr('Нэр')),
               const SizedBox(height: 8),
               TextFormField(
                   enabled: _canEdit,
@@ -1020,10 +1021,10 @@ class _SetupScreenState extends State<SetupScreen> {
                   style: authFieldStyle,
                   onChanged: (_) => _nameEdited = true,
                   decoration: authInputDec(
-                      hint: 'Таны нэр', icon: Icons.person_outline_rounded)),
+                      hint: tr('Таны нэр'), icon: Icons.person_outline_rounded)),
               const SizedBox(height: 18),
               // Username
-              const FieldLabel('Хэрэглэгчийн нэр'),
+              FieldLabel(tr('Хэрэглэгчийн нэр')),
               const SizedBox(height: 8),
               TextFormField(
                 key: _usernameKey,
@@ -1040,7 +1041,7 @@ class _SetupScreenState extends State<SetupScreen> {
               const SizedBox(height: 18),
 
               // Bio
-              const FieldLabel('Танилцуулга'),
+              FieldLabel(tr('Танилцуулга')),
               const SizedBox(height: 8),
               TextFormField(
                 enabled: _canEdit,
@@ -1052,15 +1053,15 @@ class _SetupScreenState extends State<SetupScreen> {
                 // Олон мөрт талбар — Enter нь шинэ мөр (илгээхгүй)
                 textInputAction: TextInputAction.newline,
                 decoration: authInputDec(
-                    hint: 'Шөнийн амьдралд дуртай...',
+                    hint: tr('Шөнийн амьдралд дуртай...'),
                     icon: Icons.edit_note_rounded),
               ),
               const SizedBox(height: 24),
 
               // Interests
-              Text('СОНИРХОЛ', style: AppTextStyles.sectionLabel),
+              Text(tr('СОНИРХОЛ'), style: AppTextStyles.sectionLabel),
               const SizedBox(height: 4),
-              Text('Хамгийн ихдээ 6-г сонгоно',
+              Text(tr('Хамгийн ихдээ 6-г сонгоно'),
                   style: AppTextStyles.bodyXs
                       .copyWith(color: AppColors.textTertiary)),
               // 6 + the chips' 6.5pt tap padding keeps the old ~12pt gap.
@@ -1115,7 +1116,7 @@ class _SetupScreenState extends State<SetupScreen> {
 
               if (!_isEditMode) ...[
                 const SizedBox(height: AppSpacing.x6),
-                const FieldLabel('Хэн таныг урьсан бэ?'),
+                FieldLabel(tr('Хэн таныг урьсан бэ?')),
                 const SizedBox(height: AppSpacing.x2),
                 TextField(
                   key: const ValueKey('setup-inviter'),
@@ -1127,7 +1128,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   textInputAction: TextInputAction.done,
                   style: authFieldStyle,
                   decoration: authInputDec(
-                          hint: 'Найзын @нэр (заавал биш)',
+                          hint: tr('Найзын @нэр (заавал биш)'),
                           icon: Icons.waving_hand_outlined)
                       .copyWith(counterText: ''),
                 ),
@@ -1148,8 +1149,8 @@ class _SetupScreenState extends State<SetupScreen> {
               GradientButton(
                 key: const ValueKey('setup-save'),
                 label: _loading
-                    ? 'Хадгалж байна...'
-                    : (_isEditMode ? 'Хадгалах' : 'Эхлэх'),
+                    ? tr('Хадгалж байна...')
+                    : (_isEditMode ? tr('Хадгалах') : tr('Эхлэх')),
                 onPressed: _canEdit ? _save : null,
                 trailing: _loading ? const BtnSpinner() : null,
               ),
@@ -1160,15 +1161,15 @@ class _SetupScreenState extends State<SetupScreen> {
                   key: const ValueKey('setup-sign-out'),
                   onPressed: _loading || _signingOut ? null : _signOut,
                   child: Text(_signingOut
-                      ? 'Гарч байна…'
-                      : 'Гарах, өөр бүртгэлээр нэвтрэх'),
+                      ? tr('Гарч байна…')
+                      : tr('Гарах, өөр бүртгэлээр нэвтрэх')),
                 ),
                 TextButton.icon(
                   onPressed: _loading || _accountChanged
                       ? null
                       : () => context.push(AppRoutes.deleteAccount),
                   icon: const Icon(Icons.person_remove_outlined),
-                  label: const Text('Бүртгэл устгах'),
+                  label: Text(tr('Бүртгэл устгах')),
                 ),
               ],
             ],

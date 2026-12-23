@@ -9,12 +9,13 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/night_owl_brand.dart';
 import '../../../models/venue.dart';
 import 'venue_operating_review.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Public venue links use the place name/address, never the user's position.
 Uri venueGoogleMapsUrl(Venue venue) {
   final address = venue.address?.trim();
   var query =
-      '${venue.name}, ${address?.isNotEmpty == true ? address : 'Улаанбаатар'}';
+      '${venue.name}, ${address?.isNotEmpty == true ? address : tr('Улаанбаатар')}';
   query = String.fromCharCodes(query.runes.take(240));
   Uri build() => Uri.https(
       'www.google.com', '/maps/search/', {'api': '1', 'query': query});
@@ -48,14 +49,14 @@ Uri? venuePhoneUrl(String? value) {
 }
 
 String? venueRecordedHours(Venue venue) {
-  const days = {
-    'mon': 'Даваа',
-    'tue': 'Мягмар',
-    'wed': 'Лхагва',
-    'thu': 'Пүрэв',
-    'fri': 'Баасан',
-    'sat': 'Бямба',
-    'sun': 'Ням'
+  final days = {
+    'mon': tr('Даваа'),
+    'tue': tr('Мягмар'),
+    'wed': tr('Лхагва'),
+    'thu': tr('Пүрэв'),
+    'fri': tr('Баасан'),
+    'sat': tr('Бямба'),
+    'sun': tr('Ням')
   };
   final entries = <String>[
     for (final day in days.entries)
@@ -73,24 +74,24 @@ String? venueRecordedHours(Venue venue) {
 /// The hours of an OpenStreetMap record ("Mo-Su 11:00-00:00; PH off") in
 /// words; what is not known stays as it was written.
 String openHoursInWords(String raw) {
-  const words = {
-    'Mo': 'Да',
-    'Tu': 'Мя',
-    'We': 'Лх',
-    'Th': 'Пү',
-    'Fr': 'Ба',
-    'Sa': 'Бя',
-    'Su': 'Ня',
-    'PH': 'Баярын өдөр',
-    'off': 'амарна',
-    'closed': 'амарна',
+  final words = {
+    'Mo': tr('Да'),
+    'Tu': tr('Мя'),
+    'We': tr('Лх'),
+    'Th': tr('Пү'),
+    'Fr': tr('Ба'),
+    'Sa': tr('Бя'),
+    'Su': tr('Ня'),
+    'PH': tr('Баярын өдөр'),
+    'off': tr('амарна'),
+    'closed': tr('амарна'),
   };
   return raw
       .split(';')
       .map((part) => part
           .trim()
-          .replaceAll('24/7', 'Өдөр бүр, 24 цаг')
-          .replaceAll(RegExp(r'\bMo\s*-\s*Su\b'), 'Өдөр бүр')
+          .replaceAll('24/7', tr('Өдөр бүр, 24 цаг'))
+          .replaceAll(RegExp(r'\bMo\s*-\s*Su\b'), tr('Өдөр бүр'))
           .replaceAllMapped(RegExp(r'\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|off|closed)\b'),
               (m) => words[m[1]]!)
           .replaceAll('-', '–'))
@@ -123,11 +124,11 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
       final opened = await (widget.openUri?.call(uri) ??
           launchUrl(uri, mode: LaunchMode.externalApplication));
       if (mounted && !opened) {
-        setState(() => _error = 'Холбоос нээгдсэнгүй. Дахин оролдоорой.');
+        setState(() => _error = tr('Холбоос нээгдсэнгүй. Дахин оролдоорой.'));
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Холбоос нээгдсэнгүй. Дахин оролдоорой.');
+        setState(() => _error = tr('Холбоос нээгдсэнгүй. Дахин оролдоорой.'));
       }
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -178,26 +179,26 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
           const SizedBox(height: 24),
           _info(
               AppIcons.venue,
-              'Хаяг',
+              tr('Хаяг'),
               venue.address?.trim().isNotEmpty == true
                   ? venue.address!
-                  : 'Хаягийн дэлгэрэнгүй нэмэгдээгүй',
+                  : tr('Хаягийн дэлгэрэнгүй нэмэгдээгүй'),
               foreground,
               muted),
           if (hours?.isNotEmpty == true)
             _info(
                 Icons.schedule_rounded,
                 ownedHours == null
-                    ? 'OpenStreetMap-ийн цаг'
-                    : 'Газрын бүртгэлийн цаг',
+                    ? tr('OpenStreetMap-ийн цаг')
+                    : tr('Газрын бүртгэлийн цаг'),
                 hours!,
                 foreground,
                 muted),
           if (phone != null)
-            _info(Icons.call_outlined, 'Утас',
+            _info(Icons.call_outlined, tr('Утас'),
                 venue.phone!.split(';').first.trim(), foreground, muted),
           if (website != null)
-            _info(Icons.language_rounded, 'Вэбсайт', website.host, foreground,
+            _info(Icons.language_rounded, tr('Вэбсайт'), website.host, foreground,
                 muted),
           const SizedBox(height: 12),
           VenueOperatingReview(
@@ -212,7 +213,7 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
           // The sheet's one primary action (DS-03); the owl shows while any
           // link of this sheet is opening.
           GradientButton(
-            label: 'Google Maps-д харах',
+            label: tr('Google Maps-д харах'),
             size: GradientButtonSize.md,
             busy: _opening,
             icon: const Icon(Icons.map_outlined, size: 20),
@@ -220,7 +221,7 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
           ),
           TextButton.icon(
               icon: const Icon(Icons.photo_library_outlined),
-              label: const Text('Нийтлэл, газрын дэлгэрэнгүй'),
+              label: Text(tr('Нийтлэл, газрын дэлгэрэнгүй')),
               onPressed: () {
                 Navigator.of(context).pop();
                 context.push('/place/${Uri.encodeComponent(venue.id)}');
@@ -232,14 +233,14 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
             Wrap(spacing: 10, runSpacing: 8, children: [
               if (phone != null)
                 OutlineButton(
-                    label: 'Залгах',
+                    label: tr('Залгах'),
                     size: GradientButtonSize.md,
                     fullWidth: false,
                     icon: const Icon(Icons.call_outlined, size: 18),
                     onPressed: _opening ? null : () => _open(phone)),
               if (website != null)
                 OutlineButton(
-                    label: 'Вэбсайт нээх',
+                    label: tr('Вэбсайт нээх'),
                     size: GradientButtonSize.md,
                     fullWidth: false,
                     icon: const Icon(Icons.language_rounded, size: 18),
@@ -259,7 +260,7 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
             TextButton.icon(
               onPressed: _opening ? null : () => _open(source),
               icon: const Icon(Icons.open_in_new_rounded, size: 15),
-              label: Text('${venue.sourceLabel ?? 'Байршлын'} эх сурвалж'),
+              label: Text(tr('{0} эх сурвалж', [venue.sourceLabel ?? tr('Байршлын')])),
             ),
           ],
           if (venue.sourceLabel == 'OpenStreetMap')
@@ -278,7 +279,7 @@ class _VenueInformationSheetState extends State<VenueInformationSheet> {
           if (venue.sourceRetrievedAt != null) ...[
             const SizedBox(height: 5),
             Text(
-                'Мэдээлэл авсан: ${venue.sourceRetrievedAt!.toIso8601String().split('T').first}',
+                tr('Мэдээлэл авсан: {0}', [venue.sourceRetrievedAt!.toIso8601String().split('T').first]),
                 style: TextStyle(color: muted, fontSize: 11)),
           ],
         ]),

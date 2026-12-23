@@ -13,6 +13,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../auth/providers/auth_provider.dart';
 import 'push_nudge.dart';
 import '../../core/widgets/app_sheet.dart';
+import '../../core/l10n/tr.dart';
 
 /// Keeps this device's push registration in step with the signed-in account
 /// and the "Push мэдэгдэл" setting, asks (softly, then iOS) for permission,
@@ -345,13 +346,13 @@ class PushPermissionSheet extends StatelessWidget {
                 child: const Icon(Icons.notifications_active_rounded,
                     color: Colors.white, size: 32)),
             const SizedBox(height: 16),
-            Text('Мэдэгдэл авах уу?',
+            Text(tr('Мэдэгдэл авах уу?'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.h3.copyWith(color: AppColors.textPrimary)),
             const SizedBox(height: 8),
             Text(
-                'Шинэ мессеж, сэтгэгдэл, дагагч ирэхэд апп хаалттай байсан ч '
-                'мэдэгдэнэ. Хүссэн үедээ Тохиргооноос унтрааж болно.',
+                tr('Шинэ мессеж, сэтгэгдэл, дагагч ирэхэд апп хаалттай байсан ч '
+                'мэдэгдэнэ. Хүссэн үедээ Тохиргооноос унтрааж болно.'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodySm
                     .copyWith(color: AppColors.textSecondary, height: 1.45)),
@@ -360,13 +361,13 @@ class PushPermissionSheet extends StatelessWidget {
                 width: double.infinity,
                 child: FilledButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Зөвшөөрөх'))),
+                    child: Text(tr('Зөвшөөрөх##Allow')))),
             const SizedBox(height: 6),
             SizedBox(
                 width: double.infinity,
                 child: TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Одоо биш'))),
+                    child: Text(tr('Одоо биш')))),
           ]),
         ),
       );

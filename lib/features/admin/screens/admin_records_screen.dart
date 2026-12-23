@@ -17,6 +17,7 @@ import '../../dm/widgets/chat_attachment_tiles.dart';
 import '../../dm/widgets/voice_message.dart';
 import '../providers/admin_console_provider.dart';
 import '../widgets/admin_widgets.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Mounted beneath AdminGate; all pages share guarded pagination and actions.
 class AdminRecordsScreen extends ConsumerStatefulWidget {
@@ -34,20 +35,20 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
   AdminConsoleAccess get _access => ref.read(adminConsoleAccessProvider)!;
   bool get _content => widget.kind == 'post';
   String get _title => switch (widget.kind) {
-        'users' => 'Хэрэглэгчид',
-        'reports' => 'Мэдээллүүд',
-        'audit' => 'Үйлдлийн түүх',
-        _ => 'Контент',
+        'users' => tr('Хэрэглэгчид'),
+        'reports' => tr('Мэдээллүүд'),
+        'audit' => tr('Үйлдлийн түүх'),
+        _ => tr('Контент'),
       };
   String get _description => switch (widget.kind) {
         'users' =>
-          'Нэрээр хайж, бүртгэлийн төлөв болон баталгаажуулалтыг удирдаарай.',
+          tr('Нэрээр хайж, бүртгэлийн төлөв болон баталгаажуулалтыг удирдаарай.'),
         'reports' =>
-          'Мэдээлэл бүрийн үндэслэлийг шалгаад, шийдвэрээ шалтгаантай нь бүртгээрэй.',
+          tr('Мэдээлэл бүрийн үндэслэлийг шалгаад, шийдвэрээ шалтгаантай нь бүртгээрэй.'),
         'audit' =>
-          'Админ үйлдэл, хариуцсан хүн болон шийдвэрийн үндэслэлийн түүх.',
+          tr('Админ үйлдэл, хариуцсан хүн болон шийдвэрийн үндэслэлийн түүх.'),
         _ =>
-          'Нийтлэл, сэтгэгдлийг хайж шалгана. Устгах үйлдэл бүр аудитын түүхэнд үлдэнэ.',
+          tr('Нийтлэл, сэтгэгдлийг хайж шалгана. Устгах үйлдэл бүр аудитын түүхэнд үлдэнэ.'),
       };
 
   @override
@@ -95,8 +96,8 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
       ref.read(postsVersionProvider.notifier).state++;
       ref.read(socialVersionProvider.notifier).state++;
       ref.invalidate(currentProfileProvider);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Үйлдлийг хадгалж, аудитын түүхэнд бүртгэлээ.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Үйлдлийг хадгалж, аудитын түүхэнд бүртгэлээ.'))));
       await _refresh();
     }
   }
@@ -127,17 +128,17 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                           counterText: '',
                           prefixIcon: const Icon(AppIcons.search),
                           hintText: widget.kind == 'users'
-                              ? 'Нэр эсвэл @username'
-                              : 'Контентоос хайх',
-                          labelText: 'Хайх')),
+                              ? tr('Нэр эсвэл @username')
+                              : tr('Контентоос хайх'),
+                          labelText: tr('Хайх'))),
                   const SizedBox(height: 18),
                 ],
                 if (widget.kind == 'reports') ...[
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final filter in const [
-                      ('pending', 'Хүлээгдэж буй'),
-                      ('resolved', 'Шийдвэрлэсэн'),
-                      ('reviewed', 'Үндэслэлгүй')
+                    for (final filter in [
+                      ('pending', tr('Хүлээгдэж буй')),
+                      ('resolved', tr('Шийдвэрлэсэн')),
+                      ('reviewed', tr('Үндэслэлгүй'))
                     ])
                       ChoiceChip(
                           label: Text(filter.$2),
@@ -150,9 +151,9 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                 ],
                 if (_content) ...[
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final filter in const [
-                      ('post', 'Нийтлэл'),
-                      ('comment', 'Сэтгэгдэл')
+                    for (final filter in [
+                      ('post', tr('Нийтлэл')),
+                      ('comment', tr('Сэтгэгдэл'))
                     ])
                       ChoiceChip(
                           label: Text(filter.$2),
@@ -166,7 +167,7 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                 if (_records.error != null)
                   AdminMessage(
                       icon: Icons.cloud_off_rounded,
-                      title: 'Уншиж чадсангүй',
+                      title: tr('Уншиж чадсангүй'),
                       message: _records.error!.message,
                       onRetry: _records.loading
                           ? null
@@ -183,13 +184,13 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                           ? Icons.task_alt
                           : Icons.search_off,
                       title: widget.kind == 'reports'
-                          ? 'Энэ төлөвт мэдээлэл алга'
-                          : 'Илэрц олдсонгүй',
+                          ? tr('Энэ төлөвт мэдээлэл алга')
+                          : tr('Илэрц олдсонгүй'),
                       message: widget.kind == 'reports'
-                          ? 'Өөр төлөв сонгох эсвэл дараа дахин шалгаарай.'
+                          ? tr('Өөр төлөв сонгох эсвэл дараа дахин шалгаарай.')
                           : widget.kind == 'audit'
-                              ? 'Админ үйлдлүүд энд бүртгэгдэнэ.'
-                              : 'Хайлтаа өөрчилж дахин оролдоорой.'),
+                              ? tr('Админ үйлдлүүд энд бүртгэгдэнэ.')
+                              : tr('Хайлтаа өөрчилж дахин оролдоорой.')),
                 for (final row in _records.items)
                   Padding(
                       padding: const EdgeInsets.only(bottom: 14),
@@ -207,14 +208,14 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                       onPressed: _records.loading ? null : _records.loadMore,
                       icon: const Icon(Icons.expand_more),
                       label: Text(
-                          _records.loading ? 'Уншиж байна…' : 'Цааш үзэх')),
+                          _records.loading ? tr('Уншиж байна…') : tr('Цааш үзэх'))),
                 ],
                 const SizedBox(height: 24),
               ])));
 
   Widget _user(Map<String, dynamic> row) {
     final id = adminText(row, 'id');
-    final username = adminText(row, 'username', 'хэрэглэгч')
+    final username = adminText(row, 'username', tr('хэрэглэгч'))
         .replaceFirst(RegExp(r'^@+'), '');
     final name = adminText(row, 'full_name', '@$username');
     final admin = row['is_admin'] == true;
@@ -241,19 +242,19 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
       ]),
       const SizedBox(height: 14),
       Wrap(spacing: 7, runSpacing: 7, children: [
-        if (admin) const AdminTag('Админ'),
-        if (banned) const AdminTag('Хориглосон', warning: true),
-        if (verified) const AdminTag('Баталгаажсан'),
-        if (!admin && !banned && !verified) const AdminTag('Идэвхтэй'),
+        if (admin) AdminTag(tr('Админ')),
+        if (banned) AdminTag(tr('Хориглосон'), warning: true),
+        if (verified) AdminTag(tr('Баталгаажсан')),
+        if (!admin && !banned && !verified) AdminTag(tr('Идэвхтэй')),
       ]),
       const SizedBox(height: 12),
-      Text('Бүртгүүлсэн: ${adminDate(row['created_at'])}',
+      Text(tr('Бүртгүүлсэн: {0}', [adminDate(row['created_at'])]),
           style: AppTextStyles.bodySm),
       const SizedBox(height: 6),
       TextButton.icon(
           onPressed: () => context.push('/creator/$id'),
           icon: const Icon(AppIcons.profile, size: 18),
-          label: const Text('Профайл үзэх')),
+          label: Text(tr('Профайл үзэх'))),
     ]);
   }
 
@@ -278,7 +279,7 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                 .from('chat')
                 .getPublicUrl(chatMedia);
     final reason = adminReportReason(row['reason']) ??
-        adminText(row, 'reason', 'Мэдээлэл');
+        adminText(row, 'reason', tr('Мэдээлэл'));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Text(reason, style: AppTextStyles.h3)),
@@ -295,11 +296,11 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                 : ['reopen_report'], (action) {
           if (action == 'ban_user') {
             _action(action, author.isNotEmpty ? author : target,
-                'Мэдээлэгдсэн хэрэглэгч',
+                tr('Мэдээлэгдсэн хэрэглэгч'),
                 reportId: id);
           } else if (action.startsWith('delete_')) {
             _action(action, target,
-                adminText(row, 'target_excerpt', 'Мэдээлэгдсэн контент'),
+                adminText(row, 'target_excerpt', tr('Мэдээлэгдсэн контент')),
                 reportId: id);
           } else {
             _action(action, id, reason);
@@ -309,30 +310,30 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         AdminTag(switch (type) {
-          'post' => 'Нийтлэл',
-          'comment' => 'Сэтгэгдэл',
+          'post' => tr('Нийтлэл##Post'),
+          'comment' => tr('Сэтгэгдэл##Comment'),
           'story' => 'Story',
-          'message' => 'Сонгосон мессеж',
-          'group_message' => 'Сонгосон групп мессеж',
-          'event' => 'Эвент',
-          'review' => 'Газрын үнэлгээ',
-          'note' => 'Тэмдэглэл',
-          'collection' => 'Цуглуулга',
-          'venue' => 'Газар',
-          _ => 'Хэрэглэгч'
+          'message' => tr('Сонгосон мессеж'),
+          'group_message' => tr('Сонгосон групп мессеж'),
+          'event' => tr('Эвент'),
+          'review' => tr('Газрын үнэлгээ'),
+          'note' => tr('Тэмдэглэл'),
+          'collection' => tr('Цуглуулга'),
+          'venue' => tr('Газар'),
+          _ => tr('Хэрэглэгч')
         }),
         AdminTag(
             pending
-                ? 'Хүлээгдэж буй'
+                ? tr('Хүлээгдэж буй')
                 : row['status'] == 'resolved'
-                    ? 'Шийдвэрлэсэн'
-                    : 'Үндэслэлгүй',
+                    ? tr('Шийдвэрлэсэн')
+                    : tr('Үндэслэлгүй'),
             warning: pending),
       ]),
       const SizedBox(height: 14),
       Text(
           adminText(row, 'target_excerpt',
-              'Контентын текст байхгүй эсвэл устсан байна.'),
+              tr('Контентын текст байхгүй эсвэл устсан байна.')),
           style: AppTextStyles.bodyMd.copyWith(height: 1.5)),
       if (media.isNotEmpty) ...[
         const SizedBox(height: 12),
@@ -361,13 +362,13 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
       ],
       if (adminText(row, 'details').isNotEmpty) ...[
         const SizedBox(height: 12),
-        Text('Тайлбар', style: AppTextStyles.labelMd),
+        Text(tr('Тайлбар##Details'), style: AppTextStyles.labelMd),
         const SizedBox(height: 5),
         Text(adminText(row, 'details'),
             style: AppTextStyles.bodyMd.copyWith(height: 1.5))
       ],
       const SizedBox(height: 14),
-      Text('Мэдээлсэн: @${adminText(row, 'reporter_username', 'хэрэглэгч')}',
+      Text(tr('Мэдээлсэн: @{0}', [adminText(row, 'reporter_username', tr('хэрэглэгч'))]),
           style: AppTextStyles.bodySm),
       const SizedBox(height: 4),
       Text(adminDate(row['created_at']), style: AppTextStyles.bodySm),
@@ -375,7 +376,7 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
         TextButton.icon(
             onPressed: () => context.push('/post/$target'),
             icon: const Icon(Icons.open_in_new, size: 18),
-            label: const Text('Нийтлэл үзэх')),
+            label: Text(tr('Нийтлэл үзэх'))),
     ]);
   }
 
@@ -387,12 +388,12 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
-            child: Text('@${adminText(row, 'username', 'хэрэглэгч')}',
+            child: Text('@${adminText(row, 'username', tr('хэрэглэгч'))}',
                 style: AppTextStyles.h3)),
         _menu(
             ['delete_$kind'],
             (action) =>
-                _action(action, id, body.isEmpty ? 'Сонгосон контент' : body)),
+                _action(action, id, body.isEmpty ? tr('Сонгосон контент') : body)),
       ]),
       Text(adminDate(row['created_at']), style: AppTextStyles.bodySm),
       const SizedBox(height: 14),
@@ -409,16 +410,16 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
                 width: double.infinity,
                 height: 200,
                 fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => const Padding(
-                    padding: EdgeInsets.all(20),
+                errorWidget: (_, __, ___) => Padding(
+                    padding: const EdgeInsets.all(20),
                     child:
-                        Text('Медиа нээж чадсангүй. Нийтлэлээс шалгана уу.')))),
+                        Text(tr('Медиа нээж чадсангүй. Нийтлэлээс шалгана уу.'))))),
       ],
       if (kind == 'post')
         TextButton.icon(
             onPressed: () => context.push('/post/$id'),
             icon: const Icon(Icons.open_in_new, size: 18),
-            label: const Text('Нийтлэл үзэх')),
+            label: Text(tr('Нийтлэл үзэх'))),
     ]);
   }
 
@@ -430,13 +431,13 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
             style: AppTextStyles.h3),
         const SizedBox(height: 8),
         Text(
-            '@${adminText(row, 'actor_username', 'админ')} · ${adminDate(row['created_at'])}',
+            '@${adminText(row, 'actor_username', tr('админ'))} · ${adminDate(row['created_at'])}',
             style: AppTextStyles.bodySm),
         const SizedBox(height: 14),
-        Text(adminText(row, 'reason', 'Шалтгаан бүртгэгдээгүй'),
+        Text(adminText(row, 'reason', tr('Шалтгаан бүртгэгдээгүй')),
             style: AppTextStyles.bodyMd.copyWith(height: 1.5)),
         const SizedBox(height: 14),
-        Text('Холбогдох бүртгэл', style: AppTextStyles.labelMd),
+        Text(tr('Холбогдох бүртгэл'), style: AppTextStyles.labelMd),
         const SizedBox(height: 5),
         SelectableText(
             '${adminText(row, 'target_type')} · ${adminText(row, 'target_id')}',
@@ -445,7 +446,7 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
 
   Widget _menu(List<String> actions, ValueChanged<String> onSelected) =>
       PopupMenuButton<String>(
-          tooltip: 'Удирдах үйлдлүүд',
+          tooltip: tr('Удирдах үйлдлүүд'),
           enabled: !_actionOpen && !_records.loading,
           onSelected: onSelected,
           icon: Icon(AppIcons.more, color: AppColors.textSecondary),
@@ -463,19 +464,19 @@ class _AdminRecordsScreenState extends ConsumerState<AdminRecordsScreen> {
 
 /// Moderator labels for report reasons (old and Instagram-style ones).
 String? adminReportReason(Object? code) => switch (code) {
-      'spam' => 'Залилан, луйвар эсвэл спам',
-      'harassment' => 'Дээрэлхэх, хүсээгүй харилцаа',
-      'nudity' => 'Нүцгэн байдал, бэлгийн агуулга',
-      'violence' => 'Хүчирхийлэл, аюултай бүлэглэл',
-      'hate' => 'Үзэн ядалт, ялгаварлал',
-      'self_harm' => 'Амиа хорлох, өөрийгөө гэмтээх',
-      'exploitation' => 'Мөлжлөг, хүн худалдаалах',
-      'restricted_goods' => 'Хориотой бараа',
-      'child_safety' => 'Хүүхдийн аюулгүй байдал',
-      'false_info' => 'Худал мэдээлэл',
-      'ip' => 'Оюуны өмч',
-      'impersonation' => 'Өөр хүний дүр эсгэх',
-      'underage' => 'Насанд хүрээгүй',
-      'other' => 'Бусад',
+      'spam' => tr('Залилан, луйвар эсвэл спам'),
+      'harassment' => tr('Дээрэлхэх, хүсээгүй харилцаа'),
+      'nudity' => tr('Нүцгэн байдал, бэлгийн агуулга'),
+      'violence' => tr('Хүчирхийлэл, аюултай бүлэглэл'),
+      'hate' => tr('Үзэн ядалт, ялгаварлал'),
+      'self_harm' => tr('Амиа хорлох, өөрийгөө гэмтээх'),
+      'exploitation' => tr('Мөлжлөг, хүн худалдаалах'),
+      'restricted_goods' => tr('Хориотой бараа'),
+      'child_safety' => tr('Хүүхдийн аюулгүй байдал'),
+      'false_info' => tr('Худал мэдээлэл'),
+      'ip' => tr('Оюуны өмч'),
+      'impersonation' => tr('Өөр хүний дүр эсгэх'),
+      'underage' => tr('Насанд хүрээгүй'),
+      'other' => tr('Бусад##Other'),
       _ => null,
     };

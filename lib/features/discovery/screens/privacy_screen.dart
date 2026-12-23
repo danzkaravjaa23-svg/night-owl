@@ -12,6 +12,7 @@ import '../services/discovery_service.dart';
 import 'discovery_screen.dart';
 import '../../profile/screens/close_friends_screen.dart';
 import '../../profile/screens/safety_list_screen.dart';
+import '../../../core/l10n/tr.dart';
 
 class PrivacyScreen extends ConsumerStatefulWidget {
   const PrivacyScreen({super.key});
@@ -42,8 +43,8 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
       backgroundColor: AppColors.bgBase,
-      appBar: const AppHeader.title(
-          title: 'Нууцлал, хүсэлтүүд',
+      appBar: AppHeader.title(
+          title: tr('Нууцлал, хүсэлтүүд'),
           compact: true,
           fallbackLocation: '/profile'),
       body: ref.watch(privacyProvider).when(
@@ -69,9 +70,9 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                   SettingsCard(children: [
                     SettingsRow(
                         icon: Icons.lock_outline,
-                        title: 'Хувийн профайл',
+                        title: tr('Хувийн профайл'),
                         subtitle:
-                            'Нийтлэл, цуглуулгыг зөвхөн зөвшөөрсөн дагагчид үзнэ',
+                            tr('Нийтлэл, цуглуулгыг зөвхөн зөвшөөрсөн дагагчид үзнэ'),
                         enabled: !_busy,
                         onTap: () => setPrivate(!isPrivate),
                         trailing: SettingsSwitch(
@@ -81,8 +82,8 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                     Padding(
                         padding: const EdgeInsets.all(10),
                         child: InputDecorator(
-                            decoration: const InputDecoration(
-                                labelText: 'Хэн мессеж бичих вэ?'),
+                            decoration: InputDecoration(
+                                labelText: tr('Хэн мессеж бичих вэ?')),
                             child: DropdownButtonHideUnderline(
                                 child: DropdownButton<String>(
                                     // A rejected write keeps the persisted policy visible,
@@ -93,21 +94,21 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                                     // Popup цэс шиг: bgElevated, 14 px булан.
                                     borderRadius: AppRadii.mdR,
                                     dropdownColor: AppColors.bgElevated,
-                                    items: const [
+                                    items: [
                                       DropdownMenuItem(
                                           value: 'requests',
                                           child: Text(
-                                              'Танихгүй хүнээс хүсэлт авах')),
+                                              tr('Танихгүй хүнээс хүсэлт авах'))),
                                       DropdownMenuItem(
                                           value: 'following',
                                           child: Text(
-                                              'Зөвхөн миний дагадаг хүмүүс')),
+                                              tr('Зөвхөн миний дагадаг хүмүүс'))),
                                       DropdownMenuItem(
                                           value: 'nobody',
-                                          child: Text('Хэн ч бичихгүй')),
+                                          child: Text(tr('Хэн ч бичихгүй'))),
                                       DropdownMenuItem(
                                           value: 'everyone',
-                                          child: Text('Бүх хүн'))
+                                          child: Text(tr('Бүх хүн')))
                                     ],
                                     onChanged: _busy
                                         ? null
@@ -123,7 +124,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                                           })))),
                   ]),
                   const SizedBox(height: 28),
-                  const SettingsSectionLabel('Дагах хүсэлтүүд'),
+                  SettingsSectionLabel(tr('Дагах хүсэлтүүд')),
                   const SizedBox(height: AppSpacing.x3),
                   ref.watch(followRequestsProvider).when(
                       loading: () => const LinearProgressIndicator(),
@@ -134,10 +135,10 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                       // өөрөө 6 px-ээр шахсан тул нэр бүтэн уншигдана.
                       data: (requests) => SettingsCard(children: [
                             if (requests.isEmpty)
-                              const ListTile(
-                                  contentPadding: EdgeInsetsDirectional.only(
+                              ListTile(
+                                  contentPadding: const EdgeInsetsDirectional.only(
                                       start: 10, end: 10),
-                                  title: Text('Шинэ хүсэлт алга')),
+                                  title: Text(tr('Шинэ хүсэлт алга'))),
                             for (final row in requests)
                               ListTile(
                                   contentPadding:
@@ -151,12 +152,12 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                                       size: 44),
                                   title: Text((row['profiles']
                                           as Map?)?['username'] as String? ??
-                                      'Хэрэглэгч'),
+                                      tr('Хэрэглэгч')),
                                   trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
-                                            tooltip: 'Татгалзах',
+                                            tooltip: tr('Татгалзах'),
                                             onPressed: _busy
                                                 ? null
                                                 : () => _change(() => ref
@@ -168,7 +169,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                                                         false)),
                                             icon: const Icon(AppIcons.close)),
                                         IconButton(
-                                            tooltip: 'Зөвшөөрөх',
+                                            tooltip: tr('Зөвшөөрөх'),
                                             onPressed: _busy
                                                 ? null
                                                 : () => _change(() => ref
@@ -187,7 +188,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                     SettingsRow(
                         key: const ValueKey('privacy-close-friends'),
                         icon: Icons.stars_rounded,
-                        title: 'Ойрын найзууд',
+                        title: tr('Ойрын найзууд'),
                         onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                                 builder: (_) => const CloseFriendsScreen()))),
@@ -204,9 +205,9 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                             SafetyList.blocked => Icons.block,
                           },
                           title: switch (list) {
-                            SafetyList.muted => 'Дуугүй болгосон бүртгэлүүд',
-                            SafetyList.storyHidden => 'Story-гоо нуусан хүмүүс',
-                            SafetyList.blocked => 'Блоклосон бүртгэлүүд',
+                            SafetyList.muted => tr('Дуугүй болгосон бүртгэлүүд'),
+                            SafetyList.storyHidden => tr('Story-гоо нуусан хүмүүс'),
+                            SafetyList.blocked => tr('Блоклосон бүртгэлүүд'),
                           },
                           onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(

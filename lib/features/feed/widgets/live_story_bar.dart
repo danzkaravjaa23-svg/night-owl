@@ -13,6 +13,7 @@ import '../providers/stories_provider.dart';
 import '../../live/providers/live_provider.dart';
 import '../screens/story_viewer_screen.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 /// The first tile always belongs to the signed-in user. The remaining tiles
 /// are actual story authors; unavailable live broadcasts are not advertised.
@@ -51,7 +52,7 @@ class LiveStoryBar extends ConsumerWidget {
 
     final labelPainter = TextPainter(
       text: TextSpan(
-          text: 'Таны story',
+          text: tr('Таны story'),
           style: AppTextStyles.bodyXs.copyWith(fontSize: 12, height: 1.2)),
       textScaler: MediaQuery.textScalerOf(context),
       textDirection: TextDirection.ltr,
@@ -233,7 +234,7 @@ class _MyStoryItem extends StatelessWidget {
             // The picture alone said nothing to a screen reader.
             Semantics(
               button: true,
-              label: hasStory ? 'Таны story-г үзэх' : 'Story нэмэх',
+              label: hasStory ? tr('Таны story-г үзэх') : tr('Story нэмэх'),
               child: InkWell(
                 onTap: onTap,
                 customBorder: const CircleBorder(),
@@ -259,7 +260,7 @@ class _MyStoryItem extends StatelessWidget {
                 bottom: -2,
                 child: Semantics(
                   button: true,
-                  label: 'Story нэмэх',
+                  label: tr('Story нэмэх'),
                   child: InkWell(
                     onTap: onAdd,
                     customBorder: const CircleBorder(),
@@ -278,7 +279,7 @@ class _MyStoryItem extends StatelessWidget {
                 )),
           ]),
           const SizedBox(height: 6),
-          InkWell(onTap: onTap, child: const _StoryLabel('Таны story')),
+          InkWell(onTap: onTap, child: _StoryLabel(tr('Таны story'))),
         ]),
       );
 }

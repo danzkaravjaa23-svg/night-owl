@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/rebuild_all.dart';
 import 'app_colors.dart';
 
 /// App-wide theme mode (System / Light / Dark), persisted in SharedPreferences.
@@ -49,7 +50,7 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode>
   void didChangePlatformBrightness() {
     if (mounted && state == ThemeMode.system) {
       _applyBrightness(state);
-      _rebuildAll();
+      rebuildAll();
     }
   }
 
@@ -60,7 +61,7 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode>
   }
 
   /// AppColors-ийн динамик (dyn*) getter-уудад идэвхтэй горимыг мэдэгдэнэ.
-  /// Флаг солигдсоны дараа [_rebuildAll] бүх элементийг дахин зурна.
+  /// Флаг солигдсоны дараа [rebuildAll] бүх элементийг дахин зурна.
   static void _applyBrightness(ThemeMode mode) {
     AppColors.isDarkMode = switch (mode) {
       ThemeMode.dark => true,
@@ -120,7 +121,7 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode>
   void _applyMode(ThemeMode mode) {
     _applyBrightness(mode);
     state = mode;
-    _rebuildAll();
+    rebuildAll();
   }
 
   static ThemeMode _parse(String? v) => switch (v) {
@@ -129,23 +130,4 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode>
         _ => ThemeMode.dark,
       };
 
-  /// Өнгөний токенууд (AppColors.bg*, text* …) нь `isDarkMode` глобал
-  /// флагаас уншдаг static getter. Theme-ээс хамааралгүй widget-ууд
-  /// горим солигдоход өөрөө rebuild хийгдэхгүй тул дараагийн фрэймд
-  /// БҮХ элементийг дахин build хийлгэнэ. State (scroll, input, навигаци)
-  /// хадгалагдана — зөвхөн дахин зурна.
-  void _rebuildAll() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final root = WidgetsBinding.instance.rootElement;
-      if (root == null) return;
-      void visit(Element e) {
-        e.markNeedsBuild();
-        e.visitChildren(visit);
-      }
-
-      root.visitChildren(visit);
-    });
-    WidgetsBinding.instance.ensureVisualUpdate();
-  }
 }

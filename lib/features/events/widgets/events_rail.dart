@@ -14,22 +14,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../providers/event_provider.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../post/services/content_publication.dart';
-
-const _kMonths = [
-  '',
-  '1-р сар',
-  '2-р сар',
-  '3-р сар',
-  '4-р сар',
-  '5-р сар',
-  '6-р сар',
-  '7-р сар',
-  '8-р сар',
-  '9-р сар',
-  '10-р сар',
-  '11-р сар',
-  '12-р сар'
-];
+import '../../../core/l10n/tr.dart';
 
 // Мянгатын таслалтай үнэ (₮12,000)
 String _fmtPrice(int n) {
@@ -64,10 +49,10 @@ class EventsRail extends ConsumerWidget {
       return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Row(children: [
-            const Expanded(child: Text('Эвентүүдийг ачаалж чадсангүй.')),
+            Expanded(child: Text(tr('Эвентүүдийг ачаалж чадсангүй.'))),
             TextButton(
                 onPressed: () => ref.invalidate(upcomingEventsProvider),
-                child: const Text('Дахин оролдох')),
+                child: Text(tr('Дахин оролдох'))),
           ]));
     }
     final events = eventsAsync.valueOrNull ?? [];
@@ -78,7 +63,7 @@ class EventsRail extends ConsumerWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
         child:
-            Text('УДАХГҮЙ БОЛОХ ЭВЕНТҮҮД', style: AppTextStyles.sectionLabel),
+            Text(tr('УДАХГҮЙ БОЛОХ ЭВЕНТҮҮД'), style: AppTextStyles.sectionLabel),
       ),
       // Бүтэн өргөн постер картууд — хэвтээ swipe
       SizedBox(
@@ -202,7 +187,7 @@ class _EventCard extends StatelessWidget {
     final l = d.toLocal();
     final h = l.hour.toString().padLeft(2, '0');
     final m = l.minute.toString().padLeft(2, '0');
-    return '${l.day} ${_kMonths[l.month]}, $h:$m';
+    return tr('{0}-р сарын {1}, {2}:{3}', [l.month, l.day, h, m]);
   }
 
   static String _timeStr(DateTime d) {
@@ -272,7 +257,7 @@ class _EventCard extends StatelessWidget {
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
                             height: 1.05)),
-                    Text('${d.month}-Р САР',
+                    Text(tr('{0}-Р САР', [d.month]),
                         style: AppTextStyles.bodyXs.copyWith(
                             color: Colors.white70,
                             fontWeight: FontWeight.w700,
@@ -291,7 +276,7 @@ class _EventCard extends StatelessWidget {
                       color: Colors.black.withValues(alpha: 0.45),
                       borderRadius: AppRadii.pillR),
                   child: Text(
-                      event.price == 0 ? 'Үнэгүй' : _fmtPrice(event.price),
+                      event.price == 0 ? tr('Үнэгүй') : _fmtPrice(event.price),
                       style: AppTextStyles.labelSm.copyWith(
                           color: event.price == 0
                               ? AppColors.limeDark
@@ -454,7 +439,7 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
     final value = ref.read(eventRsvpProvider(widget.event.id));
     if (_busy || value.isLoading || value.hasError || !value.hasValue) return;
     if (ref.read(sessionUserIdProvider) == null) {
-      setState(() => _error = 'Нэвтэрнэ үү');
+      setState(() => _error = tr('Нэвтэрнэ үү'));
       return;
     }
     final service = ref.read(eventServiceProvider);
@@ -476,7 +461,7 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
       if (!mounted || ticket != _ticket) return;
       setState(() => _error = error is PublicationFailure
           ? error.message
-          : 'Оролцооны өөрчлөлтийг баталж чадсангүй. Дахин шалгана уу.');
+          : tr('Оролцооны өөрчлөлтийг баталж чадсангүй. Дахин шалгана уу.'));
     } finally {
       session.close();
       if (mounted && ticket == _ticket) {
@@ -535,7 +520,7 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
                               onPressed: () => showReportSheet(context,
                                   targetType: 'event', targetId: e.id),
                               icon: const Icon(Icons.flag_outlined, size: 18),
-                              label: const Text('Эвентийн агуулгыг мэдээлэх')),
+                              label: Text(tr('Эвентийн агуулгыг мэдээлэх'))),
                           const SizedBox(height: 8),
                           _line(AppIcons.venue, e.venueName ?? '—',
                               onTap: venueId == null
@@ -549,11 +534,11 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
                           _line(
                               Icons.confirmation_num_outlined,
                               e.price == 0
-                                  ? 'Газарт орох: үнэгүй'
-                                  : 'Газарт орох: ${_fmtPrice(e.price)}'),
+                                  ? tr('Газарт орох: үнэгүй')
+                                  : tr('Газарт орох: {0}', [_fmtPrice(e.price)])),
                           const SizedBox(height: 8),
                           Text(
-                              'Очно / Сонирхож байна нь тасалбар биш. Орох нөхцөлийг зохион байгуулагчаас лавлана уу.',
+                              tr('Очно / Сонирхож байна нь тасалбар биш. Орох нөхцөлийг зохион байгуулагчаас лавлана уу.'),
                               style: AppTextStyles.bodyXs.copyWith(
                                   color: AppColors.textSecondary, height: 1.5)),
                           if (e.description?.isNotEmpty == true) ...[
@@ -571,7 +556,7 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
                   Row(children: [
                     Expanded(
                         child: _rsvpBtn(
-                            label: 'Очно',
+                            label: tr('Очно'),
                             count: ready ? current.going : 0,
                             active: ready && current.mine == 'going',
                             disabled: disabled,
@@ -581,7 +566,7 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
                     const SizedBox(width: 10),
                     Expanded(
                         child: _rsvpBtn(
-                            label: 'Сонирхож байна',
+                            label: tr('Сонирхож байна'),
                             count: ready ? current.interested : 0,
                             active: ready && current.mine == 'interested',
                             disabled: disabled,
@@ -601,19 +586,19 @@ class _EventDetailSheetState extends ConsumerState<_EventDetailSheet> {
                                     .copyWith(color: AppColors.danger)))),
                   if (ready)
                     Text(
-                        '${current.going} очно · ${current.interested} сонирхож байна',
+                        tr('{0} очно · {1} сонирхож байна', [current.going, current.interested]),
                         style: AppTextStyles.bodyXs
                             .copyWith(color: AppColors.textTertiary)),
                   if (_busy || state.isLoading)
-                    const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: Text('Оролцооны төлөвийг шалгаж байна…')),
+                    Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(tr('Оролцооны төлөвийг шалгаж байна…'))),
                   if (state.hasError) ...[
-                    const Text('Оролцооны мэдээллийг ачаалж чадсангүй.'),
+                    Text(tr('Оролцооны мэдээллийг ачаалж чадсангүй.')),
                     TextButton(
                         onPressed: () =>
                             ref.invalidate(eventRsvpProvider(e.id)),
-                        child: const Text('Дахин оролдох')),
+                        child: Text(tr('Дахин оролдох'))),
                   ],
                 ]),
           ),

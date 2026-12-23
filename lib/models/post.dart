@@ -1,5 +1,6 @@
 import 'user_profile.dart';
 import 'venue.dart';
+import '../core/l10n/tr.dart';
 
 /// Feed post — supports both direct table query and RPC (get_feed_posts) response
 class Post {
@@ -148,13 +149,13 @@ class Post {
   String get timeAgo {
     final now = DateTime.now();
     final diff = now.difference(createdAt);
-    if (diff.inSeconds < 60) return 'Одоо';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}м өмнө';
-    if (diff.inHours < 24) return '${diff.inHours}ц өмнө';
-    if (diff.inDays < 7) return '${diff.inDays}х өмнө';
+    if (diff.inSeconds < 60) return tr('Одоо');
+    if (diff.inMinutes < 60) return tr('{0}м өмнө', [diff.inMinutes]);
+    if (diff.inHours < 24) return tr('{0}ц өмнө', [diff.inHours]);
+    if (diff.inDays < 7) return tr('{0}х өмнө', [diff.inDays]);
     final d = createdAt.toLocal();
     // 7 хоногоос дээш — он сар өдрийг харуулна
-    if (d.year == now.year) return '${d.month}-р сарын ${d.day}';
+    if (d.year == now.year) return tr('{0}-р сарын {1}', [d.month, d.day]);
     return '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
   }
 

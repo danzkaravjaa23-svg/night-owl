@@ -1,14 +1,15 @@
 /// Day labels for chat threads (direct and group).
 library;
+import '../../../core/l10n/tr.dart';
 
-const _weekdays = [
-  'Даваа гараг',
-  'Мягмар гараг',
-  'Лхагва гараг',
-  'Пүрэв гараг',
-  'Баасан гараг',
-  'Бямба гараг',
-  'Ням гараг',
+List<String> get _weekdays => [
+  tr('Даваа гараг'),
+  tr('Мягмар гараг'),
+  tr('Лхагва гараг'),
+  tr('Пүрэв гараг'),
+  tr('Баасан гараг'),
+  tr('Бямба гараг'),
+  tr('Ням гараг'),
 ];
 
 /// The separator above a day's messages: today, yesterday, the weekday for
@@ -21,10 +22,10 @@ String chatDayLabel(DateTime day, {DateTime? now}) {
   final days = DateTime.utc(today.year, today.month, today.day)
       .difference(DateTime.utc(local.year, local.month, local.day))
       .inDays;
-  if (days <= 0) return 'Өнөөдөр';
-  if (days == 1) return 'Өчигдөр';
+  if (days <= 0) return tr('Өнөөдөр');
+  if (days == 1) return tr('Өчигдөр');
   if (days < 7) return _weekdays[local.weekday - 1];
-  return '${local.year} оны ${local.month} сарын ${local.day}';
+  return tr('{0} оны {1} сарын {2}', [local.year, local.month, local.day]);
 }
 
 /// [chatDayLabel] for a stored `created_at` value; empty when it is missing.

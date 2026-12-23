@@ -30,6 +30,7 @@ import '../../map/widgets/venue_information_sheet.dart'
     show openHoursInWords, venuePhoneUrl, venueRecordedHours;
 import '../../map/widgets/venue_operating_review.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
+import '../../../core/l10n/tr.dart';
 
 class PlaceScreen extends ConsumerStatefulWidget {
   final String venueRef;
@@ -86,7 +87,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Холбоос нээж чадсангүй')));
+            SnackBar(content: Text(tr('Холбоос нээж чадсангүй'))));
       }
     }
   }
@@ -115,7 +116,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
         'api': '1',
         'destination': venue['lat'] != null && venue['lng'] != null
             ? '${venue['lat']},${venue['lng']}'
-            : '${venue['name']}, Улаанбаатар'
+            : tr('{0}, Улаанбаатар', [venue['name']])
       }),
       directions: true);
 
@@ -172,13 +173,13 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
     final saved = bookmarks.valueOrNull?.any(refs.contains) ?? false;
     return Scaffold(
         appBar: AppHeader.title(
-            title: 'Газрын мэдээлэл',
+            title: tr('Газрын мэдээлэл'),
             compact: true,
             fallbackLocation: '/discovery',
             actions: [
               GlassIconButton(
                   icon: AppIcons.share,
-                  tooltip: 'Хуваалцах',
+                  tooltip: tr('Хуваалцах'),
                   onTap: _share)
             ]),
         body: FutureBuilder<(JsonRow?, List<JsonRow>)>(
@@ -195,8 +196,8 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
               }
               final (venue, posts) = snapshot.data!;
               if (venue == null) {
-                return const EmptyState(
-                    icon: AppIcons.venue, title: 'Газар олдсонгүй');
+                return EmptyState(
+                    icon: AppIcons.venue, title: tr('Газар олдсонгүй'));
               }
               final owned = venue['venues'] as JsonRow?;
               final about = (owned?['description'] as String? ?? '').trim();
@@ -237,7 +238,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                   const SizedBox(height: AppSpacing.x2),
                                   Text(
                                       venue['address'] as String? ??
-                                          'Хаяг нэмэгдээгүй',
+                                          tr('Хаяг нэмэгдээгүй'),
                                       style: AppTextStyles.bodyMd.copyWith(
                                           color: AppColors.textSecondary)),
                                   if (about.isNotEmpty) ...[
@@ -251,8 +252,8 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                         title: Text(hours),
                                         subtitle: Text(venue['source_label'] ==
                                                 'OpenStreetMap'
-                                            ? 'OpenStreetMap-д бүртгэсэн цаг'
-                                            : 'Бүртгэсэн ажиллах цаг')),
+                                            ? tr('OpenStreetMap-д бүртгэсэн цаг')
+                                            : tr('Бүртгэсэн ажиллах цаг'))),
                                   const SizedBox(height: AppSpacing.x3),
                                   // A place its owner registered here is
                                   // not only a point on somebody's map.
@@ -277,14 +278,14 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                       children: [
                                         for (final vibe
                                             in (venue['vibes'] as List? ?? []))
-                                          Chip(label: Text('$vibe'))
+                                          Chip(label: Text(tr('$vibe')))
                                       ]),
                                   PartnerPlaceCard(venueRef: widget.venueRef),
                                   const SizedBox(height: AppSpacing.x4),
                                   GradientButton(
                                       icon:
                                           const Icon(Icons.directions_outlined),
-                                      label: 'Чиглэл авах',
+                                      label: tr('Чиглэл авах'),
                                       onPressed: () => _directions(venue)),
                                   const SizedBox(height: AppSpacing.x2),
                                   Row(children: [
@@ -295,10 +296,10 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                                 ? AppIcons.saveActive
                                                 : AppIcons.save,
                                         label: bookmarks.hasError
-                                            ? 'Дахин шалгах'
+                                            ? tr('Дахин шалгах')
                                             : saved
-                                                ? 'Хадгалсан'
-                                                : 'Хадгалах',
+                                                ? tr('Хадгалсан')
+                                                : tr('Хадгалах'),
                                         onTap: _busy || bookmarks.isLoading
                                             ? null
                                             : () => _toggleSaved(
@@ -306,24 +307,24 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                     if (phone != null)
                                       _PlaceAction(
                                           icon: Icons.call_outlined,
-                                          label: 'Залгах',
+                                          label: tr('Залгах'),
                                           onTap: () => _open(phone)),
                                     if (venue['menu_url'] != null)
                                       _PlaceAction(
                                           icon: Icons.restaurant_menu,
-                                          label: 'Меню',
+                                          label: tr('Меню'),
                                           onTap: () => _open(Uri.parse(
                                               venue['menu_url'] as String))),
                                     if (venue['venue_id'] != null)
                                       _PlaceAction(
                                           icon: Icons.star_outline_rounded,
-                                          label: 'Үнэлгээ',
+                                          label: tr('Үнэлгээ'),
                                           onTap: () => context.push(
                                               '/venue/reviews/${venue['venue_id']}'))
                                     else if (widget.venueRef.startsWith('osm:'))
                                       _PlaceAction(
                                           icon: Icons.star_outline_rounded,
-                                          label: 'Сэтгэгдэл',
+                                          label: tr('Сэтгэгдэл##Reviews'),
                                           onTap: () => showPlaceReviews(context,
                                               place: (id: widget.venueRef),
                                               name: venue['name'] as String)),
@@ -333,8 +334,8 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                         contentPadding: EdgeInsets.zero,
                                         leading: const Icon(
                                             Icons.fact_check_outlined),
-                                        title: const Text(
-                                            'Бүртгэлийн мэдээллийг хянасан'),
+                                        title: Text(
+                                            tr('Бүртгэлийн мэдээллийг хянасан')),
                                         subtitle: Text('${venue['reviewed_at']}'
                                             .split('T')
                                             .first)),
@@ -345,7 +346,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                     Wrap(children: [
                                       if (venue['source_url'] != null)
                                         _sourceLink(
-                                            'Эх сурвалж: ${venue['source_label'] ?? 'холбоос'}',
+                                            tr('Эх сурвалж: {0}', [venue['source_label'] ?? tr('холбоос')]),
                                             Uri.parse(
                                                 venue['source_url'] as String)),
                                       if (venue['source_label'] ==
@@ -356,7 +357,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                                 '/copyright')),
                                     ]),
                                   const SizedBox(height: AppSpacing.page),
-                                  Text('Эндээс хуваалцсан',
+                                  Text(tr('Эндээс хуваалцсан'),
                                       style: AppTextStyles.title),
                                 ])),
                         if (posts.isEmpty)
@@ -367,7 +368,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                                   AppSpacing.page,
                                   AppSpacing.page),
                               child: Text(
-                                  'Энэ газартай холбоотой нийтлэл алга',
+                                  tr('Энэ газартай холбоотой нийтлэл алга'),
                                   style: AppTextStyles.bodyMd.copyWith(
                                       color: AppColors.textSecondary))),
                         for (final post in posts)

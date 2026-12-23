@@ -16,6 +16,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../providers/event_provider.dart';
 import '../../post/services/content_publication.dart';
+import '../../../core/l10n/tr.dart';
 
 class CreateEventScreen extends ConsumerStatefulWidget {
   final EventService? service;
@@ -127,7 +128,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         });
       }
     } catch (error) {
-      _showFailure(error, 'Газар сонгож чадсангүй. Дахин оролдоно уу.');
+      _showFailure(error, tr('Газар сонгож чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -169,12 +170,12 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       _session.check();
       final selected = DateTime(d.year, d.month, d.day, t.hour, t.minute);
       if (!selected.isAfter(DateTime.now())) {
-        throw const PublicationFailure(
-            'Эвент эхлэх огноо, цаг ирээдүйд байх ёстой');
+        throw PublicationFailure(
+            tr('Эвент эхлэх огноо, цаг ирээдүйд байх ёстой'));
       }
       setState(() => _when = selected);
     } catch (error) {
-      _showFailure(error, 'Огноо сонгож чадсангүй. Дахин оролдоно уу.');
+      _showFailure(error, tr('Огноо сонгож чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -194,8 +195,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       _session.check();
       if (bytes == null) return;
       if (bytes.isEmpty || bytes.length > 25 * 1024 * 1024) {
-        throw const PublicationFailure(
-            'Зураг хоосон эсвэл 25MB-ээс том байна.');
+        throw PublicationFailure(
+            tr('Зураг хоосон эсвэл 25MB-ээс том байна.'));
       }
       // Decode before replacing the previous valid cover, preserving that draft on failure.
       final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1080);
@@ -210,7 +211,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       setState(() => _cover = bytes);
     } catch (error) {
       _showFailure(
-          error, 'Зургийг нээж чадсангүй. JPG эсвэл PNG зураг сонгоно уу.');
+          error, tr('Зургийг нээж чадсангүй. JPG эсвэл PNG зураг сонгоно уу.'));
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -234,12 +235,12 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       setState(() {
         _busy = true;
         _error = null;
-        _status = 'Эвент нийтэлж байна…';
+        _status = tr('Эвент нийтэлж байна…');
       });
       if (_pendingRow == null) {
         String? coverUrl;
         if (cover != null) {
-          setState(() => _status = 'Зураг илгээж байна…');
+          setState(() => _status = tr('Зураг илгээж байна…'));
           final prepared = await _service.prepareStoryImage(cover);
           if (!mounted) return;
           _session.check();
@@ -253,7 +254,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         _pendingRow = Map.unmodifiable(
             {...draft, if (coverUrl != null) 'cover_url': coverUrl});
       }
-      setState(() => _status = 'Эвентийн төлөвийг баталгаажуулж байна…');
+      setState(() => _status = tr('Эвентийн төлөвийг баталгаажуулж байна…'));
       await _service.publishEvent(_session, _pendingRow!);
       if (!mounted) return;
       _session.check();
@@ -269,7 +270,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       });
     } catch (error) {
       _showFailure(
-          error, 'Эвент нийтэлж чадсангүй. Ноорог энэ дэлгэцэд хэвээр байна.');
+          error, tr('Эвент нийтэлж чадсангүй. Ноорог энэ дэлгэцэд хэвээр байна.'));
     } finally {
       if (mounted) {
         setState(() {
@@ -288,21 +289,21 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       final discard = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-                title: const Text('Нооргоос гарах уу?'),
+                title: Text(tr('Нооргоос гарах уу?')),
                 content: Text(_pendingRow == null
-                    ? 'Энэ дэлгэцээс гарахад эвентийн ноорог хадгалагдахгүй.'
-                    : 'Нийтлэгдсэн байж болно. Эвентүүдээ шалгана уу; гарснаар серверийн хүсэлт цуцлагдахгүй.'),
+                    ? tr('Энэ дэлгэцээс гарахад эвентийн ноорог хадгалагдахгүй.')
+                    : tr('Нийтлэгдсэн байж болно. Эвентүүдээ шалгана уу; гарснаар серверийн хүсэлт цуцлагдахгүй.')),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Үргэлжлүүлэх')),
+                      child: Text(tr('Үргэлжлүүлэх##Stay'))),
                   // Ноорог хаях баталгаа — dangerFill дээр цагаан (DS-03)
                   FilledButton(
                       style: FilledButton.styleFrom(
                           backgroundColor: AppColors.dangerFill,
                           foregroundColor: Colors.white),
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Гарах'))
+                      child: Text(tr('Гарах')))
                 ],
               ));
       if (!mounted ||
@@ -338,7 +339,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   @override
   Widget build(BuildContext context) {
     final whenStr = _when == null
-        ? 'Огноо · цаг сонгох'
+        ? tr('Огноо · цаг сонгох')
         : '${_when!.year}/${_when!.month}/${_when!.day}  '
             '${_when!.hour.toString().padLeft(2, '0')}:${_when!.minute.toString().padLeft(2, '0')}';
     return PopScope(
@@ -353,26 +354,26 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             backgroundColor: AppColors.bgBase,
             elevation: 0,
             leading: IconButton(
-                tooltip: 'Хаах',
+                tooltip: tr('Хаах'),
                 onPressed: (_busy || _picking) ? null : _requestClose,
                 icon: Icon(AppIcons.close, color: AppColors.textPrimary)),
-            title: Text('Эвент нэмэх', style: AppTextStyles.title),
+            title: Text(tr('Эвент нэмэх'), style: AppTextStyles.title),
           ),
           body: _invalidated
-              ? const Center(
+              ? Center(
                   child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                          'Нэвтрэх хаяг өөрчлөгдсөн тул өмнөх нооргийг хаалаа. Энэ дэлгэцээс гараад шинэ эвент нээнэ үү.',
+                          tr('Нэвтрэх хаяг өөрчлөгдсөн тул өмнөх нооргийг хаалаа. Энэ дэлгэцээс гараад шинэ эвент нээнэ үү.'),
                           textAlign: TextAlign.center)))
               : ListView(
                   padding: EdgeInsets.fromLTRB(
                       20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom),
                   children: [
                       if (_picking)
-                        const Padding(
-                            padding: EdgeInsets.only(bottom: 12),
-                            child: Text('Сонголтыг хүлээж байна…')),
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(tr('Сонголтыг хүлээж байна…'))),
                       // Cover
                       _Tap(
                         onTap: _canEdit ? _pickCover : null,
@@ -396,33 +397,33 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                                             color: AppColors.textTertiary,
                                             size: 36),
                                         const SizedBox(height: 6),
-                                        Text('Cover зураг',
+                                        Text(tr('Cover зураг'),
                                             style: TextStyle(
                                                 color: AppColors.textTertiary)),
                                       ]))
                                 : null),
                       ),
                       const SizedBox(height: 16),
-                      _field(_titleCtrl, 'Эвентийн нэр', maxLength: 120),
+                      _field(_titleCtrl, tr('Эвентийн нэр'), maxLength: 120),
                       const SizedBox(height: 12),
                       _tile(
                           _venueName == null
                               ? AppIcons.venue
                               : AppIcons.venueActive,
-                          _venueName ?? 'Газар сонгох',
+                          _venueName ?? tr('Газар сонгох'),
                           _pickVenue),
                       const SizedBox(height: 12),
                       _tile(Icons.schedule, whenStr, _pickDateTime),
                       const SizedBox(height: 12),
-                      _field(_priceCtrl, 'Газарт орох үнэ (₮) — 0 = үнэгүй',
+                      _field(_priceCtrl, tr('Газарт орох үнэ (₮) — 0 = үнэгүй'),
                           number: true),
                       const SizedBox(height: 6),
                       Text(
-                          'Зөвхөн мэдээлэл. Night Owl тасалбар худалдахгүй, төлбөр авахгүй.',
+                          tr('Зөвхөн мэдээлэл. Night Owl тасалбар худалдахгүй, төлбөр авахгүй.'),
                           style: AppTextStyles.bodyXs
                               .copyWith(color: AppColors.textSecondary)),
                       const SizedBox(height: 12),
-                      _field(_descCtrl, 'Тайлбар', lines: 3, maxLength: 5000),
+                      _field(_descCtrl, tr('Тайлбар'), lines: 3, maxLength: 5000),
                       if (_error != null) ...[
                         const SizedBox(height: 12),
                         Text(_error!,
@@ -437,8 +438,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                       // Үндсэн үйлдэл — апп даяарх нэгдсэн gradient товч
                       GradientButton(
                         label: _pendingRow == null
-                            ? 'Эвент нийтлэх'
-                            : 'Дахин шалгах',
+                            ? tr('Эвент нийтлэх')
+                            : tr('Дахин шалгах'),
                         busy: _busy,
                         onPressed: _picking ? null : _save,
                       ),
@@ -621,7 +622,7 @@ class _VenuePickState extends State<_VenuePick> {
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             // Бариулыг theme (showDragHandle) зурна — толгой шууд доор нь.
-            const AppSheetHeader(title: 'Газар сонгох'),
+            AppSheetHeader(title: tr('Газар сонгох')),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                   AppSpacing.page, 0, AppSpacing.page, AppSpacing.x3),
@@ -632,7 +633,7 @@ class _VenuePickState extends State<_VenuePick> {
                     style: AppTextStyles.bodyMd
                         .copyWith(color: AppColors.textPrimary),
                     decoration: InputDecoration(
-                        hintText: 'Хайх...',
+                        hintText: tr('Хайх...'),
                         prefixIcon: Icon(AppIcons.search,
                             color: AppColors.textTertiary),
                         filled: true,
@@ -660,7 +661,7 @@ class _VenuePickState extends State<_VenuePick> {
                                         color: AppColors.textTertiary,
                                         size: 36),
                                     const SizedBox(height: 10),
-                                    Text('Алдаа гарлаа — дахин оролдоно уу',
+                                    Text(tr('Алдаа гарлаа — дахин оролдоно уу'),
                                         style: AppTextStyles.bodyMd.copyWith(
                                             color: AppColors.textSecondary)),
                                     const SizedBox(height: 12),
@@ -668,7 +669,7 @@ class _VenuePickState extends State<_VenuePick> {
                                     GradientButton(
                                         size: GradientButtonSize.md,
                                         fullWidth: false,
-                                        label: 'Дахин оролдох',
+                                        label: tr('Дахин оролдох'),
                                         onPressed: () => _run(_lastQ)),
                                   ]))
                             : _r.isEmpty
@@ -681,8 +682,8 @@ class _VenuePickState extends State<_VenuePick> {
                                               Text(
                                                   _lastQ.trim().isNotEmpty &&
                                                           !_ownsNone
-                                                      ? 'Таны газруудаас тохирох газар олдсонгүй.'
-                                                      : 'Танд эзэмшдэг газар алга.\nЭхлээд "Бизнес самбар"-аас газраа нэмнэ үү.',
+                                                      ? tr('Таны газруудаас тохирох газар олдсонгүй.')
+                                                      : tr('Танд эзэмшдэг газар алга.\nЭхлээд "Бизнес самбар"-аас газраа нэмнэ үү.'),
                                                   textAlign: TextAlign.center,
                                                   style: AppTextStyles.bodyMd
                                                       .copyWith(
@@ -699,7 +700,7 @@ class _VenuePickState extends State<_VenuePick> {
                                                   onPressed: _openBusiness,
                                                   icon: const Icon(Icons
                                                       .storefront_outlined),
-                                                  label: 'Бизнес самбар нээх'),
+                                                  label: tr('Бизнес самбар нээх')),
                                             ])))
                                 : ListView.builder(
                                     itemCount: _r.length,

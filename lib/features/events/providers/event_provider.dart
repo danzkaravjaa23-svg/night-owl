@@ -7,6 +7,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart'
     show socialVersionProvider;
 import '../../post/services/content_publication.dart';
+import '../../../core/l10n/tr.dart';
 
 class EventItem {
   final String id;
@@ -75,18 +76,18 @@ Map<String, dynamic> eventDraft({
   required DateTime now,
 }) {
   if (title.trim().isEmpty || title.trim().length > 120) {
-    throw const PublicationFailure(
-        'Эвентийн нэрийг 1–120 тэмдэгтээр оруулна уу');
+    throw PublicationFailure(
+        tr('Эвентийн нэрийг 1–120 тэмдэгтээр оруулна уу'));
   }
   if (description.trim().length > 5000) {
-    throw const PublicationFailure('Тайлбар 5000 тэмдэгтээс хэтрэхгүй байна');
+    throw PublicationFailure(tr('Тайлбар 5000 тэмдэгтээс хэтрэхгүй байна'));
   }
   if (venueId == null || venueId.isEmpty) {
-    throw const PublicationFailure('Эвент зохиох өөрийн газраа сонгоно уу');
+    throw PublicationFailure(tr('Эвент зохиох өөрийн газраа сонгоно уу'));
   }
   if (startsAt == null || !startsAt.isAfter(now)) {
-    throw const PublicationFailure(
-        'Эвент эхлэх огноо, цаг ирээдүйд байх ёстой');
+    throw PublicationFailure(
+        tr('Эвент эхлэх огноо, цаг ирээдүйд байх ёстой'));
   }
   final priceError = Validators.admissionPrice(price);
   if (priceError != null) throw PublicationFailure(priceError);
@@ -128,8 +129,8 @@ class EventService extends ContentPublicationService {
     if (session != null) {
       session.check();
     } else if (client.auth.currentUser != null) {
-      throw const PublicationFailure(
-          'Нэвтрэх хаяг өөрчлөгдлөө. Дахин ачаална уу.');
+      throw PublicationFailure(
+          tr('Нэвтрэх хаяг өөрчлөгдлөө. Дахин ачаална уу.'));
     }
   }
 
@@ -224,8 +225,8 @@ class EventService extends ContentPublicationService {
       rethrow;
     } catch (_) {
       session.check();
-      throw const PublicationFailure(
-          'Газруудыг ачаалж чадсангүй. Дахин оролдоно уу.');
+      throw PublicationFailure(
+          tr('Газруудыг ачаалж чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (_eventHttp == null) connection.close();
     }
@@ -251,7 +252,7 @@ class EventService extends ContentPublicationService {
       PublicationSession session, Map<String, dynamic> row) async {
     session.check();
     if (row['organizer_id'] != session.ownerId || row['id'] is! String) {
-      throw const PublicationFailure('Нийтлэх мэдээлэл буруу байна.');
+      throw PublicationFailure(tr('Нийтлэх мэдээлэл буруу байна.'));
     }
     final connection = _eventHttp ?? http.Client();
     try {
@@ -302,9 +303,9 @@ class EventService extends ContentPublicationService {
       rethrow;
     } catch (_) {
       session.check();
-      throw const PublicationFailure(
-          'Нийтэлсэн эсэхийг баталж чадсангүй. Нийтлэгдсэн байж болно. '
-          'Дахин шалгахад ижил эвентийн төлөвийг баталгаажуулна.');
+      throw PublicationFailure(
+          tr('Нийтэлсэн эсэхийг баталж чадсангүй. Нийтлэгдсэн байж болно. '
+          'Дахин шалгахад ижил эвентийн төлөвийг баталгаажуулна.'));
     } finally {
       if (_eventHttp == null) connection.close();
     }
@@ -369,8 +370,8 @@ class EventService extends ContentPublicationService {
       rethrow;
     } catch (_) {
       _checkReader(session);
-      throw const PublicationFailure(
-          'Оролцооны мэдээллийг ачаалж чадсангүй. Дахин оролдоно уу.');
+      throw PublicationFailure(
+          tr('Оролцооны мэдээллийг ачаалж чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (_eventHttp == null) connection.close();
     }
@@ -380,7 +381,7 @@ class EventService extends ContentPublicationService {
       PublicationSession session, String eventId, String? status) async {
     session.check();
     if (status != null && !const {'going', 'interested'}.contains(status)) {
-      throw const PublicationFailure('Оролцооны төлөв буруу байна.');
+      throw PublicationFailure(tr('Оролцооны төлөв буруу байна.'));
     }
     final connection = _eventHttp ?? http.Client();
     try {
@@ -416,8 +417,8 @@ class EventService extends ContentPublicationService {
       rethrow;
     } catch (_) {
       session.check();
-      throw const PublicationFailure(
-          'Оролцооны өөрчлөлтийг баталж чадсангүй. Төлөвийг дахин ачаалж шалгана уу.');
+      throw PublicationFailure(
+          tr('Оролцооны өөрчлөлтийг баталж чадсангүй. Төлөвийг дахин ачаалж шалгана уу.'));
     } finally {
       if (_eventHttp == null) connection.close();
     }

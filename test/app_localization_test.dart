@@ -26,7 +26,7 @@ void main() {
       }),
     ));
     await tester.pumpAndSettle();
-    expect(nightOwlSupportedLocales, const [Locale('mn')]);
+    expect(nightOwlSupportedLocales, const [Locale('mn'), Locale('en')]);
     expect(Localizations.localeOf(appContext), const Locale('mn'));
     expect(MaterialLocalizations.of(appContext).cancelButtonLabel, 'Цуцлах');
     expect(MaterialLocalizations.of(appContext).copyButtonLabel, 'Хуулах');

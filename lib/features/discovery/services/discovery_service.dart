@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 typedef JsonRow = Map<String, dynamic>;
 
@@ -52,19 +53,19 @@ String discoveryError(Object error) {
     if (error.code == 'PGRST202' ||
         error.code == '42703' ||
         error.code == '42P01') {
-      return 'Шинэ боломжийн серверийн шинэчлэлт хийгдээгүй байна.';
+      return tr('Шинэ боломжийн серверийн шинэчлэлт хийгдээгүй байна.');
     }
     if (error.code == '42501') {
-      return 'Энэ үйлдлийг хийх эрхгүй эсвэл нууцлалын тохиргоо хязгаарласан байна.';
+      return tr('Энэ үйлдлийг хийх эрхгүй эсвэл нууцлалын тохиргоо хязгаарласан байна.');
     }
     if (error.code == '54000') {
-      return 'Олон хүсэлт илгээлээ. Түр хүлээгээд дахин оролдоорой.';
+      return tr('Олон хүсэлт илгээлээ. Түр хүлээгээд дахин оролдоорой.');
     }
     if (error.code == '22023' || error.code == '23514') {
-      return 'Мэдээллээ бүрэн, зөв бөглөөд дахин оролдоорой.';
+      return tr('Мэдээллээ бүрэн, зөв бөглөөд дахин оролдоорой.');
     }
   }
-  return 'Холбогдож чадсангүй. Дахин оролдоорой.';
+  return tr('Холбогдож чадсангүй. Дахин оролдоорой.');
 }
 
 class DiscoveryService {
@@ -97,7 +98,7 @@ class DiscoveryService {
       _rows(await client.rpc('discover_creators',
           params: {'p_interest': interest, 'p_query': query, 'p_limit': 20}));
   Future<JsonRow> privacy() async {
-    if (me == null) throw StateError('Нэвтэрнэ үү');
+    if (me == null) throw StateError(tr('Нэвтэрнэ үү'));
     return await client
         .from('profiles')
         .select('is_private,dm_policy')
@@ -107,7 +108,7 @@ class DiscoveryService {
 
   Future<void> setPrivacy(
       {required bool private, required String messages}) async {
-    if (me == null) throw StateError('Нэвтэрнэ үү');
+    if (me == null) throw StateError(tr('Нэвтэрнэ үү'));
     await client
         .from('profiles')
         .update({'is_private': private, 'dm_policy': messages})
@@ -132,7 +133,7 @@ class DiscoveryService {
       .eq('user_id', user)
       .order('created_at', ascending: false));
   Future<String> createCollection(String title, {bool public = true}) async {
-    if (me == null) throw StateError('Нэвтэрнэ үү');
+    if (me == null) throw StateError(tr('Нэвтэрнэ үү'));
     final row = await client
         .from('place_collections')
         .insert({'user_id': me, 'title': title.trim(), 'is_public': public})
@@ -202,7 +203,7 @@ class DiscoveryService {
   }
 
   Future<void> saveVenue(String ref, bool value) async {
-    if (me == null) throw StateError('Нэвтэрнэ үү');
+    if (me == null) throw StateError(tr('Нэвтэрнэ үү'));
     if (value) {
       await client.from('venue_saves').upsert({'user_id': me, 'venue_ref': ref},
           onConflict: 'user_id,venue_ref', ignoreDuplicates: true);

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/core/l10n/tr.dart';
 import 'package:night_owl_ub/core/router/app_router.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/widgets/night_city.dart';
@@ -27,13 +29,14 @@ void main() {
       AppColors.isDarkMode = true;
       router.dispose();
     });
-    await tester.pumpWidget(MaterialApp.router(
-        routerConfig: router,
-        theme: ThemeData(brightness: brightness),
-        builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(1.5)),
-            child: child!)));
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp.router(
+            routerConfig: router,
+            theme: ThemeData(brightness: brightness),
+            builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.5)),
+                child: child!))));
     await tester.pump(const Duration(milliseconds: 350));
   }
 
@@ -73,7 +76,7 @@ void main() {
     });
   }
 
-  group('first run (Mongolian only)', () {
+  group('first run', () {
     late MockClient transport;
     setUp(() async {
       GoogleFonts.config.allowRuntimeFetching = false;
@@ -116,7 +119,7 @@ void main() {
                   const Scaffold(body: Text('Auth destination'))),
         ]);
 
-    testWidgets('new visitor skips language choice and stores Mongolian',
+    testWidgets('a new visitor sees the intro',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
       await pumpIntro(tester, splashRouter(), Brightness.dark);
@@ -124,26 +127,40 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('Onboarding 1'), findsOneWidget);
-      expect(
-          (await SharedPreferences.getInstance()).getString('locale'), 'mn');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('returning visitor with a stored English choice is moved to mn',
+    testWidgets('a returning visitor goes on to sign in',
         (tester) async {
-      SharedPreferences.setMockInitialValues(
-          {'locale': 'en', 'onboarded': true});
+      SharedPreferences.setMockInitialValues({'onboarded': true});
       await pumpIntro(tester, splashRouter(), Brightness.light);
       await tester.pump(const Duration(milliseconds: 1800));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('Auth destination'), findsOneWidget);
-      expect(
-          (await SharedPreferences.getInstance()).getString('locale'), 'mn');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
+  });
+
+  testWidgets('the sign-in page can be read in English', (tester) async {
+    addTearDown(() => appLanguage = 'mn');
+    SharedPreferences.setMockInitialValues({});
+    await pumpIntro(
+        tester,
+        GoRouter(initialLocation: AppRoutes.authLanding, routes: [
+          GoRoute(
+              path: AppRoutes.authLanding,
+              builder: (_, __) => const AuthLandingScreen()),
+        ]),
+        Brightness.dark);
+    await tester.tap(find.byKey(const ValueKey('language-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Browse places as a guest'), findsOneWidget);
+    expect(find.textContaining(RegExp('[А-Яа-я]{3}')), findsNothing);
+    expect(find.text('MN'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('guest can open public places without creating an account',
@@ -189,7 +206,7 @@ void main() {
 
   testWidgets('intro explains actual features, the permissions and finishes',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    SharedPreferences.setMockInitialValues({});
     await pumpIntro(tester, onboardingRouter(1), Brightness.dark);
     expect(find.text(places), findsOneWidget);
     await tester.tap(find.text('Үргэлжлүүлэх'));
@@ -213,7 +230,7 @@ void main() {
 
   testWidgets('intro skip remains optional and records completion',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    SharedPreferences.setMockInitialValues({});
     await pumpIntro(tester, onboardingRouter(2), Brightness.light);
     expect(find.text(people), findsOneWidget);
     await tester.tap(find.text('Алгасах'));
@@ -226,7 +243,7 @@ void main() {
 
   testWidgets('a finger turns the pages and Back returns to the one before',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    SharedPreferences.setMockInitialValues({});
     // Android 13 and newer asks the app about Back only when told so before.
     final asksUs = <Object?>[];
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -253,7 +270,7 @@ void main() {
 
   testWidgets('the signs of the city do not blink when the page turns',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    SharedPreferences.setMockInitialValues({});
     await pumpIntro(tester, onboardingRouter(1), Brightness.dark);
     await tester.pumpAndSettle();
     final finger =
@@ -284,18 +301,18 @@ void main() {
       tester.view.reset();
       router.dispose();
     });
-    await tester.pumpWidget(MaterialApp.router(
+    await tester.pumpWidget(ProviderScope(child: MaterialApp.router(
         routerConfig: router,
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!)));
+            child: child!))));
     await tester.pump(const Duration(milliseconds: 350));
   }
 
   testWidgets('large text scrolls above a button that never leaves the screen',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    SharedPreferences.setMockInitialValues({});
     // iPhone SE with Dynamic Type around AX1.
     await pumpSized(tester, onboardingRouter(3),
         size: const Size(375, 667), top: 20, bottom: 0, textScale: 1.65);
@@ -312,7 +329,7 @@ void main() {
 
   testWidgets('tall phone frame keeps the words next to the button',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'locale': 'mn'});
+    SharedPreferences.setMockInitialValues({});
     // iPad Pro 12.9" portrait as MobileFrame shows it: 420 wide, full height.
     await pumpSized(tester, onboardingRouter(3),
         size: const Size(420, 1366), top: 24, bottom: 20);
@@ -325,7 +342,7 @@ void main() {
 
   for (final slide in [0, 999]) {
     testWidgets('out-of-range intro slide $slide stays usable', (tester) async {
-      SharedPreferences.setMockInitialValues({'locale': 'mn'});
+      SharedPreferences.setMockInitialValues({});
       await pumpIntro(tester, onboardingRouter(slide), Brightness.light);
       expect(find.text(slide == 0 ? places : choice), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -336,18 +353,18 @@ void main() {
     testWidgets(
         'with motion switched off the sky rests and pages change at once '
         '(accessibleNavigation=$accessibleNavigation)', (tester) async {
-      SharedPreferences.setMockInitialValues({'locale': 'mn'});
+      SharedPreferences.setMockInitialValues({});
       NightCity.ambient = true;
       addTearDown(() => NightCity.ambient = false);
       final router = onboardingRouter(1);
       addTearDown(router.dispose);
-      Widget app({required bool still}) => MaterialApp.router(
+      Widget app({required bool still}) => ProviderScope(child: MaterialApp.router(
           routerConfig: router,
           builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(
                   disableAnimations: still && !accessibleNavigation,
                   accessibleNavigation: still && accessibleNavigation),
-              child: child!));
+              child: child!)));
       await tester.pumpWidget(app(still: false));
       await tester.pump(const Duration(seconds: 1));
       expect(tester.binding.hasScheduledFrame, isTrue, reason: 'stars twinkle');

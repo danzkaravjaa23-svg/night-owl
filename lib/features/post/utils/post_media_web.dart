@@ -7,6 +7,7 @@ import 'dart:html' as html;
 import 'package:flutter/painting.dart';
 import 'package:video_player/video_player.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Сонгосон медиа файл — html.File + preview object URL
 class PickedMediaFile {
@@ -107,12 +108,12 @@ Future<Object> resizeImageForUpload(PickedMediaFile media,
     // onLoad + onError уралдаан + timeout — мөнхөд гацахгүй
     await Future.any([
       img.onLoad.first,
-      img.onError.first.then((_) => throw Exception('Зураг уншиж чадсангүй')),
+      img.onError.first.then((_) => throw Exception(tr('Зураг уншиж чадсангүй'))),
     ]).timeout(const Duration(seconds: 15));
 
     final w = img.naturalWidth;
     final h = img.naturalHeight;
-    if (w == 0 || h == 0) throw Exception('Зураг уншиж чадсангүй');
+    if (w == 0 || h == 0) throw Exception(tr('Зураг уншиж чадсангүй'));
 
     final longest = w > h ? w : h;
     final scale = longest > maxDim ? maxDim / longest : 1.0;
@@ -125,7 +126,7 @@ Future<Object> resizeImageForUpload(PickedMediaFile media,
 
     final blob = await canvas.toBlob('image/jpeg', quality);
     if (blob.size == 0 || blob.type != 'image/jpeg') {
-      throw Exception('Зургийг JPEG болгож чадсангүй');
+      throw Exception(tr('Зургийг JPEG болгож чадсангүй'));
     }
     return blob;
   } finally {
@@ -167,9 +168,9 @@ Future<void> uploadBlobWithProgress({
       completer.complete();
     } else if (s == 413) {
       completer
-          .completeError('Файл хэтэрхий том байна — сервер хүлээж авсангүй');
+          .completeError(tr('Файл хэтэрхий том байна — сервер хүлээж авсангүй'));
     } else {
-      completer.completeError('Илгээхэд алдаа гарлаа ($s)');
+      completer.completeError(tr('Илгээхэд алдаа гарлаа ({0})', [s]));
     }
   });
   void fail(String message) {
@@ -177,10 +178,10 @@ Future<void> uploadBlobWithProgress({
   }
 
   xhr.onError
-      .listen((_) => fail('Сүлжээний алдаа — интернэт холболтоо шалгана уу'));
+      .listen((_) => fail(tr('Сүлжээний алдаа — интернэт холболтоо шалгана уу')));
   xhr.onTimeout.listen((_) =>
-      fail('Илгээх хугацаа дууслаа. Холболтоо шалгаад дахин оролдоно уу.'));
-  xhr.onAbort.listen((_) => fail('Медиа илгээх үйлдэл цуцлагдлаа.'));
+      fail(tr('Илгээх хугацаа дууслаа. Холболтоо шалгаад дахин оролдоно уу.')));
+  xhr.onAbort.listen((_) => fail(tr('Медиа илгээх үйлдэл цуцлагдлаа.')));
   xhr.send(blob as html.Blob);
   await completer.future;
 }

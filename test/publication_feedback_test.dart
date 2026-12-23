@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:night_owl_ub/core/l10n/tr.dart';
 import 'package:night_owl_ub/core/widgets/content_review_notice.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
 
@@ -72,28 +73,24 @@ void main() {
           startsWith('Эвент хадгалагдлаа'));
     });
 
-    test('English wording is kept alongside', () {
-      const en = ContentReviewStrings.en;
-      expect(
-          publicationFeedback(SavedContentKind.post, 'approved', strings: en),
-          'Published');
-      expect(
-          publicationFeedback(SavedContentKind.comment, 'approved',
-              strings: en),
-          'Comment added');
-      expect(
-          publicationFeedback(SavedContentKind.review, 'approved', strings: en),
-          'Review published');
-      expect(
-          publicationFeedback(SavedContentKind.profile, 'approved',
-              strings: en),
-          'Profile saved');
-      expect(publicationFeedback(SavedContentKind.post, 'pending', strings: en),
-          'In review. Others will see it after a moderator approves it.');
-      expect(publicationFeedback(SavedContentKind.post, null, strings: en),
-          'Saved');
-      expect(
-          publicationFeedback(SavedContentKind.event, 'pending', strings: en),
+    test('and in English', () {
+      appLanguage = 'en';
+      addTearDown(() => appLanguage = 'mn');
+      for (final (kind, status, text) in [
+        (SavedContentKind.post, 'approved', 'Posted'),
+        (SavedContentKind.comment, 'approved', 'Comment added'),
+        (SavedContentKind.review, 'approved', 'Review posted'),
+        (SavedContentKind.profile, 'approved', 'Profile saved'),
+        (
+          SavedContentKind.post,
+          'pending',
+          'In review. Others will see it after a moderator approves it.'
+        ),
+        (SavedContentKind.post, null, 'Saved'),
+      ]) {
+        expect(publicationFeedback(kind, status), text);
+      }
+      expect(publicationFeedback(SavedContentKind.event, 'pending'),
           startsWith('Event sent for review'));
     });
   });

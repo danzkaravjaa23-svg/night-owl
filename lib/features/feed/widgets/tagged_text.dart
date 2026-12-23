@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../profile/services/people_service.dart';
 import '../services/hashtags.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Opens what was tapped in a text: the posts of a #hashtag, or the profile
 /// behind an @username. [open] replaces the plain push, for a page that has
@@ -33,8 +34,8 @@ Future<void> openTag(BuildContext context, String tag,
   }
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
       content: Text(failed
-          ? 'Профайлыг нээж чадсангүй. Дахин оролдоно уу.'
-          : '$tag нэртэй хүн олдсонгүй.')));
+          ? tr('Профайлыг нээж чадсангүй. Дахин оролдоно уу.')
+          : tr('{0} нэртэй хүн олдсонгүй.', [tag]))));
 }
 
 /// The tappable tags of one text. Whoever makes one disposes it.

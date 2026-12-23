@@ -10,6 +10,7 @@ import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../l10n/tr.dart';
 
 /// The newest build the server announces and where to get it.
 typedef AppRelease = ({int build, Uri url});
@@ -80,8 +81,8 @@ class _UpdateNoticeState extends ConsumerState<UpdateNotice>
       if (await open(url)) return;
     } catch (_) {}
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('TestFlight апп-аа нээгээд Night Owl-оо шинэчилнэ үү.')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('TestFlight апп-аа нээгээд Night Owl-оо шинэчилнэ үү.'))));
   }
 
   @override
@@ -123,7 +124,7 @@ class _UpdateNoticeState extends ConsumerState<UpdateNotice>
                   color: Colors.white, size: 20),
               const SizedBox(width: 10),
               Expanded(
-                  child: Text('Шинэ хувилбар ${release.build} гарлаа',
+                  child: Text(tr('Шинэ хувилбар {0} гарлаа', [release.build]),
                       style:
                           AppTextStyles.bodyMd.copyWith(color: Colors.white))),
               TextButton(
@@ -132,9 +133,9 @@ class _UpdateNoticeState extends ConsumerState<UpdateNotice>
                       foregroundColor: Colors.white,
                       // Keeps the sentence beside it on one line.
                       padding: const EdgeInsets.symmetric(horizontal: 8)),
-                  child: const Text('Шинэчлэх')),
+                  child: Text(tr('Шинэчлэх##Update'))),
               IconButton(
-                  tooltip: 'Хаах',
+                  tooltip: tr('Хаах'),
                   onPressed: () => setState(() => _dismissed = release.build),
                   icon: const Icon(Icons.close_rounded,
                       color: Colors.white, size: 20)),

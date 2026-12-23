@@ -5,6 +5,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../services/discovery_service.dart';
+import '../../../core/l10n/tr.dart';
 
 typedef VenueCatalogLoader = Future<List<JsonRow>> Function({
   required String query,
@@ -20,7 +21,7 @@ typedef VenueCatalogLoader = Future<List<JsonRow>> Function({
 Future<JsonRow?> pickDiscoveryVenue(
   BuildContext context, {
   String? selectedRef,
-  String title = 'Газар сонгох',
+  String? title,
   String? helperText,
   VenueCatalogLoader? loader,
   bool dark = false,
@@ -38,13 +39,13 @@ Future<JsonRow?> pickDiscoveryVenue(
 /// alone do not establish a valid venue_ref foreign key.
 class DiscoveryVenuePicker extends StatefulWidget {
   final String? selectedRef;
-  final String title;
+  final String? title;
   final String? helperText;
   final VenueCatalogLoader? loader;
   const DiscoveryVenuePicker({
     super.key,
     this.selectedRef,
-    this.title = 'Газар сонгох',
+    this.title,
     this.helperText,
     this.loader,
   });
@@ -155,7 +156,7 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
         TextButton.icon(
             onPressed: () => _loadPage(more: more),
             icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Дахин оролдох')),
+            label: Text(tr('Дахин оролдох'))),
       ]));
 
   Widget _results() {
@@ -165,10 +166,10 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
     }
     if (_rows.isEmpty) {
       if (_error != null) return Center(child: _retry());
-      return const Center(
+      return Center(
           child: Padding(
-              padding: EdgeInsets.all(AppSpacing.x6),
-              child: Text('Газар олдсонгүй. Өөр нэрээр хайгаарай.',
+              padding: const EdgeInsets.all(AppSpacing.x6),
+              child: Text(tr('Газар олдсонгүй. Өөр нэрээр хайгаарай.'),
                   textAlign: TextAlign.center)));
     }
     return ListView.builder(
@@ -184,7 +185,7 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
                     : TextButton.icon(
                         onPressed: () => _loadPage(more: true),
                         icon: const Icon(Icons.expand_more_rounded),
-                        label: const Text('Илүү олон газар')));
+                        label: Text(tr('Илүү олон газар'))));
           }
           final row = _rows[index];
           final selected = row['ref'] == widget.selectedRef;
@@ -206,8 +207,8 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                           if (selected)
-                            const Text('Сонгосон',
-                                style: TextStyle(
+                            Text(tr('Сонгосон'),
+                                style: const TextStyle(
                                     fontSize: 12, fontWeight: FontWeight.w700)),
                           if (description.isNotEmpty)
                             Text(description,
@@ -226,7 +227,8 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
           height: MediaQuery.sizeOf(context).height * .75,
           child: Column(children: [
             // Title row + "Хаах" (pops with the sheet's own context).
-            AppSheetHeader(title: widget.title, showClose: true),
+            AppSheetHeader(
+                title: widget.title ?? tr('Газар сонгох'), showClose: true),
             if (widget.helperText != null &&
                 MediaQuery.viewInsetsOf(context).bottom == 0)
               Padding(
@@ -244,13 +246,13 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
                     onChanged: _search,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                        labelText: 'Газар хайх',
-                        hintText: 'Газрын нэрээр хайх',
+                        labelText: tr('Газар хайх'),
+                        hintText: tr('Газрын нэрээр хайх'),
                         prefixIcon: const Icon(AppIcons.search),
                         suffixIcon: _searchController.text.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: 'Хайлтыг цэвэрлэх',
+                                tooltip: tr('Хайлтыг цэвэрлэх'),
                                 onPressed: () {
                                   _searchController.clear();
                                   _search('');

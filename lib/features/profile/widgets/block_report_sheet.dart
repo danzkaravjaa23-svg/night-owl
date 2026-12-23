@@ -13,6 +13,7 @@ import '../../post/services/content_publication.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/safety_controls.dart';
 import 'mute_sheet.dart';
+import '../../../core/l10n/tr.dart';
 
 /// One choice in "Юунд мэдээлэх вэ?". The list follows Instagram's report
 /// reasons, in Mongolian; [code] is what the server stores.
@@ -49,7 +50,7 @@ const _contentReasons = [
   ReportReason('spam', 'Залилан, луйвар эсвэл спам'),
   ReportReason('false_info', 'Худал мэдээлэл'),
   ReportReason('ip', 'Оюуны өмчийн зөрчил', 'Зохиогчийн эрх, барааны тэмдэг'),
-  ReportReason('other', 'Бусад'),
+  ReportReason('other', 'Бусад##Other'),
 ];
 
 /// The choices for a report about [targetType], in the order shown.
@@ -84,7 +85,7 @@ Future<void> _blockWithConfirmation(BuildContext context,
     await service.setBlocked(session, userId, blocked: true);
     if (!context.mounted || !session.isCurrent) return;
     _blockChanged(context);
-    _toast(context, '@$username блоклогдлоо');
+    _toast(context, tr('@{0} блоклогдлоо', [username]));
     onBlocked?.call();
   } catch (error) {
     if (context.mounted) {
@@ -92,7 +93,7 @@ Future<void> _blockWithConfirmation(BuildContext context,
           context,
           error is PublicationFailure
               ? error.message
-              : 'Блоклож чадсангүй. Дахин оролдоно уу.');
+              : tr('Блоклож чадсангүй. Дахин оролдоно уу.'));
     }
   }
 }
@@ -126,7 +127,7 @@ Future<void> showReportSheet(
         note: note),
   );
   if (sent == true && context.mounted) {
-    _toast(context, 'Мэдээлэл хүлээн авлаа. Модератор шалгана.');
+    _toast(context, tr('Мэдээлэл хүлээн авлаа. Модератор шалгана.'));
   }
 }
 
@@ -176,7 +177,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
       _stale = true;
       _reason = null;
       _error =
-          'Нэвтрэх хаяг өөрчлөгдсөн байна. Мэдээлэх цонхоо дахин нээнэ үү.';
+          tr('Нэвтрэх хаяг өөрчлөгдсөн байна. Мэдээлэх цонхоо дахин нээнэ үү.');
     });
   }
 
@@ -203,7 +204,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
       if (mounted) {
         setState(() => _error = error is PublicationFailure
             ? error.message
-            : 'Илгээж чадсангүй. Дахин оролдоно уу.');
+            : tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -229,22 +230,22 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                       // trailing-ийг ашиглана.
                       AppSheetHeader(
                           title: _stale
-                              ? 'Юунд мэдээлэх вэ?'
-                              : widget.title ?? 'Юунд мэдээлэх вэ?',
+                              ? tr('Юунд мэдээлэх вэ?')
+                              : widget.title ?? tr('Юунд мэдээлэх вэ?'),
                           padding:
                               const EdgeInsets.only(bottom: AppSpacing.x2),
                           trailing: IconButton(
-                              tooltip: 'Хаах',
+                              tooltip: tr('Хаах'),
                               onPressed:
                                   _busy ? null : () => Navigator.pop(context),
                               icon: Icon(AppIcons.close,
                                   color: AppColors.textSecondary))),
                       if (const {'message', 'group_message'}
                           .contains(widget.targetType))
-                        const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8),
+                        Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Text(
-                                'Зөвхөн сонгосон мессежийн агуулгыг модераторт илгээнэ. Ярианы бусад мессежийг нээхгүй.')),
+                                tr('Зөвхөн сонгосон мессежийн агуулгыг модераторт илгээнэ. Ярианы бусад мессежийг нээхгүй.'))),
                       for (final reason
                           in reportReasonsFor(widget.targetType)) ...[
                         ListTile(
@@ -253,9 +254,9 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                             leading: Icon(_reason == reason.code
                                 ? Icons.radio_button_checked
                                 : Icons.radio_button_off),
-                            title: Text(reason.title),
+                            title: Text(tr(reason.title)),
                             subtitle:
-                                reason.hint == null ? null : Text(reason.hint!),
+                                reason.hint == null ? null : Text(tr(reason.hint!)),
                             onTap: _busy || _stale
                                 ? null
                                 : () => setState(() => _reason = reason.code)),
@@ -273,9 +274,9 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                             maxLength: 2000,
                             minLines: 1,
                             maxLines: 4,
-                            decoration: const InputDecoration(
-                                labelText: 'Нэмэлт тайлбар (сонголтоор)',
-                                hintText: 'Юу болсныг товч бичнэ үү')),
+                            decoration: InputDecoration(
+                                labelText: tr('Нэмэлт тайлбар (сонголтоор)'),
+                                hintText: tr('Юу болсныг товч бичнэ үү'))),
                         if (_error != null)
                           Padding(
                               padding: const EdgeInsets.only(bottom: 12),
@@ -293,7 +294,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                                         strokeWidth: 2))
                                 : const Icon(Icons.flag_outlined),
                             label: Text(
-                                _busy ? 'Илгээж байна…' : 'Модераторт илгээх')),
+                                _busy ? tr('Илгээж байна…') : tr('Модераторт илгээх'))),
                       ],
                     ]),
               )),
@@ -319,10 +320,10 @@ class _DislikeChoices extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(
             canAct
-                ? 'Үүнийг модераторт илгээхгүй, хэнд ч мэдэгдэхгүй. '
-                    'Харахыг хүсэхгүй бол:'
-                : 'Үүнийг модераторт илгээхгүй. Дүрэм зөрчсөн бол дээрээс '
-                    'тохирох шалтгааныг сонгоно уу.',
+                ? tr('Үүнийг модераторт илгээхгүй, хэнд ч мэдэгдэхгүй. '
+                    'Харахыг хүсэхгүй бол:')
+                : tr('Үүнийг модераторт илгээхгүй. Дүрэм зөрчсөн бол дээрээс '
+                    'тохирох шалтгааныг сонгоно уу.'),
             style:
                 AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
         if (canAct) ...[
@@ -333,11 +334,11 @@ class _DislikeChoices extends StatelessWidget {
                 final root = Navigator.of(context).context;
                 Navigator.pop(context);
                 showMuteSheet(root,
-                    userId: id, username: name.isEmpty ? 'хэрэглэгч' : name);
+                    userId: id, username: name.isEmpty ? tr('хэрэглэгч') : name);
               },
               icon: const Icon(Icons.volume_off_outlined),
               label: Text(
-                  name.isEmpty ? 'Дуугүй болгох' : '@$name-г дуугүй болгох')),
+                  name.isEmpty ? tr('Дуугүй болгох') : tr('@{0}-г дуугүй болгох', [name]))),
           const SizedBox(height: 8),
           OutlinedButton.icon(
               key: const ValueKey('report-dislike-block'),
@@ -354,11 +355,11 @@ class _DislikeChoices extends StatelessWidget {
                         service: service,
                         session: session,
                         userId: id,
-                        username: name.isEmpty ? 'хэрэглэгч' : name)
+                        username: name.isEmpty ? tr('хэрэглэгч') : name)
                     .whenComplete(session.close);
               },
               icon: const Icon(Icons.block),
-              label: Text(name.isEmpty ? 'Блоклох' : '@$name-г блоклох')),
+              label: Text(name.isEmpty ? tr('Блоклох') : tr('@{0}-г блоклох', [name]))),
         ],
       ]),
     );
@@ -391,7 +392,7 @@ Future<void> showUserOptionsSheet(
               const SizedBox(height: 4),
               ListTile(
                 leading: Icon(Icons.block, color: AppColors.danger),
-                title: Text('@$username-г блоклох',
+                title: Text(tr('@{0}-г блоклох', [username]),
                     style:
                         AppTextStyles.bodyMd.copyWith(color: AppColors.danger)),
                 onTap: () {
@@ -408,7 +409,7 @@ Future<void> showUserOptionsSheet(
               ListTile(
                 leading:
                     Icon(Icons.flag_outlined, color: AppColors.textSecondary),
-                title: Text('Мэдээлэх', style: AppTextStyles.bodyMd),
+                title: Text(tr('Мэдээлэх'), style: AppTextStyles.bodyMd),
                 onTap: () {
                   Navigator.of(sheetCtx).pop();
                   showReportSheet(context,
@@ -416,7 +417,7 @@ Future<void> showUserOptionsSheet(
                       targetId: userId,
                       authorName: username,
                       note: reportNote,
-                      title: '@$username-г юунд мэдээлэх вэ?');
+                      title: tr('@{0}-г юунд мэдээлэх вэ?', [username]));
                 },
               ),
               Consumer(builder: (_, ref, __) {
@@ -425,7 +426,7 @@ Future<void> showUserOptionsSheet(
                   key: const ValueKey('user-mute'),
                   leading: Icon(Icons.volume_off_outlined,
                       color: AppColors.textSecondary),
-                  title: Text('Дуугүй болгох', style: AppTextStyles.bodyMd),
+                  title: Text(tr('Дуугүй болгох'), style: AppTextStyles.bodyMd),
                   subtitle: Text(_muteSummary(mute)),
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
@@ -448,8 +449,8 @@ Future<void> showUserOptionsSheet(
                       color: AppColors.textSecondary),
                   title: Text(
                       hidden == true
-                          ? 'Story-гоо дахин харуулах'
-                          : 'Story-гоо энэ хүнээс нуух',
+                          ? tr('Story-гоо дахин харуулах')
+                          : tr('Story-гоо энэ хүнээс нуух'),
                       style: AppTextStyles.bodyMd),
                   onTap: hidden == null
                       ? null
@@ -509,7 +510,7 @@ Future<void> showPostOptionsSheet(
                   ListTile(
                     leading: Icon(Icons.edit_outlined,
                         color: AppColors.textSecondary),
-                    title: Text('Тайлбар засах', style: AppTextStyles.bodyMd),
+                    title: Text(tr('Тайлбар засах'), style: AppTextStyles.bodyMd),
                     onTap: () async {
                       Navigator.of(sheetCtx).pop();
                       final text = await _editCaptionDialog(
@@ -520,9 +521,9 @@ Future<void> showPostOptionsSheet(
                         } catch (_) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                     content: Text(
-                                        'Хадгалж чадсангүй. Дахин оролдоно уу.')));
+                                        tr('Хадгалж чадсангүй. Дахин оролдоно уу.'))));
                           }
                         }
                       }
@@ -530,7 +531,7 @@ Future<void> showPostOptionsSheet(
                   ),
                 ListTile(
                   leading: Icon(Icons.delete_outline, color: AppColors.danger),
-                  title: Text('Постыг устгах',
+                  title: Text(tr('Постыг устгах'),
                       style: AppTextStyles.bodyMd
                           .copyWith(color: AppColors.danger)),
                   onTap: () async {
@@ -542,8 +543,8 @@ Future<void> showPostOptionsSheet(
                       _toast(
                           context,
                           deleted
-                              ? 'Пост устгагдлаа'
-                              : 'Устгаж чадсангүй. Дахин оролдоно уу.');
+                              ? tr('Пост устгагдлаа')
+                              : tr('Устгаж чадсангүй. Дахин оролдоно уу.'));
                     }
                   },
                 ),
@@ -552,7 +553,7 @@ Future<void> showPostOptionsSheet(
                 ListTile(
                   leading:
                       Icon(Icons.flag_outlined, color: AppColors.textSecondary),
-                  title: Text('Постыг мэдээлэх', style: AppTextStyles.bodyMd),
+                  title: Text(tr('Постыг мэдээлэх'), style: AppTextStyles.bodyMd),
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
                     showReportSheet(context,
@@ -566,7 +567,7 @@ Future<void> showPostOptionsSheet(
                   key: const ValueKey('post-mute-author'),
                   leading: Icon(Icons.volume_off_outlined,
                       color: AppColors.textSecondary),
-                  title: Text('@$authorUsername-г дуугүй болгох',
+                  title: Text(tr('@{0}-г дуугүй болгох', [authorUsername]),
                       style: AppTextStyles.bodyMd),
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
@@ -576,7 +577,7 @@ Future<void> showPostOptionsSheet(
                 ),
                 ListTile(
                   leading: Icon(Icons.block, color: AppColors.danger),
-                  title: Text('@$authorUsername-г блоклох',
+                  title: Text(tr('@{0}-г блоклох', [authorUsername]),
                       style: AppTextStyles.bodyMd
                           .copyWith(color: AppColors.danger)),
                   onTap: () {
@@ -604,10 +605,10 @@ Future<void> showPostOptionsSheet(
 }
 
 String _muteSummary(MuteState? mute) => switch (mute) {
-      MuteState(posts: true, stories: true) => 'Нийтлэл, story дуугүй',
-      MuteState(posts: true) => 'Нийтлэл дуугүй',
-      MuteState(stories: true) => 'Story дуугүй',
-      _ => 'Нийтлэл эсвэл story-г нь feed-ээс нуух',
+      MuteState(posts: true, stories: true) => tr('Нийтлэл, story дуугүй'),
+      MuteState(posts: true) => tr('Нийтлэл дуугүй'),
+      MuteState(stories: true) => tr('Story дуугүй'),
+      _ => tr('Нийтлэл эсвэл story-г нь feed-ээс нуух'),
     };
 
 Future<String?> _editCaptionDialog(BuildContext context, String initial) {
@@ -616,25 +617,25 @@ Future<String?> _editCaptionDialog(BuildContext context, String initial) {
     context: context,
     builder: (dCtx) => AlertDialog(
       backgroundColor: AppColors.bgElevated,
-      title: const Text('Тайлбар засах'),
+      title: Text(tr('Тайлбар засах')),
       content: TextField(
         controller: ctrl,
         maxLines: 4,
         maxLength: 300,
         autofocus: true,
         style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
-        decoration: const InputDecoration(
-            hintText: 'Тайлбар...', border: OutlineInputBorder()),
+        decoration: InputDecoration(
+            hintText: tr('Тайлбар...'), border: const OutlineInputBorder()),
       ),
       actions: [
         TextButton(
             onPressed: () => Navigator.of(dCtx).pop(),
-            child: Text('Болих',
+            child: Text(tr('Болих'),
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary))),
         TextButton(
             onPressed: () => Navigator.of(dCtx).pop(ctrl.text),
-            child: Text('Хадгалах',
+            child: Text(tr('Хадгалах'),
                 style: AppTextStyles.bodyMd.copyWith(
                     color: AppColors.accentText,
                     fontWeight: FontWeight.w600))),
@@ -648,14 +649,14 @@ Future<bool?> _confirmDeletePost(BuildContext context) {
     context: context,
     builder: (dCtx) => AlertDialog(
       backgroundColor: AppColors.bgElevated,
-      title: const Text('Постыг устгах уу?'),
-      content: Text('Энэ постыг бүрмөсөн устгана. Буцаах боломжгүй.',
+      title: Text(tr('Постыг устгах уу?')),
+      content: Text(tr('Энэ постыг бүрмөсөн устгана. Буцаах боломжгүй.'),
           style: AppTextStyles.bodySm
               .copyWith(color: AppColors.textSecondary, height: 1.5)),
       actions: [
         TextButton(
             onPressed: () => Navigator.of(dCtx).pop(false),
-            child: Text('Болих',
+            child: Text(tr('Болих'),
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary))),
         // Устгах баталгаа — dangerFill дээр цагаан (DS-03)
@@ -664,7 +665,7 @@ Future<bool?> _confirmDeletePost(BuildContext context) {
             style: FilledButton.styleFrom(
                 backgroundColor: AppColors.dangerFill,
                 foregroundColor: Colors.white),
-            child: const Text('Устгах')),
+            child: Text(tr('Устгах'))),
       ],
     ),
   );
@@ -675,14 +676,14 @@ Future<bool?> _confirmBlock(BuildContext context, String username) {
     context: context,
     builder: (dCtx) => AlertDialog(
       backgroundColor: AppColors.bgElevated,
-      title: Text('@$username-г блоклох уу?'),
-      content: Text('Түүний постууд таны feed-д харагдахгүй болно.',
+      title: Text(tr('@{0}-г блоклох уу?', [username])),
+      content: Text(tr('Түүний постууд таны feed-д харагдахгүй болно.'),
           style: AppTextStyles.bodySm
               .copyWith(color: AppColors.textSecondary, height: 1.5)),
       actions: [
         TextButton(
             onPressed: () => Navigator.of(dCtx).pop(false),
-            child: Text('Болих',
+            child: Text(tr('Болих'),
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary))),
         // Блоклох баталгаа — dangerFill дээр цагаан (DS-03)
@@ -691,7 +692,7 @@ Future<bool?> _confirmBlock(BuildContext context, String username) {
             style: FilledButton.styleFrom(
                 backgroundColor: AppColors.dangerFill,
                 foregroundColor: Colors.white),
-            child: const Text('Блоклох')),
+            child: Text(tr('Блоклох'))),
       ],
     ),
   );

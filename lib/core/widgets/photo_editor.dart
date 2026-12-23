@@ -13,6 +13,7 @@ import '../theme/app_text_styles.dart';
 import '../utils/image_crop.dart';
 import 'app_sheet.dart';
 import 'owl_sticker.dart';
+import '../l10n/tr.dart';
 
 /// What the row under the picture offers now.
 enum PhotoTool { crop, filter, draw }
@@ -618,18 +619,18 @@ class PhotoEditorActions extends StatelessWidget {
               );
           final tool = controller.selected == null ? controller.tool : null;
           return Row(mainAxisSize: MainAxisSize.min, children: [
-            button('crop', 'Тайрах, эргүүлэх', Icons.crop_rotate_rounded,
+            button('crop', tr('Тайрах, эргүүлэх'), Icons.crop_rotate_rounded,
                 () => controller.use(PhotoTool.crop),
                 active: tool == PhotoTool.crop),
             button('filter', 'Filter', Icons.auto_awesome_rounded,
                 () => controller.use(PhotoTool.filter),
                 active: tool == PhotoTool.filter),
-            button('draw', 'Зурах', Icons.brush_rounded,
+            button('draw', tr('Зурах'), Icons.brush_rounded,
                 () => controller.use(PhotoTool.draw),
                 active: tool == PhotoTool.draw),
-            button('words', 'Бичвэр нэмэх', Icons.text_fields_rounded,
+            button('words', tr('Бичвэр нэмэх'), Icons.text_fields_rounded,
                 () => _write(context)),
-            button('sticker', 'Sticker нэмэх', Icons.emoji_emotions_outlined,
+            button('sticker', tr('Sticker нэмэх'), Icons.emoji_emotions_outlined,
                 () => _stick(context)),
           ]);
         },
@@ -645,8 +646,8 @@ class PhotoEditorTools extends StatelessWidget {
       {super.key, required this.controller, this.enabled = true});
 
   /// Crop shapes: null keeps the picture's own shape.
-  static const shapes = <(String, double?)>[
-    ('Эх', null),
+  static List<(String, double?)> get shapes => <(String, double?)>[
+    (tr('Эх'), null),
     ('1:1', 1),
     ('4:5', 4 / 5),
     ('16:9', 16 / 9),
@@ -676,7 +677,7 @@ class PhotoEditorTools extends StatelessWidget {
     return Semantics(
       button: true,
       selected: chosen,
-      label: 'Өнгө ${index + 1}',
+      label: tr('Өнгө {0}', [index + 1]),
       child: GestureDetector(
         key: ValueKey('photo-ink-$index'),
         behavior: HitTestBehavior.opaque,
@@ -714,7 +715,7 @@ class PhotoEditorTools extends StatelessWidget {
     if (item != null) {
       final (least, most) = edit._sizes;
       return [
-        _icon('photo-item-remove', 'Хасах', Icons.delete_outline_rounded,
+        _icon('photo-item-remove', tr('Хасах'), Icons.delete_outline_rounded,
             () => edit.remove(item)),
         SizedBox(
           width: 150,
@@ -725,7 +726,7 @@ class PhotoEditorTools extends StatelessWidget {
               max: most,
               activeColor: Colors.white,
               inactiveColor: Colors.white24,
-              label: 'Хэмжээ',
+              label: tr('Хэмжээ'),
               onChanged: enabled
                   ? (size) => edit._change(() => item.size = size)
                   : null),
@@ -741,18 +742,18 @@ class PhotoEditorTools extends StatelessWidget {
               onPressed: enabled ? edit.turn : null,
               style: TextButton.styleFrom(foregroundColor: Colors.white),
               icon: const Icon(Icons.rotate_90_degrees_cw_rounded, size: 20),
-              label: const Text('Эргүүлэх')),
+              label: Text(tr('Эргүүлэх##Rotate'))),
           for (final (label, shape) in shapes)
             _chip('chat-preview-shape-$label', label, edit.shape == shape,
                 () => edit.setShape(shape)),
         ],
       PhotoTool.filter => [
           for (var i = 0; i < kPhotoFilters.length; i++)
-            _chip('photo-filter-$i', i == 0 ? 'Эх' : kPhotoFilters[i].name,
+            _chip('photo-filter-$i', i == 0 ? tr('Эх') : kPhotoFilters[i].name,
                 edit.filter == i, () => edit.setFilter(i)),
         ],
       PhotoTool.draw => [
-          _icon('photo-undo', 'Буцаах', Icons.undo_rounded,
+          _icon('photo-undo', tr('Буцаах'), Icons.undo_rounded,
               edit._history.isEmpty ? null : edit.undo),
           for (var i = 0; i < PhotoEditorController.pens.length; i++)
             GestureDetector(
@@ -779,11 +780,11 @@ class PhotoEditorTools extends StatelessWidget {
   }
 
   String get _hint => controller.selected != null
-      ? 'Чирж зөөнө, хоёр хуруугаар томруулж эргүүлнэ'
+      ? tr('Чирж зөөнө, хоёр хуруугаар томруулж эргүүлнэ')
       : switch (controller.tool) {
-          PhotoTool.crop => 'Хоёр хуруугаар томруулж, чирж тайрна',
-          PhotoTool.filter => 'Өнгөний хэв сонгоно уу',
-          PhotoTool.draw => 'Зураг дээр хуруугаараа зурна',
+          PhotoTool.crop => tr('Хоёр хуруугаар томруулж, чирж тайрна'),
+          PhotoTool.filter => tr('Өнгөний хэв сонгоно уу'),
+          PhotoTool.draw => tr('Зураг дээр хуруугаараа зурна'),
         };
 
   @override
@@ -826,7 +827,7 @@ class _WordsDialogState extends State<_WordsDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Бичвэр нэмэх'),
+        title: Text(tr('Бичвэр нэмэх')),
         content: TextField(
             key: const ValueKey('photo-words-field'),
             controller: _text,
@@ -835,15 +836,15 @@ class _WordsDialogState extends State<_WordsDialog> {
             maxLines: 4,
             maxLength: 120,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Юу бичих вэ?')),
+            decoration: InputDecoration(hintText: tr('Юу бичих вэ?'))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           TextButton(
               key: const ValueKey('photo-words-add'),
               onPressed: () => Navigator.pop(context, _text.text),
-              child: const Text('Нэмэх')),
+              child: Text(tr('Нэмэх'))),
         ],
       );
 }

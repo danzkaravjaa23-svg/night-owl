@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../constants/app_constants.dart';
 import '../theme/app_text_styles.dart';
+import '../l10n/tr.dart';
 
 enum AppPolicy {
   terms('Үйлчилгээний нөхцөл', 'terms.html'),
@@ -27,14 +28,14 @@ Future<void> openAppPolicy(BuildContext context, AppPolicy policy,
   await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-            title: Text(policy.title),
+            title: Text(tr(policy.title)),
             scrollable: true,
             content: SelectableText(
-                'Хуудсыг нээж чадсангүй. Доорх холбоосыг хуулж хөтөчдөө нээгээрэй.\n\n${policy.uri}\n\nТусламж: osokhe@gmail.com'),
+                tr('Хуудсыг нээж чадсангүй. Доорх холбоосыг хуулж хөтөчдөө нээгээрэй.\n\n{0}\n\nТусламж: osokhe@gmail.com', [policy.uri])),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Хаах')),
+                  child: Text(tr('Хаах'))),
             ],
           ));
 }
@@ -53,7 +54,7 @@ class PolicyLinks extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     textStyle: AppTextStyles.btnSm),
                 onPressed: () => openAppPolicy(context, policy),
-                child: Text(policy.title)),
+                child: Text(tr(policy.title))),
         ],
       );
 }

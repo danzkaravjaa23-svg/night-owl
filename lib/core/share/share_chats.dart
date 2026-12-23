@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/discovery/services/discovery_service.dart';
 import '../services/supabase_service.dart';
+import '../l10n/tr.dart';
 
-const shareChatFailedText = 'Илгээж чадсангүй';
+String get shareChatFailedText => tr('Илгээж чадсангүй');
 
 /// Someone the user has a chat with, for the share sheet's chats row.
 class ShareChat {

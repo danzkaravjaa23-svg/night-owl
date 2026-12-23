@@ -41,6 +41,7 @@ import '../widgets/venue_rhythm_filter.dart';
 import '../widgets/venue_story_badge.dart';
 import '../services/place_reviews.dart';
 import '../widgets/place_reviews_sheet.dart';
+import '../../../core/l10n/tr.dart';
 
 final _venueDescriptionProvider =
     FutureProvider.autoDispose.family<String?, String>((ref, id) async {
@@ -114,8 +115,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Timer? _searchFit;
 
   String get _radiusLabel => _radius >= 1000
-      ? '${(_radius / 1000).round()} км'
-      : '${_radius.round()} м';
+      ? tr('{0} км', [(_radius / 1000).round()])
+      : tr('{0} м', [_radius.round()]);
 
   // Each place is measured once per position of mine, not on every
   // comparison of a sort and every rebuild of a row.
@@ -134,10 +135,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   }
 
   static String _distanceLabel(double meters) => meters < 950
-      ? '${(meters / 50).round() * 50} м'
+      ? tr('{0} м', [(meters / 50).round() * 50])
       : meters < 9950
-          ? '${(meters / 1000).toStringAsFixed(1)} км'
-          : '${(meters / 1000).round()} км';
+          ? tr('{0} км', [(meters / 1000).toStringAsFixed(1)])
+          : tr('{0} км', [(meters / 1000).round()]);
 
   int _nearbyCount(Iterable<Venue> venues, [double? radius]) => venues
       .where((venue) =>
@@ -175,14 +176,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     }
   }
 
-  static const _categories = {
-    null: 'Бүгд',
-    'bars': 'Бар',
-    'nightclub': 'Клуб',
-    'jazz': 'Амьд хөгжим',
-    'restaurant': 'Хоол',
-    'cafe': 'Кафе',
-    'karaoke': 'Караоке'
+  static Map<String?, String> get _categories => {
+    null: tr('Бүгд'),
+    'bars': tr('Бар##Bars'),
+    'nightclub': tr('Клуб##Clubs'),
+    'jazz': tr('Амьд хөгжим'),
+    'restaurant': tr('Хоол'),
+    'cafe': tr('Кафе##Cafes'),
+    'karaoke': tr('Караоке')
   };
 
   @override
@@ -226,7 +227,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   }
 
   String _noneAt(VenueStoryLevel level) =>
-      'Одоогоор «${level.label}» хэмнэлтэй газар алга.';
+      tr('Одоогоор «{0}» хэмнэлтэй газар алга.', [level.label]);
 
   Widget _rhythmFilter(Map<VenueStoryLevel, int> counts,
           VenueStoryLevel? level,
@@ -306,8 +307,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       _showNearby();
       final venues = ref.read(venuesProvider).valueOrNull ?? const <Venue>[];
       if (venues.isNotEmpty && _nearbyCount(venues) == 0) {
-        _message('Таны эргэн тойрны 5 км-т бүртгэлтэй газар алга. '
-            'Газрын зургийг жижигрүүлж бусад газрыг үзээрэй.');
+        _message(tr('Таны эргэн тойрны 5 км-т бүртгэлтэй газар алга. '
+            'Газрын зургийг жижигрүүлж бусад газрыг үзээрэй.'));
       }
     } on LocationFailure catch (error) {
       if (!mounted) return;
@@ -316,7 +317,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               .showSnackBar(permissionHint(error.message))
           : _message(error.message);
     } catch (_) {
-      if (mounted) _message('Байршил авч чадсангүй. Дахин оролдоно уу.');
+      if (mounted) _message(tr('Байршил авч чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -337,11 +338,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && mounted) {
-        _message('Холбоос нээж чадсангүй. Дахин оролдоно уу.');
+        _message(tr('Холбоос нээж чадсангүй. Дахин оролдоно уу.'));
       }
       return opened;
     } catch (_) {
-      if (mounted) _message('Холбоос нээж чадсангүй.');
+      if (mounted) _message(tr('Холбоос нээж чадсангүй.'));
       return false;
     }
   }
@@ -367,9 +368,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       if (!mounted || ref.read(sessionUserIdProvider) != owner) return;
       final saved = _isSaved(
           venue, ref.read(venueBookmarksProvider).valueOrNull ?? const {});
-      _message(saved ? 'Газар хадгаллаа' : 'Хадгалсан газраас хаслаа');
+      _message(saved ? tr('Газар хадгаллаа') : tr('Хадгалсан газраас хаслаа'));
     } catch (_) {
-      if (mounted) _message('Газар хадгалж чадсангүй. Дахин оролдоно уу.');
+      if (mounted) _message(tr('Газар хадгалж чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -613,7 +614,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                             18, 12, 18, 14),
                                         child: OwlLoading(
                                             message:
-                                                'Танд тохирох газруудыг хайж байна…',
+                                                tr('Танд тохирох газруудыг хайж байна…'),
                                             onDark: _dark)))),
                           if (catalogStatus.notice != null &&
                               !state.hasError &&
@@ -635,8 +636,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 top: 16,
                                 child: _notice(
                                     state.hasValue
-                                        ? 'Шинэчилж чадсангүй. Өмнө ачаалсан газруудыг харуулж байна.'
-                                        : 'Газрууд ачаалж чадсангүй.',
+                                        ? tr('Шинэчилж чадсангүй. Өмнө ачаалсан газруудыг харуулж байна.')
+                                        : tr('Газрууд ачаалж чадсангүй.'),
                                     retry: true,
                                     maxHeight: math.max(
                                         0, constraints.maxHeight - 32))),
@@ -652,8 +653,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                     filtered.isEmpty
                                         ? level != null
                                             ? _noneAt(level)
-                                            : 'Хайлтад тохирох газар алга.'
-                                        : 'Эдгээр газрын байршил хараахан бүртгэгдээгүй.',
+                                            : tr('Хайлтад тохирох газар алга.')
+                                        : tr('Эдгээр газрын байршил хараахан бүртгэгдээгүй.'),
                                     showList: filtered.isNotEmpty,
                                     maxHeight: math.max(
                                         0,
@@ -710,9 +711,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         padding: const EdgeInsets.all(24),
                         child: bookmarkState.isLoading
                             ? OwlLoading(
-                                message: 'Хадгалсан газруудыг уншиж байна…',
+                                message: tr('Хадгалсан газруудыг уншиж байна…'),
                                 onDark: _dark)
-                            : _notice('Хадгалсан газруудыг ачаалж чадсангүй.',
+                            : _notice(tr('Хадгалсан газруудыг ачаалж чадсангүй.'),
                                 retry: true,
                                 onRetry: () =>
                                     ref.invalidate(venueBookmarksProvider)),
@@ -729,22 +730,22 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         AppHeader.brand(atmosphere: false, actions: [
           GlassIconButton(
               icon: Icons.travel_explore,
-              tooltip: 'Хүмүүс, шалгасан газрууд',
+              tooltip: tr('Хүмүүс, шалгасан газрууд'),
               onTap: () => context.push('/discovery')),
           GlassIconButton(
               icon: _showList
                   ? Icons.map_outlined
                   : Icons.format_list_bulleted_rounded,
               tooltip: _showList
-                  ? 'Газрын зураг харах'
-                  : 'Бүх газрыг жагсаалтаар харах',
+                  ? tr('Газрын зураг харах')
+                  : tr('Бүх газрыг жагсаалтаар харах'),
               onTap: () => setState(() => _showList = !_showList)),
         ]),
         // Compact intro (iPhone layout audit): one 24 px line, so the map
         // keeps its height.
         Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-            child: Text('Шинэ газар нээе',
+            child: Text(tr('Шинэ газар нээе'),
                 style: AppTextStyles.h1.copyWith(
                     color: _foreground,
                     fontSize: 24,
@@ -769,8 +770,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           borderRadius: BorderRadius.circular(AppRadii.md),
           child: Tooltip(
             message: error
-                ? 'Газрын хэмнэл ачаалсангүй. Дахин оролдох'
-                : 'Газрын хэмнэлийн 4 түвшин',
+                ? tr('Газрын хэмнэл ачаалсангүй. Дахин оролдох')
+                : tr('Газрын хэмнэлийн 4 түвшин'),
             child: InkWell(
                 borderRadius: BorderRadius.circular(AppRadii.md),
                 onTap: error
@@ -792,10 +793,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         const SizedBox(width: 7),
                         Text(
                             error
-                                ? 'Идэвх шинэчлэх'
+                                ? tr('Идэвх шинэчлэх')
                                 : loading
-                                    ? 'Хэмнэл уншиж байна…'
-                                    : 'Газрын хэмнэл',
+                                    ? tr('Хэмнэл уншиж байна…')
+                                    : tr('Газрын хэмнэл'),
                             style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -816,8 +817,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         ready ? resolveVenueStoryActivity(venue, state.requireValue) : null;
     final text = activity == null
         ? state.hasError
-            ? 'Газрын хэмнэл ачаалсангүй'
-            : 'Газрын хэмнэл уншиж байна…'
+            ? tr('Газрын хэмнэл ачаалсангүй')
+            : tr('Газрын хэмнэл уншиж байна…')
         : '${activity.breakdownLabel} · ${activity.level.label}';
     return InkWell(
       onTap: _showStoryLevels,
@@ -862,14 +863,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           style: AppTextStyles.bodyMd.copyWith(color: _foreground),
           cursorColor: _accent,
           decoration: InputDecoration(
-            hintText: 'Газар, дүүрэг, хаяг хайх…',
+            hintText: tr('Газар, дүүрэг, хаяг хайх…'),
             hintStyle: AppTextStyles.bodyMd.copyWith(color: _muted),
             prefixIcon: SculptedIcon(AppIcons.search,
                 color: _muted, size: 22, onDark: _dark),
             suffixIcon: _query.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Хайлт цэвэрлэх',
+                    tooltip: tr('Хайлт цэвэрлэх'),
                     icon: SculptedIcon(AppIcons.close,
                         color: _muted, size: 18, onDark: _dark),
                     onPressed: () {
@@ -914,7 +915,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             _expandedVenueId = null;
                             _dismissedSelection = false;
                           }))),
-            _pill('Хадгалсан', _onlySaved, () {
+            _pill(tr('Хадгалсан'), _onlySaved, () {
               setState(() {
                 _onlySaved = !_onlySaved;
                 _selectedId = null;
@@ -970,7 +971,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final reviews = ref.watch(placeReviewsProvider(place)).valueOrNull;
     // Short, beside "Дэлгэрэнгүй": the sheet says the rest.
     final label = reviews == null || reviews.count == 0
-        ? 'Сэтгэгдэл'
+        ? tr('Сэтгэгдэл##Reviews')
         : '★ ${reviews.average.toStringAsFixed(1)} · ${reviews.count}';
     return TextButton.icon(
         key: const ValueKey('place-reviews'),
@@ -992,7 +993,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       elevation: 4,
       borderRadius: BorderRadius.circular(AppRadii.lg),
       child: Tooltip(
-          message: 'Миний байршил',
+          message: tr('Миний байршил'),
           child: InkWell(
               key: const ValueKey('nearby-places'),
               borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -1023,7 +1024,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                Text('Танд ойр 💜',
+                                Text(tr('Танд ойр 💜'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -1033,8 +1034,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 if (count != null)
                                   Text(
                                       count == 0
-                                          ? '$_radiusLabel дотор газар алга'
-                                          : '$_radiusLabel дотор $count газар',
+                                          ? tr('{0} дотор газар алга', [_radiusLabel])
+                                          : tr('{0} дотор {1} газар', [_radiusLabel, count]),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -1078,11 +1079,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 ? null
                                 : () =>
                                     ref.read(refreshVenueCatalogProvider)()),
-                        child: const Text('Дахин оролдох')),
+                        child: Text(tr('Дахин оролдох'))),
                   if (showList)
                     TextButton(
                         onPressed: () => setState(() => _showList = true),
-                        child: const Text('Жагсаалт харах')),
+                        child: Text(tr('Жагсаалт харах'))),
                 ]))));
   }
 
@@ -1094,13 +1095,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     if (state.isLoading && !state.hasValue) {
       return Center(
           child: OwlLoading(
-              message: 'Газрын мэдээлэл уншиж байна…', onDark: _dark));
+              message: tr('Газрын мэдээлэл уншиж байна…'), onDark: _dark));
     }
     if (state.hasError && !state.hasValue) {
       return Center(
           child: Padding(
               padding: const EdgeInsets.all(24),
-              child: _notice('Газрууд ачаалж чадсангүй.', retry: true)));
+              child: _notice(tr('Газрууд ачаалж чадсангүй.'), retry: true)));
     }
     final located = _myLocation != null;
     if (located) {
@@ -1131,32 +1132,32 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _rhythmFilter(rhythm, level, floating: false)),
-              Text('${venues.length} газар',
+              Text(tr('{0} газар', [venues.length]),
                   style: AppTextStyles.h3.copyWith(color: _foreground)),
               if (located) ...[
                 const SizedBox(height: 4),
                 Text(
                     nearby == 0
-                        ? 'Таны $_radiusLabel дотор газар алга · ойрхноос нь эхлэн'
-                        : 'Таны $_radiusLabel дотор $nearby газар · ойрхноос нь эхлэн',
+                        ? tr('Таны {0} дотор газар алга · ойрхноос нь эхлэн', [_radiusLabel])
+                        : tr('Таны {0} дотор {1} газар · ойрхноос нь эхлэн', [_radiusLabel, nearby]),
                     key: const ValueKey('venue-list-nearby'),
                     style: AppTextStyles.bodySm.copyWith(color: _accent)),
               ],
               const SizedBox(height: 6),
               if (state.hasError)
                 _notice(
-                    'Шинэчилж чадсангүй. Өмнө ачаалсан газруудыг харуулж байна.',
+                    tr('Шинэчилж чадсангүй. Өмнө ачаалсан газруудыг харуулж байна.'),
                     retry: true)
               else if (ref.watch(venueCatalogStatusProvider).notice != null)
                 _notice(ref.watch(venueCatalogStatusProvider).notice!,
                     retry: true),
-              Text('Танд таалагдсан газраа хадгалаад, мэдээллийг нь нээгээрэй.',
+              Text(tr('Танд таалагдсан газраа хадгалаад, мэдээллийг нь нээгээрэй.'),
                   style: AppTextStyles.bodyXs.copyWith(color: _muted)),
               const SizedBox(height: 16),
               if (venues.isEmpty)
                 _notice(level != null
                     ? _noneAt(level)
-                    : 'Хайлтад тохирох газар алга.'),
+                    : tr('Хайлтад тохирох газар алга.')),
               for (final venue in venues)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -1201,14 +1202,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                             style: AppTextStyles.bodyXs
                                                 .copyWith(color: _muted)),
                                       if (!venue.hasLocation)
-                                        Text('Байршил нэмэгдээгүй',
+                                        Text(tr('Байршил нэмэгдээгүй'),
                                             style: AppTextStyles.bodyXs
                                                 .copyWith(color: _muted)),
                                     ])),
                                 IconButton(
                                     tooltip: _isSaved(venue, bookmarks)
-                                        ? 'Хадгалсан газраас хасах'
-                                        : 'Газар хадгалах',
+                                        ? tr('Хадгалсан газраас хасах')
+                                        : tr('Газар хадгалах'),
                                     onPressed:
                                         _saving ? null : () => _save(venue),
                                     icon: SculptedIcon(
@@ -1267,8 +1268,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final text = description.valueOrNull ??
         venue.address ??
         (description.isLoading
-            ? 'Мэдээлэл ачаалж байна…'
-            : 'Тайлбар хараахан нэмэгдээгүй.');
+            ? tr('Мэдээлэл ачаалж байна…')
+            : tr('Тайлбар хараахан нэмэгдээгүй.'));
     final secondary =
         _dark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
     final source = venueWebsiteUrl(venue.sourceUrl ?? venue.locationSourceUrl);
@@ -1312,8 +1313,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         children: [
                           Text(
                               source == null
-                                  ? 'Байршил баталгаажаагүй · очихын өмнө шалгаарай'
-                                  : 'Байршлын эх сурвалжтай · очихын өмнө шалгаарай',
+                                  ? tr('Байршил баталгаажаагүй · очихын өмнө шалгаарай')
+                                  : tr('Байршлын эх сурвалжтай · очихын өмнө шалгаарай'),
                               style: AppTextStyles.bodyXs
                                   .copyWith(color: secondary, height: 1.4)),
                           const SizedBox(height: 9),
@@ -1400,8 +1401,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                                           ] else
                                                             Text(
                                                                 venue.communityEnabled
-                                                                    ? 'Үнэлгээ хараахан алга'
-                                                                    : 'Газрын мэдээлэл',
+                                                                    ? tr('Үнэлгээ хараахан алга')
+                                                                    : tr('Газрын мэдээлэл'),
                                                                 style: AppTextStyles
                                                                     .bodyXs
                                                                     .copyWith(
@@ -1417,7 +1418,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                                   ])),
                                             ]))),
                                 IconButton(
-                                    tooltip: 'Сонголт хаах',
+                                    tooltip: tr('Сонголт хаах'),
                                     constraints: const BoxConstraints(
                                         minWidth: 44, minHeight: 44),
                                     padding: EdgeInsets.zero,
@@ -1435,7 +1436,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           Row(children: [
                             Expanded(
                                 child: GradientButton(
-                                    label: 'Чиглэл авах',
+                                    label: tr('Чиглэл авах'),
                                     height: 44,
                                     size: GradientButtonSize.md,
                                     icon: const Icon(Icons.directions_outlined,
@@ -1444,8 +1445,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             const SizedBox(width: 10),
                             IconButton.filledTonal(
                                 tooltip: saved
-                                    ? 'Хадгалсан газраас хасах'
-                                    : 'Газар хадгалах',
+                                    ? tr('Хадгалсан газраас хасах')
+                                    : tr('Газар хадгалах'),
                                 onPressed: _saving ? null : () => _save(venue),
                                 style: IconButton.styleFrom(
                                     backgroundColor: _surface,
@@ -1468,8 +1469,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           Row(children: [
                             Semantics(
                                 value: expanded
-                                    ? 'Дэлгэрэнгүй мэдээлэл нээлттэй'
-                                    : 'Дэлгэрэнгүй мэдээлэл хураасан',
+                                    ? tr('Дэлгэрэнгүй мэдээлэл нээлттэй')
+                                    : tr('Дэлгэрэнгүй мэдээлэл хураасан'),
                                 child: TextButton.icon(
                                     onPressed: () => setState(() =>
                                         _expandedVenueId =
@@ -1484,7 +1485,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                             : Icons.expand_more_rounded,
                                         size: 20),
                                     label: Text(
-                                        expanded ? 'Хураах' : 'Дэлгэрэнгүй'))),
+                                        expanded ? tr('Хураах') : tr('Дэлгэрэнгүй')))),
                             Expanded(
                                 child: Align(
                                     alignment: Alignment.centerRight,
@@ -1510,20 +1511,20 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 onPressed: () => _showInformation(venue),
                                 icon: const Icon(Icons.info_outline_rounded,
                                     size: 17),
-                                label: const Text(
-                                    'Мэдээлэл, Google Maps, холбоос')),
+                                label: Text(
+                                    tr('Мэдээлэл, Google Maps, холбоос'))),
                             if (website != null)
                               TextButton.icon(
                                   onPressed: () => _openExternal(website),
                                   icon: const Icon(Icons.language_rounded,
                                       size: 17),
-                                  label: const Text('Вэбсайт нээх')),
+                                  label: Text(tr('Вэбсайт нээх'))),
                             if (source != null)
                               TextButton.icon(
                                   onPressed: () => _openExternal(source),
                                   icon: const Icon(Icons.open_in_new_rounded,
                                       size: 15),
-                                  label: const Text('Байршлын эх сурвалж')),
+                                  label: Text(tr('Байршлын эх сурвалж'))),
                           ],
                         ])))));
     if (AppMotion.reduced(context)) return card;

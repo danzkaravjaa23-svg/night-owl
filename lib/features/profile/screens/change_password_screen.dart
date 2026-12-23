@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../auth/widgets/auth_ui.dart';
 import '../../auth/services/account_credentials_service.dart';
 import '../../auth/widgets/password_form.dart';
+import '../../../core/l10n/tr.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   final AccountCredentialsService? service;
@@ -81,7 +82,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     if (_loading || _sessionChanged) return;
     final client = Supabase.instance.client;
     if (_owner == null || client.auth.currentUser?.id != _owner) {
-      setState(() => _error = 'Бүртгэл солигдсон байна. Дахин нэвтэрнэ үү.');
+      setState(() => _error = tr('Бүртгэл солигдсон байна. Дахин нэвтэрнэ үү.'));
       return;
     }
     final operation = ++_operation;
@@ -94,7 +95,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           .updatePassword(password, ownerId: _owner!);
       if (!mounted || operation != _operation || _sessionChanged) return;
       if (!applied || client.auth.currentUser?.id != _owner) {
-        setState(() => _error = 'Бүртгэл солигдсон байна. Дахин нэвтэрнэ үү.');
+        setState(() => _error = tr('Бүртгэл солигдсон байна. Дахин нэвтэрнэ үү.'));
         return;
       }
       TextInput.finishAutofillContext(shouldSave: true);
@@ -102,7 +103,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       setState(() => _loading = false);
       _back();
       messenger
-          .showSnackBar(const SnackBar(content: Text('Нууц үг шинэчлэгдлээ.')));
+          .showSnackBar(SnackBar(content: Text(tr('Нууц үг шинэчлэгдлээ.'))));
     } on AccountCredentialsFailure catch (error) {
       if (mounted && operation == _operation) {
         setState(() => _error = error.message);
@@ -110,7 +111,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     } catch (_) {
       if (mounted && operation == _operation) {
         setState(() => _error =
-            'Нууц үг шинэчилснийг баталж чадсангүй. Дахин оролдоно уу.');
+            tr('Нууц үг шинэчилснийг баталж чадсангүй. Дахин оролдоно уу.'));
       }
     } finally {
       if (mounted && operation == _operation) setState(() => _loading = false);
@@ -121,14 +122,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) => PopScope(
         canPop: !_loading,
         child: AuthFormScaffold(
-          title: 'Нууц үг солих',
+          title: tr('Нууц үг солих'),
           description:
-              'Таахад хэцүү, өөр үйлчилгээнд ашиглаагүй нууц үг сонгоно уу.',
+              tr('Таахад хэцүү, өөр үйлчилгээнд ашиглаагүй нууц үг сонгоно уу.'),
           icon: Icons.lock_reset_rounded,
           onBack: _loading ? null : _back,
           child: _sessionChanged
-              ? const AuthErrorBox(
-                  'Нэвтрэх төлөв өөрчлөгдсөн эсвэл баталгаажуулж чадсангүй. Энэ дэлгэцийг хааж, өөрийн бүртгэлийн тохиргооноос дахин нээнэ үү.')
+              ? AuthErrorBox(
+                  tr('Нэвтрэх төлөв өөрчлөгдсөн эсвэл баталгаажуулж чадсангүй. Энэ дэлгэцийг хааж, өөрийн бүртгэлийн тохиргооноос дахин нээнэ үү.'))
               : PasswordForm(busy: _loading, error: _error, onSubmit: _update),
         ),
       );

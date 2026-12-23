@@ -7,6 +7,7 @@ import '../../../core/services/video_compress.dart';
 import '../../../core/utils/photo_info.dart';
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import 'chat_attachments.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Suffix of the poster stored next to a chat video; the server lets the two
 /// people in the chat read it exactly when they may read the video.
@@ -43,8 +44,8 @@ class ChatVideoTooLarge implements Exception {
 /// sending it again would double it.
 class MaybeSent implements Exception {
   const MaybeSent();
-  static const text = 'Илгээсэн эсэхийг баталж чадсангүй. '
-      'Давтан илгээхээс өмнө яриагаа шалгаарай.';
+  static String get text => tr('Илгээсэн эсэхийг баталж чадсангүй. '
+      'Давтан илгээхээс өмнө яриагаа шалгаарай.');
 }
 
 /// Where chat photos and videos come from, and how a video is uploaded.

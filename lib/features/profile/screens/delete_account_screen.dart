@@ -16,6 +16,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/settings_rows.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/account_deletion_service.dart';
+import '../../../core/l10n/tr.dart';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
   const DeleteAccountScreen({super.key});
@@ -67,7 +68,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           _restoring = false;
           _message = error is AccountDeletionFailure
               ? error.message
-              : 'Сэргээх мэдээллийг ачаалж чадсангүй.';
+              : tr('Сэргээх мэдээллийг ачаалж чадсангүй.');
         });
       }
     }
@@ -89,13 +90,13 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-              title: const Text('Бүрмөсөн устгах уу?'),
-              content: const Text(
-                  'Бүртгэл, холбоотой контент болон хувийн медиагаа устгана. Буцаах боломжгүй.'),
+              title: Text(tr('Бүрмөсөн устгах уу?')),
+              content: Text(
+                  tr('Бүртгэл, холбоотой контент болон хувийн медиагаа устгана. Буцаах боломжгүй.')),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(dialogContext, false),
-                    child: const Text('Цуцлах')),
+                    child: Text(tr('Цуцлах'))),
                 // Устгах баталгаа — dangerFill дээр цагаан (DS-03)
                 FilledButton(
                     key: const ValueKey('delete-account-confirm'),
@@ -104,7 +105,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                         backgroundColor: AppColors.dangerFill,
                         foregroundColor: Colors.white),
                     // Нарийн дэлгэц + том фонтод 2 мөр болоход ч төвдөө.
-                    child: const Text('Бүрмөсөн устгах',
+                    child: Text(tr('Бүрмөсөн устгах'),
                         textAlign: TextAlign.center)),
               ],
             ));
@@ -158,10 +159,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             builder: (dialog, update) => PopScope(
                   canPop: !authorizing,
                   child: AlertDialog(
-                    title: const Text('Apple холболтыг цуцлах'),
+                    title: Text(tr('Apple холболтыг цуцлах')),
                     content: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Text(
-                          'Устгал үргэлжлэхийн өмнө одоогийн Apple бүртгэлээ баталгаажуулна уу. Аппын нэвтрэх хаяг солигдохгүй.'),
+                      Text(
+                          tr('Устгал үргэлжлэхийн өмнө одоогийн Apple бүртгэлээ баталгаажуулна уу. Аппын нэвтрэх хаяг солигдохгүй.')),
                       if (error != null)
                         Padding(
                             padding: const EdgeInsets.only(top: 12),
@@ -171,7 +172,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                       TextButton(
                           onPressed:
                               authorizing ? null : () => Navigator.pop(dialog),
-                          child: const Text('Цуцлах')),
+                          child: Text(tr('Цуцлах'))),
                       FilledButton(
                           onPressed: authorizing
                               ? null
@@ -206,8 +207,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                                   }
                                 },
                           child: Text(authorizing
-                              ? 'Apple баталгаажуулж байна…'
-                              : 'Apple-ээр баталгаажуулах')),
+                              ? tr('Apple баталгаажуулж байна…')
+                              : tr('Apple-ээр баталгаажуулах'))),
                     ],
                   ),
                 )));
@@ -239,14 +240,14 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       // Opened from the settings, this page goes with the session: the word
       // that the account is gone has to outlive it.
       if (cleared) {
-        messenger.showSnackBar(const SnackBar(
-            content: Text('Таны бүртгэл устгагдлаа.'),
-            duration: Duration(seconds: 6)));
+        messenger.showSnackBar(SnackBar(
+            content: Text(tr('Таны бүртгэл устгагдлаа.')),
+            duration: const Duration(seconds: 6)));
       }
       if (!mounted || _scopeChanged || epoch != _epoch) return;
       if (!cleared) {
         setState(() => _message =
-            'Бүртгэл устсан. Нэвтрэх төлөвийг цэвэрлэхийн тулд аппыг дахин нээнэ үү.');
+            tr('Бүртгэл устсан. Нэвтрэх төлөвийг цэвэрлэхийн тулд аппыг дахин нээнэ үү.'));
       }
     } catch (error) {
       if (!_active(epoch)) return;
@@ -303,7 +304,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       child: Scaffold(
         backgroundColor: AppColors.bgBase,
         appBar: AppHeader.title(
-            title: 'Бүртгэл устгах',
+            title: tr('Бүртгэл устгах'),
             // Устгал явж байхад буцахгүй (PopScope ч мөн хаана)
             onBack: () {
               if (_busy) return;
@@ -320,28 +321,28 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           if (_restoring) ...[
             const LinearProgressIndicator(),
             const SizedBox(height: AppSpacing.x3),
-            Text('Өмнөх хүсэлтийн төлөвийг ачаалж байна…',
+            Text(tr('Өмнөх хүсэлтийн төлөвийг ачаалж байна…'),
                 style: AppTextStyles.bodyMd),
           ] else if (changed) ...[
-            Text('Бүртгэл солигдлоо. Устгах хуудсыг дахин нээнэ үү.',
+            Text(tr('Бүртгэл солигдлоо. Устгах хуудсыг дахин нээнэ үү.'),
                 style: AppTextStyles.bodyMd),
           ] else if (_deleted) ...[
             Icon(Icons.check_circle_outline,
                 size: 40, color: AppColors.success),
             const SizedBox(height: AppSpacing.x4),
-            Text('Бүртгэл устгагдлаа.', style: AppTextStyles.title),
+            Text(tr('Бүртгэл устгагдлаа.'), style: AppTextStyles.title),
             if (_message != null) ...[
               const SizedBox(height: AppSpacing.x2),
               Text(_message!, style: body),
             ],
             const SizedBox(height: AppSpacing.x5),
             GradientButton(
-                label: 'Нэвтрэх хуудас',
+                label: tr('Нэвтрэх хуудас'),
                 onPressed:
                     _busy ? null : () => context.go(AppRoutes.authLanding)),
           ] else if (recovering) ...[
             Text(
-                'Өмнөх устгах хүсэлтийн төлөвийг шалгана. Шинэ устгал эхлүүлэхгүй.',
+                tr('Өмнөх устгах хүсэлтийн төлөвийг шалгана. Шинэ устгал эхлүүлэхгүй.'),
                 style: body),
             if (_message != null)
               Padding(
@@ -353,13 +354,13 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             FilledButton(
                 key: const ValueKey('delete-account-recover'),
                 onPressed: _busy ? null : _recover,
-                child: const Text('Устгалын төлөвийг шалгах')),
+                child: Text(tr('Устгалын төлөвийг шалгах'))),
           ] else if (_owner == null) ...[
-            Text('Өөрийн бүртгэлийг устгахын тулд нэвтэрнэ үү.',
+            Text(tr('Өөрийн бүртгэлийг устгахын тулд нэвтэрнэ үү.'),
                 style: AppTextStyles.bodyMd),
             const SizedBox(height: AppSpacing.x4),
             GradientButton(
-                label: 'Нэвтрэх',
+                label: tr('Нэвтрэх'),
                 onPressed: () => context.go(Uri(
                         path: AppRoutes.authLanding,
                         queryParameters: {'next': AppRoutes.deleteAccount})
@@ -370,27 +371,27 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               SettingsRow(
                   icon: AppIcons.profile,
                   title: profile == null
-                      ? 'Таны нэвтэрсэн бүртгэл'
+                      ? tr('Таны нэвтэрсэн бүртгэл')
                       : '@${profile.username}'),
             ]),
             const SizedBox(height: AppSpacing.x5),
             Text(
-                'Бүртгэл болон түүнтэй холбоотой пост, story, reel, сэтгэгдэл, мессеж, хадгалсан газар, хувийн медиагаа бүрмөсөн устгах хүсэлт илгээнэ.',
+                tr('Бүртгэл болон түүнтэй холбоотой пост, story, reel, сэтгэгдэл, мессеж, хадгалсан газар, хувийн медиагаа бүрмөсөн устгах хүсэлт илгээнэ.'),
                 style: body),
             const SizedBox(height: AppSpacing.x3),
             Text(
-                'Устгасан мэдээллийг буцааж сэргээх боломжгүй. Бусдын өмнө татсан эсвэл хуулсан файлыг буцаан арилгах боломжгүй.',
+                tr('Устгасан мэдээллийг буцааж сэргээх боломжгүй. Бусдын өмнө татсан эсвэл хуулсан файлыг буцаан арилгах боломжгүй.'),
                 style: body),
             const SizedBox(height: AppSpacing.x3),
             Text(
-                'Зөвхөн сервер устгал дууссаныг баталсан үед амжилттай гэж мэдээлнэ. Сүлжээ тасарвал устгал үргэлжилсэн байж болно.',
+                tr('Зөвхөн сервер устгал дууссаныг баталсан үед амжилттай гэж мэдээлнэ. Сүлжээ тасарвал устгал үргэлжилсэн байж болно.'),
                 style: body),
             const SizedBox(height: AppSpacing.x5),
             CheckboxListTile(
                 key: const ValueKey('delete-account-ack'),
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                    'Бүртгэлээ бүрмөсөн устгах үр дагаврыг ойлголоо'),
+                title: Text(
+                    tr('Бүртгэлээ бүрмөсөн устгах үр дагаврыг ойлголоо')),
                 value: _acknowledged,
                 controlAffinity: ListTileControlAffinity.leading,
                 onChanged: _busy
@@ -399,7 +400,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             if (_sending) ...[
               const LinearProgressIndicator(),
               const SizedBox(height: AppSpacing.x3),
-              Text('Хүсэлт боловсруулж байна...',
+              Text(tr('Хүсэлт боловсруулж байна...'),
                   style: AppTextStyles.bodySm),
             ],
             if (_message != null) ...[
@@ -421,7 +422,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                 onPressed: _busy || !_acknowledged ? null : _delete,
                 icon: const Icon(Icons.person_remove_outlined),
                 label:
-                    const Text('Бүртгэл устгах', textAlign: TextAlign.center)),
+                    Text(tr('Бүртгэл устгах'), textAlign: TextAlign.center)),
           ],
         ])),
       ),

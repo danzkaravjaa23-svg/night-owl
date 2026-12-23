@@ -8,6 +8,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../services/group_polls.dart';
+import '../../../core/l10n/tr.dart';
 
 /// A poll in the thread: tap a choice to vote, tap it again to take the
 /// vote back. The bars show how the group has voted.
@@ -40,24 +41,24 @@ class GroupPollCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.x1),
               Text(
                   poll.closed
-                      ? 'Санал асуулга хаагдсан'
+                      ? tr('Санал асуулга хаагдсан')
                       : poll.multiple
-                          ? 'Хэд хэдийг сонгож болно'
-                          : 'Нэгийг сонгоно уу',
+                          ? tr('Хэд хэдийг сонгож болно')
+                          : tr('Нэгийг сонгоно уу'),
                   style: AppTextStyles.bodyXs
                       .copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: AppSpacing.x2),
               for (var i = 0; i < poll.options.length; i++) _option(i),
               Row(children: [
                 Expanded(
-                    child: Text('${poll.voters} хүн санал өгсөн',
+                    child: Text(tr('{0} хүн санал өгсөн', [poll.voters]),
                         style: AppTextStyles.bodyXs
                             .copyWith(color: AppColors.textSecondary))),
                 if (poll.canClose && !poll.closed && onClose != null)
                   TextButton(
                       key: const ValueKey('poll-close'),
                       onPressed: onClose,
-                      child: const Text('Хаах')),
+                      child: Text(tr('Хаах'))),
               ]),
             ]),
       );
@@ -70,7 +71,7 @@ class GroupPollCard extends StatelessWidget {
       button: true,
       enabled: enabled,
       selected: chosen,
-      label: '${poll.options[i]}, ${poll.counts[i]} санал',
+      label: tr('{0}, {1} санал', [poll.options[i], poll.counts[i]]),
       excludeSemantics: true,
       onTap: enabled ? () => onVote!(poll.choicesAfter(i)) : null,
       child: GestureDetector(
@@ -119,7 +120,7 @@ class GroupPollCard extends StatelessWidget {
   }
 }
 
-const pollFailedText = 'Санал асуулга илгээж чадсангүй. Дахин оролдоно уу.';
+String get pollFailedText => tr('Санал асуулга илгээж чадсангүй. Дахин оролдоно уу.');
 
 /// Writes a poll. Null when the person backs out. [failed] is one that could
 /// not be sent: it opens as it was written.
@@ -191,7 +192,7 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
         child: SafeArea(
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const AppSheetHeader(title: 'Санал асуулга'),
+            AppSheetHeader(title: tr('Санал асуулга')),
             Flexible(
               child: SingleChildScrollView(
                 padding: AppSpacing.pageH,
@@ -206,10 +207,10 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
                           minLines: 1,
                           maxLines: 3,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                               counterText: '',
                               hintText:
-                                  'Юу асуух вэ? Жишээ нь: Хаана уулзах вэ?')),
+                                  tr('Юу асуух вэ? Жишээ нь: Хаана уулзах вэ?'))),
                       const SizedBox(height: AppSpacing.x4),
                       for (var i = 0; i < _options.length; i++)
                         Padding(
@@ -221,10 +222,10 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
                               textInputAction: TextInputAction.next,
                               decoration: InputDecoration(
                                   counterText: '',
-                                  hintText: 'Хариулт ${i + 1}')),
+                                  hintText: tr('Хариулт {0}', [i + 1]))),
                         ),
                       if (_repeated)
-                        Text('Ижил хариулт байна.',
+                        Text(tr('Ижил хариулт байна.'),
                             style: AppTextStyles.bodySm
                                 .copyWith(color: AppColors.danger)),
                       SwitchListTile.adaptive(
@@ -232,7 +233,7 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
                           contentPadding: EdgeInsets.zero,
                           value: _multiple,
                           onChanged: (v) => setState(() => _multiple = v),
-                          title: Text('Хэд хэдэн хариулт сонгож болно',
+                          title: Text(tr('Хэд хэдэн хариулт сонгож болно'),
                               style: AppTextStyles.bodyMd
                                   .copyWith(color: AppColors.textPrimary))),
                     ]),
@@ -255,7 +256,7 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
                   AppSpacing.page, AppSpacing.x4),
               child: GradientButton(
                   key: const ValueKey('poll-send'),
-                  label: 'Группт илгээх',
+                  label: tr('Группт илгээх'),
                   onPressed: _ready
                       ? () => Navigator.of(context).pop(
                           PollDraft(_question.text.trim(), _written, _multiple))

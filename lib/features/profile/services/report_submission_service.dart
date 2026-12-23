@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../../post/services/content_publication.dart';
+import '../../../core/l10n/tr.dart';
 
 final reportSubmissionServiceProvider =
     Provider((ref) => ReportSubmissionService());
@@ -46,8 +47,8 @@ class ReportSubmissionService extends ContentPublicationService {
         targetId.trim().isEmpty ||
         !reportReasonCodes.contains(reason) ||
         (details?.trim().length ?? 0) > 2000) {
-      throw const PublicationFailure(
-          'Мэдээллийн төрөл, шалтгаан, тайлбарыг шалгана уу.');
+      throw PublicationFailure(
+          tr('Мэдээллийн төрөл, шалтгаан, тайлбарыг шалгана уу.'));
     }
     final connection = _transport ?? http.Client();
     try {
@@ -78,11 +79,11 @@ class ReportSubmissionService extends ContentPublicationService {
         throw PublicationFailure(switch (code) {
           'PT409' ||
           '40001' =>
-            'Энэ агуулгын тухай таны өмнөх мэдээлэл шалгагдаж байна.',
-          'P0002' => 'Мэдээлэх агуулга олдсонгүй. Хуудсыг шинэчилнэ үү.',
+            tr('Энэ агуулгын тухай таны өмнөх мэдээлэл шалгагдаж байна.'),
+          'P0002' => tr('Мэдээлэх агуулга олдсонгүй. Хуудсыг шинэчилнэ үү.'),
           '42501' =>
-            'Энэ үйлдлийг хийх эрхгүй. Нэвтрэлт болон агуулгын эрхээ шалгана уу.',
-          _ => 'Мэдээллийг илгээж чадсангүй. Түр хүлээгээд дахин оролдоно уу.',
+            tr('Энэ үйлдлийг хийх эрхгүй. Нэвтрэлт болон агуулгын эрхээ шалгана уу.'),
+          _ => tr('Мэдээллийг илгээж чадсангүй. Түр хүлээгээд дахин оролдоно уу.'),
         });
       }
       final id = jsonDecode(response.body);
@@ -95,8 +96,8 @@ class ReportSubmissionService extends ContentPublicationService {
       rethrow;
     } catch (_) {
       session.check();
-      throw const PublicationFailure(
-          'Илгээсэн эсэхийг баталж чадсангүй. Дахин шалгаарай.');
+      throw PublicationFailure(
+          tr('Илгээсэн эсэхийг баталж чадсангүй. Дахин шалгаарай.'));
     } finally {
       if (_transport == null) connection.close();
     }

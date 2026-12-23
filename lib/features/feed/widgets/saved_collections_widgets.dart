@@ -19,8 +19,9 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
 import '../providers/saved_provider.dart';
 import '../services/saved_collections_service.dart';
+import '../../../core/l10n/tr.dart';
 
-const _networkError = 'Холбогдож чадсангүй. Дахин оролдоорой.';
+String get _networkError => tr('Холбогдож чадсангүй. Дахин оролдоорой.');
 
 String _messageOf(Object error) => switch (error) {
       SavedCollectionsFailure failure => failure.message,
@@ -228,8 +229,8 @@ class _CollectionNameSheetState extends State<_CollectionNameSheet> {
                         if (_error != null) setState(() => _error = null);
                       },
                       onSubmitted: (_) => _submit(),
-                      decoration: const InputDecoration(
-                          hintText: 'Цуглуулгын нэр'),
+                      decoration: InputDecoration(
+                          hintText: tr('Цуглуулгын нэр')),
                     ),
                     if (error != null)
                       Padding(
@@ -347,8 +348,8 @@ class _SaveToCollectionSheetState extends ConsumerState<SaveToCollectionSheet> {
     final postId = widget.postId;
     await showCollectionNameSheet(
       context,
-      title: 'Шинэ цуглуулга',
-      action: 'Үүсгэх',
+      title: tr('Шинэ цуглуулга'),
+      action: tr('Үүсгэх'),
       wrap: widget.wrap,
       submit: (name) async {
         if (taken.contains(name.toLowerCase())) {
@@ -387,7 +388,7 @@ class _SaveToCollectionSheetState extends ConsumerState<SaveToCollectionSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AppSheetHeader(title: 'Цуглуулгад хадгалах', showClose: true),
+            AppSheetHeader(title: tr('Цуглуулгад хадгалах'), showClose: true),
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxHeight),
               child: state.when(
@@ -397,7 +398,7 @@ class _SaveToCollectionSheetState extends ConsumerState<SaveToCollectionSheet> {
                     onRetry: () => ref.invalidate(savedCollectionsProvider)),
                 data: (data) => switch (data) {
                   SavedCollectionsUnavailableState() =>
-                    const _SheetMessage(text: savedCollectionsUnavailableText),
+                    _SheetMessage(text: savedCollectionsUnavailableText),
                   SavedCollectionsAvailable() when membersFailed =>
                     _SheetMessage(
                         text: _networkError,
@@ -408,7 +409,7 @@ class _SaveToCollectionSheetState extends ConsumerState<SaveToCollectionSheet> {
                       _CollectionRow(
                         key: const ValueKey('collection-new'),
                         leading: const _IconCover(AppIcons.add),
-                        title: 'Шинэ цуглуулга',
+                        title: tr('Шинэ цуглуулга'),
                         onTap: collections.length >= savedCollectionsMax
                             ? null
                             : () => _create(collections),
@@ -425,7 +426,7 @@ class _SaveToCollectionSheetState extends ConsumerState<SaveToCollectionSheet> {
                             ),
                           ),
                           title: collection.name,
-                          subtitle: '${collection.postCount} пост',
+                          subtitle: tr('{0} пост', [collection.postCount]),
                           selected: _members?.contains(collection.id) ?? false,
                           busy: _busy.contains(collection.id) || _members == null,
                           onTap: () => _toggle(collection),
@@ -513,7 +514,7 @@ class _CollectionRow extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2))
             : selected
                 ? Icon(AppIcons.selected,
-                    color: AppColors.accentText, semanticLabel: 'Нэмэгдсэн')
+                    color: AppColors.accentText, semanticLabel: tr('Нэмэгдсэн'))
                 : null,
         onTap: busy ? null : onTap,
       ),
@@ -549,7 +550,7 @@ class _SheetMessage extends StatelessWidget {
                 if (onRetry != null) ...[
                   const SizedBox(height: AppSpacing.x3),
                   OutlineButton(
-                      label: 'Дахин оролдох',
+                      label: tr('Дахин оролдох'),
                       size: GradientButtonSize.md,
                       fullWidth: false,
                       onPressed: onRetry),
@@ -574,8 +575,8 @@ class SavedCollectionsStrip extends ConsumerWidget {
     final service = ref.read(savedCollectionsServiceProvider);
     await showCollectionNameSheet(
       context,
-      title: 'Шинэ цуглуулга',
-      action: 'Үүсгэх',
+      title: tr('Шинэ цуглуулга'),
+      action: tr('Үүсгэх'),
       submit: (name) async {
         if (taken.contains(name.toLowerCase())) {
           return const SavedCollectionsFailure('duplicate').message;
@@ -597,7 +598,7 @@ class SavedCollectionsStrip extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: padding),
-          child: Text('Цуглуулгууд',
+          child: Text(tr('Цуглуулгууд'),
               style: AppTextStyles.title.copyWith(color: AppColors.textPrimary)),
         ),
         const SizedBox(height: AppSpacing.x3),
@@ -613,7 +614,7 @@ class SavedCollectionsStrip extends ConsumerWidget {
                 return _StripCard(
                   key: const ValueKey('collections-new'),
                   cover: const _NewCover(),
-                  title: 'Шинэ цуглуулга',
+                  title: tr('Шинэ цуглуулга'),
                   onTap: collections.length >= savedCollectionsMax
                       ? null
                       : () => _create(context, ref, collections),
@@ -625,7 +626,7 @@ class SavedCollectionsStrip extends ConsumerWidget {
                 cover: CollectionCover(
                     postIds: collection.coverPostIds, mosaic: true),
                 title: collection.name,
-                subtitle: '${collection.postCount} пост',
+                subtitle: tr('{0} пост', [collection.postCount]),
                 onTap: () =>
                     context.push(savedCollectionLocation(collection.id)),
               );
@@ -643,7 +644,7 @@ class SavedCollectionsStrip extends ConsumerWidget {
     final base = DefaultTextStyle.of(context).style;
     double line(TextStyle style) {
       final painter = TextPainter(
-          text: TextSpan(text: 'Цуглуулга Ag', style: base.merge(style)),
+          text: TextSpan(text: tr('Цуглуулга Ag'), style: base.merge(style)),
           textDirection: TextDirection.ltr,
           textScaler: scaler,
           maxLines: 1)
@@ -757,13 +758,13 @@ Future<void> showSavedSnack(BuildContext context, WidgetRef ref, String postId,
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: const Text('Хадгаллаа'),
+      content: Text(tr('Хадгаллаа')),
       behavior: floating ? SnackBarBehavior.floating : null,
       duration: Duration(seconds: offer ? 4 : 1),
       persist: false,
       action: offer
           ? SnackBarAction(
-              label: 'Цуглуулгад нэмэх',
+              label: tr('Цуглуулгад нэмэх'),
               onPressed: onAdd ??
                   () {
                     if (rootContext.mounted) {

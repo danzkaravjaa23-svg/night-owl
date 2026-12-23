@@ -13,6 +13,7 @@ import '../../../core/constants/community_rules.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
 import '../services/auth_provider_settings.dart';
+import '../../../core/l10n/tr.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -70,7 +71,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_agreedTos) {
       setState(() =>
           _error =
-              'Дээрх нүдийг чагталж, 18 нас хүрснээ болон нөхцөлийг зөвшөөрснөө батална уу.');
+              tr('Дээрх нүдийг чагталж, 18 нас хүрснээ болон нөхцөлийг зөвшөөрснөө батална уу.'));
       return;
     }
     setState(() {
@@ -90,13 +91,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         // Бүртгэлтэй имэйлд сервер захидал илгээхгүй, identities хоосон
         // зохиомол хэрэглэгч буцаадаг — хүнийг дэмий хүлээлгэхгүй.
         setState(() => _error =
-            'Энэ имэйл бүртгэлтэй байж магадгүй. Нэвтрэх эсвэл нууц үгээ сэргээнэ үү.');
+            tr('Энэ имэйл бүртгэлтэй байж магадгүй. Нэвтрэх эсвэл нууц үгээ сэргээнэ үү.'));
       } else if (res.session == null) {
         // Имэйл баталгаажуулалт идэвхтэй — нэвтрээгүй тул setup руу оруулахгүй
         setState(() => _sent = true);
         if (again) {
           ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Захидлыг дахин илгээлээ.')));
+              SnackBar(content: Text(tr('Захидлыг дахин илгээлээ.'))));
         }
       } else {
         context.go(AppRoutes.setup);
@@ -106,20 +107,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final m = e.message.toLowerCase();
       setState(() {
         if (m.contains('already registered') || m.contains('already exists')) {
-          _error = 'Энэ имэйл хаяг аль хэдийн бүртгэлтэй байна.';
+          _error = tr('Энэ имэйл хаяг аль хэдийн бүртгэлтэй байна.');
         } else if (m.contains('password')) {
-          _error = 'Нууц үг хэтэрхий сул байна. Өөр нууц үг сонгоно уу.';
+          _error = tr('Нууц үг хэтэрхий сул байна. Өөр нууц үг сонгоно уу.');
         } else if (m.contains('rate limit') || m.contains('too many')) {
-          _error = 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.';
+          _error = tr('Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.');
         } else {
-          _error = 'Бүртгэхэд алдаа гарлаа. Дахин оролдоно уу.';
+          _error = tr('Бүртгэхэд алдаа гарлаа. Дахин оролдоно уу.');
         }
       });
     } catch (e) {
       // Сүлжээний алдаа зэрэг — чимээгүй унагаахгүй
       if (mounted) {
         setState(
-            () => _error = 'Бүртгэхэд алдаа гарлаа. Сүлжээгээ шалгана уу.');
+            () => _error = tr('Бүртгэхэд алдаа гарлаа. Сүлжээгээ шалгана уу.'));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -139,7 +140,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (mounted) {
         setState(() => _error = error is AuthProviderCheckFailure
             ? error.message
-            : 'Google-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.');
+            : tr('Google-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.'));
       }
     } finally {
       if (mounted) setState(() => _gLoading = false);
@@ -181,12 +182,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(children: [
-                        Text('Night Owl-д нэгдээрэй',
+                        Text(tr('Night Owl-д нэгдээрэй'),
                             textAlign: TextAlign.center,
                             style: AppTextStyles.h1),
                         const SizedBox(height: 6),
                         Text(
-                            'Үнэгүй бүртгүүлээд, газраа олж, мөчөө хуваалцаарай.',
+                            tr('Үнэгүй бүртгүүлээд, газраа олж, мөчөө хуваалцаарай.'),
                             textAlign: TextAlign.center,
                             style: AppTextStyles.bodyMd
                                 .copyWith(color: AppColors.textSecondary)),
@@ -218,12 +219,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               alignment: WrapAlignment.center,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Text('Бүртгэлтэй юу? ',
+                                Text(tr('Бүртгэлтэй юу? '),
                                     style: AppTextStyles.bodyMd.copyWith(
                                         color: AppColors.textSecondary)),
                                 TextButton(
                                   onPressed: _authBusy ? null : _toLogin,
-                                  child: Text('Нэвтрэх',
+                                  child: Text(tr('Нэвтрэх'),
                                       style: AppTextStyles.labelLg
                                           .copyWith(color: AppColors.neonCyan)),
                                 ),
@@ -268,13 +269,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     color: AppColors.success, size: 40),
               ),
               const SizedBox(height: 24),
-              Text('Имэйлээ шалгаарай',
+              Text(tr('Имэйлээ шалгаарай'),
                   style: AppTextStyles.h1, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               Text(
-                  '${_emailCtrl.text.trim()} хаяг руу баталгаажуулах холбоос илгээлээ. '
+                  tr('{0} хаяг руу баталгаажуулах холбоос илгээлээ. '
                   'Холбоос дээр дараад бүртгэлээ баталгаажуулна уу. '
-                  'Захидал ирэхгүй бол спам хавтсаа шалгаарай.',
+                  'Захидал ирэхгүй бол спам хавтсаа шалгаарай.', [_emailCtrl.text.trim()]),
                   style: AppTextStyles.bodyMd
                       .copyWith(color: AppColors.textSecondary, height: 1.5),
                   textAlign: TextAlign.center),
@@ -284,7 +285,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ],
               const SizedBox(height: 36),
               GradientButton(
-                label: 'Нэвтрэх рүү очих',
+                label: tr('Нэвтрэх рүү очих'),
                 onPressed: _toLogin,
               ),
               const SizedBox(height: AppSpacing.x2),
@@ -292,7 +293,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 key: const ValueKey('resend-confirmation'),
                 onPressed: _authBusy ? null : _register,
                 child: Text(
-                    _loading ? 'Илгээж байна…' : 'Захидлыг дахин илгээх'),
+                    _loading ? tr('Илгээж байна…') : tr('Захидлыг дахин илгээх')),
               ),
             ],
           ),
@@ -313,7 +314,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const FieldLabel('Нэр'),
+                      FieldLabel(tr('Нэр')),
                       const SizedBox(height: 8),
                       TextFormField(
                         enabled: !_authBusy,
@@ -323,10 +324,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         textInputAction: TextInputAction.next,
                         onFieldSubmitted: (_) => _emailFocus.requestFocus(),
                         decoration: authInputDec(
-                            hint: 'Таны нэр',
+                            hint: tr('Таны нэр'),
                             icon: Icons.person_outline_rounded),
                         validator: (v) =>
-                            v!.trim().isNotEmpty ? null : 'Заавал бөглөнө',
+                            v!.trim().isNotEmpty ? null : tr('Заавал бөглөнө'),
                       ),
                     ]),
               ),
@@ -336,7 +337,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const FieldLabel('Имэйл'),
+                      FieldLabel(tr('Имэйл')),
                       const SizedBox(height: 8),
                       TextFormField(
                         enabled: !_authBusy,
@@ -354,7 +355,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             hint: 'name@email.com',
                             icon: Icons.mail_outline_rounded),
                         validator: (v) =>
-                            v!.contains('@') ? null : 'Имэйл хаяг буруу байна',
+                            v!.contains('@') ? null : tr('Имэйл хаяг буруу байна'),
                       ),
                     ]),
               ),
@@ -364,7 +365,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const FieldLabel('Нууц үг'),
+                      FieldLabel(tr('Нууц үг')),
                       const SizedBox(height: 8),
                       TextFormField(
                         enabled: !_authBusy,
@@ -376,12 +377,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _register(),
                         decoration: authInputDec(
-                          hint: 'Дор хаяж 8 тэмдэгт',
+                          hint: tr('Дор хаяж 8 тэмдэгт'),
                           icon: Icons.lock_outline_rounded,
                           suffix: IconButton(
                             tooltip: _showPw
-                                ? 'Нууц үгийг нуух'
-                                : 'Нууц үгийг харуулах',
+                                ? tr('Нууц үгийг нуух')
+                                : tr('Нууц үгийг харуулах'),
                             onPressed: () => setState(() => _showPw = !_showPw),
                             icon: Icon(
                               _showPw
@@ -394,7 +395,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         validator: (v) => v!.length >= kPasswordMinLength
                             ? null
-                            : 'Хамгийн багадаа $kPasswordMinLength тэмдэгт',
+                            : tr('Хамгийн багадаа {0} тэмдэгт', [kPasswordMinLength]),
                       ),
                     ]),
               ),
@@ -408,7 +409,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       title: Text(
-                          'Би 18 нас хүрсэн бөгөөд үйлчилгээний нөхцөл, нууцлалын бодлогыг зөвшөөрч байна.',
+                          tr('Би 18 нас хүрсэн бөгөөд үйлчилгээний нөхцөл, нууцлалын бодлогыг зөвшөөрч байна.'),
                           style: AppTextStyles.bodySm),
                       value: _agreedTos,
                       onChanged: _authBusy
@@ -426,7 +427,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               AuthEntrance(
                 index: 7,
                 child: GradientButton(
-                  label: _loading ? 'Бүртгэж байна...' : 'Бүртгэл үүсгэх',
+                  label: _loading ? tr('Бүртгэж байна...') : tr('Бүртгэл үүсгэх'),
                   onPressed: _authBusy ? null : _register,
                   trailing: _loading
                       ? const BtnSpinner()
@@ -441,8 +442,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     index: 9,
                     child: _GhostBtn(
                       label: _gLoading
-                          ? 'Түр хүлээнэ үү...'
-                          : 'Google-ээр үргэлжлүүлэх',
+                          ? tr('Түр хүлээнэ үү...')
+                          : tr('Google-ээр үргэлжлүүлэх'),
                       leading:
                           _gLoading ? const BtnSpinner() : const GoogleMark(),
                       onTap: _authBusy ? null : _googleSignIn,

@@ -41,6 +41,7 @@ import '../widgets/tag_suggestions.dart';
 import '../widgets/tagged_text.dart';
 import '../widgets/saved_collections_widgets.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Сэтгэгдлийн input-д харуулах өөрийн mini профайл (avatar + username)
 final _myMiniProfileProvider =
@@ -256,7 +257,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         );
       });
       ScaffoldMessenger.of(context)
-          .showSnackBar(_errorSnack('Лайк илгээж чадсангүй'));
+          .showSnackBar(_errorSnack(tr('Лайк илгээж чадсангүй')));
     }
   }
 
@@ -415,7 +416,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         AppHeader.goBack(context);
       },
       onEditCaption: (text) async {
-        if (!_isCurrent(request)) throw StateError('Пост өөрчлөгдсөн байна');
+        if (!_isCurrent(request)) throw StateError(tr('Пост өөрчлөгдсөн байна'));
         final status =
             await ref.read(feedProvider.notifier).editCaption(post.id, text);
         if (_isCurrent(request)) {
@@ -471,9 +472,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               padding: const EdgeInsets.only(top: 72),
                               child: _PostErrorBox(onRetry: _fetchPost))
                           : _post == null
-                              ? const SizedBox(
+                              ? SizedBox(
                                   height: 260,
-                                  child: Center(child: Text('Пост олдсонгүй')))
+                                  child: Center(child: Text(tr('Пост олдсонгүй'))))
                               : _PostHeader(
                                   post: _post!,
                                   // Header тоолуур realtime сэтгэгдлийн урсгалаас
@@ -498,7 +499,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
                       child: Row(children: [
-                        Text('СЭТГЭГДЛҮҮД', style: AppTextStyles.sectionLabel),
+                        Text(tr('СЭТГЭГДЛҮҮД'), style: AppTextStyles.sectionLabel),
                         const SizedBox(width: 8),
                         commentsAsync.when(
                           skipLoadingOnRefresh: commentsAsync.hasValue,
@@ -514,12 +515,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   // Read again after a deletion: the page must not jump.
                   commentsAsync.when(
                     skipLoadingOnRefresh: commentsAsync.hasValue,
-                    loading: () => const SliverToBoxAdapter(
+                    loading: () => SliverToBoxAdapter(
                       child: Padding(
-                        padding: EdgeInsets.all(32),
+                        padding: const EdgeInsets.all(32),
                         child: Center(
                             child: OwlLoading(
-                                size: 40, message: 'Сэтгэгдэл ачаалж байна')),
+                                size: 40, message: tr('Сэтгэгдэл ачаалж байна'))),
                       ),
                     ),
                     error: (e, _) => SliverToBoxAdapter(
@@ -534,7 +535,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               key: const ValueKey('post-comments-retry'),
                               onPressed: () => ref
                                   .invalidate(commentsProvider(widget.postId)),
-                              child: const Text('Дахин оролдох')),
+                              child: Text(tr('Дахин оролдох'))),
                         ]),
                       ),
                     ),
@@ -547,7 +548,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 Icon(AppIcons.comment,
                                     size: 36, color: AppColors.textTertiary),
                                 const SizedBox(height: 12),
-                                Text('Эхний сэтгэгдлийг үлдээгээрэй',
+                                Text(tr('Эхний сэтгэгдлийг үлдээгээрэй'),
                                     style: AppTextStyles.bodyMd.copyWith(
                                         color: AppColors.textSecondary)),
                               ]),
@@ -570,7 +571,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 padding: const EdgeInsets.all(16),
                 // Зочны үндсэн CTA — primary товч (DS-03)
                 child: GradientButton(
-                  label: 'Нэвтэрч оролцох',
+                  label: tr('Нэвтэрч оролцох'),
                   icon: const Icon(Icons.login),
                   fullWidth: false,
                   onPressed: _requireAccount,
@@ -611,7 +612,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 GlassIconButton(
                   icon: AppIcons.more,
                   onMedia: true,
-                  tooltip: 'Постын үйлдлүүд',
+                  tooltip: tr('Постын үйлдлүүд'),
                   onTap: _openOptions,
                 ),
             ],
@@ -695,8 +696,8 @@ class _PostHeaderSkeleton extends StatelessWidget {
                 height: 340,
                 width: double.infinity,
                 color: AppColors.bgSurface),
-            const Positioned.fill(
-                child: Center(child: OwlLoading(message: 'Пост ачаалж байна'))),
+            Positioned.fill(
+                child: Center(child: OwlLoading(message: tr('Пост ачаалж байна')))),
             const Positioned(left: 0, right: 0, bottom: 0, child: _SheetCap()),
           ]),
           Padding(
@@ -742,15 +743,15 @@ class _PostErrorBox extends StatelessWidget {
             Icon(Icons.wifi_off_outlined,
                 color: AppColors.textTertiary, size: 40),
             const SizedBox(height: 12),
-            Text('Алдаа гарлаа', style: AppTextStyles.labelLg),
+            Text(tr('Алдаа гарлаа'), style: AppTextStyles.labelLg),
             const SizedBox(height: 6),
-            Text('Пост ачаалж чадсангүй',
+            Text(tr('Пост ачаалж чадсангүй'),
                 style: AppTextStyles.bodySm
                     .copyWith(color: AppColors.textTertiary)),
             const SizedBox(height: 16),
             // Алдааны төлөвийн цорын ганц үйлдэл — primary (creator-тай ижил)
             GradientButton(
-              label: 'Дахин оролдох',
+              label: tr('Дахин оролдох'),
               size: GradientButtonSize.md,
               fullWidth: false,
               onPressed: onRetry,
@@ -901,7 +902,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
         actions: [
           ShareAction(
               key: const ValueKey('share-to-story'),
-              label: 'Story-доо нэмэх',
+              label: tr('Story-доо нэмэх'),
               icon: Icons.add_circle_outline_rounded,
               onSelected: () {
                 if (mounted) sharePostToStory(context, ref, post);
@@ -1086,7 +1087,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           Semantics(
             button: true,
             toggled: post.isLikedByMe,
-            label: 'Таалагдах',
+            label: tr('Таалагдах'),
             child: _Press(
               scale: 0.85,
               onTap: widget.onLike,
@@ -1111,7 +1112,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           const SizedBox(width: 20),
           Semantics(
             button: true,
-            label: 'Сэтгэгдэл',
+            label: tr('Сэтгэгдэл'),
             child: _Press(
               scale: 0.88,
               onTap: widget.onComment,
@@ -1128,7 +1129,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           ),
           const Spacer(),
           Tooltip(
-            message: 'Хуваалцах',
+            message: tr('Хуваалцах'),
             child: _Press(
               scale: 0.85,
               onTap: _share,
@@ -1143,7 +1144,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           Semantics(
             button: true,
             toggled: _saved,
-            label: 'Хадгалах',
+            label: tr('Хадгалах'),
             child: _Press(
               scale: 0.85,
               onTap: _toggleSave,
@@ -1294,7 +1295,7 @@ class _CommentTileState extends State<_CommentTile> {
                 scale: 0.95,
                 onTap: widget.onReply,
                 child: _TapTarget(
-                  child: Text('Хариулах',
+                  child: Text(tr('Хариулах'),
                       style: AppTextStyles.bodyXs.copyWith(
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w600)),
@@ -1308,14 +1309,14 @@ class _CommentTileState extends State<_CommentTile> {
                         authorId: comment.userId,
                         authorName: comment.author?.username),
                     icon: const Icon(Icons.flag_outlined, size: 16),
-                    label: const Text('Мэдээлэх')),
+                    label: Text(tr('Мэдээлэх'))),
               if (widget.isOwn) ...[
                 const SizedBox(width: 8),
                 _Press(
                   scale: 0.95,
                   onTap: widget.onDelete,
                   child: _TapTarget(
-                    child: Text('Устгах',
+                    child: Text(tr('Устгах'),
                         style: AppTextStyles.bodyXs
                             .copyWith(color: AppColors.textTertiary)),
                   ),
@@ -1328,7 +1329,7 @@ class _CommentTileState extends State<_CommentTile> {
         Semantics(
           button: true,
           toggled: _liked,
-          label: 'Таалагдах',
+          label: tr('Таалагдах'),
           child: _Press(
             scale: 0.8,
             onTap: _toggleLike,
@@ -1410,7 +1411,7 @@ class _CommentInput extends StatelessWidget {
             Icon(Icons.reply, size: 14, color: AppColors.textSecondary),
             const SizedBox(width: 6),
             Expanded(
-                child: Text('@$replyingTo-д хариулж байна',
+                child: Text(tr('@{0}-д хариулж байна', [replyingTo]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodyXs
@@ -1418,7 +1419,7 @@ class _CommentInput extends StatelessWidget {
             // A 44 px target around the 16 px glyph.
             Semantics(
               button: true,
-              label: 'Хариулахаа болих',
+              label: tr('Хариулахаа болих'),
               child: _Press(
                   onTap: onCancelReply,
                   child: SizedBox(
@@ -1471,7 +1472,7 @@ class _CommentInput extends StatelessWidget {
                 maxLength: 500,
                 style: AppTextStyles.bodyMd,
                 decoration: bareInput(
-                  hintText: 'Сэтгэгдэл бичих…',
+                  hintText: tr('Сэтгэгдэл бичих…'),
                   hintStyle: AppTextStyles.bodyMd
                       .copyWith(color: AppColors.textTertiary),
                   hideCounter: true,
@@ -1483,7 +1484,7 @@ class _CommentInput extends StatelessWidget {
           Semantics(
             button: true,
             enabled: !sending,
-            label: 'Илгээх',
+            label: tr('Илгээх'),
             child: _Press(
               scale: 0.88,
               onTap: sending ? null : onSend,

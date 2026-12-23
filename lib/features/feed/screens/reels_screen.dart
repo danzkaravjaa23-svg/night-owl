@@ -39,6 +39,7 @@ import '../../profile/widgets/block_report_sheet.dart';
 import '../../../models/post.dart';
 import '../services/post_story_card.dart' show sharePostToStory;
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 class ReelsScreen extends ConsumerStatefulWidget {
   final String? initialReelId;
@@ -153,7 +154,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           if (mounted && generation == _loadGeneration) {
             setState(() {
               _loading = false;
-              _error = 'Энэ бичлэг устгагдсан эсвэл харах боломжгүй байна.';
+              _error = tr('Энэ бичлэг устгагдсан эсвэл харах боломжгүй байна.');
             });
           }
           return;
@@ -467,16 +468,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         // word looked like the tap had been lost.
         if (result == 'requested') {
           ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Дагах хүсэлт илгээлээ')));
+              SnackBar(content: Text(tr('Дагах хүсэлт илгээлээ'))));
         }
       }
       if (mounted) refreshAfterFollow(ref.invalidate);
     } catch (_) {
       if (mounted) {
         setState(() => _followingIds.remove(userId));
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content:
-                Text('Дагаж чадсангүй', style: TextStyle(color: Colors.white)),
+                Text(tr('Дагаж чадсангүй'), style: const TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
       }
     }
@@ -546,10 +547,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                              Text('Хурд',
+                              Text(tr('Хурд'),
                                   style: AppTextStyles.bodyMd
                                       .copyWith(color: AppColors.textPrimary)),
-                              Text('Дарж барихад 2x',
+                              Text(tr('Дарж барихад 2x'),
                                   style: AppTextStyles.bodyXs.copyWith(
                                       color: AppColors.textSecondary)),
                             ])),
@@ -571,13 +572,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                   key: const ValueKey('reel-share-to-story'),
                   leading: Icon(Icons.add_circle_outline_rounded,
                       color: AppColors.textSecondary),
-                  title: Text('Story-доо нэмэх',
+                  title: Text(tr('Story-доо нэмэх'),
                       style: AppTextStyles.bodyMd
                           .copyWith(color: AppColors.textPrimary)),
                   onTap: () => Navigator.pop(s, 'story')),
               ListTile(
                   leading: Icon(AppIcons.link, color: AppColors.textSecondary),
-                  title: Text('Холбоос хуулах',
+                  title: Text(tr('Холбоос хуулах'),
                       style: AppTextStyles.bodyMd
                           .copyWith(color: AppColors.textPrimary)),
                   onTap: () {
@@ -586,7 +587,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                   }),
               ListTile(
                   leading: Icon(Icons.flag_outlined, color: AppColors.danger),
-                  title: Text('Мэдэгдэх',
+                  title: Text(tr('Мэдэгдэх'),
                       style: AppTextStyles.bodyMd
                           .copyWith(color: AppColors.danger)),
                   onTap: () {
@@ -643,14 +644,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: AppColors.bgElevated,
-        title: const Text('Бичлэг устгах уу?'),
-        content: Text('Энэ live/reel бичлэгийг бүрмөсөн устгана.',
+        title: Text(tr('Бичлэг устгах уу?')),
+        content: Text(tr('Энэ live/reel бичлэгийг бүрмөсөн устгана.'),
             style:
                 AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(d, false),
-              child: Text('Болих',
+              child: Text(tr('Болих'),
                   style: AppTextStyles.bodyMd
                       .copyWith(color: AppColors.textSecondary))),
           // Устгах баталгаажуулалт — dangerFill дээр цагаан (DS-03)
@@ -659,7 +660,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               style: FilledButton.styleFrom(
                   backgroundColor: AppColors.dangerFill,
                   foregroundColor: Colors.white),
-              child: const Text('Устгах')),
+              child: Text(tr('Устгах'))),
         ],
       ),
     );
@@ -693,13 +694,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           }
         });
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Бичлэг устгагдлаа')));
+            .showSnackBar(SnackBar(content: Text(tr('Бичлэг устгагдлаа'))));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content:
-                Text('Устгаж чадсангүй', style: TextStyle(color: Colors.white)),
+                Text(tr('Устгаж чадсангүй'), style: const TextStyle(color: Colors.white)),
             backgroundColor: AppColors.dangerFill));
       }
     }
@@ -827,13 +828,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                   icon: AppIcons.back,
                   iconSize: 24,
                   onMedia: true,
-                  tooltip: 'Буцах',
+                  tooltip: tr('Буцах'),
                   onTap: () => AppHeader.goBack(context))
               : _canCreate
                   ? GlassIconButton(
                       icon: AppIcons.add,
                       onMedia: true,
-                      tooltip: 'Бичлэг нэмэх',
+                      tooltip: tr('Бичлэг нэмэх'),
                       onTap: () => _pushCovered('/reels/create'))
                   : const SizedBox(width: 44, height: 44);
           final tabs = _SegmentedTabs(forYou: _forYou, onChanged: _switchTab);
@@ -844,7 +845,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               GlassIconButton(
                 icon: Icons.sync_problem,
                 onMedia: true,
-                tooltip: 'Үйлдлүүдийг дахин ачаалах',
+                tooltip: tr('Үйлдлүүдийг дахин ачаалах'),
                 onTap: _retryMetadata,
               ),
               const SizedBox(width: AppSpacing.x1),
@@ -856,13 +857,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                         ? Icons.volume_off_rounded
                         : Icons.volume_up_rounded,
                     onMedia: true,
-                    tooltip: muted ? 'Дуу асаах' : 'Дуу хаах',
+                    tooltip: muted ? tr('Дуу асаах') : tr('Дуу хаах'),
                     onTap: () => _muted.value = !muted)),
             const SizedBox(width: AppSpacing.x1),
             GlassIconButton(
                 icon: AppIcons.search,
                 onMedia: true,
-                tooltip: 'Хайх',
+                tooltip: tr('Хайх'),
                 onTap: () => _pushCovered('/search')),
           ];
           if (compact) {
@@ -897,7 +898,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   Widget _errorView() => _stateContent([
         const Icon(Icons.wifi_off_rounded, color: Colors.white38, size: 64),
         const SizedBox(height: 16),
-        Text('Ачаалж чадсангүй',
+        Text(tr('Ачаалж чадсангүй'),
             textAlign: TextAlign.center,
             style: AppTextStyles.h2.copyWith(color: Colors.white)),
         const SizedBox(height: 8),
@@ -906,7 +907,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             style: AppTextStyles.bodyMd.copyWith(color: Colors.white70)),
         const SizedBox(height: 20),
         GradientButton(
-            label: 'Дахин оролдох', fullWidth: false, onPressed: _retry),
+            label: tr('Дахин оролдох'), fullWidth: false, onPressed: _retry),
       ]);
 
   Widget _empty(BuildContext context) {
@@ -915,22 +916,22 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       Icon(followingEmpty ? Icons.person_search_outlined : AppIcons.shortVideo,
           color: Colors.white38, size: 72),
       const SizedBox(height: 16),
-      Text('Контент алга байна',
+      Text(tr('Контент алга байна'),
           textAlign: TextAlign.center,
           style: AppTextStyles.h2.copyWith(color: Colors.white)),
       const SizedBox(height: 8),
       Text(
           followingEmpty
-              ? 'Дагасан хүмүүс бичлэг оруулаагүй байна'
+              ? tr('Дагасан хүмүүс бичлэг оруулаагүй байна')
               : _canCreate
-                  ? 'Эхний бичлэгээ хуваалцаарай!'
-                  : 'Нэвтэрч бичлэгээ хуваалцаарай',
+                  ? tr('Эхний бичлэгээ хуваалцаарай!')
+                  : tr('Нэвтэрч бичлэгээ хуваалцаарай'),
           textAlign: TextAlign.center,
           style: AppTextStyles.bodyMd.copyWith(color: Colors.white70)),
       if (_canCreate && !followingEmpty) ...[
         const SizedBox(height: 20),
         GradientButton(
-            label: 'Бичлэг нэмэх',
+            label: tr('Бичлэг нэмэх'),
             fullWidth: false,
             onPressed: () => _pushCovered('/reels/create')),
       ],
@@ -940,7 +941,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           style: TextButton.styleFrom(
               foregroundColor: AppColors.neonCyanDark,
               minimumSize: const Size(0, 48)),
-          child: const Text('Дахин ачаалах')),
+          child: Text(tr('Дахин ачаалах'))),
     ]);
   }
 }
@@ -993,9 +994,9 @@ class _SegmentedTabs extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _tab(context, 'Дагадаг', !forYou, () => onChanged(false)),
+          _tab(context, tr('Дагадаг'), !forYou, () => onChanged(false)),
           const SizedBox(width: 8),
-          _tab(context, 'Танд', forYou, () => onChanged(true)),
+          _tab(context, tr('Танд'), forYou, () => onChanged(true)),
         ],
       );
 
@@ -1311,7 +1312,7 @@ class _ReelPageState extends State<_ReelPage>
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     // (1) Зохиогчийн avatar 44 — градиент ring + "+" badge → /creator/:id
                     _Pressable(
-                      semanticLabel: '@$username профайл',
+                      semanticLabel: tr('@{0} профайл', [username]),
                       onTap: () => widget.onNavigate('/creator/$userId'),
                       child: SizedBox(
                         width: 48,
@@ -1378,7 +1379,7 @@ class _ReelPageState extends State<_ReelPage>
                       iconColor: liked ? AppColors.likeOnMedia : Colors.white,
                       glow: liked ? AppColors.likeOnMedia : null,
                       label: _fmtCount(likes),
-                      semanticLabel: 'Таалагдах, $likes',
+                      semanticLabel: tr('Таалагдах, {0}', [likes]),
                       toggled: liked,
                       onTap: widget.onLike,
                       onLongPress: widget.onLikers,
@@ -1389,7 +1390,7 @@ class _ReelPageState extends State<_ReelPage>
                     _RailButton(
                       icon: Icons.mode_comment_outlined,
                       label: _fmtCount(comments),
-                      semanticLabel: 'Сэтгэгдэл, $comments',
+                      semanticLabel: tr('Сэтгэгдэл, {0}', [comments]),
                       onTap: () => widget.onNavigate('/post/${reel['id']}'),
                     ),
                     const SizedBox(height: 18),
@@ -1397,7 +1398,7 @@ class _ReelPageState extends State<_ReelPage>
                     // (4) SHARE 30 — линк хуулна
                     _RailButton(
                       icon: Icons.send_outlined,
-                      label: 'Хуваалцах',
+                      label: tr('Хуваалцах'),
                       onTap: widget.onShare,
                     ),
                     const SizedBox(height: 18),
@@ -1410,9 +1411,9 @@ class _ReelPageState extends State<_ReelPage>
                       iconColor:
                           widget.saved ? AppColors.savedOnMedia : Colors.white,
                       glow: widget.saved ? AppColors.savedOnMedia : null,
-                      label: 'Хадгалах',
+                      label: tr('Хадгалах'),
                       semanticLabel:
-                          widget.saved ? 'Хадгалснаас хасах' : 'Хадгалах',
+                          widget.saved ? tr('Хадгалснаас хасах') : tr('Хадгалах'),
                       toggled: widget.saved,
                       onTap: widget.onSave,
                       onLongPress: widget.onSaveLongPress,
@@ -1422,7 +1423,7 @@ class _ReelPageState extends State<_ReelPage>
                     // (6) MORE — линк хуулах / мэдэгдэх
                     _RailButton(
                         icon: AppIcons.more,
-                        semanticLabel: 'Бусад үйлдэл',
+                        semanticLabel: tr('Бусад үйлдэл'),
                         size: 26,
                         onTap: widget.onMore),
 
@@ -1431,7 +1432,7 @@ class _ReelPageState extends State<_ReelPage>
                       const SizedBox(height: 18),
                       _RailButton(
                         icon: Icons.delete_outline,
-                        semanticLabel: 'Бичлэг устгах',
+                        semanticLabel: tr('Бичлэг устгах'),
                         // Харанхуй канвас — горимоос үл хамааран Night-ийн danger
                         iconColor: AppColors.dangerDark,
                         size: 26,
@@ -1513,12 +1514,12 @@ class _ReelPageState extends State<_ReelPage>
                             color: AppColors.bgElevatedDark
                                 .withValues(alpha: 0.72),
                             borderRadius: BorderRadius.circular(AppRadii.pill)),
-                        child: Text('Дагасан',
+                        child: Text(tr('Дагасан'),
                             style: AppTextStyles.labelMd.copyWith(
                                 color: Colors.white70,
                                 fontWeight: FontWeight.w700)))
                     : GradientButton(
-                        label: 'Дагах',
+                        label: tr('Дагах'),
                         size: GradientButtonSize.sm,
                         fullWidth: false,
                         onPressed: widget.onFollow),
@@ -1553,7 +1554,7 @@ class _ReelPageState extends State<_ReelPage>
                     Flexible(
                       child: Text(
                         (reel['venue_catalog'] as Map?)?['name'] as String? ??
-                            'Газрын дэлгэрэнгүй',
+                            tr('Газрын дэлгэрэнгүй'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white),
@@ -1580,7 +1581,7 @@ class _ReelPageState extends State<_ReelPage>
               Flexible(
                   child: SizedBox(
                       height: 16,
-                      child: _MusicMarquee(text: '@$username · эх дуу'))),
+                      child: _MusicMarquee(text: tr('@{0} · эх дуу', [username])))),
             ]),
           ])),
 
@@ -1895,7 +1896,7 @@ class _ReelScrubberState extends State<_ReelScrubber> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) => Semantics(
-          label: 'Видеог гүйлгэх',
+          label: tr('Видеог гүйлгэх'),
           slider: true,
           child: GestureDetector(
             key: const ValueKey('reel-scrubber'),

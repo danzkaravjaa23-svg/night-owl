@@ -11,6 +11,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/password_form.dart';
+import '../../../core/l10n/tr.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -60,12 +61,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       final limited = error.statusCode == '429' ||
           error.code == 'over_email_send_rate_limit';
       setState(() => _error = limited
-          ? 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.'
-          : 'Холбоос илгээснийг баталж чадсангүй. Имэйлээ шалгаад дахин оролдоно уу.');
+          ? tr('Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.')
+          : tr('Холбоос илгээснийг баталж чадсангүй. Имэйлээ шалгаад дахин оролдоно уу.'));
     } catch (_) {
       if (mounted) {
         setState(() => _error =
-            'Хариу хүлээж чадсангүй. Имэйл тань ирсэн эсэхийг шалгаж, шаардлагатай бол дахин оролдоно уу.');
+            tr('Хариу хүлээж чадсангүй. Имэйл тань ирсэн эсэхийг шалгаж, шаардлагатай бол дахин оролдоно уу.'));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -76,8 +77,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) => PopScope(
         canPop: !_loading,
         child: AuthFormScaffold(
-          title: 'Нууц үг сэргээх',
-          description: 'Бүртгэлтэй имэйл хаягтаа сэргээх холбоос авна уу.',
+          title: tr('Нууц үг сэргээх'),
+          description: tr('Бүртгэлтэй имэйл хаягтаа сэргээх холбоос авна уу.'),
           icon: _sentTo == null
               ? Icons.lock_reset_rounded
               : Icons.mark_email_read_outlined,
@@ -86,21 +87,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Имэйлээ шалгаарай',
+                    Text(tr('Имэйлээ шалгаарай'),
                         style: AppTextStyles.h2, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     Text(
-                        '$_sentTo хаяг бүртгэлтэй бол сэргээх холбоос очно. Ирсэн имэйл болон спам хавтсаа шалгана уу.',
+                        tr('{0} хаяг бүртгэлтэй бол сэргээх холбоос очно. Ирсэн имэйл болон спам хавтсаа шалгана уу.', [_sentTo]),
                         style: AppTextStyles.bodyMd.copyWith(
                             color: AppColors.textSecondary, height: 1.5),
                         textAlign: TextAlign.center),
                     const SizedBox(height: 20),
                     GradientButton(
-                        label: 'Нэвтрэх рүү буцах', onPressed: _back),
+                        label: tr('Нэвтрэх рүү буцах'), onPressed: _back),
                     const SizedBox(height: 8),
                     TextButton(
                         onPressed: () => setState(() => _sentTo = null),
-                        child: const Text('Имэйл хаягаа өөрчлөх')),
+                        child: Text(tr('Имэйл хаягаа өөрчлөх'))),
                   ],
                 )
               : AutofillGroup(
@@ -109,7 +110,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const FieldLabel('Имэйл'),
+                        FieldLabel(tr('Имэйл')),
                         const SizedBox(height: 8),
                         TextFormField(
                           key: const ValueKey('recovery-email'),
@@ -134,7 +135,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         const SizedBox(height: 24),
                         GradientButton(
                           key: const ValueKey('send-recovery'),
-                          label: 'Холбоос илгээх',
+                          label: tr('Холбоос илгээх'),
                           busy: _loading,
                           onPressed: _send,
                         ),

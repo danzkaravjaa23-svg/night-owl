@@ -54,6 +54,7 @@ import '../../calls/screens/call_screen.dart' show callLayerProvider;
 import '../../profile/screens/close_friends_screen.dart';
 import 'story_camera.dart';
 import 'story_camera_view.dart';
+import '../../../core/l10n/tr.dart';
 
 const _kStoryEmojis = [
   '😀',
@@ -276,7 +277,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   // Message of a publish attempt for _pendingRow that got no answer: that
   // insert may have committed, so a later refusal must not unlock the draft.
   String? _unconfirmed;
-  String _progressLabel = 'Медиа бэлдэж байна…';
+  String _progressLabel = tr('Медиа бэлдэж байна…');
   bool _busy = false;
   String? _error;
 
@@ -303,7 +304,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   void _explainIfSessionChanged() {
     if (_session.isCurrent || !mounted) return;
     setState(() => _error =
-        'Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.');
+        tr('Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.'));
   }
 
   @override
@@ -376,14 +377,14 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   /// True when the draft is on the phone.
   Future<bool> _saveDraft() async {
     if (_draftId == null && _saved.length >= StoryDrafts.most) {
-      _toast('Ноорог дүүрсэн (${StoryDrafts.most}). Хуучнаасаа устгаарай.');
+      _toast(tr('Ноорог дүүрсэн ({0}). Хуучнаасаа устгаарай.', [StoryDrafts.most]));
       return false;
     }
     setState(() {
       _busy = true;
       _stickerPicked = null;
       _drawMode = false;
-      _progressLabel = 'Ноорогт хадгалж байна…';
+      _progressLabel = tr('Ноорогт хадгалж байна…');
     });
     try {
       // The frame around a chosen sticker is gone from the picture by then.
@@ -395,7 +396,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       _draftId = id;
       return true;
     } catch (_) {
-      if (mounted) _toast('Ноорогт хадгалж чадсангүй. Дахин оролдоно уу.');
+      if (mounted) _toast(tr('Ноорогт хадгалж чадсангүй. Дахин оролдоно уу.'));
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -403,7 +404,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   }
 
   Future<void> _openDraft(StoryDraft draft) => _whilePicking(
-          'Ноорогийг нээж чадсангүй.', () async {
+          tr('Ноорогийг нээж чадсангүй.'), () async {
         final media = await _drafts.media(_owner, draft.id);
         final state = draft.state;
         if (state['video'] == true) {
@@ -458,9 +459,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           builder: (_, setSheet) => SafeArea(
                 top: false,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const AppSheetHeader(
-                      title: 'Ноорог',
-                      subtitle: 'Зөвхөн энэ утсан дээр хадгалагдана.'),
+                  AppSheetHeader(
+                      title: tr('Ноорог'),
+                      subtitle: tr('Зөвхөн энэ утсан дээр хадгалагдана.')),
                   Flexible(
                       child: ListView(shrinkWrap: true, children: [
                     for (final draft in _saved)
@@ -479,11 +480,11 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                     : Image.memory(draft.cover!,
                                         fit: BoxFit.cover))),
                         title: Text(
-                            draft.state['video'] == true ? 'Видео' : 'Зураг'),
+                            draft.state['video'] == true ? tr('Видео') : tr('Зураг')),
                         subtitle: Text(_savedAt(draft.savedAt)),
                         trailing: IconButton(
                             key: ValueKey('story-draft-delete-${draft.id}'),
-                            tooltip: 'Ноорог устгах',
+                            tooltip: tr('Ноорог устгах'),
                             icon: const Icon(Icons.delete_outline_rounded),
                             onPressed: () async {
                               await _drafts.delete(_owner, draft.id);
@@ -535,23 +536,23 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         child: Consumer(builder: (_, ref, __) {
           final count = ref.watch(closeFriendsProvider).valueOrNull?.length;
           return Column(mainAxisSize: MainAxisSize.min, children: [
-            const AppSheetHeader(title: 'Хэнд харагдах вэ?'),
+            AppSheetHeader(title: tr('Хэнд харагдах вэ?')),
             ListTile(
                 key: const ValueKey('story-audience-all'),
                 leading: const Icon(Icons.public_rounded),
-                title: const Text('Бүгд'),
+                title: Text(tr('Бүгд##Everyone')),
                 trailing:
                     _closeFriends ? null : const Icon(Icons.check_rounded),
                 onTap: () => Navigator.pop(sheet, false)),
             ListTile(
                 key: const ValueKey('story-audience-close'),
                 leading: const Icon(Icons.stars_rounded),
-                title: const Text('Ойрын найзууд'),
+                title: Text(tr('Ойрын найзууд')),
                 subtitle: Text(count == null
-                    ? 'Зөвхөн таны сонгосон хүмүүс'
+                    ? tr('Зөвхөн таны сонгосон хүмүүс')
                     : count == 0
-                        ? 'Хүн сонгоогүй байна'
-                        : '$count хүн'),
+                        ? tr('Хүн сонгоогүй байна')
+                        : tr('{0} хүн', [count])),
                 trailing:
                     _closeFriends ? const Icon(Icons.check_rounded) : null,
                 onTap: () async {
@@ -562,7 +563,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
             ListTile(
                 key: const ValueKey('story-audience-edit'),
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Ойрын найзуудаа сонгох'),
+                title: Text(tr('Ойрын найзуудаа сонгох')),
                 onTap: () => _editCloseFriends(sheet)),
           ]);
         }),
@@ -575,7 +576,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           .all()
           .catchError((_) => const <PersonRow>[]);
       if (!mounted) return;
-      if (list.isEmpty) return _toast('Эхлээд ойрын найзуудаа сонгоорой.');
+      if (list.isEmpty) return _toast(tr('Эхлээд ойрын найзуудаа сонгоорой.'));
     }
     if (_canEdit) setState(() => _closeFriends = friends);
   }
@@ -593,24 +594,24 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       final keep = await showDialog<bool>(
           context: context,
           builder: (dialog) => AlertDialog(
-                title: const Text('Ноорогт хадгалах уу?'),
-                content: const Text(
-                    'Ноорог зөвхөн энэ утсан дээр үлдэнэ. Дараа нь story '
-                    'нэмэх хэсгээс үргэлжлүүлж болно.'),
+                title: Text(tr('Ноорогт хадгалах уу?')),
+                content: Text(
+                    tr('Ноорог зөвхөн энэ утсан дээр үлдэнэ. Дараа нь story '
+                    'нэмэх хэсгээс үргэлжлүүлж болно.')),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(dialog),
-                      child: const Text('Болих')),
+                      child: Text(tr('Болих'))),
                   TextButton(
                       key: const ValueKey('story-discard'),
                       style: TextButton.styleFrom(
                           foregroundColor: AppColors.danger),
                       onPressed: () => Navigator.pop(dialog, false),
-                      child: const Text('Хаях')),
+                      child: Text(tr('Хаях'))),
                   FilledButton(
                       key: const ValueKey('story-save-draft'),
                       onPressed: () => Navigator.pop(dialog, true),
-                      child: const Text('Хадгалах')),
+                      child: Text(tr('Хадгалах'))),
                 ],
               ));
       if (!mounted || keep == null) return;
@@ -620,26 +621,26 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       }
       if (keep && !await _saveDraft()) return;
       if (!mounted) return;
-      if (keep) _toast('Ноорогт хадгаллаа');
+      if (keep) _toast(tr('Ноорогт хадгаллаа'));
     } else if (_bytes != null) {
       final discard = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-                title: const Text('Нооргоос гарах уу?'),
+                title: Text(tr('Нооргоос гарах уу?')),
                 content: Text(_pendingRow == null
-                    ? 'Сонгосон медиа болон засварууд энэ дэлгэцээс гарахад хадгалагдахгүй.'
-                    : 'Нийтлэлийн төлөв тодорхойгүй байна. Story-гаа шалгана уу; гарах нь серверийн хүсэлтийг цуцлахгүй.'),
+                    ? tr('Сонгосон медиа болон засварууд энэ дэлгэцээс гарахад хадгалагдахгүй.')
+                    : tr('Нийтлэлийн төлөв тодорхойгүй байна. Story-гаа шалгана уу; гарах нь серверийн хүсэлтийг цуцлахгүй.')),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Үргэлжлүүлэх')),
+                      child: Text(tr('Үргэлжлүүлэх##Stay'))),
                   // Ноорог хаях баталгаа — dangerFill дээр цагаан (DS-03)
                   FilledButton(
                       style: FilledButton.styleFrom(
                           backgroundColor: AppColors.dangerFill,
                           foregroundColor: Colors.white),
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Гарах'))
+                      child: Text(tr('Гарах')))
                 ],
               ));
       if (!mounted || discard != true) return;
@@ -675,7 +676,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   Future<void> _acceptImage(Uint8List? bytes, {int? textCard}) async {
     if (bytes == null || !mounted || !_session.isCurrent) return;
     if (bytes.isEmpty || bytes.length > 25 * 1024 * 1024) {
-      throw const PublicationFailure('Зураг хоосон эсвэл 25MB-ээс том байна.');
+      throw PublicationFailure(tr('Зураг хоосон эсвэл 25MB-ээс том байна.'));
     }
     final codec = await ui
         .instantiateImageCodec(bytes, targetWidth: 32)
@@ -731,15 +732,14 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   void _togglePreviewSound() {
     setState(() => _videoMuted.value = !_videoMuted.value);
     if (_videoMuted.value) {
-      _toast('Зөвхөн танд дуугүй. Нийтлэгдэх story дуутай хэвээр.', seconds: 4);
+      _toast(tr('Зөвхөн танд дуугүй. Нийтлэгдэх story дуутай хэвээр.'), seconds: 4);
     }
   }
 
   // ── Медиа сонгох ──
-  static const _photoFailed = 'Зураг уншиж чадсангүй. Өөр зураг сонгоно уу.';
-  static const _mediaFailed =
-      'Сонгосон файлыг уншиж чадсангүй. Өөр зураг, видео сонгоно уу.';
-  static const _videoFailed = 'Видео сонгоход алдаа гарлаа.';
+  static String get _photoFailed => tr('Зураг уншиж чадсангүй. Өөр зураг сонгоно уу.');
+  static String get _mediaFailed => tr('Сонгосон файлыг уншиж чадсангүй. Өөр зураг, видео сонгоно уу.');
+  static String get _videoFailed => tr('Видео сонгоход алдаа гарлаа.');
 
   /// Runs one choice of media; [failed] is said when it did not work.
   Future<void> _whilePicking(
@@ -753,7 +753,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       await pick();
     } on VideoTooLargeException catch (error) {
       if (mounted) {
-        _toast('Видео хэт том байна (дээд тал нь ${error.limitMb} MB)');
+        _toast(tr('Видео хэт том байна (дээд тал нь {0} MB)', [error.limitMb]));
       }
     } catch (error) {
       if (mounted) {
@@ -764,8 +764,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     }
   }
 
-  static const _videoTooLong = PublicationFailure(
-      'Видео тоглуулах боломжгүй эсвэл 60 секундээс урт байна. Богино видео сонгоно уу.');
+  static PublicationFailure get _videoTooLong => PublicationFailure(
+      tr('Видео тоглуулах боломжгүй эсвэл 60 секундээс урт байна. Богино видео сонгоно уу.'));
 
   /// The phone's own picker. It shows the newest photos and videos at once and
   /// needs no permission: the app is given only what is chosen.
@@ -800,7 +800,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       if (video == null || !mounted) return;
       if (video) {
         return _whilePicking(
-            'Бичлэг хийж чадсангүй. Камерын зөвшөөрлөө шалгана уу.',
+            tr('Бичлэг хийж чадсангүй. Камерын зөвшөөрлөө шалгана уу.'),
             () async => _acceptVideo(await ImageUploader.recordVideo()));
       }
     }
@@ -808,7 +808,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   }
 
   Future<void> _takePhoto() => _whilePicking(
-          'Камер нээж, зураг уншиж чадсангүй. Зөвшөөрлөө шалгана уу.',
+          tr('Камер нээж, зураг уншиж чадсангүй. Зөвшөөрлөө шалгана уу.'),
           () async {
         final result = await openStoryCamera(context);
         if (!mounted || !_session.isCurrent) return;
@@ -829,7 +829,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   }
 
   Future<void> _setTextCard(int style) => _whilePicking(
-      'Дэвсгэр бэлдэж чадсангүй. Дахин оролдоно уу.',
+      tr('Дэвсгэр бэлдэж чадсангүй. Дахин оролдоно уу.'),
       () async => _acceptImage(await _textCardPhoto(style), textCard: style));
 
   Future<void> _acceptVideo(({Uint8List bytes, String ext})? video) async {
@@ -838,8 +838,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         video.bytes.length > VideoTooLargeException.maxBytes ||
         !const {'mp4', 'mov', 'm4v', 'webm'}
             .contains(video.ext.toLowerCase())) {
-      throw const PublicationFailure(
-          '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.');
+      throw PublicationFailure(
+          tr('50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.'));
     }
     final mime = _videoContentType(video.ext.toLowerCase());
     final seconds = await videoDurationOf(video.bytes, mime);
@@ -901,7 +901,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       // хуудсыг өөрийг нь pop хийж болзошгүй.
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.bgElevated,
-        title: const Text('Текст'),
+        title: Text(tr('Текст')),
         content: SizedBox(
           width: double.maxFinite,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -911,7 +911,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               maxLines: 3,
               style: TextStyle(color: AppColors.textPrimary),
               decoration: InputDecoration(
-                  hintText: 'Текст бичих... @нэр гэж хүн тэмдэглэнэ',
+                  hintText: tr('Текст бичих... @нэр гэж хүн тэмдэглэнэ'),
                   hintStyle: TextStyle(color: AppColors.textTertiary)),
             ),
             TagSuggestions(
@@ -922,10 +922,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(ctrl.text),
-              child: const Text('Болсон')),
+              child: Text(tr('Болсон'))),
         ],
       ),
     );
@@ -1006,9 +1006,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     try {
       final v = await pickDiscoveryVenue(context,
           selectedRef: _venueRef,
-          title: 'Story-гийн байршил',
+          title: tr('Story-гийн байршил'),
           helperText:
-              'Байршил нэмбэл энэ story газрын зураг дээрх өнөөдрийн идэвхэд тооцогдоно. Story-гийн нууцлал хэвээр үлдэнэ.',
+              tr('Байршил нэмбэл энэ story газрын зураг дээрх өнөөдрийн идэвхэд тооцогдоно. Story-гийн нууцлал хэвээр үлдэнэ.'),
           loader: widget.venueLoader);
       if (v != null && mounted && _canEdit) {
         setState(() {
@@ -1025,7 +1025,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   Future<void> _pickMentions() async {
     if (!_canEdit) return;
     if (_mentions.length >= maxStoryMentions) {
-      return _toast('Нэг story-д $maxStoryMentions хүн хүртэл тэмдэглэнэ.');
+      return _toast(tr('Нэг story-д {0} хүн хүртэл тэмдэглэнэ.', [maxStoryMentions]));
     }
     final person = await pickMention(context, tagged: _mentions.keys.toSet());
     if (person == null || !mounted || !_canEdit) return;
@@ -1045,7 +1045,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           .timeout(const Duration(seconds: 5));
     } catch (_) {
       if (mounted) {
-        _toast('Тэмдэглэсэн хүнийг олж чадсангүй. @ товчоор сонгоно уу.');
+        _toast(tr('Тэмдэглэсэн хүнийг олж чадсангүй. @ товчоор сонгоно уу.'));
       }
     }
     if (!mounted) return;
@@ -1078,7 +1078,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AppSheetHeader(
-                      title: 'Хөгжим',
+                      title: tr('Хөгжим'),
                       trailing: _songTitle == null
                           ? null
                           : TextButton(
@@ -1086,13 +1086,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                   foregroundColor: scheme.error),
                               onPressed: () =>
                                   Navigator.of(sheetContext).pop(-1),
-                              child: const Text('Хасах'))),
+                              child: Text(tr('Хасах')))),
                   if (kStorySongs.isEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
                           AppSpacing.page, 0, AppSpacing.page, AppSpacing.x4),
                       child: Text(
-                        'Хөгжмийн сан бэлтгэгдэж байна. Одоогоор зураг эсвэл өөрийн дуу оруулсан видеогоор story хуваалцаарай.',
+                        tr('Хөгжмийн сан бэлтгэгдэж байна. Одоогоор зураг эсвэл өөрийн дуу оруулсан видеогоор story хуваалцаарай.'),
                         style: AppTextStyles.bodySm.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -1146,7 +1146,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                      Text(s.title,
+                                      Text(tr(s.title),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: AppTextStyles.bodyMd.copyWith(
@@ -1199,11 +1199,11 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     if (_bytes == null || _busy || _picking) return;
     if (!_session.isCurrent) {
       setState(() => _error =
-          'Нэвтрэх хаяг өөрчлөгдсөн байна. Нооргийг өөр хаягаар нийтлэхгүй.');
+          tr('Нэвтрэх хаяг өөрчлөгдсөн байна. Нооргийг өөр хаягаар нийтлэхгүй.'));
       return;
     }
     if (_textCard != null && _text.trim().isEmpty) {
-      return _toast('Эхлээд текст бичнэ үү.');
+      return _toast(tr('Эхлээд текст бичнэ үү.'));
     }
     final bytes = _bytes!;
     final video = _isVideo;
@@ -1236,7 +1236,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       _stickerPicked = null; // its frame is not part of the photo
       _busy = true;
       _error = null;
-      _progressLabel = 'Медиа бэлдэж байна…';
+      _progressLabel = tr('Медиа бэлдэж байна…');
     });
     try {
       if (_pendingRow == null) {
@@ -1245,13 +1245,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         var mime = _videoContentType(ext);
         final colours = kPhotoFilters[_filter].matrix;
         if (video && colours != null) {
-          setState(() => _progressLabel = 'Видеонд filter хийж байна…');
+          setState(() => _progressLabel = tr('Видеонд filter хийж байна…'));
           final String path;
           try {
             path = await filterVideoForUpload(_videoPreviewUrl!, colours);
           } catch (_) {
-            throw const PublicationFailure(
-                'Видеонд filter хийж чадсангүй. Дахин оролдох эсвэл filter-гүй нийтэлнэ үү.');
+            throw PublicationFailure(
+                tr('Видеонд filter хийж чадсангүй. Дахин оролдох эсвэл filter-гүй нийтэлнэ үү.'));
           }
           output = await XFile(path).readAsBytes();
           ext = 'mp4';
@@ -1271,8 +1271,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
             if (!mounted) return;
             final boundary = _boundaryKey.currentContext?.findRenderObject();
             if (boundary is! RenderRepaintBoundary) {
-              throw const PublicationFailure(
-                  'Засвартай зургийг бэлдэж чадсангүй. Ноорог хэвээр байна.');
+              throw PublicationFailure(
+                  tr('Засвартай зургийг бэлдэж чадсангүй. Ноорог хэвээр байна.'));
             }
             final image = await boundary
                 .toImage(pixelRatio: 1080 / boundary.size.width)
@@ -1281,8 +1281,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               final data =
                   await image.toByteData(format: ui.ImageByteFormat.png);
               if (data == null) {
-                throw const PublicationFailure(
-                    'Засвартай зургийг бэлдэж чадсангүй. Дахин оролдоно уу.');
+                throw PublicationFailure(
+                    tr('Засвартай зургийг бэлдэж чадсангүй. Дахин оролдоно уу.'));
               }
               output = data.buffer.asUint8List();
             } finally {
@@ -1296,7 +1296,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         }
         _session.check();
         if (!mounted) return;
-        setState(() => _progressLabel = 'Медиа илгээж байна…');
+        setState(() => _progressLabel = tr('Медиа илгээж байна…'));
         final id = ContentPublicationService.newId();
         final url = await _publisher.uploadStory(_session, output,
             path: '${_session.ownerId}/$id.$ext', contentType: mime);
@@ -1309,7 +1309,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           'caption': video && caption.isNotEmpty ? caption : null
         });
       }
-      setState(() => _progressLabel = 'Нийтлэлийг баталгаажуулж байна…');
+      setState(() => _progressLabel = tr('Нийтлэлийг баталгаажуулж байна…'));
       final status =
           await _publisher.publish(_session, 'stories', _pendingRow!);
       if (!mounted || !_session.isCurrent) return;
@@ -1330,11 +1330,11 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     } catch (error) {
       var message = error is PublicationFailure
           ? error.message
-          : 'Нийтэлж чадсангүй. Засварууд хэвээр байна; дахин оролдоно уу.';
+          : tr('Нийтэлж чадсангүй. Засварууд хэвээр байна; дахин оролдоно уу.');
       if (error is PublicationRejected) {
         if (metadata['shared_post_id'] != null && _unconfirmed == null) {
-          message = 'Энэ нийтлэлийг story-д хуваалцах боломжгүй болсон '
-              '(устгагдсан эсвэл хаалттай болсон).';
+          message = tr('Энэ нийтлэлийг story-д хуваалцах боломжгүй болсон '
+              '(устгагдсан эсвэл хаалттай болсон).');
         }
         // This request saved nothing, so the draft is editable again and the
         // next attempt uploads it under a new id. After an unanswered attempt
@@ -1422,13 +1422,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                           muted: _videoMuted)))
               : Container(
                   color: Colors.black,
-                  child: const Center(
+                  child: Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.movie_creation_outlined,
+                    const Icon(Icons.movie_creation_outlined,
                         color: Colors.white54, size: 64),
-                    SizedBox(height: 12),
-                    Text('Видео бэлэн',
-                        style: TextStyle(color: Colors.white54)),
+                    const SizedBox(height: 12),
+                    Text(tr('Видео бэлэн'),
+                        style: const TextStyle(color: Colors.white54)),
                   ])))
         else
           // Канвасыг 9:16-д барина — desktop цонхон дээр bake хийсэн зураг
@@ -1576,7 +1576,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     child: GlassIconButton(
                         icon: AppIcons.close,
                         onMedia: true,
-                        tooltip: 'Хаах',
+                        tooltip: tr('Хаах'),
                         onTap: _requestClose)))),
 
         // Баруун toolbar — hidden while drawing (the draw bar takes the top).
@@ -1599,7 +1599,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       if (_isVideo && _videoPreviewUrl != null)
                         Tooltip(
                             message:
-                                _videoMuted.value ? 'Дуу асаах' : 'Дуу хаах',
+                                _videoMuted.value ? tr('Дуу асаах') : tr('Дуу хаах'),
                             child: _toolBtn(
                                 _videoMuted.value
                                     ? Icons.volume_off_rounded
@@ -1625,7 +1625,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       ],
                       if (_textCard != null)
                         Tooltip(
-                            message: 'Дэвсгэр солих',
+                            message: tr('Дэвсгэр солих'),
                             child: _toolBtn(
                                 Icons.palette_outlined,
                                 () => _setTextCard((_textCard! + 1) %
@@ -1633,7 +1633,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       _toolBtn(Icons.emoji_emotions_outlined, _pickSticker),
                       if (!_isVideo)
                         Tooltip(
-                            message: 'Хөгжим',
+                            message: tr('Хөгжим'),
                             child: _toolBtn(
                                 Icons.music_note_rounded, _musicSheet,
                                 active: _songTitle != null)),
@@ -1649,8 +1649,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                             active: _drawMode),
                       Tooltip(
                           message: _venueRef == null
-                              ? 'Байршил нэмэх'
-                              : 'Байршил солих',
+                              ? tr('Байршил нэмэх')
+                              : tr('Байршил солих'),
                           child: _toolBtn(
                               _venueRef == null
                                   ? AppIcons.venue
@@ -1729,14 +1729,14 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                           GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () => setState(() => _drawMode = false),
-                              child: const SizedBox(
+                              child: SizedBox(
                                   height: 44,
                                   child: Padding(
                                       padding:
-                                          EdgeInsets.symmetric(horizontal: 8),
+                                          const EdgeInsets.symmetric(horizontal: 8),
                                       child: Center(
-                                          child: Text('Болсон',
-                                              style: TextStyle(
+                                          child: Text(tr('Болсон'),
+                                              style: const TextStyle(
                                                   color: Colors.white,
                                                   fontSize: 14,
                                                   fontWeight:
@@ -1864,12 +1864,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                                       : AppIcons.venueActive,
                                                   size: 20),
                                               label: Text(
-                                                  _venueName ?? 'Байршил',
+                                                  _venueName ?? tr('Байршил'),
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis))),
                                       if (_venueRef != null)
                                         IconButton(
-                                            tooltip: 'Байршлыг хасах',
+                                            tooltip: tr('Байршлыг хасах'),
                                             onPressed: !_canEdit
                                                 ? null
                                                 : () => setState(() {
@@ -1910,18 +1910,20 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                                     Icon(_songTitle == null ? Icons.music_note_outlined : Icons.music_note_rounded,
                                                         size: 20),
                                                 label: Text(
-                                                    _songTitle ?? 'Хөгжим нэмэх',
+                                                    _songTitle == null
+                                                        ? tr('Хөгжим нэмэх')
+                                                        : tr(_songTitle!),
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis))),
                                       ],
                                     ]))),
                         if (_venueRef != null)
-                          const Padding(
-                              padding: EdgeInsets.only(bottom: 8),
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
                               child: Text(
-                                  'Өнөөдрийн газрын зурагт story-гийн идэвх нэмэгдэнэ',
+                                  tr('Өнөөдрийн газрын зурагт story-гийн идэвх нэмэгдэнэ'),
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                       color: Colors.white70, fontSize: 11))),
                         Padding(
                             padding: const EdgeInsets.only(bottom: 8),
@@ -1944,7 +1946,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                       icon: const Icon(
                                           Icons.alternate_email_rounded,
                                           size: 20),
-                                      label: const Text('Хүн тэмдэглэх')),
+                                      label: Text(tr('Хүн тэмдэглэх'))),
                                   TextButton.icon(
                                       key: const ValueKey('story-audience'),
                                       onPressed:
@@ -1964,8 +1966,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                               : Icons.public_rounded,
                                           size: 20),
                                       label: Text(_closeFriends
-                                          ? 'Ойрын найзууд'
-                                          : 'Бүгдэд')),
+                                          ? tr('Ойрын найзууд')
+                                          : tr('Бүгдэд'))),
                                   for (final person in _mentions.entries)
                                     _selChip(
                                         Icons.alternate_email_rounded,
@@ -1989,15 +1991,15 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                         // Үндсэн үйлдэл — апп даяарх нэгдсэн primary товч (DS-03)
                         GradientButton(
                           label: _pendingRow == null
-                              ? 'Story-д хуваалцах'
-                              : 'Дахин шалгах',
+                              ? tr('Story-д хуваалцах')
+                              : tr('Дахин шалгах'),
                           busy: _busy,
                           onPressed: _share,
                           trailing: const Icon(Icons.send_rounded,
                               color: Colors.white, size: 18),
                         ),
                         const SizedBox(height: 6),
-                        Text('24 цагийн дараа харагдахаа болино',
+                        Text(tr('24 цагийн дараа харагдахаа болино'),
                             style: AppTextStyles.bodyXs
                                 .copyWith(color: Colors.white54)),
                       ])))),
@@ -2021,10 +2023,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           // Үргэлж харанхуй — light горимд ч статус бар цайвар дүрстэй
           systemOverlayStyle: SystemUiOverlayStyle.light,
           leading: IconButton(
-              tooltip: 'Хаах',
+              tooltip: tr('Хаах'),
               onPressed: _requestClose,
               icon: const Icon(AppIcons.close, color: Colors.white)),
-          title: Text('Шинэ story',
+          title: Text(tr('Шинэ story'),
               style: AppTextStyles.title.copyWith(color: Colors.white)),
         ),
         body: Center(
@@ -2037,21 +2039,21 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               runSpacing: 12,
               children: [
                 if (_onePicker)
-                  _bigPick(Icons.photo_library_outlined, 'Зураг, видео',
+                  _bigPick(Icons.photo_library_outlined, tr('Зураг, видео'),
                       _pickFromPhone)
                 else
-                  _bigPick(Icons.photo_library_outlined, 'Зургийн сан',
+                  _bigPick(Icons.photo_library_outlined, tr('Зургийн сан'),
                       _pickGallery),
-                _bigPick(Icons.camera_alt_outlined, 'Камер', _openCamera),
+                _bigPick(Icons.camera_alt_outlined, tr('Камер'), _openCamera),
                 if (!_onePicker)
                   _bigPick(
-                      Icons.video_library_outlined, 'Видео сан', _pickVideo),
-                _bigPick(Icons.text_fields_rounded, 'Текст', _startTextStory),
+                      Icons.video_library_outlined, tr('Видео сан'), _pickVideo),
+                _bigPick(Icons.text_fields_rounded, tr('Текст'), _startTextStory),
                 _bigPick(Icons.sensors_rounded, 'Live',
                     () => context.push(AppRoutes.goLive)),
                 if (_saved.isNotEmpty)
                   _bigPick(
-                      Icons.inventory_2_outlined, 'Ноорог', _draftsSheet),
+                      Icons.inventory_2_outlined, tr('Ноорог'), _draftsSheet),
               ]),
           const SizedBox(height: 14),
           if (_picking) const CircularProgressIndicator(color: Colors.white),
@@ -2059,8 +2061,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               padding: AppSpacing.pageH,
               child: Text(
                   canCompressVideo
-                      ? 'Видео 60 секунд хүртэл'
-                      : 'Зураг 25MB · Видео 50MB / 60 секунд хүртэл',
+                      ? tr('Видео 60 секунд хүртэл')
+                      : tr('Зураг 25MB · Видео 50MB / 60 секунд хүртэл'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white60))),
           if (_error ?? why case final problem?)
@@ -2129,7 +2131,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     style: const TextStyle(color: Colors.white, fontSize: 12))),
             Semantics(
               button: true,
-              label: 'Хасах',
+              label: tr('Хасах'),
               child: _Pressable(
                   onTap: _canEdit ? onClear : null,
                   child: const Padding(

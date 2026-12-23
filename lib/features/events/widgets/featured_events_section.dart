@@ -9,6 +9,7 @@ import '../../../core/widgets/owl_loading.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/featured_events_provider.dart';
 import 'events_rail.dart';
+import '../../../core/l10n/tr.dart';
 
 class FeaturedEventsSection extends ConsumerWidget {
   const FeaturedEventsSection({super.key});
@@ -31,16 +32,16 @@ class FeaturedEventsSection extends ConsumerWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  Text('Онцгой эвентүүд',
+                  Text(tr('Онцгой эвентүүд'),
                       style: theme.textTheme.titleLarge
                           ?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  Text('Night Owl-ийн багийн сонголт',
+                  Text(tr('Night Owl-ийн багийн сонголт'),
                       style: theme.textTheme.bodySmall),
                 ])),
             if (admin)
               IconButton(
-                  tooltip: 'Онцгой эвентүүд удирдах',
+                  tooltip: tr('Онцгой эвентүүд удирдах'),
                   onPressed: () => context.push(AppRoutes.adminFeaturedEvents),
                   icon: const Icon(Icons.tune_rounded)),
           ])),
@@ -49,16 +50,16 @@ class FeaturedEventsSection extends ConsumerWidget {
             padding: const EdgeInsets.all(24),
             child: Center(
                 child: OwlLoading(
-                    message: 'Онцгой эвентүүдийг хайж байна…', onDark: dark)))
+                    message: tr('Онцгой эвентүүдийг хайж байна…'), onDark: dark)))
       else if (state.hasError)
-        _notice(context, 'Онцгой эвентүүдийг ачаалж чадсангүй.',
+        _notice(context, tr('Онцгой эвентүүдийг ачаалж чадсангүй.'),
             action: TextButton.icon(
                 onPressed: () => ref.invalidate(featuredEventsProvider),
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Дахин оролдох')))
+                label: Text(tr('Дахин оролдох'))))
       else if (state.valueOrNull?.isNotEmpty != true)
         _notice(context,
-            'Шинэ сонголтууд удахгүй. Энд манай багийн онцолсон эвентүүд гарна.')
+            tr('Шинэ сонголтууд удахгүй. Энд манай багийн онцолсон эвентүүд гарна.'))
       else
         SizedBox(
             height: 200,

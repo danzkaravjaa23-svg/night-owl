@@ -19,6 +19,7 @@ import '../../../core/widgets/owl_loading.dart';
 import '../services/apple_auth_service.dart';
 import '../services/auth_provider_settings.dart';
 import '../services/google_native_sign_in.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Нэвтрэлтийн дэлгэцүүдийн хуваалцсан UI хэсгүүд.
 /// login/register/forgot дээр давхардаж байсан кодыг нэг дор нэгтгэв.
@@ -154,7 +155,7 @@ class BtnSpinner extends StatelessWidget {
   const BtnSpinner({super.key});
   @override
   Widget build(BuildContext context) =>
-      const OwlLoading(size: 20, compact: true, message: 'Түр хүлээнэ үү');
+      OwlLoading(size: 20, compact: true, message: tr('Түр хүлээнэ үү'));
 }
 
 /// Дарахад агшиж (0.96), hover дээр заагч гардаг tap wrapper — web мэдрэмж.
@@ -210,7 +211,7 @@ class GlassBack extends StatelessWidget {
   Widget build(BuildContext context) => GlassIconButton(
     icon: AppIcons.back,
     iconSize: 24,
-    tooltip: 'Буцах',
+    tooltip: tr('Буцах'),
     onTap: onTap,
   );
 }
@@ -251,7 +252,7 @@ class OrDivider extends StatelessWidget {
       Expanded(child: Divider(color: line)),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text('эсвэл', style: onDark ? label.onDark : label),
+        child: Text(tr('эсвэл'), style: onDark ? label.onDark : label),
       ),
       Expanded(child: Divider(color: line)),
     ]);
@@ -370,7 +371,7 @@ class _AppleSignInButtonState extends State<AppleSignInButton> {
     } catch (error) {
       if (mounted) {
         final message = error is AppleSignInFailure ? error.message
-          : 'Apple-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.';
+          : tr('Apple-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
@@ -391,6 +392,6 @@ class _AppleSignInButtonState extends State<AppleSignInButton> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(widget.borderRadius))),
       icon: const Icon(Icons.apple),
-      label: Text(_busy ? 'Түр хүлээнэ үү…' : 'Apple-ээр үргэлжлүүлэх')));
+      label: Text(_busy ? tr('Түр хүлээнэ үү…') : tr('Apple-ээр үргэлжлүүлэх'))));
   }
 }

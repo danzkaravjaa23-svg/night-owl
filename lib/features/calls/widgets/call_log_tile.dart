@@ -5,6 +5,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../live/services/media_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// How one call reads in the chat, Instagram style.
 class CallLogText {
@@ -25,13 +26,13 @@ String callDuration(Duration d) {
 
 CallLogText describeCall(CallInfo call, String me, {DateTime? now}) {
   final mine = call.callerId == me;
-  final kind = call.video ? 'Видео дуудлага' : 'Дуут дуудлага';
+  final kind = call.video ? tr('Видео дуудлага') : tr('Дуут дуудлага');
   final age = (now ?? DateTime.now()).difference(call.createdAt);
   CallLogText unanswered() => mine
-      ? CallLogText(kind, 'Хариу өгөөгүй')
+      ? CallLogText(kind, tr('Хариу өгөөгүй'))
       : CallLogText(
-          call.video ? 'Аваагүй видео дуудлага' : 'Аваагүй дуут дуудлага',
-          'Дарж буцааж залгах',
+          call.video ? tr('Аваагүй видео дуудлага') : tr('Аваагүй дуут дуудлага'),
+          tr('Дарж буцааж залгах'),
           missed: true);
   switch (call.status) {
     case 'ended':
@@ -40,21 +41,21 @@ CallLogText describeCall(CallInfo call, String me, {DateTime? now}) {
           kind,
           answered != null && ended != null
               ? callDuration(ended.difference(answered))
-              : 'Дууссан');
+              : tr('Дууссан'));
     case 'accepted':
       // A call nobody closed (an app quit mid-call) is not "on" for ever.
       return CallLogText(
-          kind, age.inHours >= 3 ? 'Дууссан' : 'Үргэлжилж байна');
+          kind, age.inHours >= 3 ? tr('Дууссан') : tr('Үргэлжилж байна'));
     case 'ringing':
       if (age.inSeconds <= 60) {
         return CallLogText(
-            kind, mine ? 'Дуудаж байна…' : 'Дуудлага ирж байна…');
+            kind, mine ? tr('Дуудаж байна…') : tr('Дуудлага ирж байна…'));
       }
       return unanswered();
     case 'declined':
-      return CallLogText(kind, mine ? 'Татгалзсан' : 'Та татгалзсан');
+      return CallLogText(kind, mine ? tr('Татгалзсан') : tr('Та татгалзсан'));
     case 'cancelled':
-      return mine ? CallLogText(kind, 'Цуцалсан') : unanswered();
+      return mine ? CallLogText(kind, tr('Цуцалсан')) : unanswered();
     default: // missed
       return unanswered();
   }

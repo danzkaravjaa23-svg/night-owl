@@ -5,6 +5,7 @@ import '../../discovery/services/discovery_service.dart';
 import '../../profile/services/safety_controls.dart';
 import '../../../models/story.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 /// What a story is read with, wherever it is shown.
 const storyColumns =
@@ -175,7 +176,7 @@ class StoryService {
     String? musicArtist,
   }) async {
     final user = SupabaseService.currentUser;
-    if (user == null) return 'Нэвтэрнэ үү';
+    if (user == null) return tr('Нэвтэрнэ үү');
     try {
       await SupabaseService.client.from('stories').insert({
         'user_id': user.id,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_radii.dart';
+import '../l10n/tr.dart';
 
 /// "2x ⏩" shown at the top of a video while a held press plays it fast
 /// (Instagram Reels). Always dark: it sits on the video itself.
@@ -11,7 +12,7 @@ class SpeedPill extends StatelessWidget {
   Widget build(BuildContext context) => IgnorePointer(
         child: Semantics(
           liveRegion: true,
-          label: '${_label(speed)} хурдтай тоглуулж байна',
+          label: tr('{0} хурдтай тоглуулж байна', [_label(speed)]),
           excludeSemantics: true,
           child: Container(
             key: const ValueKey('video-speed-pill'),

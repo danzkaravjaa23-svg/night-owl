@@ -6,6 +6,7 @@ import '../../../models/comment.dart';
 import '../../post/services/content_publication.dart'
     show savedModerationStatus;
 import 'feed_provider.dart' show syncFeedComments;
+import '../../../core/l10n/tr.dart';
 
 // ─── Comments for a post (realtime stream) ───────────────────────────────────
 // Its live channel closes with the page; the next visit reads them again.
@@ -87,11 +88,11 @@ class CommentService {
     String? parentId,
   }) async {
     final user = SupabaseService.currentUser;
-    if (user == null) return (error: 'Нэвтэрнэ үү', status: null);
+    if (user == null) return (error: tr('Нэвтэрнэ үү'), status: null);
     final trimmed = body.trim();
-    if (trimmed.isEmpty) return (error: 'Сэтгэгдэл хоосон байна', status: null);
+    if (trimmed.isEmpty) return (error: tr('Сэтгэгдэл хоосон байна'), status: null);
     if (trimmed.length > 500) {
-      return (error: 'Хэт урт (500 тэмдэгт хүртэл)', status: null);
+      return (error: tr('Хэт урт (500 тэмдэгт хүртэл)'), status: null);
     }
 
     try {
@@ -116,7 +117,7 @@ class CommentService {
   static Future<String?> toggleLike(
       String commentId, bool currentlyLiked) async {
     final user = SupabaseService.currentUser;
-    if (user == null) return 'Нэвтэрнэ үү';
+    if (user == null) return tr('Нэвтэрнэ үү');
     try {
       if (currentlyLiked) {
         await SupabaseService.client.from('comment_likes').delete().match({
@@ -138,7 +139,7 @@ class CommentService {
   /// null = амжилттай, String = алдааны мессеж (snackbar-т)
   static Future<String?> deleteComment(String commentId) async {
     final user = SupabaseService.currentUser;
-    if (user == null) return 'Нэвтэрнэ үү';
+    if (user == null) return tr('Нэвтэрнэ үү');
     try {
       await SupabaseService.client
           .from('comments')
@@ -147,7 +148,7 @@ class CommentService {
           .eq('user_id', user.id);
       return null;
     } catch (_) {
-      return 'Сэтгэгдэл устгаж чадсангүй';
+      return tr('Сэтгэгдэл устгаж чадсангүй');
     }
   }
 }

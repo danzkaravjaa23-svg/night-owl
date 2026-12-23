@@ -20,6 +20,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Note үүссэн хугацааг "Xм/Xц/Xө өмнө" болгож харуулна
 String _noteTimeAgo(String? iso) {
@@ -27,10 +28,10 @@ String _noteTimeAgo(String? iso) {
   final dt = DateTime.tryParse(iso);
   if (dt == null) return '';
   final diff = DateTime.now().toUtc().difference(dt.toUtc());
-  if (diff.isNegative || diff.inMinutes < 1) return 'дөнгөж сая';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}м өмнө';
-  if (diff.inHours < 24) return '${diff.inHours}ц өмнө';
-  return '${diff.inDays}ө өмнө';
+  if (diff.isNegative || diff.inMinutes < 1) return tr('дөнгөж сая');
+  if (diff.inMinutes < 60) return tr('{0}м өмнө', [diff.inMinutes]);
+  if (diff.inHours < 24) return tr('{0}ц өмнө', [diff.inHours]);
+  return tr('{0}ө өмнө', [diff.inDays]);
 }
 
 /// Width of one note cell and of the text inside its bubble.
@@ -42,7 +43,7 @@ const double _noteBubblePadV = 7;
 const double _noteTailDrop = 6;
 
 /// Shown in my own bubble while I have no note.
-const String _notePlaceholder = 'Note үлдээх...';
+String get _notePlaceholder => tr('Note үлдээх...');
 
 TextStyle _noteBubbleStyle(Color color) =>
     AppTextStyles.bodyXs.copyWith(color: color, height: 1.15);
@@ -86,10 +87,10 @@ String _noteAgoShort(String? iso) {
   final dt = DateTime.tryParse(iso);
   if (dt == null) return '';
   final diff = DateTime.now().toUtc().difference(dt.toUtc());
-  if (diff.isNegative || diff.inMinutes < 1) return 'сая';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}м';
-  if (diff.inHours < 24) return '${diff.inHours}ц';
-  return '${diff.inDays}ө';
+  if (diff.isNegative || diff.inMinutes < 1) return tr('сая');
+  if (diff.inMinutes < 60) return tr('{0}м', [diff.inMinutes]);
+  if (diff.inHours < 24) return tr('{0}ц', [diff.inHours]);
+  return tr('{0}ө', [diff.inDays]);
 }
 
 /// Instagram-маягийн Note мөр — DM жагсаалтын дээр. Note нь 24ц богино статус,
@@ -313,11 +314,11 @@ class NotesRowState extends State<NotesRow> {
                         onPressed: () => showReportSheet(sheetCtx,
                             targetType: 'note', targetId: n['id'] as String),
                         icon: const Icon(Icons.flag_outlined),
-                        label: const Text('Note-г мэдээлэх')),
+                        label: Text(tr('Note-г мэдээлэх'))),
                   const SizedBox(height: 18),
                   // Primary товч — нэгдсэн GradientButton (DS-03)
                   GradientButton(
-                    label: 'Note-д хариулах',
+                    label: tr('Note-д хариулах'),
                     onPressed: () {
                       Navigator.of(sheetCtx).pop();
                       final note = (n['text'] as String? ?? '').trim();
@@ -352,7 +353,7 @@ class NotesRowState extends State<NotesRow> {
             // Өөрийн note (эсвэл "Note үлдээх")
             _NoteBubble(
               avatarUrl: _me?['avatar_url'] as String?,
-              username: 'Та',
+              username: tr('Та'),
               noteText: mine?['text'] as String?,
               venueName: mine?['venue_name'] as String?,
               createdAt: mine?['created_at'] as String?,
@@ -631,7 +632,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
     } catch (_) {
       if (mounted && _session.isCurrent) {
         setState(() => _error =
-            'Өөрчлөлтийг баталгаажуулж чадсангүй. Дахин оролдоно уу.');
+            tr('Өөрчлөлтийг баталгаажуулж чадсангүй. Дахин оролдоно уу.'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -650,13 +651,13 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
   Widget build(BuildContext context) {
     if (_stale || !_session.isCurrent) {
       // Full width: the M3 sheet's width is loose.
-      return const SafeArea(
+      return SafeArea(
           child: SizedBox(
               width: double.infinity,
               child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                      'Нэвтрэх хаяг өөрчлөгдсөн байна. Note-оо дахин нээнэ үү.',
+                      tr('Нэвтрэх хаяг өөрчлөгдсөн байна. Note-оо дахин нээнэ үү.'),
                       textAlign: TextAlign.center))));
     }
     final editing = widget.existing != null;
@@ -676,10 +677,10 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
             // Sheet-ийн гарчгийн мөр (DS-02): гарчиг, талбар, товч бүгд
             // хуудасны 20px gutter дээр.
-            const AppSheetHeader(
-                title: 'Note үлдээх',
-                subtitle: 'Найзууд чинь 24 цаг харна',
-                padding: EdgeInsetsDirectional.only(bottom: AppSpacing.x3)),
+            AppSheetHeader(
+                title: tr('Note үлдээх'),
+                subtitle: tr('Найзууд чинь 24 цаг харна'),
+                padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.x3)),
             ContentReviewNotice(
                 status: widget.existing?['moderation_status'] as String? ??
                     'approved'),
@@ -692,7 +693,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
               style:
                   AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
               decoration: InputDecoration(
-                  hintText: 'Юу бодож байна?',
+                  hintText: tr('Юу бодож байна?'),
                   hintStyle: AppTextStyles.bodyMd
                       .copyWith(color: AppColors.textTertiary),
                   filled: true,
@@ -733,7 +734,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
                       child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 11),
                           child: Text(
-                              _venueName ?? 'Газар тэмдэглэх (заавал биш)',
+                              _venueName ?? tr('Газар тэмдэглэх (заавал биш)'),
                               style: AppTextStyles.bodyMd.copyWith(
                                   color: _venueName != null
                                       ? AppColors.textPrimary
@@ -748,7 +749,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
                                 }),
                         child: Semantics(
                             button: true,
-                            label: 'Газрыг арилгах',
+                            label: tr('Газрыг арилгах'),
                             child: SizedBox(
                                 width: 44,
                                 height: 44,
@@ -788,7 +789,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
               // owl + нэр хэвээр, давхар дарахыг өөрөө хаана.
               Expanded(
                   child: GradientButton(
-                      label: 'Хуваалцах', busy: _busy, onPressed: _save)),
+                      label: tr('Хуваалцах'), busy: _busy, onPressed: _save)),
             ]),
           ]))),
     );
@@ -867,16 +868,16 @@ class _VenueSearchSheetState extends State<_VenueSearchSheet> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             // Sheet-ийн гарчгийн мөр (DS-02): гарчиг ба талбар хуудасны
             // 20px gutter дээр.
-            const AppSheetHeader(
-                title: 'Газар сонгох',
-                padding: EdgeInsetsDirectional.only(bottom: AppSpacing.x3)),
+            AppSheetHeader(
+                title: tr('Газар сонгох'),
+                padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.x3)),
             TextField(
               autofocus: true,
               onChanged: _onChanged,
               style:
                   AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
               decoration: InputDecoration(
-                  hintText: 'Газар хайх...',
+                  hintText: tr('Газар хайх...'),
                   prefixIcon: SculptedIcon(AppIcons.search,
                       color: AppColors.textTertiary),
                   filled: true,
@@ -903,17 +904,17 @@ class _VenueSearchSheetState extends State<_VenueSearchSheet> {
                                 child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                    Text('Газруудыг ачаалж чадсангүй',
+                                    Text(tr('Газруудыг ачаалж чадсангүй'),
                                         textAlign: TextAlign.center,
                                         style: AppTextStyles.bodyMd.copyWith(
                                             color: AppColors.textSecondary)),
                                     TextButton(
                                         onPressed: () => _search(_query),
-                                        child: const Text('Дахин оролдох')),
+                                        child: Text(tr('Дахин оролдох'))),
                                   ]))
                             : _results.isEmpty
                             ? Center(
-                                child: Text('Газар олдсонгүй',
+                                child: Text(tr('Газар олдсонгүй##No places found'),
                                     style: AppTextStyles.bodyMd.copyWith(
                                         color: AppColors.textSecondary)))
                             : ListView.builder(

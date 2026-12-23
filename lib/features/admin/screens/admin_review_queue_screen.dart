@@ -11,18 +11,19 @@ import '../services/admin_console_service.dart';
 import '../widgets/admin_gate.dart';
 import '../widgets/admin_widgets.dart';
 import 'admin_records_screen.dart';
+import '../../../core/l10n/tr.dart';
 
-const _reviewKinds = {
-  'all': 'Бүх төрөл',
-  'post': 'Нийтлэл',
+Map<String, String> get _reviewKinds => {
+  'all': tr('Бүх төрөл'),
+  'post': tr('Нийтлэл##Post'),
   'story': 'Story',
-  'comment': 'Сэтгэгдэл',
-  'event': 'Эвент',
-  'review': 'Газрын үнэлгээ',
-  'profile': 'Профайл',
-  'note': 'Тэмдэглэл',
-  'collection': 'Нийтийн цуглуулга',
-  'venue': 'Газар',
+  'comment': tr('Сэтгэгдэл##Comment'),
+  'event': tr('Эвент'),
+  'review': tr('Газрын үнэлгээ'),
+  'profile': tr('Профайл'),
+  'note': tr('Тэмдэглэл'),
+  'collection': tr('Нийтийн цуглуулга'),
+  'venue': tr('Газар'),
 };
 
 /// One manual queue for text, photographs, and complete video review.
@@ -128,8 +129,8 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
         _busy = false;
         _error = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Шийдвэр болон аудитын баримтыг хадгаллаа.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Шийдвэр болон аудитын баримтыг хадгаллаа.'))));
       await _load();
     } catch (error) {
       if (!mounted || !access.session.isCurrent) return;
@@ -144,16 +145,16 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
 
   @override
   Widget build(BuildContext context) => AdminScaffold(
-        title: 'Нийтлэхийн өмнөх шалгалт',
+        title: tr('Нийтлэхийн өмнөх шалгалт'),
         onRefresh: _loading || _busy ? null : () => _load(),
         child: RefreshIndicator(
             onRefresh: () => _load(),
             child: ListView(padding: const EdgeInsets.all(20), children: [
-              const AdminIntro(
-                  title: 'Контентыг бүрэн шалгаарай',
+              AdminIntro(
+                  title: tr('Контентыг бүрэн шалгаарай'),
                   subtitle:
-                      'Бүх зураг, видеог бүтнээр нь үзэж, текст болон байршлыг шалгаад шийдвэр гаргана. '
-                      'Хүлээгдэж буй контент бусдад харагдахгүй. Хувийн мессежийн түүх энэ жагсаалтад орохгүй.'),
+                      tr('Бүх зураг, видеог бүтнээр нь үзэж, текст болон байршлыг шалгаад шийдвэр гаргана. '
+                      'Хүлээгдэж буй контент бусдад харагдахгүй. Хувийн мессежийн түүх энэ жагсаалтад орохгүй.')),
               Wrap(spacing: 12, runSpacing: 12, children: [
                 SizedBox(
                     width: 240,
@@ -161,7 +162,7 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
                         initialValue: _kind,
                         isExpanded: true,
                         decoration:
-                            const InputDecoration(labelText: 'Контентын төрөл'),
+                            InputDecoration(labelText: tr('Контентын төрөл')),
                         items: [
                           for (final entry in _reviewKinds.entries)
                             DropdownMenuItem(
@@ -181,14 +182,14 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
                         initialValue: _status,
                         isExpanded: true,
                         decoration:
-                            const InputDecoration(labelText: 'Шалгалтын төлөв'),
-                        items: const [
+                            InputDecoration(labelText: tr('Шалгалтын төлөв')),
+                        items: [
                           DropdownMenuItem(
-                              value: 'pending', child: Text('Хүлээгдэж буй')),
+                              value: 'pending', child: Text(tr('Хүлээгдэж буй'))),
                           DropdownMenuItem(
-                              value: 'approved', child: Text('Баталсан')),
+                              value: 'approved', child: Text(tr('Баталсан'))),
                           DropdownMenuItem(
-                              value: 'rejected', child: Text('Татгалзсан'))
+                              value: 'rejected', child: Text(tr('Татгалзсан##Rejected')))
                         ],
                         onChanged: _busy || _loading
                             ? null
@@ -208,19 +209,19 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
                               builder: (_) => const AdminGate(
                                   child: AdminRecordsScreen(kind: 'post')))),
                   icon: const Icon(Icons.manage_search),
-                  label: const Text('Нийтлэл, сэтгэгдлийн бусад удирдлага')),
+                  label: Text(tr('Нийтлэл, сэтгэгдлийн бусад удирдлага'))),
               if (_error != null)
                 AdminMessage(
                     icon: Icons.error_outline,
-                    title: 'Дахин шалгах шаардлагатай',
+                    title: tr('Дахин шалгах шаардлагатай'),
                     message: _error!.message,
                     onRetry: _loading || _busy ? null : () => _load()),
               if (_loading && _items.isEmpty) const AdminLoading(),
               if (!_loading && _error == null && _items.isEmpty)
-                const AdminMessage(
+                AdminMessage(
                     icon: Icons.task_alt,
-                    title: 'Энэ төлөвт контент алга',
-                    message: 'Өөр төлөв сонгох эсвэл жагсаалтыг шинэчилнэ үү.'),
+                    title: tr('Энэ төлөвт контент алга'),
+                    message: tr('Өөр төлөв сонгох эсвэл жагсаалтыг шинэчилнэ үү.')),
               for (final item in _items)
                 Padding(
                     padding: const EdgeInsets.only(bottom: 16),
@@ -232,7 +233,7 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
                     onPressed:
                         _loading || _busy ? null : () => _load(more: true),
                     icon: const Icon(Icons.expand_more),
-                    label: Text(_loading ? 'Уншиж байна…' : 'Цааш үзэх')),
+                    label: Text(_loading ? tr('Уншиж байна…') : tr('Цааш үзэх'))),
               const SizedBox(height: 24),
             ])),
       );
@@ -255,11 +256,11 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(_reviewKinds[item['kind']] ?? 'Контент',
+      Text(_reviewKinds[item['kind']] ?? tr('Контент'),
           style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 5),
       Text(
-          'Илгээсэн: ${adminDate(item['submitted_at'] ?? item['created_at'])}'),
+          tr('Илгээсэн: {0}', [adminDate(item['submitted_at'] ?? item['created_at'])])),
       const SizedBox(height: 12),
       SelectableText(const JsonEncoder.withIndent('  ').convert(content)),
       for (final url in media)
@@ -281,11 +282,11 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
                     width: double.infinity,
                     height: 240,
                     fit: BoxFit.contain,
-                    errorWidget: (_, __, ___) => const SizedBox(
+                    errorWidget: (_, __, ___) => SizedBox(
                         height: 80,
                         child: Center(
                             child: Text(
-                                'Медиа нээгдсэнгүй. Нээж үзтэл батлахгүй.'))))),
+                                tr('Медиа нээгдсэнгүй. Нээж үзтэл батлахгүй.')))))),
       const SizedBox(height: 12),
       SelectableText('ID: ${item['id']}'),
       if (item['status'] != 'rejected')
@@ -295,14 +296,14 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
                 onPressed:
                     _busy || _loading ? null : () => _decide(item, 'approved'),
                 icon: const Icon(Icons.check),
-                label: const Text('Шалгаад зөвшөөрөх')),
+                label: Text(tr('Шалгаад зөвшөөрөх'))),
           OutlinedButton.icon(
               onPressed:
                   _busy || _loading ? null : () => _decide(item, 'rejected'),
               icon: const Icon(Icons.block),
               label: Text(item['status'] == 'approved'
-                  ? 'Харагдахыг зогсоох'
-                  : 'Татгалзах')),
+                  ? tr('Харагдахыг зогсоох')
+                  : tr('Татгалзах##Reject'))),
         ]),
     ]);
   }
@@ -341,7 +342,7 @@ class _ReviewReasonState extends State<_ReviewReasonDialog> {
   Widget build(BuildContext context) => AlertDialog(
         scrollable: true,
         title: Text(
-            widget.approve ? 'Нийтлэхийг зөвшөөрөх' : 'Контентыг хязгаарлах'),
+            widget.approve ? tr('Нийтлэхийг зөвшөөрөх') : tr('Контентыг хязгаарлах')),
         content: SizedBox(
             width: 400,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -350,28 +351,28 @@ class _ReviewReasonState extends State<_ReviewReasonDialog> {
                   value: _checked,
                   onChanged: (value) =>
                       setState(() => _checked = value ?? false),
-                  title: const Text(
-                      'Бүх текст, зураг, видеог бүрэн үзэж шалгасан.')),
+                  title: Text(
+                      tr('Бүх текст, зураг, видеог бүрэн үзэж шалгасан.'))),
               TextField(
                   controller: _reason,
                   maxLength: 1000,
                   minLines: 3,
                   maxLines: 5,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(labelText: 'Шалтгаан')),
-              const Text('Хувийн мэдээлэл оруулахгүй. Аудитад хадгална.'),
+                  decoration: InputDecoration(labelText: tr('Шалтгаан'))),
+              Text(tr('Хувийн мэдээлэл оруулахгүй. Аудитад хадгална.')),
             ])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           FilledButton(
               onPressed: _checked &&
                       _reason.text.trim().runes.length >= 3 &&
                       widget.access.session.isCurrent
                   ? () => Navigator.pop(context, _reason.text.trim())
                   : null,
-              child: const Text('Баталгаажуулах'))
+              child: Text(tr('Баталгаажуулах')))
         ],
       );
 }

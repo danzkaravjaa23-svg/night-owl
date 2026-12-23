@@ -5,6 +5,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../models/user_profile.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/group_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 /// An invitation to a group that waits for my answer.
 class GroupInvite {
@@ -34,9 +35,9 @@ class GroupInvite {
         row['inviter_full_name'] as String?);
     return GroupInvite(
       groupId: group,
-      groupName: name.isEmpty ? 'Групп' : name,
+      groupName: name.isEmpty ? tr('Групп') : name,
       inviterId: inviter,
-      inviterName: shown.isEmpty ? 'Хэрэглэгч' : shown,
+      inviterName: shown.isEmpty ? tr('Хэрэглэгч') : shown,
       inviterAvatar: row['inviter_avatar_url'] as String?,
       members: (row['member_count'] as num?)?.toInt() ?? 0,
     );
@@ -47,11 +48,11 @@ class GroupInvite {
 /// asked.
 String addedMembersText(int added, int invited) {
   if (added > 0 && invited > 0) {
-    return '$added гишүүн нэмэгдлээ, $invited хүнд урилга илгээлээ';
+    return tr('{0} гишүүн нэмэгдлээ, {1} хүнд урилга илгээлээ', [added, invited]);
   }
-  if (invited > 0) return 'Урилга илгээлээ. Зөвшөөрвөл группт орно.';
-  if (added > 0) return 'Гишүүн нэмэгдлээ';
-  return 'Урилга аль хэдийн илгээгдсэн байна';
+  if (invited > 0) return tr('Урилга илгээлээ. Зөвшөөрвөл группт орно.');
+  if (added > 0) return tr('Гишүүн нэмэгдлээ');
+  return tr('Урилга аль хэдийн илгээгдсэн байна');
 }
 
 /// What the server said to my answer.

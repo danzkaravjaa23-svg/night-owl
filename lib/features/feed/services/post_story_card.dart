@@ -13,6 +13,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/image_crop.dart';
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import '../../../models/post.dart';
+import '../../../core/l10n/tr.dart';
 
 /// What the story composer opens with when a post is shared to a story.
 class StoryShareDraft {
@@ -300,22 +301,22 @@ Future<void> sharePostToStory(
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
   messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(const SnackBar(
-      content: Text('Story бэлдэж байна…'), duration: Duration(seconds: 20)));
+  messenger.showSnackBar(SnackBar(
+      content: Text(tr('Story бэлдэж байна…')), duration: const Duration(seconds: 20)));
   Uint8List? image;
   try {
     image = await ref.read(postStoryShareProvider).prepare(post);
     messenger.hideCurrentSnackBar();
     if (image == null) {
-      messenger.showSnackBar(const SnackBar(
+      messenger.showSnackBar(SnackBar(
           content: Text(
-              'Энэ нийтлэлийг story-д хуваалцах боломжгүй. Хаалттай бүртгэлийн нийтлэлийг хуваалцахгүй.')));
+              tr('Энэ нийтлэлийг story-д хуваалцах боломжгүй. Хаалттай бүртгэлийн нийтлэлийг хуваалцахгүй.'))));
       return;
     }
   } catch (_) {
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(const SnackBar(
-        content: Text('Story бэлдэж чадсангүй. Дахин оролдоно уу.')));
+    messenger.showSnackBar(SnackBar(
+        content: Text(tr('Story бэлдэж чадсангүй. Дахин оролдоно уу.'))));
     return;
   } finally {
     // Only the drawing is guarded: a composer that is left some other way

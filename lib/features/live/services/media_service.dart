@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/user_profile.dart';
 import '../providers/live_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Where and how to join one LiveKit room (from the livekit-token function).
 class MediaGrant {
@@ -63,25 +64,25 @@ class MediaService {
       final code = details is Map ? details['error'] : null;
       return switch (code) {
         'not_configured' =>
-          'Live болон дуудлага серверт хараахан идэвхжээгүй байна.',
-        'not_allowed' => 'Энэ өрөөнд нэгдэх боломжгүй.',
-        'sign_in_required' => 'Дахин нэвтэрнэ үү.',
-        _ => 'Холбогдож чадсангүй. Дахин оролдоно уу.',
+          tr('Live болон дуудлага серверт хараахан идэвхжээгүй байна.'),
+        'not_allowed' => tr('Энэ өрөөнд нэгдэх боломжгүй.'),
+        'sign_in_required' => tr('Дахин нэвтэрнэ үү.'),
+        _ => tr('Холбогдож чадсангүй. Дахин оролдоно уу.'),
       };
     }
     if (text.contains('100 followers')) {
-      return 'Live хийхэд дор хаяж 100 дагагч хэрэгтэй.';
+      return tr('Live хийхэд дор хаяж 100 дагагч хэрэгтэй.');
     }
     if (text.contains('cannot be called')) {
-      return 'Энэ хүн рүү залгах боломжгүй. Мессеж бичих боломжтой хүн рүү л залгана.';
+      return tr('Энэ хүн рүү залгах боломжгүй. Мессеж бичих боломжтой хүн рүү л залгана.');
     }
     if (text.contains('Too many calls')) {
-      return 'Хэт олон дуудлага хийлээ. Түр хүлээгээд дахин оролдоно уу.';
+      return tr('Хэт олон дуудлага хийлээ. Түр хүлээгээд дахин оролдоно уу.');
     }
     if (text.contains('no longer ringing')) {
-      return 'Дуудлага дууссан байна.';
+      return tr('Дуудлага дууссан байна.');
     }
-    return 'Холбогдож чадсангүй. Дахин оролдоно уу.';
+    return tr('Холбогдож чадсангүй. Дахин оролдоно уу.');
   }
 
   Future<T> _guard<T>(Future<T> Function() action) async {
@@ -102,7 +103,7 @@ class MediaService {
         if (data is! Map ||
             data['url'] is! String ||
             data['token'] is! String) {
-          throw const MediaFailure('Холбогдож чадсангүй. Дахин оролдоно уу.');
+          throw MediaFailure(tr('Холбогдож чадсангүй. Дахин оролдоно уу.'));
         }
         return MediaGrant(
             url: data['url'] as String, token: data['token'] as String);
@@ -130,7 +131,7 @@ class MediaService {
   Future<String> startLive() => _guard(() async {
         final data = await _db.rpc('start_live');
         final id = data is Map ? data['id'] as String? : null;
-        if (id == null) throw const MediaFailure('Live эхлүүлж чадсангүй.');
+        if (id == null) throw MediaFailure(tr('Live эхлүүлж чадсангүй.'));
         return id;
       });
 
@@ -209,11 +210,11 @@ class MediaService {
       final name = UserProfile.nameToShow(
           profile?['username'] as String?, profile?['full_name'] as String?);
       return (
-        name: name.isEmpty ? 'Хэрэглэгч' : name,
+        name: name.isEmpty ? tr('Хэрэглэгч') : name,
         avatar: profile?['avatar_url'] as String?
       );
     } catch (_) {
-      return (name: 'Хэрэглэгч', avatar: null);
+      return (name: tr('Хэрэглэгч'), avatar: null);
     }
   }
 

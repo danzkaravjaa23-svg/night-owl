@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import 'night_owl_brand.dart';
+import '../l10n/tr.dart';
 
 /// Өргөн дэлгэц (веб / таблет / desktop) дээр аппыг утасны өргөнөөр
 /// голлуулж хязгаарлана — ингэснээр товч, зураг, текст сунахгүй,
@@ -90,7 +91,7 @@ class _DesktopBrand extends StatelessWidget {
                       letterSpacing: -1.4,
                       fontWeight: FontWeight.w700)),
               const SizedBox(height: 16),
-              Text('Сайхан үдэш.\nХамтдаа.',
+              Text(tr('Сайхан үдэш.\nХамтдаа.'),
                   style: TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 18,

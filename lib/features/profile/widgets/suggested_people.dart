@@ -15,6 +15,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../providers/follow_provider.dart';
 import '../services/people_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// People the signed-in person does not follow yet, best guesses first.
 final suggestedPeopleProvider =
@@ -88,8 +89,8 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
       ref.invalidate(currentProfileProvider);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Дагаж чадсангүй. Дахин оролдоно уу.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Дагаж чадсангүй. Дахин оролдоно уу.'))));
       }
     } finally {
       _busy.remove(id);
@@ -140,13 +141,13 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
             const SizedBox(height: AppSpacing.x2),
             if (status == 'none')
               GradientButton(
-                  label: person.followsMe ? 'Буцааж дагах' : 'Дагах',
+                  label: person.followsMe ? tr('Буцааж дагах') : tr('Дагах'),
                   size: GradientButtonSize.sm,
                   busy: busy,
                   onPressed: () => _toggle(person))
             else
               OutlineButton(
-                  label: status == 'requested' ? 'Хүсэлттэй' : 'Дагасан',
+                  label: status == 'requested' ? tr('Хүсэлттэй') : tr('Дагасан'),
                   size: GradientButtonSize.sm,
                   onPressed: busy ? null : () => _toggle(person)),
           ]),
@@ -156,7 +157,7 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
           right: 0,
           child: Semantics(
             button: true,
-            label: 'Санал болгохоос хасах',
+            label: tr('Санал болгохоос хасах'),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _dismissed.add(id)),
@@ -191,14 +192,14 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
             padding: AppSpacing.pageH,
             child: Row(children: [
               Expanded(
-                  child: Text('Танд санал болгох хүмүүс',
+                  child: Text(tr('Танд санал болгох хүмүүс'),
                       style: AppTextStyles.h3)),
               if (widget.foldable)
                 Icon(
                     _folded
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
-                    semanticLabel: _folded ? 'Дэлгэх' : 'Хураах',
+                    semanticLabel: _folded ? tr('Дэлгэх') : tr('Хураах##Collapse'),
                     color: AppColors.textSecondary),
             ]),
           ),

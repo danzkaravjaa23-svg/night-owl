@@ -12,7 +12,6 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
-import '../../../core/l10n/app_strings.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -32,6 +31,7 @@ import '../push_nudge.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart'
     show followRequestsProvider;
+import '../../../core/l10n/tr.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
@@ -174,7 +174,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
         _loading = false;
         _error = _notifs.isEmpty;
       });
-      if (_notifs.isNotEmpty) _showError('Шинэчлэхэд алдаа гарлаа');
+      if (_notifs.isNotEmpty) _showError(tr('Шинэчлэхэд алдаа гарлаа'));
     } finally {
       if (_active) setState(() => _loadInFlight = false);
     }
@@ -216,7 +216,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     } catch (_) {
       if (!mounted || !_active) return;
       setState(() => _followed.remove(id));
-      _showError('Дагаж чадсангүй. Дахин оролдоно уу.');
+      _showError(tr('Дагаж чадсангүй. Дахин оролдоно уу.'));
     }
   }
 
@@ -265,7 +265,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
           () => _notifs = _notifs.map((n) => {...n, 'is_read': true}).toList());
       ref.invalidate(notificationsProvider);
     } catch (_) {
-      if (_active) _showError('Алдаа гарлаа — дахин оролдоно уу');
+      if (_active) _showError(tr('Алдаа гарлаа — дахин оролдоно уу'));
     } finally {
       if (_active) setState(() => _markingAll = false);
     }
@@ -304,7 +304,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
           ref.invalidate(notificationsProvider);
         } catch (_) {
           if (!mounted || !_active) return;
-          _showError('Уншсан төлөв хадгалагдсангүй — дахин оролдоно уу');
+          _showError(tr('Уншсан төлөв хадгалагдсангүй — дахин оролдоно уу'));
         }
       }
       if (!mounted || !_active) return;
@@ -339,7 +339,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       } else if (postId != null) {
         await context.push('/post/$postId');
       } else {
-        _showError('Контент олдсонгүй');
+        _showError(tr('Контент олдсонгүй'));
       }
     } finally {
       if (_active) setState(() => _openingIds.remove(id));
@@ -352,12 +352,12 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     try {
       ring = await StoryService.ring(id);
     } catch (_) {
-      if (_active) _showError('Story-г нээж чадсангүй — дахин оролдоно уу');
+      if (_active) _showError(tr('Story-г нээж чадсангүй — дахин оролдоно уу'));
       return;
     }
     if (!mounted || !_active) return;
     if (ring == null) {
-      _showError('Энэ story дууссан эсвэл устгагдсан байна');
+      _showError(tr('Энэ story дууссан эсвэл устгагдсан байна'));
       return;
     }
     final shown = ring;
@@ -378,7 +378,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
           await ref.read(mediaServiceProvider).activeLives(userId: hostId);
       liveId = lives.firstOrNull?.id;
     } catch (_) {
-      if (_active) _showError('Live-ийг нээж чадсангүй — дахин оролдоно уу');
+      if (_active) _showError(tr('Live-ийг нээж чадсангүй — дахин оролдоно уу'));
       return;
     }
     if (!mounted || !_active) return;
@@ -414,15 +414,15 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     }
     final out = <Object>[];
     if (today.isNotEmpty) {
-      out.add('Өнөөдөр');
+      out.add(tr('Өнөөдөр'));
       out.addAll(together(today));
     }
     if (week.isNotEmpty) {
-      out.add('Энэ 7 хоног');
+      out.add(tr('Энэ 7 хоног'));
       out.addAll(together(week));
     }
     if (earlier.isNotEmpty) {
-      out.add('Өмнөх');
+      out.add(tr('Өмнөх'));
       out.addAll(together(earlier));
     }
     return out;
@@ -450,12 +450,12 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
               // Tab биш тул буцах товч үргэлж харагдана; pop хийх хуудасгүй
               // (deep link) бол feed рүү.
               AppHeader.title(
-                title: 'Мэдэгдэл',
+                title: tr('Мэдэгдэл'),
                 fallbackLocation: AppRoutes.feed,
                 actions: [
                   GlassIconButton(
                       icon: Icons.person_add_outlined,
-                      tooltip: 'Дагах хүсэлтүүд',
+                      tooltip: tr('Дагах хүсэлтүүд'),
                       onTap: () => context.push('/privacy')),
                 ],
               ),
@@ -467,7 +467,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text('$unread шинэ',
+                        Text(tr('{0} шинэ', [unread]),
                             style: AppTextStyles.bodySm
                                 .copyWith(color: AppColors.accentText)),
                         // Not while opening the list is marking the rows:
@@ -490,7 +490,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
                                           strokeWidth: 2))
                                   : const Icon(Icons.done_all_rounded,
                                       size: 18),
-                              label: const Text('Бүгдийг уншсан')),
+                              label: Text(tr('Бүгдийг уншсан'))),
                       ]),
                 ),
             ],
@@ -620,12 +620,12 @@ class _NotifTile extends StatelessWidget {
     final profiles = notif['profiles'] as Map?;
     final shown = UserProfile.nameToShow(
         profiles?['username'] as String?, profiles?['full_name'] as String?);
-    final name = shown.isEmpty ? 'Хэрэглэгч' : shown;
+    final name = shown.isEmpty ? tr('Хэрэглэгч') : shown;
     final avatarUrl = profiles?['avatar_url'] as String?;
     final initial = name.characters.first.toUpperCase();
     final others = notif['others'] as int? ?? 0;
     final message = type == 'call' && others > 0
-        ? 'танд ${others + 1} удаа залгалаа'
+        ? tr('танд {0} удаа залгалаа', [others + 1])
         : notificationText(notif['message'] as String? ?? '',
         username: profiles?['username'] as String?,
         actorName: notif['actor_name'] as String?);
@@ -664,7 +664,7 @@ class _NotifTile extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: !opening,
-      label: isRead ? 'Уншсан мэдэгдэл' : 'Шинэ мэдэгдэл',
+      label: isRead ? tr('Уншсан мэдэгдэл') : tr('Шинэ мэдэгдэл'),
       child: Padding(
         // 8 + 12 inside: the picture stands on the page's own edge.
         padding: const EdgeInsets.fromLTRB(8, 1, 8, 1),
@@ -711,7 +711,7 @@ class _NotifTile extends StatelessWidget {
                                   color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w700)),
                           if (type == 'like' && others > 0)
-                            TextSpan(text: 'болон бусад $others хүн '),
+                            TextSpan(text: tr('болон бусад {0} хүн ', [others])),
                           TextSpan(text: message),
                         ]),
                         maxLines: 4,
@@ -728,12 +728,12 @@ class _NotifTile extends StatelessWidget {
                 if (follow case final state?)
                   state == 'none'
                       ? GradientButton(
-                          label: 'Дагах',
+                          label: tr('Дагах'),
                           size: GradientButtonSize.sm,
                           fullWidth: false,
                           onPressed: onFollow)
                       : OutlineButton(
-                          label: state == 'requested' ? 'Хүсэлттэй' : 'Дагасан',
+                          label: state == 'requested' ? tr('Хүсэлттэй') : tr('Дагасан'),
                           size: GradientButtonSize.sm,
                           fullWidth: false,
                           onPressed: null)
@@ -770,11 +770,11 @@ class _NotifTile extends StatelessWidget {
     final parsed = DateTime.tryParse(iso);
     if (parsed == null) return '';
     final d = DateTime.now().difference(parsed);
-    if (d.inSeconds < 60) return 'саяхан';
-    if (d.inMinutes < 60) return '${d.inMinutes} мин';
-    if (d.inHours < 24) return '${d.inHours} цаг';
-    if (d.inDays < 7) return '${d.inDays} өдөр';
-    return '${(d.inDays / 7).floor()} долоо хоног';
+    if (d.inSeconds < 60) return tr('саяхан');
+    if (d.inMinutes < 60) return tr('{0} мин', [d.inMinutes]);
+    if (d.inHours < 24) return tr('{0} цаг', [d.inHours]);
+    if (d.inDays < 7) return tr('{0} өдөр', [d.inDays]);
+    return tr('{0} долоо хоног', [(d.inDays / 7).floor()]);
   }
 }
 
@@ -831,8 +831,8 @@ class _EmptyNotifState extends StatelessWidget {
                       child: EmptyState(
                         illustration:
                             'assets/images/illustrations/empty_notif.svg',
-                        title: AppStrings.mn.notifEmptyTitle,
-                        subtitle: AppStrings.mn.notifEmptyBody,
+                        title: tr('Мэдэгдэл алга'),
+                        subtitle: tr('Шинэ лайк, дагагч, сэтгэгдэл энд харагдана.'),
                       )),
                 )),
       );
@@ -847,14 +847,14 @@ class _ErrorState extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.textTertiary),
           const SizedBox(height: 12),
-          Text('Алдаа гарлаа — дахин оролдоно уу',
+          Text(tr('Алдаа гарлаа — дахин оролдоно уу'),
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMd
                   .copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: 14),
           // Нэгдсэн primary CTA — GradientButton (md)
           GradientButton(
-              label: 'Дахин оролдох',
+              label: tr('Дахин оролдох'),
               onPressed: onRetry,
               size: GradientButtonSize.md,
               fullWidth: false),
@@ -875,9 +875,9 @@ class _SkeletonList extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         itemCount: 9,
         itemBuilder: (_, i) => i == 0
-            ? const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: OwlLoading(size: 40, message: 'Мэдэгдэл ачаалж байна'))
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: OwlLoading(size: 40, message: tr('Мэдэгдэл ачаалж байна')))
             : Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

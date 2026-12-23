@@ -12,6 +12,7 @@ import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Profile identity and actions, using the person's actual profile data.
 class ProfileHeader extends StatelessWidget {
@@ -50,7 +51,7 @@ class ProfileHeader extends StatelessWidget {
         ? name
         : username.isNotEmpty
             ? '@$username'
-            : 'Профайл';
+            : tr('Профайл');
     final coverHeight = 140 + MediaQuery.paddingOf(context).top;
     final cover = _ProfileCover(url: profile.coverUrl, busy: coverBusy);
     final avatarFrame = Container(
@@ -96,19 +97,19 @@ class ProfileHeader extends StatelessWidget {
                         right: 0,
                         child: AppHeader.media(
                             title:
-                                username.isEmpty ? 'Миний профайл' : username,
+                                username.isEmpty ? tr('Миний профайл') : username,
                             centerTitle: true,
                             scrim: true,
                             leading: GlassIconButton(
                                 icon: AppIcons.more,
                                 onMedia: true,
-                                tooltip: 'Профайлын үйлдлүүд',
+                                tooltip: tr('Профайлын үйлдлүүд'),
                                 onTap: onActions),
                             actions: [
                               GlassIconButton(
                                   icon: Icons.settings_outlined,
                                   onMedia: true,
-                                  tooltip: 'Тохиргоо',
+                                  tooltip: tr('Тохиргоо'),
                                   onTap: onSettings),
                             ])),
                   ]),
@@ -125,16 +126,20 @@ class ProfileHeader extends StatelessWidget {
                                   Expanded(
                                       child: _ProfileStat(
                                           count: profile.postsCount,
-                                          label: 'Пост')),
+                                          label: profile.postsCount == 1
+                                              ? tr('Пост##Post')
+                                              : tr('Пост'))),
                                   Expanded(
                                       child: _ProfileStat(
                                           count: profile.followersCount,
-                                          label: 'Дагагч',
+                                          label: profile.followersCount == 1
+                                              ? tr('Дагагч##one')
+                                              : tr('Дагагч'),
                                           onPressed: onFollowers)),
                                   Expanded(
                                       child: _ProfileStat(
                                           count: profile.followingCount,
-                                          label: 'Дагаж буй',
+                                          label: tr('Дагаж буй'),
                                           onPressed: onFollowing)),
                                 ]);
                             if (constraints.maxWidth < 360 &&
@@ -170,7 +175,7 @@ class ProfileHeader extends StatelessWidget {
                                   Padding(
                                       padding: const EdgeInsets.only(top: 3),
                                       child: Tooltip(
-                                          message: 'Баталгаажсан профайл',
+                                          message: tr('Баталгаажсан профайл'),
                                           child: Icon(Icons.verified,
                                               color: AppColors.accentText,
                                               size: 18))),
@@ -223,7 +228,7 @@ class ProfileHeader extends StatelessWidget {
                                             fontWeight: FontWeight.w600)),
                                     icon: SculptedIcon(Icons.edit_outlined,
                                         size: 16, color: AppColors.textPrimary),
-                                    label: const Text('Профайл засах',
+                                    label: Text(tr('Профайл засах'),
                                         textAlign: TextAlign.center)));
                             final share = PressFeedback(
                                 child: OutlinedButton.icon(
@@ -244,7 +249,7 @@ class ProfileHeader extends StatelessWidget {
                                             fontWeight: FontWeight.w600)),
                                     icon: SculptedIcon(AppIcons.share,
                                         size: 16, color: AppColors.textPrimary),
-                                    label: const Text('Хуваалцах',
+                                    label: Text(tr('Хуваалцах'),
                                         textAlign: TextAlign.center)));
                             if (constraints.maxWidth < 360 &&
                                 MediaQuery.textScalerOf(context).scale(13) >
@@ -275,7 +280,7 @@ class ProfileHeader extends StatelessWidget {
                   child: GlassIconButton(
                       icon: Icons.photo_camera_outlined,
                       onMedia: true,
-                      tooltip: 'Нүүр зураг солих',
+                      tooltip: tr('Нүүр зураг солих'),
                       onTap: coverBusy ? null : onEditCover)),
             ])));
   }
@@ -290,7 +295,7 @@ class ProfileContentTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
-        const labels = ['Нийтлэл', 'Хадгалсан', 'Бичлэг', 'Repost'];
+        final labels = [tr('Нийтлэл'), tr('Хадгалсан'), tr('Бичлэг'), tr('Repost##many')];
         final labelStyle = AppTextStyles.labelLg.copyWith(fontSize: 13);
         final labelWidth = constraints.maxWidth / labels.length - 8;
         final stacked = labels.any((label) {
@@ -502,11 +507,11 @@ class _ProfileCover extends StatelessWidget {
               AppColors.bgBase
             ]))),
         if (busy)
-          const Center(
+          Center(
               child: OwlLoading(
                   size: 32,
                   compact: true,
                   onDark: true,
-                  message: 'Нүүр зургийг хадгалж байна')),
+                  message: tr('Нүүр зургийг хадгалж байна'))),
       ]));
 }

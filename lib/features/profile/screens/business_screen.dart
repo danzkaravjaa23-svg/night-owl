@@ -18,6 +18,7 @@ import '../../../models/venue.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../events/providers/event_provider.dart';
 import '../../events/providers/featured_events_provider.dart';
+import '../../../core/l10n/tr.dart';
 
 class _BusinessData {
   final List<Venue> venues;
@@ -59,7 +60,7 @@ final _businessDataProvider = FutureProvider.autoDispose<_BusinessData>((ref) as
 String _when(String startsAt) {
   final d = DateTime.parse(startsAt).toLocal();
   String two(int n) => '$n'.padLeft(2, '0');
-  return '${d.month}-р сарын ${d.day}, ${two(d.hour)}:${two(d.minute)}';
+  return tr('{0}-р сарын {1}, {2}:{3}', [d.month, d.day, two(d.hour), two(d.minute)]);
 }
 
 class BusinessScreen extends ConsumerStatefulWidget {
@@ -80,7 +81,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
       ref.invalidate(currentProfileProvider);
     } catch (_) {
       if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Идэвхжүүлж чадсангүй. Дахин оролдоно уу'))); }
+        SnackBar(content: Text(tr('Идэвхжүүлж чадсангүй. Дахин оролдоно уу')))); }
     } finally { if (mounted) setState(() => _busy = false); }
   }
   Future<void> _editVenue([String? id]) async {
@@ -89,14 +90,14 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
   }
   Future<void> _cancel(Map<String, dynamic> event) async {
     final yes = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: const Text('Эвентийг цуцлах уу?'),
-      content: Text('«${event['title']}» устаж, хэнд ч харагдахгүй болно. Буцаах боломжгүй.'),
+      title: Text(tr('Эвентийг цуцлах уу?')),
+      content: Text(tr('«{0}» устаж, хэнд ч харагдахгүй болно. Буцаах боломжгүй.', [event['title']])),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Болих')),
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr('Болих##Keep event'))),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.dangerFill, foregroundColor: Colors.white),
-          onPressed: () => Navigator.pop(dialog, true), child: const Text('Цуцлах')),
+          onPressed: () => Navigator.pop(dialog, true), child: Text(tr('Цуцлах##Cancel event'))),
       ]));
     final me = SupabaseService.currentUser?.id;
     if (yes != true || me == null || !mounted) return;
@@ -111,7 +112,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
     if (!mounted) return;
     setState(() => _cancelling = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(gone
-      ? 'Эвент цуцлагдлаа' : 'Эвентийг цуцалж чадсангүй. Дахин оролдоно уу')));
+      ? tr('Эвент цуцлагдлаа') : tr('Эвентийг цуцалж чадсангүй. Дахин оролдоно уу'))));
     ref.invalidate(_businessDataProvider);
     ref.invalidate(upcomingEventsProvider);
     ref.invalidate(featuredEventsProvider);
@@ -121,25 +122,25 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
     final profile = ref.watch(currentProfileProvider);
     return Scaffold(backgroundColor: AppColors.bgBase,
       // Нэгдсэн толгой (DS-06): pop хийх хуудасгүй бол Профайл руу
-      appBar: const AppHeader.title(
-          title: 'Бизнес самбар', fallbackLocation: AppRoutes.profile),
+      appBar: AppHeader.title(
+          title: tr('Бизнес самбар'), fallbackLocation: AppRoutes.profile),
       body: ref.watch(_businessDataProvider).when(
-        loading: () => const Center(
-          child: OwlLoading(message: 'Бизнесийн мэдээлэл ачаалж байна')),
+        loading: () => Center(
+          child: OwlLoading(message: tr('Бизнесийн мэдээлэл ачаалж байна'))),
         error: (_, __) => Center(child: TextButton(onPressed: () => ref.invalidate(_businessDataProvider),
-          child: const Text('Мэдээлэл ачаалсангүй · Дахин оролдох'))),
+          child: Text(tr('Мэдээлэл ачаалсангүй · Дахин оролдох')))),
         data: (data) => RefreshIndicator(onRefresh: () => ref.refresh(_businessDataProvider.future),
           child: ListView(physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(20), children: [
-              Text('Таны газрууд. Таны үйл явдал.', style: AppTextStyles.h2),
+              Text(tr('Таны газрууд. Таны үйл явдал.'), style: AppTextStyles.h2),
               const SizedBox(height: 12),
-              Text('Өөрийн газрын мэдээлэл, зураг, ажиллах цаг болон эвентээ нэг дор удирдаарай.',
+              Text(tr('Өөрийн газрын мэдээлэл, зураг, ажиллах цаг болон эвентээ нэг дор удирдаарай.'),
                 style: AppTextStyles.bodyMd.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 20),
               // Бизнес хаяг идэвхжүүлэх — энэ хэсгийн primary (busy үед owl +
               // "түр хүлээнэ үү" дэлгэц уншигчид)
               if (profile.hasValue && profile.value != null && !profile.value!.isBusiness)
-                GradientButton(label: 'Бизнес хаяг идэвхжүүлэх',
+                GradientButton(label: tr('Бизнес хаяг идэвхжүүлэх'),
                   icon: const Icon(Icons.business_center_outlined),
                   busy: _busy, onPressed: _becomeBusiness),
               const SizedBox(height: 12),
@@ -150,21 +151,21 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                 final w = MediaQuery.textScalerOf(context).scale(14) > 20
                     ? c.maxWidth : (c.maxWidth - 12) / 2;
                 return Wrap(spacing: 12, runSpacing: 12, children: [
-                  _stat('Газрууд', data.venues.length, w), _stat('Пост', data.posts, w),
-                  _stat('Удахгүй болох эвент', data.events.length, w),
-                  if (data.guests != null) _stat('Идэвхтэй check-in', data.guests!, w),
+                  _stat(tr('Газрууд'), data.venues.length, w), _stat(tr('Пост'), data.posts, w),
+                  _stat(tr('Удахгүй болох эвент'), data.events.length, w),
+                  if (data.guests != null) _stat(tr('Идэвхтэй check-in'), data.guests!, w),
                 ]);
               }),
               const SizedBox(height: 24),
               // Үйлдлүүд: primary + secondary (DS-03)
-              GradientButton(label: 'Эвент нэмэх',
+              GradientButton(label: tr('Эвент нэмэх'),
                 icon: const Icon(Icons.event_outlined),
                 onPressed: () async {
                   await context.push(AppRoutes.createEvent);
                   if (mounted) ref.invalidate(_businessDataProvider);
                 }),
               const SizedBox(height: 12),
-              OutlineButton(label: data.venues.isEmpty ? 'Газраа бүртгэх' : 'Газрын мэдээлэл засах',
+              OutlineButton(label: data.venues.isEmpty ? tr('Газраа бүртгэх') : tr('Газрын мэдээлэл засах'),
                 icon: const Icon(Icons.storefront_outlined),
                 onPressed: () => _editVenue()),
               const SizedBox(height: 24),
@@ -172,18 +173,18 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                 // Газрын төрөл — emoji биш icon (DS-09)
                 leading: Icon(AppIcons.venueType(venue.type)),
                 title: Text(venue.name), subtitle: Text(venue.hasLocation
-                  ? venue.district ?? venue.typeLabel : 'Байршлаа бүртгэнэ үү'),
+                  ? venue.district ?? venue.typeLabel : tr('Байршлаа бүртгэнэ үү')),
                 trailing: const Icon(Icons.edit_outlined), onTap: () => _editVenue(venue.id))),
               if (data.events.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.x4),
-                Text('Таны эвентүүд', style: AppTextStyles.h3),
+                Text(tr('Таны эвентүүд'), style: AppTextStyles.h3),
                 const SizedBox(height: AppSpacing.x2),
                 for (final event in data.events) _mine(event['moderation_status'] as String?, ListTile(
                   leading: const Icon(Icons.event_outlined),
                   title: Text(event['title'] as String),
                   subtitle: Text(_when(event['starts_at'] as String)),
                   trailing: TextButton(onPressed: _cancelling ? null : () => _cancel(event),
-                    child: const Text('Цуцлах')))),
+                    child: Text(tr('Цуцлах'))))),
               ],
             ]))),
     );

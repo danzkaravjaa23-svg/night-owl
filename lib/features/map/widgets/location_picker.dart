@@ -16,6 +16,7 @@ import '../../../models/venue.dart';
 import '../providers/venue_provider.dart';
 import '../services/location_service.dart';
 import '../services/nearby_places.dart';
+import '../../../core/l10n/tr.dart';
 
 /// A point on the map, with the name of the place there when one was chosen.
 typedef PickedPlace = ({LatLng at, String? name});
@@ -24,10 +25,9 @@ typedef PickedPlace = ({LatLng at, String? name});
 /// confirm. Returns null when closed without choosing.
 Future<LatLng?> pickLocation(BuildContext context,
         {LatLng? initial,
-        String title = 'Байршил сонгох',
-        String hint =
-            'Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.',
-        String confirm = 'Энэ байршлыг сонгох'}) async =>
+        String? title,
+        String? hint,
+        String? confirm}) async =>
     (await _open(
             context,
             LocationPickerScreen(
@@ -59,7 +59,7 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
 
   /// Where the person is, when that is known already.
   final LatLng? here;
-  final String title, hint, confirm;
+  final String? title, hint, confirm;
 
   /// Whether to offer the places around the pin.
   final bool places;
@@ -67,10 +67,9 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
       {super.key,
       this.initial,
       this.here,
-      this.title = 'Байршил сонгох',
-      this.hint =
-          'Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.',
-      this.confirm = 'Энэ байршлыг сонгох',
+      this.title,
+      this.hint,
+      this.confirm,
       this.places = false});
 
   /// Sükhbaatar Square: the starting view when no location is set yet.
@@ -171,7 +170,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
         backgroundColor: AppColors.bgBase,
-        title: Text(widget.title, style: AppTextStyles.h3),
+        title: Text(widget.title ?? tr('Байршил сонгох'), style: AppTextStyles.h3),
       ),
       body: Stack(children: [
         FlutterMap(
@@ -220,7 +219,10 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
               decoration: BoxDecoration(
                   color: AppColors.bgElevated.withValues(alpha: .92),
                   borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Text(widget.hint, style: AppTextStyles.bodySm),
+              child: Text(
+                  widget.hint ??
+                      tr('Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.'),
+                  style: AppTextStyles.bodySm),
             ),
           ),
         ),
@@ -264,7 +266,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                           minimumSize: const Size.fromHeight(52)),
                       onPressed: () => _confirm(place),
                       icon: const Icon(Icons.check_rounded),
-                      label: Text(widget.confirm),
+                      label: Text(widget.confirm ?? tr('Энэ байршлыг сонгох')),
                     ),
                   ),
                 ]),
@@ -289,15 +291,15 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                 title: item.venue.name,
                 note: [
                   item.venue.typeLabel,
-                  if (item.metres >= 10) '${item.metres} м'
+                  if (item.metres >= 10) tr('{0} м', [item.metres])
                 ].join(' · '),
                 selected: item.venue.id == chosen?.id,
                 onTap: () => _choose(item.venue)),
           _PlaceChip(
               key: const ValueKey('location-place-none'),
               icon: Icons.location_on_outlined,
-              title: 'Зөвхөн цэг',
-              note: 'Газрын нэргүй',
+              title: tr('Зөвхөн цэг'),
+              note: tr('Газрын нэргүй'),
               selected: chosen == null,
               onTap: () => setState(() {
                     _tapped = null;
@@ -333,7 +335,7 @@ class _RecenterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: 'Миний байгаа газар',
+        message: tr('Миний байгаа газар'),
         child: Material(
           key: const ValueKey('location-picker-recenter'),
           color: AppColors.bgElevated,

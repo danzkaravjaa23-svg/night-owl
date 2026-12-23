@@ -8,6 +8,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/auth_callback.dart';
 import 'account_metadata_service.dart';
 import 'apple_web_sdk.dart';
+import '../../../core/l10n/tr.dart';
 
 class AppleDeletionChallenge {
   final String nonce, clientId;
@@ -115,23 +116,23 @@ Future<void> requireAppleProvider({http.Client? client}) async {
       headers: {'apikey': AppConstants.supabaseAnonKey},
     ).timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) {
-      throw const AppleSignInFailure(
-          'Нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.');
+      throw AppleSignInFailure(
+          tr('Нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.'));
     }
     final settings = jsonDecode(response.body);
     final external = settings is Map ? settings['external'] : null;
     if (external is! Map || external['apple'] is! bool) {
-      throw const AppleSignInFailure(
-          'Нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.');
+      throw AppleSignInFailure(
+          tr('Нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.'));
     }
     if (external['apple'] != true) {
-      throw const AppleSignInFailure(
-          'Apple нэвтрэлт одоогоор идэвхгүй байна. Имэйлээр нэвтэрнэ үү.');
+      throw AppleSignInFailure(
+          tr('Apple нэвтрэлт одоогоор идэвхгүй байна. Имэйлээр нэвтэрнэ үү.'));
     }
   } on AppleSignInFailure {
     rethrow;
   } catch (_) {
-    throw const AppleSignInFailure('Сүлжээгээ шалгаад дахин оролдоно уу.');
+    throw AppleSignInFailure(tr('Сүлжээгээ шалгаад дахин оролдоно уу.'));
   } finally {
     if (client == null) connection.close();
   }
@@ -142,8 +143,8 @@ Future<void> signInWithApple() async {
   final auth = Supabase.instance.client.auth;
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
     if (!await SignInWithApple.isAvailable()) {
-      throw const AppleSignInFailure(
-          'Энэ төхөөрөмж Apple нэвтрэлтийг дэмжихгүй байна.');
+      throw AppleSignInFailure(
+          tr('Энэ төхөөрөмж Apple нэвтрэлтийг дэмжихгүй байна.'));
     }
     final rawNonce = auth.generateRawNonce();
     final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
@@ -158,13 +159,13 @@ Future<void> signInWithApple() async {
       );
     } on SignInWithAppleAuthorizationException catch (error) {
       if (error.code == AuthorizationErrorCode.canceled) return;
-      throw const AppleSignInFailure(
-          'Apple-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.');
+      throw AppleSignInFailure(
+          tr('Apple-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.'));
     }
     final token = credential.identityToken;
     if (token == null || token.isEmpty) {
-      throw const AppleSignInFailure(
-          'Apple-ээс нэвтрэх баталгаа ирсэнгүй. Дахин оролдоно уу.');
+      throw AppleSignInFailure(
+          tr('Apple-ээс нэвтрэх баталгаа ирсэнгүй. Дахин оролдоно уу.'));
     }
     final response = await auth.signInWithIdToken(
       provider: OAuthProvider.apple,
@@ -172,8 +173,8 @@ Future<void> signInWithApple() async {
       nonce: rawNonce,
     );
     if (response.session == null || response.user == null) {
-      throw const AppleSignInFailure(
-          'Нэвтрэлт баталгаажаагүй байна. Дахин оролдоно уу.');
+      throw AppleSignInFailure(
+          tr('Нэвтрэлт баталгаажаагүй байна. Дахин оролдоно уу.'));
     }
     // Apple provides a name only on first authorization. Keep it for setup,
     // without replacing a name the user already entered on an earlier login.
@@ -204,7 +205,7 @@ Future<void> signInWithApple() async {
     authScreenLaunchMode: LaunchMode.externalApplication,
   );
   if (!opened) {
-    throw const AppleSignInFailure(
-        'Apple нэвтрэх хуудсыг нээж чадсангүй. Дахин оролдоно уу.');
+    throw AppleSignInFailure(
+        tr('Apple нэвтрэх хуудсыг нээж чадсангүй. Дахин оролдоно уу.'));
   }
 }

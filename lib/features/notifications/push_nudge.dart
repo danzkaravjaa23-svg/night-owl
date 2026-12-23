@@ -9,6 +9,7 @@ import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/phone_app.dart';
 import '../auth/providers/auth_provider.dart';
+import '../../core/l10n/tr.dart';
 
 /// Last known iOS notification permission ('authorized' | 'denied' |
 /// 'notDetermined'; null until it has been read). Written by
@@ -27,12 +28,10 @@ final pushRegistrationStateProvider =
 /// Bumped to ask PushNotificationsListener for a fresh sync.
 final pushSyncRequestProvider = StateProvider<int>((_) => 0);
 
-const pushDeniedHint =
-    'iPhone-ий Тохиргоо → Night Owl UB → Мэдэгдэл хэсгээс зөвшөөрнө үү';
+String get pushDeniedHint => tr('iPhone-ий Тохиргоо → Night Owl UB → Мэдэгдэл хэсгээс зөвшөөрнө үү');
 
 /// Android has no push yet: said here and in Settings.
-const pushMissingHint =
-    'Android утсанд апп хаалттай үед мэдэгдэл, дуудлага одоогоор ирэхгүй.';
+String get pushMissingHint => tr('Android утсанд апп хаалттай үед мэдэгдэл, дуудлага одоогоор ирэхгүй.');
 
 /// "Turn push on" for the nudge card and Settings: iOS is asked while it can
 /// still be asked; once denied only iOS Settings can change it. Returns the
@@ -111,9 +110,30 @@ class PushNudgeCard extends ConsumerWidget {
         facts.hiddenUntil > now().millisecondsSinceEpoch) {
       return const SizedBox.shrink();
     }
+    // Beside the button large text would have no room left for its words.
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final words = Text(
+        supported
+            ? tr('Апп хаалттай үед мэдэгдэл ирэхгүй байна')
+            : pushMissingHint,
+        style: AppTextStyles.bodySm
+            .copyWith(color: AppColors.textPrimary, height: 1.35));
+    final turnOn = TextButton(
+        onPressed: () {
+          final messenger = ScaffoldMessenger.maybeOf(context);
+          turnPushOn(ref,
+              toast: (message) => messenger?.showSnackBar(SnackBar(
+                  content: Text(message),
+                  duration: const Duration(seconds: 2))));
+        },
+        style: TextButton.styleFrom(
+            foregroundColor: AppColors.accentStart,
+            minimumSize: const Size(48, 44),
+            padding: EdgeInsets.symmetric(horizontal: stacked ? 0 : 10)),
+        child: Text(tr('Асаах')));
     return Semantics(
       container: true,
-      label: supported ? 'Push мэдэгдэл унтраалттай' : null,
+      label: supported ? tr('Push мэдэгдэл унтраалттай') : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
         child: Material(
@@ -130,29 +150,13 @@ class PushNudgeCard extends ConsumerWidget {
                       size: 20, color: AppColors.warning)),
               const SizedBox(width: 10),
               Expanded(
-                  child: Text(
-                      supported
-                          ? 'Апп хаалттай үед мэдэгдэл ирэхгүй байна'
-                          : pushMissingHint,
-                      style: AppTextStyles.bodySm.copyWith(
-                          color: AppColors.textPrimary, height: 1.35))),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [words, if (supported && stacked) turnOn])),
               const SizedBox(width: 4),
-              if (supported)
-                TextButton(
-                    onPressed: () {
-                      final messenger = ScaffoldMessenger.maybeOf(context);
-                      turnPushOn(ref,
-                          toast: (message) => messenger?.showSnackBar(SnackBar(
-                              content: Text(message),
-                              duration: const Duration(seconds: 2))));
-                    },
-                    style: TextButton.styleFrom(
-                        foregroundColor: AppColors.accentStart,
-                        minimumSize: const Size(48, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 10)),
-                    child: const Text('Асаах')),
+              if (supported && !stacked) turnOn,
               IconButton(
-                  tooltip: 'Хаах',
+                  tooltip: tr('Хаах'),
                   style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
                   onPressed: () => _hide(context, ref, me),
                   icon: Icon(Icons.close_rounded,

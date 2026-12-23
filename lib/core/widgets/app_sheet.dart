@@ -6,6 +6,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../theme/app_theme.dart';
 import 'app_motion.dart';
+import '../l10n/tr.dart';
 
 /// Whether the sheet that [context] is in is still open. Pulled down while it
 /// waited for an answer, it is mounted until it has slid away, and closing it
@@ -267,7 +268,7 @@ class AppSheetHeader extends StatelessWidget {
         if (trailing != null) trailing!,
         if (showClose || onClose != null)
           IconButton(
-            tooltip: 'Хаах',
+            tooltip: tr('Хаах'),
             onPressed: onClose ?? () => Navigator.of(context).maybePop(),
             icon: Icon(AppIcons.close, color: secondary),
           ),

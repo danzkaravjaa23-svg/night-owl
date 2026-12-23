@@ -10,6 +10,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/network_video.dart';
 import '../services/chat_media.dart' show chatPosterSuffix;
+import '../../../core/l10n/tr.dart';
 
 /// Where the pictures below are kept on the phone. Tests give none.
 BaseCacheManager? Function() chatFrameStore = DefaultCacheManager.new;
@@ -73,7 +74,7 @@ class ChatVideoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: 'Бичлэг тоглуулах',
+        label: tr('Бичлэг тоглуулах'),
         child: GestureDetector(
           onTap: onTap,
           child: ClipRRect(
@@ -149,7 +150,7 @@ class _ChatVideoViewer extends StatelessWidget {
             top: MediaQuery.paddingOf(context).top + 8,
             left: 8,
             child: IconButton(
-                tooltip: 'Хаах',
+                tooltip: tr('Хаах'),
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close_rounded,
                     color: Colors.white, size: 28)),

@@ -12,6 +12,7 @@ import '../../feathers/services/feather_service.dart';
 import '../../feed/widgets/mention_picker.dart';
 import '../widgets/admin_gate.dart';
 import '../widgets/admin_widgets.dart';
+import '../../../core/l10n/tr.dart';
 
 final _adminFeathersProvider = FutureProvider.autoDispose<AdminFeathers>(
     (ref) => ref.watch(featherServiceProvider).admin());
@@ -35,16 +36,16 @@ class _FeathersState extends ConsumerState<_Feathers> {
 
   /// Runs one change and reads everything again.
   Future<void> _change(Future<void> Function(FeatherService service) change,
-      {String done = 'Хадгаллаа'}) async {
+      {String? done}) async {
     if (_busy) return;
     setState(() => _busy = true);
-    var text = done;
+    var text = done ?? tr('Хадгаллаа');
     try {
       await change(ref.read(featherServiceProvider));
       ref.invalidate(_adminFeathersProvider);
       ref.invalidate(feathersProvider);
     } catch (_) {
-      text = 'Хадгалж чадсангүй. Дахин оролдоно уу.';
+      text = tr('Хадгалж чадсангүй. Дахин оролдоно уу.');
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -58,7 +59,7 @@ class _FeathersState extends ConsumerState<_Feathers> {
               AlertDialog(title: Text(title), content: Text(text), actions: [
                 TextButton(
                     onPressed: () => Navigator.of(dialog).pop(false),
-                    child: const Text('Болих')),
+                    child: Text(tr('Болих'))),
                 FilledButton(
                     onPressed: () => Navigator.of(dialog).pop(true),
                     child: Text(yes)),
@@ -67,8 +68,8 @@ class _FeathersState extends ConsumerState<_Feathers> {
 
   Future<void> _switch(bool on) async {
     if (!on &&
-        !await _sure('Өдийг түр зогсоох уу?',
-            'Хэн ч шинэ өд авахгүй. Цуглуулсан өд хэвээр үлдэнэ.', 'Зогсоох')) {
+        !await _sure(tr('Өдийг түр зогсоох уу?'),
+            tr('Хэн ч шинэ өд авахгүй. Цуглуулсан өд хэвээр үлдэнэ.'), tr('Зогсоох'))) {
       return;
     }
     await _change((service) => service.setEnabled(on));
@@ -76,8 +77,8 @@ class _FeathersState extends ConsumerState<_Feathers> {
 
   Future<void> _addVenue() async {
     final place = await pickDiscoveryVenue(context,
-        title: 'Түнш газар нэмэх',
-        helperText: 'Зочид нь тэндээс код авч өд цуглуулна.');
+        title: tr('Түнш газар нэмэх'),
+        helperText: tr('Зочид нь тэндээс код авч өд цуглуулна.'));
     if (place == null) return;
     await _change((service) => service.setVenue(place['ref'] as String, true));
   }
@@ -85,16 +86,16 @@ class _FeathersState extends ConsumerState<_Feathers> {
   Future<void> _addStaff(AdminFeatherVenue venue) async {
     final person = await pickMention(context,
         tagged: {for (final one in venue.staff) one.id},
-        title: 'Ажилтан нэмэх',
-        subtitle: '${venue.name}-ийн кодыг энэ хүн утаснаасаа харна.');
+        title: tr('Ажилтан нэмэх'),
+        subtitle: tr('{0}-ийн кодыг энэ хүн утаснаасаа харна.', [venue.name]));
     if (person == null) return;
     await _change((service) => service.setStaff(venue.ref, person.id, true));
   }
 
   Future<void> _removeStaff(
       AdminFeatherVenue venue, ({String id, String username}) person) async {
-    if (!await _sure('${person.username} хасах уу?',
-        '${venue.name}-ийн кодыг цаашид харахгүй.', 'Хасах')) {
+    if (!await _sure(tr('{0} хасах уу?', [person.username]),
+        tr('{0}-ийн кодыг цаашид харахгүй.', [venue.name]), tr('Хасах'))) {
       return;
     }
     await _change((service) => service.setStaff(venue.ref, person.id, false));
@@ -105,7 +106,7 @@ class _FeathersState extends ConsumerState<_Feathers> {
         context: context, builder: (_) => _ReasonDialog(row));
     if (reason == null) return;
     await _change((service) => service.takeBack(row.entry.id, reason),
-        done: 'Өдийг цуцаллаа');
+        done: tr('Өдийг цуцаллаа'));
   }
 
   @override
@@ -113,15 +114,15 @@ class _FeathersState extends ConsumerState<_Feathers> {
     final overview = ref.watch(_adminFeathersProvider);
     void refresh() => ref.invalidate(_adminFeathersProvider);
     return AdminScaffold(
-      title: 'Өд',
+      title: tr('Өд'),
       onRefresh: refresh,
       child: overview.when(
         skipLoadingOnRefresh: true,
         loading: () => const AdminLoading(),
         error: (_, __) => AdminMessage(
             icon: Icons.cloud_off,
-            title: 'Ачаалж чадсангүй',
-            message: 'Сүлжээгээ шалгаад дахин оролдоно уу.',
+            title: tr('Ачаалж чадсангүй'),
+            message: tr('Сүлжээгээ шалгаад дахин оролдоно уу.'),
             onRetry: refresh),
         data: _page,
       ),
@@ -135,25 +136,25 @@ class _FeathersState extends ConsumerState<_Feathers> {
           SettingsCard(children: [
             SettingsRow(
                 icon: Icons.power_settings_new_rounded,
-                title: 'Өд цуглуулах',
-                subtitle: data.enabled ? 'Ажиллаж байна' : 'Түр зогссон',
+                title: tr('Өд цуглуулах'),
+                subtitle: data.enabled ? tr('Ажиллаж байна') : tr('Түр зогссон'),
                 onTap: _busy ? null : () => _switch(!data.enabled),
                 trailing: SettingsSwitch(
                     value: data.enabled, onChanged: _busy ? null : _switch)),
             const SettingsDivider(),
             SettingsRow(
                 icon: Icons.insights_outlined,
-                title: '${featherCount(data.monthGiven)} өд',
+                title: tr('{0} өд', [featherCount(data.monthGiven)]),
                 subtitle:
-                    'Энэ сард тараасан. Дээд хязгаар ${featherCount(data.monthBudget)}.'),
+                    tr('Энэ сард тараасан. Дээд хязгаар {0}.', [featherCount(data.monthBudget)])),
             const SettingsDivider(),
             SettingsRow(
                 icon: Icons.people_outline,
-                title: '${data.people} хүн',
-                subtitle: 'Өдтэй хэрэглэгчид'),
+                title: tr('{0} хүн', [data.people]),
+                subtitle: tr('Өдтэй хэрэглэгчид')),
           ]),
           const SizedBox(height: AppSpacing.x6),
-          const SettingsSectionLabel('Түнш газрууд'),
+          SettingsSectionLabel(tr('Түнш газрууд')),
           const SizedBox(height: AppSpacing.x3),
           for (final venue in data.venues) ...[
             _venue(venue),
@@ -163,14 +164,14 @@ class _FeathersState extends ConsumerState<_Feathers> {
             SettingsRow(
                 key: const ValueKey('admin-feather-venue-add'),
                 icon: Icons.add_location_alt_outlined,
-                title: 'Түнш газар нэмэх',
+                title: tr('Түнш газар нэмэх'),
                 onTap: _busy ? null : _addVenue),
           ]),
           const SizedBox(height: AppSpacing.x6),
-          const SettingsSectionLabel('Сүүлийн өд'),
+          SettingsSectionLabel(tr('Сүүлийн өд')),
           const SizedBox(height: AppSpacing.x3),
           if (data.entries.isEmpty)
-            Text('Одоогоор хэн ч өд аваагүй байна.',
+            Text(tr('Одоогоор хэн ч өд аваагүй байна.'),
                 style: AppTextStyles.bodyMd
                     .copyWith(color: AppColors.textSecondary))
           else
@@ -193,7 +194,7 @@ class _FeathersState extends ConsumerState<_Feathers> {
             icon: AppIcons.venue,
             title: venue.name,
             subtitle:
-                'Өнөө шөнө ${venue.tonight}, энэ сард ${venue.month} зочин',
+                tr('Өнөө шөнө {0}, энэ сард {1} зочин', [venue.tonight, venue.month]),
             onTap: _busy
                 ? null
                 : () => _change(
@@ -209,9 +210,9 @@ class _FeathersState extends ConsumerState<_Feathers> {
           SettingsRow(
               icon: Icons.badge_outlined,
               title: person.username,
-              subtitle: 'Код үзүүлэх ажилтан',
+              subtitle: tr('Код үзүүлэх ажилтан'),
               trailing: IconButton(
-                  tooltip: 'Хасах',
+                  tooltip: tr('Хасах'),
                   icon: const Icon(AppIcons.close),
                   onPressed: _busy ? null : () => _removeStaff(venue, person))),
         ],
@@ -219,7 +220,7 @@ class _FeathersState extends ConsumerState<_Feathers> {
         SettingsRow(
             key: ValueKey('admin-feather-staff-${venue.ref}'),
             icon: Icons.person_add_alt_1_outlined,
-            title: 'Ажилтан нэмэх',
+            title: tr('Ажилтан нэмэх'),
             onTap: _busy ? null : () => _addStaff(venue)),
       ]);
 }
@@ -242,14 +243,14 @@ class _ReasonDialogState extends State<_ReasonDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Өдийг цуцлах уу?'),
+        title: Text(tr('Өдийг цуцлах уу?')),
         content: SingleChildScrollView(
           child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                    '${widget.row.username}: ${featherCount(widget.row.entry.amount)} өд. Үйлдэл, шалтгаан түүхэнд бүртгэгдэнэ.',
+                    tr('{0}: {1} өд. Үйлдэл, шалтгаан түүхэнд бүртгэгдэнэ.', [widget.row.username, featherCount(widget.row.entry.amount)]),
                     style: AppTextStyles.bodyMd),
                 const SizedBox(height: AppSpacing.x3),
                 TextField(
@@ -259,13 +260,13 @@ class _ReasonDialogState extends State<_ReasonDialog> {
                     maxLines: 4,
                     maxLength: 1000,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(hintText: 'Шалтгаан')),
+                    decoration: InputDecoration(hintText: tr('Шалтгаан'))),
               ]),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Болих')),
+              child: Text(tr('Болих'))),
           FilledButton(
               style: FilledButton.styleFrom(
                   backgroundColor: AppColors.dangerFill,
@@ -273,7 +274,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
               onPressed: _reason.text.trim().length < 3
                   ? null
                   : () => Navigator.of(context).pop(_reason.text),
-              child: const Text('Цуцлах')),
+              child: Text(tr('Цуцлах##Take back'))),
         ],
       );
 }

@@ -15,6 +15,7 @@ import '../widgets/likers_sheet.dart';
 import '../widgets/tagged_text.dart';
 import '../../post/widgets/post_music.dart';
 import '../../../models/user_profile.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Full-screen viewer for the feed: opens at the tapped post and swipes up
 /// through the following posts (photos and videos), like Instagram.
@@ -132,7 +133,7 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
             left: 6,
             child: _RoundButton(
               icon: Icons.close_rounded,
-              label: 'Хаах',
+              label: tr('Хаах'),
               onTap: () => Navigator.of(context).pop(),
             ),
           ),
@@ -141,7 +142,7 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
             right: 6,
             child: _RoundButton(
               icon: _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-              label: _muted ? 'Дуу асаах' : 'Дуу хаах',
+              label: _muted ? tr('Дуу асаах') : tr('Дуу хаах'),
               onTap: () => setState(() => _muted = !_muted),
             ),
           ),
@@ -392,7 +393,7 @@ class _ViewerPageState extends State<_ViewerPage> {
             icon:
                 _liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
             color: _liked ? const Color(0xFFFF3B5C) : Colors.white,
-            label: _likes > 0 ? '$_likes' : 'Лайк',
+            label: _likes > 0 ? '$_likes' : tr('Лайк'),
             onTap: _like,
             onLongPress: widget.onLikers,
           ),
@@ -400,7 +401,7 @@ class _ViewerPageState extends State<_ViewerPage> {
           _SideAction(
             icon: Icons.chat_bubble_outline_rounded,
             label:
-                post.commentsCount > 0 ? post.formattedComments : 'Сэтгэгдэл',
+                post.commentsCount > 0 ? post.formattedComments : tr('Сэтгэгдэл##Comment'),
             onTap: () => showCommentsSheet(context, post.id,
                 onCount: widget.onCommented),
           ),
@@ -408,7 +409,7 @@ class _ViewerPageState extends State<_ViewerPage> {
           // The post's own page: share, save, edit, delete, report.
           _SideAction(
             icon: AppIcons.more,
-            label: 'Бусад',
+            label: tr('Бусад'),
             onTap: widget.onOpenPost,
           ),
         ]),

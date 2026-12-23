@@ -13,6 +13,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../dm/widgets/search_field.dart';
 import '../../feed/services/close_friends.dart';
 import '../services/people_service.dart';
+import '../../../core/l10n/tr.dart';
 
 /// Who sees my close-friends stories. The people on the list come first, then
 /// the ones I follow; anybody else is found by name.
@@ -112,8 +113,8 @@ class _CloseFriendsScreenState extends ConsumerState<CloseFriendsScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => on ? _on.remove(id) : _on.add(id));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Хадгалж чадсангүй. Дахин оролдоно уу.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Хадгалж чадсангүй. Дахин оролдоно уу.'))));
     } finally {
       _busy.remove(id);
     }
@@ -125,14 +126,14 @@ class _CloseFriendsScreenState extends ConsumerState<CloseFriendsScreen> {
     final people = searching ? _found : _start;
     return Scaffold(
       backgroundColor: AppColors.bgBase,
-      appBar: const AppHeader.title(title: 'Ойрын найзууд'),
+      appBar: AppHeader.title(title: tr('Ойрын найзууд')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
               AppSpacing.page, AppSpacing.x2, AppSpacing.page, AppSpacing.x3),
           child: Text(
-              '"Ойрын найзууд"-д хуваалцсан story-г зөвхөн энд сонгосон '
-              '${_on.length} хүн харна. Жагсаалтад орсон, хасагдсаныг хэн ч мэдэхгүй.',
+              tr('"Ойрын найзууд"-д хуваалцсан story-г зөвхөн энд сонгосон '
+              '{0} хүн харна. Жагсаалтад орсон, хасагдсаныг хэн ч мэдэхгүй.', [_on.length]),
               style: AppTextStyles.bodySm
                   .copyWith(color: AppColors.textSecondary)),
         ),
@@ -141,7 +142,7 @@ class _CloseFriendsScreenState extends ConsumerState<CloseFriendsScreen> {
           child: SearchField(
               key: const ValueKey('close-friends-search'),
               controller: _search,
-              hint: 'Нэрээр хайх...',
+              hint: tr('Нэрээр хайх...'),
               onChanged: _typed),
         ),
         const SizedBox(height: AppSpacing.x2),
@@ -152,13 +153,13 @@ class _CloseFriendsScreenState extends ConsumerState<CloseFriendsScreen> {
                   ? Center(
                       child: TextButton(
                           onPressed: _load,
-                          child: const Text('Ачаалж чадсангүй. Дахин оролдох')))
+                          child: Text(tr('Ачаалж чадсангүй. Дахин оролдох'))))
                   : people.isEmpty
                       ? Center(
                           child: Text(
                               searching
-                                  ? 'Хүн олдсонгүй.'
-                                  : 'Нэрээр нь хайж нэмээрэй.',
+                                  ? tr('Хүн олдсонгүй.')
+                                  : tr('Нэрээр нь хайж нэмээрэй.'),
                               style: AppTextStyles.bodyMd
                                   .copyWith(color: AppColors.textSecondary)))
                       : ListView.builder(
