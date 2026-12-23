@@ -844,6 +844,8 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
     session.outputURL = output
     session.outputFileType = .mp4
     session.shouldOptimizeForNetworkUse = true
+    // Not the place where it was filmed, nor the phone.
+    session.metadataItemFilter = AVMetadataItemFilter.forSharing()
     // The 720p preset alone writes about 7 Mbps. A byte budget of 2.8 Mbps
     // (measured: a 23.7 MB 1080p clip becomes 4.1 MB) is what streaming apps
     // use for phone video and is what every viewer then downloads.
@@ -853,7 +855,6 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
     }
     session.exportAsynchronously {
       DispatchQueue.main.async {
-        let before = NightOwlVideo.fileSize(path)
         let after = NightOwlVideo.fileSize(output.path)
         if matrix != nil {
           if session.status == .completed, after > 0 { return result(output.path) }
@@ -862,9 +863,9 @@ final class NightOwlVideo: NSObject, FlutterPlugin {
             FlutterError(
               code: "export", message: session.error?.localizedDescription, details: nil))
         }
-        // Keep the original when export failed or did not make it smaller.
-        guard session.status == .completed, after > 0, before == 0 || after < before
-        else {
+        // The original only when the export failed: it still says where it was
+        // filmed, so a copy that did not get smaller is the better one.
+        guard session.status == .completed, after > 0 else {
           try? FileManager.default.removeItem(at: output)
           result(nil)
           return

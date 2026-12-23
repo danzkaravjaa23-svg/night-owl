@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/video_compress.dart';
+import '../../../core/utils/photo_info.dart';
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import 'chat_attachments.dart';
 
@@ -68,7 +69,7 @@ class ChatMediaPicker {
         (file.mimeType?.startsWith('video/') ?? false);
     return video
         ? ChatMediaPick.video(file)
-        : ChatMediaPick.photo(await file.readAsBytes());
+        : ChatMediaPick.photo(withoutCameraInfo(await file.readAsBytes()));
   }
 
   /// Uploads a picture to the private chat bucket under [ownerId] and

@@ -3,10 +3,13 @@ import 'dart:async';
 import 'dart:html' as html;
 import 'dart:typed_data';
 
+import 'photo_info.dart';
+
 /// Зургийн bytes-ийг canvas-аар resize + JPEG болгож багасгана.
 /// Алдаа гарвал / томров эх bytes-ээ буцаана.
 Future<Uint8List> compressToJpeg(Uint8List bytes,
     {int maxDim = 1440, num quality = 0.82}) async {
+  bytes = withoutCameraInfo(bytes); // some ways below send them as they are
   try {
     final srcBlob = html.Blob([bytes]);
     final url = html.Url.createObjectUrl(srcBlob);

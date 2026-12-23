@@ -1,8 +1,11 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:night_owl_ub/core/utils/image_compress.dart';
 import 'package:night_owl_ub/core/utils/image_crop.dart';
+import 'package:night_owl_ub/core/utils/photo_info.dart';
 
 /// A 4x2 picture: left half red, right half blue.
 Future<ui.Image> _redBlue() {
@@ -19,6 +22,31 @@ bool _isRed(img.Pixel p) => p.r > 180 && p.b < 90;
 bool _isBlue(img.Pixel p) => p.b > 180 && p.r < 90;
 
 void main() {
+  test('a photo leaves the phone without the place it was taken', () async {
+    final taken = img.Image(width: 40, height: 20);
+    taken.exif.imageIfd
+      ..orientation = 6
+      ..['Model'] = 'Phone';
+    taken.exif.gpsIfd.setGpsLocation(latitude: 47.9188, longitude: 106.9176);
+    final photo = img.encodeJpg(taken);
+    expect(img.decodeJpgExif(photo)!.gpsIfd.gpsLatitude, isNotNull,
+        reason: 'the photo to start with knows its place');
+
+    final clean = withoutCameraInfo(photo);
+    final left = img.decodeJpgExif(clean)!;
+    expect(left.gpsIfd.isEmpty, isTrue);
+    expect(left.imageIfd.keys.toList(), [0x0112], reason: 'only the way up');
+    expect(left.imageIfd.orientation, 6);
+    expect(img.decodeJpg(clean)!.width, img.decodeJpg(photo)!.width);
+    expect(withoutCameraInfo(clean), clean);
+
+    final small = await compressToJpeg(photo);
+    expect(img.decodeJpgExif(small)?.gpsIfd.isEmpty ?? true, isTrue);
+    expect(img.decodeJpg(small)!.width, 20, reason: 'turned the right way up');
+    final other = Uint8List.fromList([1, 2, 3, 4, 5]);
+    expect(withoutCameraInfo(other), same(other));
+  });
+
   testWidgets('the whole picture keeps its size and colours', (tester) async {
     final jpeg = await tester.runAsync(() async {
       final image = await _redBlue();

@@ -15,5 +15,7 @@ Uint8List _encode(({Uint8List bytes, int maxDim, num quality}) request) {
       width: resized.width >= resized.height ? request.maxDim : null,
       height: resized.height > resized.width ? request.maxDim : null);
   }
+  // The encoder would write back where and when the photo was taken.
+  resized.exif = image.ExifData();
   return image.encodeJpg(resized, quality: (request.quality * 100).round().clamp(1, 100));
 }

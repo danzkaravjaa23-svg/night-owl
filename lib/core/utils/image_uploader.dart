@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_service.dart';
 import '../services/video_compress.dart';
 import '../constants/app_constants.dart';
+import 'photo_info.dart';
 
 /// Сонгосон видео 'posts'/'stories' bucket-ийн file_size_limit-ээс (50 MB) том
 class VideoTooLargeException implements Exception {
@@ -28,7 +29,7 @@ class ImageUploader {
       maxWidth: maxWidth,
     );
     if (xFile == null) return null;
-    return xFile.readAsBytes();
+    return withoutCameraInfo(await xFile.readAsBytes());
   }
 
   /// Camera-с зураг авч bytes буцаана
@@ -39,7 +40,7 @@ class ImageUploader {
       maxWidth: AppConstants.imageMaxWidth.toDouble(),
     );
     if (xFile == null) return null;
-    return xFile.readAsBytes();
+    return withoutCameraInfo(await xFile.readAsBytes());
   }
 
   /// Gallery-с видео сонгоод (bytes, ext) буцаана

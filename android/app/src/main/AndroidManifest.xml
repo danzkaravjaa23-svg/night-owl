@@ -18,11 +18,12 @@
     <!-- Brought by the camera package for Android 9 and older; a story is
          recorded into the app's own folder and needs none of it. -->
     <uses-permission tools:node="remove" android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <uses-permission tools:node="remove" android:name="android.permission.READ_EXTERNAL_STORAGE"/>
 
     <!-- The permissions above and those of the plugins would otherwise hide the
          app in Google Play from devices without one of these. -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
-    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" tools:replace="android:required"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
     <uses-feature android:name="android.hardware.location" android:required="false"/>
