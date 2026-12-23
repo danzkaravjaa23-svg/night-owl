@@ -1,0 +1,15 @@
+Build 34 - three wishes of the testers
+
+New
+1. Story: the words on a photo or a video are moved with a finger and made larger or smaller with two. The corner of the frame does it with one finger, and a tap edits them.
+2. Place of a story or a post: the places near you come first, with how far they are. The search still finds every place of the city.
+3. Answer a message on the notice itself: hold the notice (or pull it down), write, send. The app stays closed. On a locked phone Face ID is asked first. It works in groups too.
+
+From build 33, if you skipped it
+4. Groups tell you when somebody writes and show what is unread. The app speaks Mongolian or English. Search in a chat. Swipe between the tabs.
+
+Please check on a real phone
+- Hold a message's notice while you watch a video in another app, and answer. Did it arrive?
+- Answer with no signal: does the phone say that it was not sent?
+- Put words on a video story, make them larger, turn them and share. Do others see them where you put them?
+- Add the place where you are to a story. Was it in the first rows?

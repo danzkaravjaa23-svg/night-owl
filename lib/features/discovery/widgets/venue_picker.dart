@@ -6,6 +6,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../map/services/location_service.dart';
 import '../../map/services/nearby_places.dart';
+import '../../../models/venue.dart';
 import '../services/discovery_service.dart';
 import '../../../core/l10n/tr.dart';
 
@@ -268,7 +269,7 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
 
   Widget _heading(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.x4, AppSpacing.x3, AppSpacing.x4, AppSpacing.x1),
+          AppSpacing.page, AppSpacing.x3, AppSpacing.page, AppSpacing.x1),
       child: Text(text, style: Theme.of(context).textTheme.labelLarge));
 
   Widget _row(JsonRow row) {
@@ -277,8 +278,7 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
     final description = address?.isNotEmpty == true
         ? address!
         : (row['district'] as String?)?.trim() ??
-            (row['venue_type'] as String?)?.trim() ??
-            '';
+            Venue.typeLabelOf(row['venue_type'] as String?);
     return ListTile(
         selected: selected,
         leading: Icon(

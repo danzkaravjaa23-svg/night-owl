@@ -187,7 +187,8 @@ class Venue {
 
   /// The kind of place, in the app's language (the stored key stays
   /// English). The same names the place editor offers.
-  String get typeLabel => switch (type) {
+  String get typeLabel => typeLabelOf(type);
+  static String typeLabelOf(String? type) => switch (type) {
         'bar' => tr('Бар'),
         'karaoke' => tr('Караоке'),
         'jazz' => tr('Жазз'),

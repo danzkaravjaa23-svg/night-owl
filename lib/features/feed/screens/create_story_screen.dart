@@ -745,7 +745,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         _toast(error is PublicationFailure ? error.message : failed);
       }
     } finally {
-      if (mounted) setState(() => _picking = false);
+      if (mounted) {
+        setState(() => _picking = false);
+        if (_text.isNotEmpty) _measureWords(); // a draft brought them
+      }
     }
   }
 
@@ -877,6 +880,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
             TextField(
               controller: ctrl,
               autofocus: true,
+              // Mongolian in Latin letters: "baina" became "Bain's".
+              autocorrect: false,
               maxLines: 3,
               style: TextStyle(color: AppColors.textPrimary),
               decoration: InputDecoration(
@@ -904,16 +909,21 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       // Its corner and frame say at once that it can be moved and resized.
       _stickerPicked = res.trim().isEmpty ? null : _words;
     });
-    // Measured anew once the font itself has come.
-    unawaited(storyFontsReady().then((_) {
-      if (mounted) setState(() {});
-    }, onError: (Object _) {}));
+    _measureWords();
     await _tagNamed(res);
   }
 
   // Story-гийн sheet-үүд дээрх диалог шиг theme-ийг дагана. Агуулгын өнгийг
   // sheet-ийн Theme-ээс авдаг тул `showAppSheet(dark: true)` болгоход ч зөв
   // уншигдана. Хаахдаа ЗӨВХӨН sheet-ийн context-ийг хэрэглэнэ.
+  /// The words are measured anew once their font has come.
+  void _measureWords() {
+    storyTextStyle(_font, _color, 20); // asks for it
+    storyFontsReady().then((_) {
+      if (mounted) setState(() {});
+    }, onError: (Object _) {});
+  }
+
   Future<void> _pickSticker() async {
     if (!_canEdit) return;
     final e = await showAppSheet<String>(
@@ -1584,7 +1594,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                         _toolBtnChild(
                             Text('Aa',
                                 style: storyTextStyle(_font, 0, 15)),
-                            () => setState(() => _font = (_font + 1) % 4)),
+                            () {
+                              setState(() => _font = (_font + 1) % 4);
+                              _measureWords();
+                            }),
                         _toolBtnChild(
                             Container(
                                 width: 18,
