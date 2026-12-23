@@ -14,6 +14,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
+import '../../feed/providers/follow_refresh.dart';
 import '../providers/follow_provider.dart';
 
 /// Дагагч / Дагаж буй хүмүүсийн жагсаалт — таб солих боломжтой.
@@ -126,6 +127,20 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     }
   }
 
+  /// Whether leaving [id] hides what I saw of them; yes when unknown.
+  Future<bool> _isPrivate(String id) async {
+    try {
+      final row = await SupabaseService.client
+          .from('profiles')
+          .select('is_private')
+          .eq('id', id)
+          .maybeSingle();
+      return row?['is_private'] != false;
+    } catch (_) {
+      return true;
+    }
+  }
+
   Future<void> _toggle(String id) async {
     final me = _me;
     if (me == null || id.isEmpty || id == me || _busy.contains(id)) return;
@@ -141,12 +156,17 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     try {
       final status =
           await DiscoveryService().follow(id, !wasFollowing && !wasRequested);
+      final hides = wasFollowing && await _isPrivate(id);
       if (!mounted || me != _me) return;
       setState(() {
         status == 'following' ? _iFollow.add(id) : _iFollow.remove(id);
         status == 'requested' ? _requested.add(id) : _requested.remove(id);
       });
-      ref.read(socialVersionProvider.notifier).state++;
+      if (hides) {
+        ref.read(socialVersionProvider.notifier).state++;
+      } else {
+        refreshAfterFollow(ref.invalidate);
+      }
       ref.invalidate(followProvider(id));
       ref.invalidate(isFollowingProvider(id));
       ref.invalidate(followCountsProvider(id));

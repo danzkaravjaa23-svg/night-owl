@@ -29,6 +29,7 @@ import '../../profile/services/block_report_service.dart';
 import '../../profile/utils/app_links.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../providers/feed_provider.dart';
+import '../providers/follow_refresh.dart';
 import '../services/profile_grid.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
@@ -417,7 +418,12 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       });
       ref.invalidate(currentProfileProvider); // миний "ДАГАЖ БУЙ" тоо
       if (_followRequested) _toast('Дагах хүсэлт илгээлээ');
-      ref.read(socialVersionProvider.notifier).state++;
+      if (was && _profile?['is_private'] != false) {
+        ref.read(socialVersionProvider.notifier).state++;
+      } else {
+        refreshAfterFollow(ref.invalidate);
+        _refreshCounts();
+      }
     } on PostgrestException catch (e) {
       if (!_current(epoch)) return;
       if (e.code == '23505') {

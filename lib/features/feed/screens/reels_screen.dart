@@ -26,6 +26,7 @@ import '../../../core/services/supabase_service.dart';
 import '../providers/saved_provider.dart';
 import '../providers/reels_provider.dart';
 import '../providers/feed_provider.dart';
+import '../providers/follow_refresh.dart';
 import '../widgets/likers_sheet.dart';
 import '../widgets/story_video.dart';
 import '../widgets/tagged_text.dart';
@@ -282,6 +283,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ref.invalidate(reelsProvider);
         ref.invalidate(followingReelsProvider);
         await _load();
+      } else if (mounted && route.startsWith('/creator/')) {
+        // Perhaps followed there: the button on the reel has to know.
+        _retryMetadata();
       }
     } finally {
       if (mounted) setState(() => _covered = false);
@@ -466,7 +470,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               const SnackBar(content: Text('Дагах хүсэлт илгээлээ')));
         }
       }
-      ref.read(socialVersionProvider.notifier).state++;
+      if (mounted) refreshAfterFollow(ref.invalidate);
     } catch (_) {
       if (mounted) {
         setState(() => _followingIds.remove(userId));

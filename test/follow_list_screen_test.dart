@@ -226,22 +226,43 @@ void main() {
   });
 
   testWidgets(
-      'private follow is pending, can be cancelled, and refreshes social caches',
+      'private follow is pending, can be cancelled, and keeps the pages underneath',
       (tester) async {
     await render(tester);
-    expect(container.read(socialVersionProvider), 0);
     await tester.tap(find.text('Дагах'));
     await tester.pumpAndSettle();
     expect(changes, [true]);
     expect(find.text('Хүсэлттэй'), findsOneWidget);
     expect(find.text('Дагасан'), findsNothing);
-    expect(container.read(socialVersionProvider), 1);
     await tester.tap(find.text('Хүсэлттэй'));
     await tester.pumpAndSettle();
     expect(changes, [true, false]);
     expect(find.text('Дагах'), findsOneWidget);
-    expect(container.read(socialVersionProvider), 2);
+    // A request shows and hides nothing.
+    expect(container.read(socialVersionProvider), 0);
   });
+
+  for (final private in [false, true]) {
+    testWidgets(
+        'only leaving a private account starts everything again, private=$private',
+        (tester) async {
+      following = true;
+      intercept = (request) async {
+        if (request.url.path.endsWith('/set_follow')) {
+          return _response(request, 'none');
+        }
+        return request.url.queryParameters['select'] == 'is_private'
+            ? _response(request, [
+                {'is_private': private}
+              ])
+            : null;
+      };
+      await render(tester);
+      await tester.tap(find.text('Дагасан'));
+      await tester.pumpAndSettle();
+      expect(container.read(socialVersionProvider), private ? 1 : 0);
+    });
+  }
 
   testWidgets(
       'existing pending request loads accurately; failed cancel retains state',

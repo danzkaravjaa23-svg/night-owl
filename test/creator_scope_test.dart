@@ -45,6 +45,7 @@ void main() {
   var readable = true;
   var posted = true;
   var username = 'creator_fixture';
+  var private = true;
   // An old post pinned to the top, a video kept out of the grid, a repost.
   var arranged = false;
   Completer<http.Response>? oldPage;
@@ -80,6 +81,7 @@ void main() {
                   'username': username,
                   'full_name': 'Creator',
                   'bio': 'public identity',
+                  'is_private': private,
                   'followers_count': 1
                 }
               ]);
@@ -106,6 +108,11 @@ void main() {
             if (path == '/rest/v1/rpc/reposts_of') {
               return response([if (arranged) row(_reposted, '2026-11-01')]);
             }
+            if (path == '/rest/v1/rpc/set_follow') {
+              return response(jsonDecode(request.body)['p_follow'] == true
+                  ? 'following'
+                  : 'none');
+            }
             if (path == '/rest/v1/rpc/get_relationship') {
               return response({
                 'following': readable,
@@ -124,6 +131,7 @@ void main() {
     readable = true;
     posted = true;
     username = 'creator_fixture';
+    private = true;
     arranged = false;
     capturePage = false;
     oldPage = null;
@@ -269,6 +277,32 @@ void main() {
     expect(find.bySemanticsLabel('Пост нээх'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final leaving in ['public', 'private']) {
+    testWidgets(
+        'unfollowing a $leaving account '
+        '${leaving == 'private' ? 'starts everything again' : 'keeps the pages underneath'}',
+        (tester) async {
+      private = leaving == 'private';
+      await render(tester);
+      Future<void> press(String label) async {
+        await tester.ensureVisible(find.text(label));
+        await tester.pump();
+        await tester.tap(find.text(label));
+        await flush(tester);
+      }
+
+      await press('Дагасан');
+      expect(container.read(socialVersionProvider), private ? 1 : 0);
+      if (!private) {
+        // Nor does following them, and this page stays as it is.
+        await press('Дагах');
+        expect(find.text('Дагасан'), findsOneWidget);
+        expect(container.read(socialVersionProvider), 0);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('creator private grid clears after logout on the same route',
       (tester) async {

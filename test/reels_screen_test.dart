@@ -716,6 +716,12 @@ void main() {
     // Not followed yet, so the button is back; the notice says why.
     expect(find.text('Дагах').hitTestable(), findsOneWidget);
     expect(find.text('Дагах хүсэлт илгээлээ'), findsOneWidget);
+    expect(
+        ProviderScope.containerOf(tester.element(find.byType(ReelsScreen)),
+                listen: false)
+            .read(socialVersionProvider),
+        0,
+        reason: 'the feed underneath keeps its place');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
