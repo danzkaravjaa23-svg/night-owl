@@ -236,7 +236,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('late profile response cannot start old-peer permission requests',
+  testWidgets('a chat is not called restricted before the first answer',
+      (tester) async {
+    final held = Completer<http.Response>();
+    http.Request? asked;
+    respond = (r) async {
+      if (r.url.path.endsWith('/get_relationship')) {
+        asked = r;
+        return held.future;
+      }
+      return reply(r);
+    };
+    await render(tester, StateProvider<String>((ref) => _peer));
+    const restricted = 'Нууцлалын тохиргоогоор мессеж хязгаарлагдсан';
+    expect(asked, isNotNull);
+    expect(find.text(restricted), findsNothing);
+    held.complete(json(asked!, {'dm_state': 'closed', 'can_view': true}));
+    await tester.pumpAndSettle();
+    expect(find.text(restricted), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('late profile response cannot bring the old peer back',
       (tester) async {
     final held = Completer<http.Response>();
     http.Request? oldRequest;
@@ -255,11 +276,12 @@ void main() {
     held.complete(reply(oldRequest!));
     await tester.pumpAndSettle();
     expect(find.text('peer-$_peer'), findsNothing);
+    // Asked together with the profile, and not again after its late answer.
     expect(
         requests.where((r) =>
             r.url.path.endsWith('/get_relationship') &&
             jsonDecode(r.body)['p_target'] == _peer),
-        isEmpty);
+        hasLength(1));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

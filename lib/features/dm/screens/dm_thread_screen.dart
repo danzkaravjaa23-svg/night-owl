@@ -1125,6 +1125,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   bool _loading = true;
   bool _sending = false;
   SocialRelationship _relationship = const SocialRelationship();
+  bool _relationshipKnown = false; // the server has answered, now or before
   bool _relationshipError = false;
   String _presenceShown = ''; // the presence label of the last build
   Future<void>? _relationshipRequest;
@@ -1200,6 +1201,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _msgs = seen.messages;
     _partner = seen.partner;
     _relationship = seen.relationship;
+    _relationshipKnown = true;
     _loading = false;
     _syncCanSend();
   }
@@ -1260,26 +1262,30 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   Future<void> _fetchPartner() async {
     try {
-      final p = await SupabaseService.client
-          .from('profiles')
-          .select('id, username, full_name, avatar_url, last_seen_at')
-          .eq('id', widget.threadId)
-          .maybeSingle()
-          .timeout(const Duration(seconds: 15));
-      if (!_isCurrent) return;
-      final relation = await DiscoveryService().relationship(widget.threadId);
+      // Both at once: on a weak signal each can take many seconds.
+      final (p, relation) = await (
+        SupabaseService.client
+            .from('profiles')
+            .select('id, username, full_name, avatar_url, last_seen_at')
+            .eq('id', widget.threadId)
+            .maybeSingle()
+            .timeout(const Duration(seconds: 15)),
+        DiscoveryService().relationship(widget.threadId),
+      ).wait;
       if (_isCurrent) {
         final wasBlocked = _relationship.blocked;
         final partner = p == null ? null : UserProfile.withShownName(p);
         // Asked every 15 s: the same answer must not rebuild the whole chat,
         // unless the presence label aged meanwhile ("онлайн" → "2м өмнө").
-        if (_relationshipError ||
+        if (!_relationshipKnown ||
+            _relationshipError ||
             relation != _relationship ||
             !mapEquals(partner, _partner) ||
             _presenceLabel != _presenceShown) {
           setState(() {
             _partner = partner;
             _relationship = relation;
+            _relationshipKnown = true;
             _relationshipError = false;
             if (relation.blocked) {
               _msgs = [];
@@ -2232,7 +2238,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                     }),
                                 icon: const Icon(Icons.shield_outlined))
                           ])),
-                    if (!_relationshipError &&
+                    if (_relationshipKnown &&
+                        !_relationshipError &&
                         {'blocked', 'closed'}.contains(_relationship.dmState))
                       const ListTile(
                           leading: Icon(Icons.lock_outline),
