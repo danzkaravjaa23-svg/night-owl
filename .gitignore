@@ -72,3 +72,6 @@ app.*.map.json
 *.sql.gz
 !/backend/.env.example
 !/tools/migration/.env.example
+
+# Private papers: never in the repo
+/output/
