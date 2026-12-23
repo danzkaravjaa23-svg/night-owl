@@ -1,10 +1,10 @@
 // Postgres (PGlite) fixture for supabase/migrations/202612090001_instants.sql
-// and 202612230006_instant_open_again.sql.
+// and 202612230105_instant_open_again.sql.
 // Run: deno test -A tools/deployment/tests/instants_fixture.test.ts
 import { PGlite } from "npm:@electric-sql/pglite@0.2.17";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 
-const MIGRATIONS = ["202612090001_instants", "202612230006_instant_open_again", "202612230006_instant_open_again"]
+const MIGRATIONS = ["202612090001_instants", "202612230105_instant_open_again", "202612230105_instant_open_again"]
   .map((name) => new URL(`../../../supabase/migrations/${name}.sql`, import.meta.url));
 const A = "00000000-0000-4000-8000-00000000000a"; // sender
 const B = "00000000-0000-4000-8000-00000000000b"; // mutual friend
