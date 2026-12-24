@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../services/auth_provider_settings.dart';
+import '../services/last_sign_in.dart';
 import 'auth_ui.dart' show AppleSignInButton, OrDivider;
 import '../../../core/l10n/tr.dart';
 
@@ -40,6 +43,15 @@ class AuthProviderOptions extends StatefulWidget {
 class _AuthProviderOptionsState extends State<AuthProviderOptions> {
   AuthProviderSettings? _settings;
   late Future<AuthProviderAvailability> _availability;
+  String? _last;
+
+  @override
+  void initState() {
+    super.initState();
+    LastSignIn.read().then((method) {
+      if (mounted && method != null) setState(() => _last = method);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -78,7 +90,8 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                   child: Center(
                       child: Semantics(
                           liveRegion: true,
-                          child: Text(tr('Нэвтрэх нэмэлт аргуудыг шалгаж байна…'),
+                          child: Text(
+                              tr('Нэвтрэх нэмэлт аргуудыг шалгаж байна…'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                   color: Theme.of(context).brightness ==
@@ -98,10 +111,10 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                             tr('Apple, Google нэвтрэлтийг шалгаж чадсангүй.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondaryLight))),
+                                color: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? AppColors.textSecondaryDark
+                                    : AppColors.textSecondaryLight))),
                     TextButton.icon(
                         key: const ValueKey('auth-providers-retry'),
                         onPressed: widget.enabled ? _retry : null,
@@ -125,8 +138,46 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                 const OrDivider(),
                 const SizedBox(height: 20),
               ],
-              if (providers.google) widget.googleButton,
-              if (apple) widget.appleButton,
+              if (providers.google)
+                _LastUsed(shown: _last == 'google', child: widget.googleButton),
+              // Apple's button carries its own 12 of space above it.
+              if (apple)
+                _LastUsed(
+                    shown: _last == 'apple', top: 4, child: widget.appleButton),
             ]);
       });
+}
+
+/// A small mark on the upper edge of the button this phone last signed in with.
+class _LastUsed extends StatelessWidget {
+  final bool shown;
+  final double top;
+  final Widget child;
+  const _LastUsed({required this.shown, this.top = -8, required this.child});
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+          child: Stack(
+              fit: StackFit.passthrough,
+              clipBehavior: Clip.none,
+              children: [
+            child,
+            if (shown)
+              Positioned(
+                  top: top,
+                  right: 18,
+                  child: IgnorePointer(
+                      child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(
+                              color: AppColors.accentStart,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadii.pill)),
+                          child: Text(tr('Сүүлд ашигласан'),
+                              textScaler: MediaQuery.textScalerOf(context)
+                                  .clamp(maxScaleFactor: 1.2),
+                              style: AppTextStyles.labelSm
+                                  .copyWith(color: Colors.white))))),
+          ]));
 }

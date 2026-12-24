@@ -8,6 +8,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/auth_callback.dart';
 import 'account_metadata_service.dart';
 import 'apple_web_sdk.dart';
+import 'last_sign_in.dart';
 import '../../../core/l10n/tr.dart';
 
 class AppleDeletionChallenge {
@@ -140,6 +141,7 @@ Future<void> requireAppleProvider({http.Client? client}) async {
 
 Future<void> signInWithApple() async {
   await requireAppleProvider();
+  await LastSignIn.trying('apple');
   final auth = Supabase.instance.client.auth;
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
     if (!await SignInWithApple.isAvailable()) {

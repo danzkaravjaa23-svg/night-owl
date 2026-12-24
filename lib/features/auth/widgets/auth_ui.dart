@@ -19,6 +19,7 @@ import '../../../core/widgets/owl_loading.dart';
 import '../services/apple_auth_service.dart';
 import '../services/auth_provider_settings.dart';
 import '../services/google_native_sign_in.dart';
+import '../services/last_sign_in.dart';
 import '../../../core/l10n/tr.dart';
 
 /// Нэвтрэлтийн дэлгэцүүдийн хуваалцсан UI хэсгүүд.
@@ -34,6 +35,7 @@ const int kPasswordMinLength = 8;
 Future<void> signInWithGoogle(
     {AuthProviderSettings? settings, GoogleNativeSignIn? native}) async {
   await (settings ?? AuthProviderSettings.shared).requireGoogle();
+  await LastSignIn.trying('google');
   final auth = Supabase.instance.client.auth;
   final google = native ?? GoogleNativeSignIn();
   if (google.available) {
@@ -88,14 +90,16 @@ Future<void> closeSignInSheet() async {
 /// Signs up with e-mail. For an address that is not confirmed yet the server
 /// only sends its mail again, so this is also "send it again".
 Future<AuthResponse> signUpWithEmail(String email, String password,
-        {Map<String, dynamic>? data}) =>
-    Supabase.instance.client.auth.signUp(
-      email: email.trim(),
-      password: password,
-      // The confirmation link opens the app, which finishes sign-in.
-      emailRedirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
-      data: data,
-    );
+    {Map<String, dynamic>? data}) async {
+  await LastSignIn.trying('email');
+  return Supabase.instance.client.auth.signUp(
+    email: email.trim(),
+    password: password,
+    // The confirmation link opens the app, which finishes sign-in.
+    emailRedirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
+    data: data,
+  );
+}
 
 /// Талбарт бичигдэх текстийн нэгдсэн хэв маяг — бүх auth талбар үүнийг
 /// хэрэглэнэ (өмнө нь талбар бүр түүхий TextStyle дамжуулж, төрлийн

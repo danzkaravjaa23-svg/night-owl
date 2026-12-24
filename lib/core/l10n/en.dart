@@ -1685,6 +1685,7 @@ const en = <String, String>{
   'Сүлжээний алдаа — интернэт холболтоо шалгана уу':
       'Connection error. Check your internet connection.',
   'Сүлжээний алдаа. Дахин оролдоно уу.': 'Connection error. Try again.',
+  'Сүүлд ашигласан': 'Last used',
   'Сүүлд хайсан': 'Recent searches',
   'Сүүлийн мессеж рүү': 'Go to the latest message',
   'Сүүлийн өд': 'Recent feathers',

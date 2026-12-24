@@ -22,6 +22,7 @@ import 'core/utils/media_picker_setup.dart';
 import 'core/widgets/mobile_frame.dart';
 import 'core/widgets/theme_reveal.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/auth/services/last_sign_in.dart';
 import 'features/auth/widgets/auth_ui.dart' show closeSignInSheet;
 import 'features/calls/widgets/call_layer.dart';
 import 'core/l10n/tr.dart';
@@ -55,6 +56,7 @@ Future<void> main() async {
   // account's pushes whenever its session ends (also on expiry).
   unawaited(retryPendingPushUnregister());
   SupabaseService.authStream.listen((state) {
+    unawaited(LastSignIn.remember(state));
     if (state.event == AuthChangeEvent.signedIn) unawaited(closeSignInSheet());
     if (state.event == AuthChangeEvent.signedOut) {
       unawaited(unregisterPushDevice());

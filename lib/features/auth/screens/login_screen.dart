@@ -13,6 +13,7 @@ import '../../../core/router/app_router.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
 import '../services/auth_provider_settings.dart';
+import '../services/last_sign_in.dart';
 import '../../../core/services/push_service.dart';
 import '../../../core/l10n/tr.dart';
 
@@ -91,6 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
         await unregisterPushDevice();
         await Supabase.instance.client.auth.signOut();
       }
+      await LastSignIn.trying('email');
       final res = await Supabase.instance.client.auth.signInWithPassword(
         email: _emailCtrl.text.trim(),
         password: _pwCtrl.text,
