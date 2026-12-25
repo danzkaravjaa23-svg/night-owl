@@ -196,6 +196,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
       appBar: AppHeader.title(
           title: tr('Хүмүүс'), fallbackLocation: AppRoutes.profile),
       body: SafeArea(
+        bottom: false,
         child: Column(children: [
           // ── Таб солигч — pill segmented ──
           Padding(
@@ -237,7 +238,8 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
           ? _emptyScrollable()
           : ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              padding: EdgeInsets.fromLTRB(
+                  20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
               itemCount: _people.length + (_error ? 1 : 0),
               separatorBuilder: (_, __) => const SizedBox(height: 4),
               itemBuilder: (_, i) => _error && i == 0

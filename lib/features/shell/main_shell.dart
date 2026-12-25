@@ -130,7 +130,8 @@ class _MainShellState extends ConsumerState<MainShell>
                 child: UpdateNotice(
                     child: Scaffold(
       backgroundColor: AppColors.bgBase,
-      extendBody: false,
+      // Pages go on under the dock; it floats over them.
+      extendBody: true,
       body: wide
           ? Row(children: [
               const SizedBox(width: 200, child: _DesktopNavigation()),
@@ -203,8 +204,23 @@ class _BottomNav extends ConsumerWidget {
   Widget _dock(BuildContext context, WidgetRef ref, int index) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final unread = ref.watch(unreadDmCountProvider);
-    return ColoredBox(
-      color: _on(context, AppColors.bgBase),
+    // Rows of words end softly under the dock; a short video fills the screen.
+    final ground = GoRouterState.of(context).uri.path == AppRoutes.reels
+        ? 0.0
+        : .9;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [
+            .2,
+            1
+          ],
+              colors: [
+            AppColors.bgBase.withValues(alpha: 0),
+            AppColors.bgBase.withValues(alpha: ground)
+          ])),
       child: SafeArea(
         top: false,
         child: Padding(

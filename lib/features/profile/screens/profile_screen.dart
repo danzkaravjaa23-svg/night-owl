@@ -27,8 +27,6 @@ import '../../../core/widgets/sculpted_icon.dart';
 import '../../../models/story.dart';
 import '../../../models/user_profile.dart';
 import '../../feed/providers/feed_provider.dart';
-import '../../feed/screens/feed_viewer_screen.dart';
-import '../../../models/post.dart';
 import '../../feed/providers/stories_provider.dart';
 import '../../feed/widgets/highlights_row.dart';
 import '../../feathers/services/feather_service.dart'
@@ -53,6 +51,7 @@ import '../../feed/services/profile_grid.dart';
 import '../../feed/services/saved_collections_service.dart';
 import '../../feed/widgets/saved_collections_widgets.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/router/zoom_page.dart';
 
 /// Алдааны snackbar: [AppColors.dangerFill] дээр цагаан текст (DS-01).
 /// Theme-ийн snackbar текст Day горимд бараан тул өнгийг энд тогтооно.
@@ -369,8 +368,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                                           version:
                                               ref.watch(postsVersionProvider),
                                           onChanged: _onGridChanged)),
-                              const SliverToBoxAdapter(
-                                  child: SizedBox(height: AppSpacing.x4)),
+                              SliverToBoxAdapter(
+                                  child: SizedBox(
+                                      height: AppSpacing.x4 +
+                                          MediaQuery.paddingOf(context)
+                                              .bottom)),
                             ],
                           )),
                     ),
@@ -957,7 +959,6 @@ class _PostsGridState extends State<_PostsGrid> {
         : widget.savedOnly || _gridHidden.isEmpty
             ? _posts
             : _posts.where((p) => !_gridHidden.contains(p['id'])).toList();
-    _shown = shown;
 
     // Эхний хуудас алдаа өгсөн бөгөөд хоосон бол — retry (хоосон төлөвтэй андуурахгүй)
     if (shown.isEmpty && _error && !_loading) {
@@ -982,11 +983,7 @@ class _PostsGridState extends State<_PostsGrid> {
     return SliverMainAxisGroup(slivers: [
       SliverGrid(
         // Instagram: 3:4 posts, tall 9:16 Reels.
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 1.5,
-            mainAxisSpacing: 1.5,
-            childAspectRatio: widget.reelsOnly ? 9 / 16 : 3 / 4),
+        gridDelegate: postGrid(shape: widget.reelsOnly ? 9 / 16 : 3 / 4),
         delegate: SliverChildBuilderDelegate(
           (ctx, i) => _tile(shown[i]),
           childCount: shown.length,
@@ -1000,12 +997,12 @@ class _PostsGridState extends State<_PostsGrid> {
                 ? Builder(builder: (_) {
                     WidgetsBinding.instance
                         .addPostFrameCallback((_) => _loadMore());
-                    return Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Center(
-                          child: OwlLoading(
-                              size: 40, message: tr('Нийтлэлүүдийг ачаалж байна'))),
-                    );
+                    return shown.isEmpty
+                        ? PostGridSkeleton(
+                            shape: widget.reelsOnly ? 9 / 16 : 3 / 4)
+                        : const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: OwlLoading(size: 28)));
                   })
                 : const SizedBox(height: 24),
       ),
@@ -1026,84 +1023,6 @@ class _PostsGridState extends State<_PostsGrid> {
                 _retryRefresh ? _refreshInPlace(notify: false) : _loadMore();
               })));
 
-  List<Map<String, dynamic>> _shown = const [];
-  bool _opening = false;
-
-  Future<void> _openViewer(String id) async {
-    if (_opening) return;
-    final ids = [for (final p in _shown) p['id'] as String];
-    final start = ids.indexOf(id);
-    if (start < 0) {
-      await context.push('/post/$id');
-      return;
-    }
-    _opening = true;
-    try {
-      // The grid row has only a few columns; load the full posts once.
-      final from = (start - 30).clamp(0, ids.length);
-      final window = ids.sublist(from, (start + 30).clamp(0, ids.length));
-      final client = SupabaseService.client;
-      final rows =
-          ((await client.from('posts').select().inFilter('id', window)) as List)
-              .cast<Map<String, dynamic>>();
-      final authors = {for (final r in rows) r['user_id'] as String};
-      final profiles = {
-        for (final p in ((await client
-                .from('profiles')
-                .select('id, username, full_name, avatar_url, is_verified')
-                .inFilter('id', authors.toList())) as List)
-            .cast<Map<String, dynamic>>())
-          p['id']: p
-      };
-      final me = SupabaseService.currentUser?.id;
-      final liked = me == null
-          ? <String>{}
-          : {
-              for (final l in ((await client
-                      .from('likes')
-                      .select('post_id')
-                      .eq('user_id', me)
-                      .inFilter('post_id', window)) as List)
-                  .cast<Map<String, dynamic>>())
-                l['post_id'] as String
-            };
-      final byId = {for (final r in rows) r['id']: r};
-      final posts = [
-        for (final pid in window)
-          if (byId[pid] != null &&
-              (byId[pid]!['media_url'] != null ||
-                  (byId[pid]!['media_urls'] as List?)?.isNotEmpty == true))
-            Post.fromJson({
-              ...byId[pid]!,
-              'profiles': profiles[byId[pid]!['user_id']],
-              'is_liked_by_me': liked.contains(pid),
-            }),
-      ];
-      final index = posts.indexWhere((p) => p.id == id);
-      if (!mounted) return;
-      if (index < 0) {
-        await context.push('/post/$id');
-        return;
-      }
-      final feed = ProviderScope.containerOf(context, listen: false)
-          .read(feedProvider.notifier);
-      await Navigator.of(context, rootNavigator: true)
-          .push(MaterialPageRoute<void>(
-              builder: (_) => FeedViewerScreen(
-                    posts: posts,
-                    initialIndex: index,
-                    onOpenPost: (p) => context.push('/post/${p.id}'),
-                    onOpenAuthor: (p) => context.push('/creator/${p.userId}'),
-                    onLike: (p, wasLiked) =>
-                        feed.toggleLikeById(p.id, wasLiked),
-                  )));
-    } catch (_) {
-      if (mounted) await context.push('/post/$id');
-    } finally {
-      _opening = false;
-    }
-  }
-
   Widget _tile(Map<String, dynamic> post) {
     final mediaUrl = post['media_url'] as String?;
     final likes = post['likes_count'] as int? ?? 0;
@@ -1117,11 +1036,9 @@ class _PostsGridState extends State<_PostsGrid> {
         if (canDelete) _setBrowserMenu(false);
       },
       onExit: (_) => _setBrowserMenu(true),
-      child: GestureDetector(
-        // Instagram: a tapped post opens full screen and you scroll on
-        // through the rest of this grid.
+      child: Builder(builder: (tile) => GestureDetector(
         onTap: () async {
-          await _openViewer(id);
+          await openPostFrom(tile, id, photo: isVideo ? null : mediaUrl);
           if (mounted) _refreshOne(id);
         },
         onLongPress: !canDelete
@@ -1229,7 +1146,7 @@ class _PostsGridState extends State<_PostsGrid> {
               ),
           ]),
         ),
-      ),
+      )),
     );
   }
 }
@@ -1255,12 +1172,7 @@ class _RepostsGridState extends State<RepostsGrid> {
         future: _rows,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return SliverToBoxAdapter(
-                child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Center(
-                        child: OwlLoading(
-                            size: 40, message: tr('Repost-уудыг ачаалж байна')))));
+            return const SliverToBoxAdapter(child: PostGridSkeleton());
           }
           final rows = snap.data ?? const [];
           if (snap.hasError || rows.isEmpty) {
@@ -1296,19 +1208,16 @@ class _RepostsGridState extends State<RepostsGrid> {
             ));
           }
           return SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 1.5,
-                mainAxisSpacing: 1.5,
-                childAspectRatio: 3 / 4),
+            gridDelegate: postGrid(),
             delegate: SliverChildBuilderDelegate((context, i) {
               final url = rows[i]['media_url'] as String?;
               final video = isVideoUrl(url?.split('?').first);
               return Semantics(
                   button: true,
                   label: tr('Пост нээх'),
-                  child: GestureDetector(
-                    onTap: () => context.push('/post/${rows[i]['id']}'),
+                  child: Builder(builder: (tile) => GestureDetector(
+                    onTap: () => openPostFrom(tile, rows[i]['id'] as String,
+                        photo: video ? null : url),
                     child: Stack(fit: StackFit.expand, children: [
                       if (url == null)
                         Container(color: AppColors.bgSurface)
@@ -1336,7 +1245,7 @@ class _RepostsGridState extends State<RepostsGrid> {
                               Shadow(color: Colors.black54, blurRadius: 6)
                             ]),
                       ),
-                    ]),
+                    ])),
                   ));
             }, childCount: rows.length),
           );

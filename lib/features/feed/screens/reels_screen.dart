@@ -1217,10 +1217,8 @@ class _ReelPageState extends State<_ReelPage>
     final comments = reel['comments_count'] as int? ?? 0;
     final initial = username.isNotEmpty ? username[0].toUpperCase() : '?';
     final userId = reel['user_id'];
-    // Доод зай: MainShell `extendBody: false` тул док body-ийн доор байрлаж,
-    // shell дотор body-ийн padding.bottom = 0 (док нь home indicator-ийг
-    // өөрөө агуулна). Shell-ээс гадуур нээгдвэл зөвхөн системийн доод зай
-    // үлдэнэ. Аль ч тохиолдолд dockClearance дахин нэмэх шаардлагагүй.
+    // The video goes on under the dock; words and buttons stay above it. The
+    // shell gives the dock's height as the bottom padding.
     final dock = MediaQuery.of(context).padding.bottom;
 
     return Stack(fit: StackFit.expand, children: [

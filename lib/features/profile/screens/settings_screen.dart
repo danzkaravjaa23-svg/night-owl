@@ -274,6 +274,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       body: SafeArea(
+        bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
@@ -282,7 +283,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   title: tr('Тохиргоо'), fallbackLocation: AppRoutes.profile),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                  padding: EdgeInsets.fromLTRB(20, 12, 20,
+                      32 + MediaQuery.paddingOf(context).bottom),
                   children: [
                     profileAsync.when(
                       data: (p) =>

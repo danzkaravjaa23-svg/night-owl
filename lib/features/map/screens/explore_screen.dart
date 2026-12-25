@@ -61,8 +61,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 .clamp(0.0, 24.0);
             // The map takes the screen; a strip of the next section still shows
             // below it so people know there is more to scroll to.
-            final mapHeight = (constraints.maxHeight - 72).clamp(500.0, 820.0) +
-                textGrowth * 20;
+            // The dock lies over the end of the page.
+            final dock = MediaQuery.paddingOf(context).bottom;
+            final mapHeight =
+                (constraints.maxHeight - dock - 72).clamp(500.0, 820.0) +
+                    textGrowth * 20;
             return SingleChildScrollView(
                 key: const PageStorageKey('explore-discovery-scroll'),
                 controller: _scroll,
@@ -118,7 +121,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         onPressed: _showMap,
                         icon: const Icon(Icons.map_outlined),
                         label: Text(tr('Газрын зураг руу буцах'))),
-                    const SizedBox(height: 24),
+                    SizedBox(height: 24 + dock),
                   ]),
                 ]));
           })));

@@ -25,6 +25,7 @@ import '../../profile/services/people_service.dart';
 import '../../profile/widgets/suggested_people.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/router/zoom_page.dart';
 
 class SearchScreen extends ConsumerWidget {
   /// Opens with the keyboard up: the person tapped a search field.
@@ -267,6 +268,8 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
       // нь status bar-ын доогуур тасралтгүй үргэлжилнэ (DM жагсаалттай ижил).
       body: SafeArea(
           top: false,
+          // The new posts go on to the very end of the screen.
+          bottom: searching,
           child: Column(children: [
         // ── Header — AppHeader.title: буцах + "Хайх" (DS-06).
         // Deep link-ээр шууд орж ирсэн үед pop хийх юмгүй — feed рүү буцна.
@@ -602,8 +605,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
   /// downloads) the moment the page opened.
   Widget _exploreGrid() {
     if (_exploreLoading && _explore.isEmpty) {
-      // Skeleton grid — bare spinner-ээс илүү зөөлөн
-      return SliverToBoxAdapter(child: _SkeletonGrid());
+      return const SliverToBoxAdapter(child: PostGridSkeleton());
     }
     if (_exploreError) {
       return SliverToBoxAdapter(
@@ -633,22 +635,22 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
               subtitle: tr('Одоохондоо нээж үзэх контент алга.')));
     }
     return SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         sliver: SliverGrid.builder(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8),
+      gridDelegate: postGrid(),
       itemCount: _explore.length,
       itemBuilder: (_, i) {
         final p = _explore[i];
         final url = p['media_url'] as String?;
         final isVideo = isVideoUrl(url);
         final likes = p['likes_count'] as int? ?? 0;
-        return _Pressable(
-          key: ValueKey('explore-post-${p['id']}'),
-          label: tr('Пост нээх'),
-          onTap: () => context.push('/post/${p['id']}'),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.md),
+        return Builder(
+          builder: (tile) => _Pressable(
+            key: ValueKey('explore-post-${p['id']}'),
+            label: tr('Пост нээх'),
+            borderRadius: 0,
+            onTap: () => openPostFrom(tile, p['id'] as String,
+                photo: isVideo ? null : url),
             child: Stack(fit: StackFit.expand, children: [
               if (url != null && !isVideo)
                 PostGridThumbnail(
@@ -761,35 +763,5 @@ class _PressableState extends State<_Pressable> {
                 )),
           ),
         ),
-      );
-}
-
-// ─── Explore grid-ийн skeleton ───
-class _SkeletonGrid extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => CustomScrollView(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-              child: Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child:
-                      OwlLoading(size: 40, message: tr('Постуудыг ачаалж байна')))),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8),
-              itemCount: 12,
-              itemBuilder: (_, __) => Container(
-                  decoration: BoxDecoration(
-                      color: AppColors.isDarkMode
-                          ? AppColors.bgElevated
-                          : AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(AppRadii.md))),
-            ),
-          ),
-        ],
       );
 }

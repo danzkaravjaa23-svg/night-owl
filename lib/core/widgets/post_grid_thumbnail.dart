@@ -1,8 +1,39 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/tr.dart';
 import '../services/media_access.dart';
 import '../theme/app_colors.dart';
 import 'authorized_media.dart';
+import 'skeleton.dart';
+
+/// Three across and edge to edge: every grid of posts.
+SliverGridDelegate postGrid({double shape = 3 / 4}) =>
+    SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 1.5,
+        mainAxisSpacing: 1.5,
+        childAspectRatio: shape);
+
+/// The tiles of such a grid while its posts come.
+class PostGridSkeleton extends StatelessWidget {
+  final double shape;
+  const PostGridSkeleton({super.key, this.shape = 3 / 4});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      label: tr('Постуудыг ачаалж байна'),
+      liveRegion: true,
+      child: SkeletonPulse(
+          child: GridView.builder(
+              shrinkWrap: true,
+              primary: false,
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: postGrid(shape: shape),
+              itemCount: 9,
+              itemBuilder: (_, __) =>
+                  ColoredBox(color: AppColors.bgSurface))));
+}
 
 /// Shows a post's small grid picture (`<media>.thumb.jpg`, about 480px)
 /// instead of the full photo or video. Posts made before thumbnails existed,

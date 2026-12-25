@@ -1,4 +1,3 @@
-import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +17,7 @@ import '../../../core/widgets/bare_input.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/widgets/pinch_zoom.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
@@ -41,6 +41,7 @@ import '../widgets/comments_sheet.dart'
         CommentMore,
         commentOptions,
         CommentsClosed,
+        CommentsSkeleton,
         confirmDeleteComment,
         editComment,
         pinComment,
@@ -78,7 +79,13 @@ SnackBar _errorSnack(String message) => SnackBar(
 
 class PostDetailScreen extends ConsumerStatefulWidget {
   final String postId;
-  const PostDetailScreen({super.key, required this.postId});
+
+  /// The photo of the tile it was opened from, shown until its own is here.
+  final String? photo;
+  const PostDetailScreen({super.key, required this.postId, this.photo});
+
+  /// From under the status bar to the photo: the header and who posted it.
+  static const photoTop = AppHeader.height + _PostHeader.authorHeight;
 
   @override
   ConsumerState<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -462,8 +469,22 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bgBase,
-      body: Stack(children: [
-        Column(children: [
+      body: Column(children: [
+          AppHeader.title(
+            title: tr('Пост##Post'),
+            compact: true,
+            centerTitle: true,
+            // Линк/reload-оор нээгдсэн бол pop хийх хуудас байхгүй
+            fallbackLocation: AppRoutes.feed,
+            actions: [
+              if (_post != null)
+                GlassIconButton(
+                  icon: AppIcons.more,
+                  tooltip: tr('Постын үйлдлүүд'),
+                  onTap: _openOptions,
+                ),
+            ],
+          ),
           Expanded(
             child: CustomScrollView(
               controller: _scrollCtrl,
@@ -471,13 +492,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               // keyboard away, as in the comments sheet.
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
-                // ── Post media (full-bleed) + sheet контент ──
                 SliverToBoxAdapter(
                   child: _postLoading
-                      ? const _PostHeaderSkeleton()
+                      ? _PostHeaderSkeleton(photo: widget.photo)
                       : _postError
                           ? Padding(
-                              padding: const EdgeInsets.only(top: 72),
+                              padding: const EdgeInsets.only(top: 8),
                               child: _PostErrorBox(onRetry: _fetchPost))
                           : _post == null
                               ? SizedBox(
@@ -485,6 +505,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                   child: Center(child: Text(tr('Пост олдсонгүй'))))
                               : _PostHeader(
                                   post: _post!,
+                                  small: widget.photo,
                                   // Header тоолуур realtime сэтгэгдлийн урсгалаас
                                   // (the newest 200: a longer list is counted
                                   // by the post itself).
@@ -502,7 +523,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 if (_post != null && _post!.userId == me)
                   SliverToBoxAdapter(
                       child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.x4),
                           child: ContentReviewNotice(
                               status: _post!.moderationStatus))),
 
@@ -510,17 +532,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 if (canInteract) ...[
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-                      child: Row(children: [
-                        Text(tr('СЭТГЭГДЛҮҮД'), style: AppTextStyles.sectionLabel),
-                        const SizedBox(width: 8),
-                        commentsAsync.when(
-                          skipLoadingOnRefresh: commentsAsync.hasValue,
-                          data: (c) => _CountBadge(count: c.length),
-                          loading: () => const SizedBox.shrink(),
-                          error: (_, __) => const SizedBox.shrink(),
-                        ),
-                      ]),
+                      padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.x4, AppSpacing.x4, AppSpacing.x4, 4),
+                      child: Text(tr('Сэтгэгдэл'), style: AppTextStyles.labelLg),
                     ),
                   ),
 
@@ -529,7 +543,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   commentsAsync.when(
                     skipLoadingOnRefresh: commentsAsync.hasValue,
                     loading: () =>
-                        const SliverToBoxAdapter(child: _CommentsSkeleton()),
+                        const SliverToBoxAdapter(child: CommentsSkeleton()),
                     error: (e, _) => SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
@@ -605,28 +619,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                           : SupabaseService.currentUser?.email?[0] ?? 'U')
                       .toUpperCase(),
             ),
-        ]),
-
-        // ── Хөвөгч толгой (DS-06) — медиа дээгүүр давхарлана ──
-        // Status bar-ын зайг AppHeader өөрөө авна.
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: AppHeader.media(
-            // Линк/reload-оор нээгдсэн бол pop хийх хуудас байхгүй
-            fallbackLocation: AppRoutes.feed,
-            actions: [
-              if (_post != null)
-                GlassIconButton(
-                  icon: AppIcons.more,
-                  onMedia: true,
-                  tooltip: tr('Постын үйлдлүүд'),
-                  onTap: _openOptions,
-                ),
-            ],
-          ),
-        ),
       ]),
     );
   }
@@ -690,48 +682,85 @@ class _TapTarget extends StatelessWidget {
 
 // ─── Пост ачаалах skeleton ────────────────────────────────────────────────────
 class _PostHeaderSkeleton extends StatelessWidget {
-  const _PostHeaderSkeleton();
+  final String? photo;
+  const _PostHeaderSkeleton({this.photo});
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        label: tr('Пост ачаалж байна'),
-        liveRegion: true,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // As high as the photo that comes, so the sheet under it stays.
-          Stack(children: [
-            AspectRatio(
-                aspectRatio: _DetailPhoto.tallest,
-                child: ColoredBox(color: AppColors.bgSurface)),
-            const Positioned(left: 0, right: 0, bottom: 0, child: _SheetCap()),
-          ]),
-          SkeletonPulse(
-              child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
-            child: Row(children: [
-              Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                      color: AppColors.bgSurface, shape: BoxShape.circle)),
-              const SizedBox(width: 12),
-              Container(
-                  width: 120,
-                  height: 12,
-                  decoration: BoxDecoration(
-                      color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(6))),
-            ]),
-          )),
-          SkeletonPulse(
-              child: Container(
-                  height: 52,
-                  margin: const EdgeInsets.symmetric(horizontal: 20),
-                  decoration: BoxDecoration(
-                      color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(AppRadii.lg)))),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    Widget bar(double width, double height) => Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+            color: AppColors.bgSurface,
+            borderRadius: BorderRadius.circular(AppRadii.sm)));
+    return Semantics(
+      label: tr('Пост ачаалж байна'),
+      liveRegion: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SkeletonPulse(
+            child: SizedBox(
+                height: _PostHeader.authorHeight,
+                child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.x4),
+                    child: Row(children: [
+                      Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                              color: AppColors.bgSurface,
+                              shape: BoxShape.circle)),
+                      const SizedBox(width: AppSpacing.x3),
+                      bar(120, 12),
+                    ])))),
+        // As high as the photo that comes, so what is under it stays.
+        AspectRatio(
+            aspectRatio: _DetailPhoto.shapeOf(photo),
+            child: photo == null
+                ? ColoredBox(color: AppColors.bgSurface)
+                : _small(photo!)),
+        SkeletonPulse(
+            child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.x4),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      bar(140, 18),
+                      const SizedBox(height: AppSpacing.x4),
+                      bar(220, 12),
+                    ]))),
+      ]),
+    );
+  }
 }
+
+/// The small picture a grid shows of [url]: it is in memory already.
+Widget _small(String url) => PostGridThumbnail(
+    url: url,
+    fallback:
+        AuthorizedImage(imageUrl: url, fit: BoxFit.cover, memCacheWidth: 400));
+
+/// A photo of the post, filling its frame. With [small] the grid's picture
+/// lies still underneath while the sharp one comes over it.
+Widget _photo(String url, {bool small = false, ValueChanged<Size>? onSize}) =>
+    Stack(fit: StackFit.expand, children: [
+      if (small) _small(url),
+      AuthorizedImage(
+        imageUrl: url,
+        fit: BoxFit.cover,
+        memCacheWidth: 1440,
+        onSize: onSize,
+        placeholder: (_, __) => small
+            ? const SizedBox.shrink()
+            : ColoredBox(color: AppColors.bgSurface),
+        errorWidget: (_, __, ___) => ColoredBox(
+          color: AppColors.bgSurface,
+          child: Center(
+              child: Icon(AppIcons.imageBroken,
+                  size: 34, color: AppColors.textTertiary)),
+        ),
+      ),
+    ]);
 
 /// The photo of a post at its own shape, a tall one cut at 3:4 as in the
 /// feeds people know, so its buttons and words are on the first screen too.
@@ -740,7 +769,13 @@ class _PostHeaderSkeleton extends StatelessWidget {
 class _DetailPhoto extends StatefulWidget {
   static const tallest = 3 / 4;
   final String url;
-  const _DetailPhoto({required this.url});
+  final bool small;
+
+  /// [small]: the grid's picture of it is known and stands in for it.
+  const _DetailPhoto({required this.url, this.small = false});
+
+  static double shapeOf(String? url) =>
+      (photoShapes[url] ?? tallest).clamp(tallest, 1.91);
   @override
   State<_DetailPhoto> createState() => _DetailPhotoState();
 }
@@ -752,68 +787,15 @@ class _DetailPhotoState extends State<_DetailPhoto> {
         curve: Curves.easeOutCubic,
         alignment: Alignment.topCenter,
         child: AspectRatio(
-          aspectRatio: (photoShapes[widget.url] ?? _DetailPhoto.tallest)
-              .clamp(_DetailPhoto.tallest, 1.91),
-          child: AuthorizedImage(
-            imageUrl: widget.url,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            memCacheWidth: 1440,
-            onSize: (size) {
-              final shape = size.width / size.height;
-              if (photoShapes[widget.url] == shape) return;
-              photoShapes[widget.url] = shape;
-              if (mounted) setState(() {});
-            },
-            placeholder: (_, __) => ColoredBox(color: AppColors.bgSurface),
-            errorWidget: (_, __, ___) => ColoredBox(
-              color: AppColors.bgSurface,
-              child: Center(
-                  child: Icon(AppIcons.imageBroken,
-                      size: 34, color: AppColors.textTertiary)),
-            ),
-          ),
+          aspectRatio: _DetailPhoto.shapeOf(widget.url),
+          child: _photo(widget.url, small: widget.small, onSize: (size) {
+            final shape = size.width / size.height;
+            if (photoShapes[widget.url] == shape) return;
+            photoShapes[widget.url] = shape;
+            if (mounted) setState(() {});
+          }),
         ),
       );
-}
-
-/// The comments while they come: two of their rows.
-class _CommentsSkeleton extends StatelessWidget {
-  const _CommentsSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget bar(double width) => Container(
-        width: width,
-        height: 10,
-        decoration: BoxDecoration(
-            color: AppColors.bgSurface, borderRadius: AppRadii.pillR));
-    return Semantics(
-      label: tr('Сэтгэгдэл ачаалж байна'),
-      liveRegion: true,
-      child: SkeletonPulse(
-        child: Column(children: [
-          for (final width in const [170.0, 120.0])
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Row(children: [
-                Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                        color: AppColors.bgSurface, shape: BoxShape.circle)),
-                const SizedBox(width: 12),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  bar(80),
-                  const SizedBox(height: 8),
-                  bar(width),
-                ]),
-              ]),
-            ),
-        ]),
-      ),
-    );
-  }
 }
 
 // ─── Пост татахад алдаа гарсан (олдсонгүйгээс тусдаа) ─────────────────────────
@@ -847,37 +829,17 @@ class _PostErrorBox extends StatelessWidget {
       );
 }
 
-// ─── Sheet-ийн дээд булан — медиаг 28px давхарлан бүрхэж "хуудас" мэдрэмж өгнө ─
-class _SheetCap extends StatelessWidget {
-  const _SheetCap();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 28,
-        decoration: BoxDecoration(
-          color: AppColors.bgBase,
-          borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-        ),
-        child: Center(
-          child: Container(
-              width: 44,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: AppColors.hairline2,
-                  borderRadius: BorderRadius.circular(2))),
-        ),
-      );
-}
-
 // ─── Post header (media + actions + caption) ──────────────────────────────────
 class _PostHeader extends ConsumerStatefulWidget {
   final Post post;
+  final String? small; // the grid picture it was opened from
   final int? commentCount; // realtime тоолуур (null бол snapshot-оос)
   final VoidCallback onLike;
   final VoidCallback onComment;
+  static const authorHeight = 60.0;
   const _PostHeader({
     required this.post,
+    this.small,
     this.commentCount,
     required this.onLike,
     required this.onComment,
@@ -1001,13 +963,14 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
   /// Full-bleed медиа (carousel / видео / зураг)
   Widget _media(Post post) {
     if (post.mediaUrls.length > 1) {
-      return _DetailCarousel(urls: post.mediaUrls);
+      return _DetailCarousel(urls: post.mediaUrls, small: widget.small);
     }
     // Two fingers pull the photo or the video larger, as in the feed.
     if (isVideoUrl(post.mediaUrl?.split('?').first)) {
       return PinchZoom(child: NetworkVideo(url: post.mediaUrl!));
     }
-    return PinchZoom(child: _DetailPhoto(url: post.mediaUrl!));
+    return PinchZoom(child: _DetailPhoto(
+            url: post.mediaUrl!, small: widget.small == post.mediaUrl));
   }
 
   @override
@@ -1018,43 +981,12 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     final song = postSong(post);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // ── Media full-bleed + sheet булангийн давхарга ──
-      if (hasMedia)
-        // The clock lies on the picture, white in both themes.
-        DarkSystemUi(
-            child: Stack(children: [
-          // Music plays with the feed's sound switch (the song's name below
-          // turns it on or off).
-          if (song == null)
-            _media(post)
-          else
-            ValueListenableBuilder<bool>(
-                valueListenable: feedSoundMuted,
-                builder: (_, muted, media) =>
-                    PostMusic(song: song, muted: muted, child: media!),
-                child: _media(post)),
-          // Дээд scrim — хөвөгч glass товчнууд цайвар медиа дээр ч тод харагдана
-          Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                  child: Container(
-                      height: 96,
-                      decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Colors.black54, Colors.transparent]))))),
-          const Positioned(left: 0, right: 0, bottom: 0, child: _SheetCap()),
-        ]))
-      else
-        // Медиагүй пост — хөвөгч back товчны зай
-        const SizedBox(height: 64),
-
-      // ── Author row (sheet доторх эхний мөр) ──
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+      // ── Who posted it, over the photo as in the feed ──
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _PostHeader.authorHeight),
+        child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.x4, vertical: AppSpacing.x1),
         child: Row(children: [
           _Press(
             scale: 0.94,
@@ -1062,8 +994,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
             child: AppAvatar(
               imageUrl: author?.avatarUrl,
               initial: author?.initial ?? '?',
-              size: 44,
-              showRing: true,
+              size: 36,
             ),
           ),
           const SizedBox(width: 12),
@@ -1126,22 +1057,25 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
               ),
             ),
           )),
-          // Хугацаа — micro pill
-          Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                  color: AppColors.bgSurface,
-                  borderRadius: BorderRadius.circular(AppRadii.pill)),
-              child: Text(post.timeAgo,
-                  style: AppTextStyles.bodyXs
-                      .copyWith(color: AppColors.textTertiary))),
-        ]),
+        ])),
       ),
+
+      if (hasMedia)
+        // Music plays with the feed's sound switch (the song's name above
+        // turns it on or off).
+        song == null
+            ? _media(post)
+            : ValueListenableBuilder<bool>(
+                valueListenable: feedSoundMuted,
+                builder: (_, muted, media) =>
+                    PostMusic(song: song, muted: muted, child: media!),
+                child: _media(post)),
 
       // ── Like / comment / share / save, on the page itself as in the feed ──
       // Each has a 44pt hit box; the icons stand on the page's edges.
       Padding(
-        padding: const EdgeInsets.only(left: 20, right: 10),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.x4, AppSpacing.x1, AppSpacing.x1, 0),
         child: Row(children: [
           Semantics(
             button: true,
@@ -1228,19 +1162,23 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
         ]),
       ),
 
-      // Caption
       if (post.caption?.isNotEmpty == true)
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.x4, AppSpacing.x1, AppSpacing.x4, 0),
           child:
               TaggedText(post.caption!, style: AppTextStyles.bodyMd, prefix: [
             TextSpan(
                 text: '${UserProfile.labelOf(author, '')} ',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
           ]),
-        )
-      else
-        const SizedBox(height: 14),
+        ),
+      Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.x4, AppSpacing.x2, AppSpacing.x4, AppSpacing.x4),
+          child: Text(post.timeAgo,
+              style: AppTextStyles.bodyXs
+                  .copyWith(color: AppColors.textTertiary))),
 
       Divider(color: AppColors.hairline, height: 1),
     ]);
@@ -1347,7 +1285,8 @@ class _CommentTileState extends State<_CommentTile> {
     return GestureDetector(
       onLongPress: _more,
       child: Padding(
-      padding: EdgeInsets.fromLTRB(widget.isReply ? 54 : 20, 10, 20, 4),
+      padding: EdgeInsets.fromLTRB(
+          widget.isReply ? 62 : AppSpacing.x4, 10, AppSpacing.x1, 4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _Press(
           scale: 0.94,
@@ -1583,28 +1522,11 @@ class _CommentInput extends StatelessWidget {
   }
 }
 
-// ─── Count badge ──────────────────────────────────────────────────────────────
-class _CountBadge extends StatelessWidget {
-  final int count;
-  const _CountBadge({required this.count});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(
-          color: AppColors.accentStart.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppRadii.md),
-        ),
-        child: Text('$count',
-            style: AppTextStyles.bodyXs.copyWith(
-                color: AppColors.accentText, fontWeight: FontWeight.w700)),
-      );
-}
-
 // ─── Олон зурагтай пост carousel (detail) ───
 class _DetailCarousel extends StatefulWidget {
   final List<String> urls;
-  const _DetailCarousel({required this.urls});
+  final String? small;
+  const _DetailCarousel({required this.urls, this.small});
   @override
   State<_DetailCarousel> createState() => _DetailCarouselState();
 }
@@ -1621,8 +1543,9 @@ class _DetailCarouselState extends State<_DetailCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 400,
+    // The frame a post of several photos has in the feed.
+    return AspectRatio(
+      aspectRatio: 4 / 5,
       child: Stack(children: [
         PageView.builder(
           controller: _ctrl,
@@ -1631,28 +1554,17 @@ class _DetailCarouselState extends State<_DetailCarousel> {
           itemBuilder: (_, i) {
             final url = widget.urls[i];
             if (isVideoUrl(url.split('?').first)) {
-              return PinchZoom(child: NetworkVideo(url: url, height: 400));
+              return PinchZoom(
+                  child: LayoutBuilder(
+                      builder: (_, frame) =>
+                          NetworkVideo(url: url, height: frame.maxHeight)));
             }
-            return PinchZoom(
-                child: AuthorizedImage(
-              imageUrl: url,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              memCacheWidth: 1440,
-              placeholder: (_, __) => Container(color: AppColors.bgSurface),
-              errorWidget: (_, __, ___) => Container(
-                color: AppColors.bgSurface,
-                child: Center(
-                    child: Icon(AppIcons.imageBroken,
-                        size: 34, color: AppColors.textTertiary)),
-              ),
-            ));
+            return PinchZoom(child: _photo(url, small: url == widget.small));
           },
         ),
-        // Тоолуур — хөвөгч back товчтой давхцахгүй байрлалд
         Positioned(
-            top: 64,
-            right: 16,
+            top: 12,
+            right: 12,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -1664,9 +1576,8 @@ class _DetailCarouselState extends State<_DetailCarousel> {
                       fontSize: 11,
                       fontWeight: FontWeight.w600)),
             )),
-        // Цэгүүд — sheet булангийн дээгүүр харагдана
         Positioned(
-            bottom: 40,
+            bottom: 12,
             left: 0,
             right: 0,
             child: Row(

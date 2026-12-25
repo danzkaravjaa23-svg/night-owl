@@ -75,6 +75,7 @@ import '../../features/feed/screens/create_reel_screen.dart';
 import '../../features/events/screens/create_event_screen.dart';
 import 'keyboard_observer.dart';
 import '../l10n/tr.dart';
+import 'zoom_page.dart';
 
 // ─── Route names ───
 abstract class AppRoutes {
@@ -432,8 +433,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               _sheetPage(ctx, s, const CreatePostScreen())),
       GoRoute(
           path: AppRoutes.postDetail,
-          pageBuilder: (ctx, s) => _slidePage(
-              ctx, s, PostDetailScreen(postId: s.pathParameters['id'] ?? ''))),
+          pageBuilder: (ctx, s) {
+            final id = s.pathParameters['id'] ?? '';
+            // Out of the tile that was tapped, when there was one.
+            return switch (s.extra) {
+              final ZoomFrom from => ZoomPage(
+                  key: s.pageKey,
+                  from: from,
+                  photoTop: PostDetailScreen.photoTop,
+                  child: PostDetailScreen(postId: id, photo: from.photo)),
+              _ => _slidePage(ctx, s, PostDetailScreen(postId: id)),
+            };
+          }),
       GoRoute(
           path: AppRoutes.creator,
           pageBuilder: (ctx, s) => _slidePage(

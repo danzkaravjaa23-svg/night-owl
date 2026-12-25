@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -20,6 +19,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../services/saved_collections_service.dart';
 import '../widgets/saved_collections_widgets.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/router/zoom_page.dart';
 
 class SavedPostsScreen extends ConsumerStatefulWidget {
   const SavedPostsScreen({super.key});
@@ -122,6 +122,7 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       body: SafeArea(
+          bottom: false,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // ── Header — AppHeader.title: буцах + гарчиг + постын тоо (DS-06).
@@ -210,8 +211,8 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
             sliver: SliverToBoxAdapter(child: SavedCollectionsStrip())),
         const SliverToBoxAdapter(child: _AllSavedHeading()),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.page, 0, AppSpacing.page, 28),
+          padding: EdgeInsets.fromLTRB(AppSpacing.page, 0, AppSpacing.page,
+              28 + MediaQuery.paddingOf(context).bottom),
           sliver: SliverCrossAxisGroup(slivers: [
             SliverCrossAxisExpanded(
                 flex: 1,
@@ -244,10 +245,11 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
         label: tr('Пост нээх'),
         child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        child: GestureDetector(
+        child: Builder(builder: (tile) => GestureDetector(
           onTap: () async {
             // Detail-с буцахад unsave өөрчлөлт шинэчлэгдэнэ
-            await context.push('/post/${p['id']}');
+            await openPostFrom(tile, p['id'] as String,
+                photo: isVideo ? null : url);
             if (mounted) _load();
           },
           child: ClipRRect(
@@ -290,7 +292,7 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
           ),
         ),
       ),
-      ),
+      )),
     );
   }
 }

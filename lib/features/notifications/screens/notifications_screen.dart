@@ -451,6 +451,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
       // нь status bar-ын доогуур тасралтгүй үргэлжилнэ (DM жагсаалттай ижил).
       body: SafeArea(
           top: false,
+          bottom: false,
           child: Column(children: [
         // Нэг гэрэл толгой ба "N шинэ" мөрийг хамтад нь бүрхэнэ (DS-06).
         NightOwlAtmosphere(
@@ -529,7 +530,9 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
                               onRefresh: _load,
                               child: ListView.builder(
                                 physics: const AlwaysScrollableScrollPhysics(),
-                                padding: const EdgeInsets.only(bottom: 28),
+                                padding: EdgeInsets.only(
+                                    bottom: 28 +
+                                        MediaQuery.paddingOf(context).bottom),
                                 itemCount: entries.length,
                                 itemBuilder: (_, i) {
                                   final e = entries[i];

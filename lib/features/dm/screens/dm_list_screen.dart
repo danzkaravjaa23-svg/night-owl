@@ -668,6 +668,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       body: SafeArea(
+          bottom: false,
           child: Column(children: [
         // ── Header — том "Чат" гарчиг + шилэн дугуй үйлдлүүд ──
         NightOwlAtmosphere(

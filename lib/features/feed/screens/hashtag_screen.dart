@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -16,6 +14,7 @@ import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/hashtags.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/router/zoom_page.dart';
 
 /// The posts of one #hashtag, newest first.
 class HashtagScreen extends ConsumerWidget {
@@ -113,11 +112,11 @@ class _HashtagPostsState extends ConsumerState<_HashtagPosts> {
     return Semantics(
       button: true,
       label: tr('Пост нээх'),
-      child: GestureDetector(
-        key: ValueKey('tag-post-${post['id']}'),
-        onTap: () => context.push('/post/${post['id']}'),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadii.sm),
+      child: Builder(
+        builder: (tile) => GestureDetector(
+          key: ValueKey('tag-post-${post['id']}'),
+          onTap: () => openPostFrom(tile, post['id'] as String,
+              photo: video ? null : url),
           child: url == null
               ? ColoredBox(color: AppColors.bgSurface)
               : PostGridThumbnail(
@@ -156,7 +155,8 @@ class _HashtagPostsState extends ConsumerState<_HashtagPosts> {
                   onPressed: _retry)));
     }
     if (_posts.isEmpty && !_done) {
-      return Center(child: OwlLoading(message: tr('Постуудыг ачаалж байна')));
+      return const Align(
+          alignment: Alignment.topCenter, child: PostGridSkeleton());
     }
     if (_posts.isEmpty) {
       return Center(
@@ -173,16 +173,10 @@ class _HashtagPostsState extends ConsumerState<_HashtagPosts> {
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.all(AppSpacing.x1 / 2),
-            sliver: SliverGrid.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: AppSpacing.x1 / 2,
-                    mainAxisSpacing: AppSpacing.x1 / 2),
-                itemCount: _posts.length,
-                itemBuilder: (_, index) => _tile(_posts[index])),
-          ),
+          SliverGrid.builder(
+              gridDelegate: postGrid(),
+              itemCount: _posts.length,
+              itemBuilder: (_, index) => _tile(_posts[index])),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.x6),

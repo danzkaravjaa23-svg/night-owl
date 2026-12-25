@@ -6,7 +6,6 @@ import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
@@ -16,10 +15,12 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/saved_collections_service.dart';
 import '../widgets/saved_collections_widgets.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/router/zoom_page.dart';
 
 /// One saved-posts collection: its posts in a grid, with rename, delete and
 /// "Цуглуулгаас хасах" (the post stays saved).
@@ -270,6 +271,7 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       body: SafeArea(
+        bottom: false,
         child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -351,12 +353,7 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
               child: GridView.builder(
                 controller: _scroll,
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(AppSpacing.page,
-                    AppSpacing.x1, AppSpacing.page, AppSpacing.x6),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    mainAxisSpacing: AppSpacing.x1,
-                    crossAxisSpacing: AppSpacing.x1),
+                gridDelegate: postGrid(),
                 itemCount: _posts.length,
                 itemBuilder: (context, i) => _tile(_posts[i]),
               ),
@@ -371,14 +368,13 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
     return Semantics(
       button: true,
       label: tr('Пост##Post'),
-      child: GestureDetector(
+      child: Builder(builder: (tile) => GestureDetector(
         onTap: () async {
-          await context.push('/post/$id');
+          await openPostFrom(tile, id, photo: video ? null : url);
           if (mounted) _changed();
         },
         onLongPress: () => _postActions(id),
-        child: ClipRRect(
-          borderRadius: AppRadii.smR,
+        child: ClipRect(
           child: Stack(fit: StackFit.expand, children: [
             if (url == null)
               ColoredBox(color: AppColors.bgSurface)
@@ -403,7 +399,7 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
                       size: AppSpacing.x5, color: Colors.white70)),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

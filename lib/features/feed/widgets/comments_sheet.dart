@@ -11,6 +11,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../models/comment.dart';
 import '../../../models/user_profile.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -195,6 +196,45 @@ class CommentsClosed extends StatelessWidget {
       );
 }
 
+/// The comments while they come: a few of their rows.
+class CommentsSkeleton extends StatelessWidget {
+  const CommentsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width) => Container(
+        width: width,
+        height: 10,
+        decoration: BoxDecoration(
+            color: AppColors.bgSurface, borderRadius: AppRadii.pillR));
+    return Semantics(
+      label: tr('Сэтгэгдэл ачаалж байна'),
+      liveRegion: true,
+      child: SkeletonPulse(
+        child: Column(children: [
+          for (final width in const [170.0, 120.0, 150.0])
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(children: [
+                Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                        color: AppColors.bgSurface, shape: BoxShape.circle)),
+                const SizedBox(width: 12),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  bar(80),
+                  const SizedBox(height: 8),
+                  bar(width),
+                ]),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Over the comment that stays on top.
 class PinnedCommentLabel extends StatelessWidget {
   const PinnedCommentLabel({super.key});
@@ -374,6 +414,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     final comments = ref.watch(commentsProvider(widget.postId));
     final rules = ref.watch(commentRulesProvider(widget.postId)).valueOrNull;
     final me = ref.watch(sessionUserIdProvider);
+    final mine = ref.watch(currentProfileProvider).valueOrNull;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final height = MediaQuery.sizeOf(context).height;
     return Padding(
@@ -389,14 +430,10 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                 body: Column(children: [
           Text(tr('Сэтгэгдэл'), style: AppTextStyles.labelLg),
           const SizedBox(height: 8),
-          Divider(height: 1, color: AppColors.hairline),
           Expanded(
             child: comments.when(
-              loading: () => const Center(
-                  child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2))),
+              loading: () => const Align(
+                  alignment: Alignment.topCenter, child: CommentsSkeleton()),
               error: (_, __) => Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(tr('Сэтгэгдэл ачаалж чадсангүй'),
@@ -533,8 +570,13 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 8, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
               child: Row(children: [
+                AppAvatar(
+                    imageUrl: mine?.avatarUrl,
+                    initial: mine?.initial ?? '?',
+                    size: 34),
+                const SizedBox(width: AppSpacing.x2),
                 Expanded(
                   child: TextField(
                     key: const ValueKey('comment-sheet-input'),

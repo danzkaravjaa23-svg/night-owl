@@ -160,6 +160,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       body: SafeArea(
+        bottom: false,
         child: Column(children: [
           ClipRect(
             child: ValueListenableBuilder<bool>(
@@ -300,6 +301,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                       hasPosts: visiblePosts.isNotEmpty,
                     )),
                   ],
+                  SliverToBoxAdapter(
+                      child: SizedBox(
+                          height: MediaQuery.paddingOf(context).bottom)),
                 ],
               ),
             ),
@@ -822,6 +826,8 @@ class _PostCardState extends ConsumerState<_PostCard>
 
     void openPost() => context.push('/post/${widget.post.id}');
     void openAuthor() => context.push('/creator/${widget.post.userId}');
+    void openComments() => showCommentsSheet(context, widget.post.id,
+        myPost: widget.post.userId == SupabaseService.currentUser?.id);
 
     // Instagram-style: full-width media, no card frame around the post.
     return Padding(
@@ -1132,10 +1138,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                       button: true,
                       label: tr('Сэтгэгдэл'),
                       child: _ActionBtn(
-                        onTap: () =>
-                            showCommentsSheet(context, widget.post.id,
-                                myPost: widget.post.userId ==
-                                    SupabaseService.currentUser?.id),
+                        onTap: openComments,
                         icon: Icons.chat_bubble_outline_rounded,
                         color: AppColors.textPrimary,
                         label: inlineCounts ? comments : '',
@@ -1283,7 +1286,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                 const EdgeInsets.fromLTRB(AppSpacing.x4, 2, AppSpacing.x4, 0),
             child: _Press(
               scale: 0.97,
-              onTap: openPost,
+              onTap: openComments,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Text(

@@ -160,7 +160,6 @@ const en = <String, String>{
   'Repost хийсэн пост алга': 'No reposts yet',
   'Repost##many': 'Reposts',
   'Repost-ийг болиулах': 'Undo repost',
-  'Repost-уудыг ачаалж байна': 'Loading reposts',
   'Repost-уудыг ачаалж чадсангүй': 'Couldn\'t load reposts',
   'Sticker нэмэх': 'Add sticker',
   'Sticker хасах': 'Remove sticker',
@@ -1602,7 +1601,6 @@ const en = <String, String>{
   'Пүрэв гараг': 'Thursday',
   'Ресторан': 'Restaurant',
   'СОНИРХОЛ': 'INTERESTS',
-  'СЭТГЭГДЛҮҮД': 'COMMENTS',
   'Сайжруулахад туслах зорилгоор нээсэн хуудас, хадгалалт зэрэг үйлдлийг бүртгэхийг зөвшөөрнө. Сонголттой, хүссэн үедээ унтрааж болно.':
       'Lets us record actions such as the pages you open and what you save, to help improve the app. It\'s optional and you can turn it off anytime.',
   'Сайхан үдэш.\nХамтдаа.': 'Great nights.\nTogether.',

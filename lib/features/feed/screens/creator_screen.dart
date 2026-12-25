@@ -40,6 +40,7 @@ import '../widgets/highlights_row.dart';
 import 'story_viewer_screen.dart';
 import '../../../core/widgets/tab_swipe.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/router/zoom_page.dart';
 
 class CreatorScreen extends ConsumerStatefulWidget {
   final String creatorId;
@@ -836,11 +837,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
             // Builder нь shown[i]-г уншдаг тул тоо нь ч shown-оос
             childCount: shown.length),
         // The same shapes as on my own profile.
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            mainAxisSpacing: 2,
-            crossAxisSpacing: 2,
-            childAspectRatio: _tab == 1 ? 9 / 16 : 3 / 4),
+        gridDelegate: postGrid(shape: _tab == 1 ? 9 / 16 : 3 / 4),
       ),
       // Footer — SliverList дотор тул дэлгэцэнд ойртоход л build хийгдэнэ,
       // дараагийн хуудас гүйлгэж хүрэхэд татагдана (бүгдийг нэг дор биш)
@@ -856,6 +853,9 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadMore(pg);
     });
+    if (pg.items.isEmpty) {
+      return PostGridSkeleton(shape: pg == _reelsPager ? 9 / 16 : 3 / 4);
+    }
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Center(
@@ -897,9 +897,9 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     return MouseRegion(
       key: ValueKey('creator-post-$id'),
       cursor: SystemMouseCursors.click,
-      child: GestureDetector(
+      child: Builder(builder: (tile) => GestureDetector(
         onTap: () async {
-          await context.push('/post/$id');
+          await openPostFrom(tile, id, photo: isVid ? null : url);
           // Буцахад устгасан/like өөрчлөгдсөн эсэхийг тусгана
           if (mounted) _syncTile(id);
         },
@@ -972,7 +972,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                             ])),
                   ])),
           ]),
-      ),
+      )),
     );
   }
 
