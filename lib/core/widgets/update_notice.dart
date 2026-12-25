@@ -23,11 +23,15 @@ final installedBuildProvider = FutureProvider<int?>((ref) async {
 });
 final appReleaseProvider = FutureProvider<AppRelease?>((ref) async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
-  final row = await SupabaseService.client
+  Future<Map<String, dynamic>?> read() => SupabaseService.client
       .from('app_release')
       .select('latest_build, url')
       .eq('platform', 'ios')
       .maybeSingle();
+  // The first request of a cold start can go out with a session that has just
+  // run out; a moment later it is renewed.
+  final row = await read().catchError(
+      (_) => Future.delayed(const Duration(seconds: 5), read));
   final build = row?['latest_build'];
   final url = Uri.tryParse(row?['url'] as String? ?? '');
   if (build is! int || url == null) return null;

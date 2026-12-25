@@ -168,10 +168,6 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
       } else {
         refreshAfterFollow(ref.invalidate);
       }
-      ref.invalidate(followProvider(id));
-      ref.invalidate(isFollowingProvider(id));
-      ref.invalidate(followCountsProvider(id));
-      ref.invalidate(followCountsProvider(me));
       ref.invalidate(currentProfileProvider);
       // Reload the currently selected tab after the server change, including
       // when the user switched tabs while the mutation was in flight.

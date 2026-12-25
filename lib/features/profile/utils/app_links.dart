@@ -28,14 +28,26 @@ String profileLink(String userId) => '${appOrigin()}/#/creator/${Uri.encodeCompo
 /// Пост, богино бичлэгийн холбоос (бичлэг ч гэсэн нийтийн /post/:id-ээр нээгдэнэ).
 String postLink(String postId) => '${appOrigin()}/#/post/${Uri.encodeComponent(postId)}';
 
+/// What stands in front of a link the share sheet sends to a chat. The chat
+/// shows a card instead of both (SharedCard); older builds show the words.
+const sharedPostWords = 'Пост хуваалцлаа',
+    sharedProfileWords = 'Профайл хуваалцлаа',
+    sharedPlaceWords = 'Газар хуваалцлаа';
+const sharedWords = {sharedPostWords, sharedProfileWords, sharedPlaceWords};
+
 /// The message a post is sent to a chat with ("send to a chat" in the
-/// share sheet): the chat shows the link, and tapping it opens the post.
+/// share sheet).
 /// Sent in Mongolian; the reader's phone translates it (shownBody).
-String postChatMessage(String postId) => 'Пост хуваалцлаа: ${postLink(postId)}';
+String postChatMessage(String postId) =>
+    '$sharedPostWords: ${postLink(postId)}';
 
 /// The same for a profile: tapping the link in the chat opens the profile.
 String profileChatMessage(String userId) =>
-    'Профайл хуваалцлаа: ${profileLink(userId)}';
+    '$sharedProfileWords: ${profileLink(userId)}';
+
+/// The same for a place.
+String placeChatMessage(String venueRef) =>
+    '$sharedPlaceWords: ${placeLink(venueRef)}';
 
 /// Газрын хуудасны холбоос (ref нь osm:node:123 зэрэг тул кодлоно).
 String placeLink(String venueRef) => '${appOrigin()}/#/place/${Uri.encodeComponent(venueRef)}';

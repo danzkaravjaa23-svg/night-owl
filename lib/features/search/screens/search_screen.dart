@@ -20,6 +20,7 @@ import '../../../core/services/supabase_service.dart';
 // Хайлтын талбар нь DM-тэй нэг л хувилбар байхаар хуваалцсан widget
 import '../../dm/widgets/search_field.dart';
 import '../../feed/services/hashtags.dart';
+import '../../profile/widgets/follow_button.dart';
 import '../../profile/services/people_service.dart';
 import '../../profile/widgets/suggested_people.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
@@ -544,7 +545,8 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
                           .copyWith(color: AppColors.textSecondary)),
                 ],
               ])),
-          Icon(AppIcons.forward, color: AppColors.textTertiary, size: 18),
+          const SizedBox(width: 8),
+          FollowButton(u['id'] as String, key: ValueKey('follow-${u['id']}')),
         ]),
       ),
     );

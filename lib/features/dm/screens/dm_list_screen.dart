@@ -1633,6 +1633,7 @@ class _ActivityPill extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         button: true,
         toggled: active,
+        enabled: true,
         label: tr('Идэвхтэй төлөв'),
         child: Tooltip(
           message: active

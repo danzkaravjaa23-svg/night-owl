@@ -49,6 +49,7 @@ import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_message_parts.dart';
 import '../widgets/chat_video.dart';
 import '../widgets/message_text.dart';
+import '../widgets/shared_card.dart';
 import '../widgets/voice_message.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -820,7 +821,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   .limit(100)
                   .timeout(const Duration(seconds: 15))))
                 // A shared post is a link nobody typed.
-                if (!_postLink.hasMatch(m['body'] as String? ?? '')) m
+                if (!onlyShares(m['body'] as String? ?? '')) m
             ]);
     if (found != null && mounted) await _showMessage(found['id'] as String);
   }
@@ -829,9 +830,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final pinned = _pinnedMessage!;
     final id = pinned['id'] as String;
     final body = (pinned['body'] as String? ?? '').trim();
-    final label = _postLink.hasMatch(body)
-        ? tr('📷 Хуваалцсан пост')
-        : shownBody(body.isEmpty ? photoLabel : body);
+    final label = shownBody(body.isEmpty ? photoLabel : body);
     return Material(
       color: AppColors.bgElevated.withValues(alpha: 0.97),
       child: InkWell(
@@ -891,9 +890,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   // Messages I unsent in this session; hidden even if the stream replays them.
   final Set<String> _unsent = {};
-  static final _postLink = RegExp(
-      r'/#/post/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})');
-
   Future<void> _unsend(String messageId) async {
     final before = _msgs;
     setState(() {
@@ -984,7 +980,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   bool _canEdit(Map<String, dynamic> m) {
     if (m['sender_id'] != _myId || _photoUrl(m) != null) return false;
     final body = m['body'] as String? ?? '';
-    if (_postLink.hasMatch(body) ||
+    if (onlyShares(body) ||
         isOwlSticker(body) ||
         locationIn(body) != null) {
       return false;
@@ -2020,14 +2016,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                       final i = items.length - 1 - index;
                                       final m = items[i];
                                       final isMe = m['sender_id'] == _myId;
-                                      final rawText =
-                                          m['body'] as String? ?? '';
-                                      final sharedPost = _postLink
-                                          .firstMatch(rawText)
-                                          ?.group(1);
-                                      final text = sharedPost == null
-                                          ? rawText
-                                          : tr('📷 Хуваалцсан пост\nДарж үзнэ үү ›');
+                                      final text = m['body'] as String? ?? '';
                                       final time = m['created_at'] as String?;
                                       // Date separator
                                       final showDate = i == 0 ||
@@ -2129,10 +2118,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                         child: SwipeToReply(
                                                             onReply: () => _startReply(m),
                                                             child: GestureDetector(
-                                                            onTap: sharedPost != null
-                                                                ? () => context.push(
-                                                                    '/post/$sharedPost')
-                                                                : linkTap(
+                                                            onTap: linkTap(
                                                                     context,
                                                                     text),
                                                             onDoubleTap: () =>
@@ -3264,11 +3250,14 @@ class _Bubble extends StatelessWidget {
       return Text(text, style: const TextStyle(fontSize: 46));
     }
     // Энгийн текст bubble
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      constraints: BoxConstraints(maxWidth: maxW),
-      decoration: isMe ? _meGrad : _themGlass,
-      child: MessageText(text, isMe: isMe),
-    );
+    return withSharedCard(text,
+        maxWidth: maxW,
+        isMe: isMe,
+        bubble: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          constraints: BoxConstraints(maxWidth: maxW),
+          decoration: isMe ? _meGrad : _themGlass,
+          child: MessageText(text, isMe: isMe),
+        ));
   }
 }

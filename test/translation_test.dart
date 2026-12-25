@@ -23,8 +23,6 @@ const _data = <String, Set<String>>{
   },
   'lib/features/dm/widgets/message_text.dart': {
     '🎤 Дуут мессеж · ',
-    'Пост хуваалцлаа: ',
-    'Профайл хуваалцлаа: ',
     '📍 Байршил\n'
   },
   'lib/features/live/screens/live_viewer_screen.dart': {

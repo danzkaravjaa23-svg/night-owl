@@ -937,9 +937,18 @@ void main() {
     final pageView = tester.widget<PageView>(find.byType(PageView));
     pageView.controller!.jumpToPage(2);
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.delete_outline).hitTestable());
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Устгах'));
+    // Deleting stands in the menu, not on the video.
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+    await tester.tap(find.byIcon(AppIcons.more).hitTestable());
+    for (var frame = 0; frame < 4; frame++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Мэдэгдэх'), findsNothing); // my own
+    await tester.tap(find.byKey(const ValueKey('reel-delete')));
+    for (var frame = 0; frame < 6; frame++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.widgetWithText(FilledButton, 'Устгах'));
     for (var frame = 0; frame < 3; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

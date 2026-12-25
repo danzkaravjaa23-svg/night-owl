@@ -105,7 +105,8 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
           context,
           ShareContent(
               url: placeLink(widget.venueRef),
-              title: placeShareTitle(_placeName)));
+              title: placeShareTitle(_placeName)),
+          chatMessage: placeChatMessage(widget.venueRef));
     } finally {
       _sharing = false;
     }

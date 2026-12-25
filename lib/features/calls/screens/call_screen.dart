@@ -1070,6 +1070,7 @@ class _RoundButton extends StatelessWidget {
         child: Semantics(
           button: true,
           toggled: on,
+          enabled: true,
           // As wide as the longest word: the buttons stand in columns.
           child: SizedBox(
               width: 84,

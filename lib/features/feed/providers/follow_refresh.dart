@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../live/providers/live_provider.dart' show activeLivesProvider;
+import '../../profile/providers/follow_provider.dart' show followStatesProvider;
 import 'feed_provider.dart' show followingFeedProvider;
 import 'reels_provider.dart' show followingReelsProvider;
 import 'stories_provider.dart' show storiesProvider;
@@ -15,4 +16,5 @@ void refreshAfterFollow(void Function(ProviderOrFamily) invalidate) {
   invalidate(storiesProvider);
   invalidate(activeLivesProvider);
   invalidate(followingReelsProvider);
+  invalidate(followStatesProvider);
 }

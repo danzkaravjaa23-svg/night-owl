@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../profile/widgets/suggested_people.dart' show followActionProvider;
+import '../../profile/widgets/follow_button.dart' show followActionProvider;
 import '../../feed/providers/follow_refresh.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;

@@ -9,12 +9,10 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
-import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../discovery/services/discovery_service.dart';
-import '../providers/follow_provider.dart';
 import '../services/people_service.dart';
+import 'follow_button.dart';
 import '../../../core/l10n/tr.dart';
 
 /// People the signed-in person does not follow yet, best guesses first.
@@ -24,12 +22,6 @@ final suggestedPeopleProvider =
   if (me == null) return const [];
   return ref.watch(peopleServiceProvider).suggestions(me);
 });
-
-/// Follows or unfollows; the answer is 'following', 'requested' or 'none'.
-/// Replaced in tests.
-final followActionProvider =
-    Provider<Future<String> Function(String id, bool follow)>(
-        (_) => (id, follow) => DiscoveryService().follow(id, follow));
 
 /// A row of people to follow ("Танд санал болгох хүмүүс"). Shows nothing
 /// while there is nobody to suggest, or when the list could not be loaded.
@@ -72,37 +64,9 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
         .ignore();
   }
 
-  final _status = <String, String>{};
-  final _busy = <String>{};
-
-  Future<void> _toggle(SuggestedPerson person) async {
-    final id = person.id;
-    if (!_busy.add(id)) return;
-    setState(() {});
-    final follow = (_status[id] ?? 'none') == 'none';
-    try {
-      final status = await ref.read(followActionProvider)(id, follow);
-      if (!mounted) return;
-      _status[id] = status;
-      ref.invalidate(followProvider(id));
-      ref.invalidate(followCountsProvider(id));
-      ref.invalidate(currentProfileProvider);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(tr('Дагаж чадсангүй. Дахин оролдоно уу.'))));
-      }
-    } finally {
-      _busy.remove(id);
-      if (mounted) setState(() {});
-    }
-  }
-
   Widget _card(SuggestedPerson person) {
     final id = person.id;
-    final status = _status[id] ?? 'none';
     final name = person.shownName;
-    final busy = _busy.contains(id);
     return Container(
       key: ValueKey('suggested-$id'),
       width: 152,
@@ -139,17 +103,7 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
             ),
             const Spacer(),
             const SizedBox(height: AppSpacing.x2),
-            if (status == 'none')
-              GradientButton(
-                  label: person.followsMe ? tr('Буцааж дагах') : tr('Дагах'),
-                  size: GradientButtonSize.sm,
-                  busy: busy,
-                  onPressed: () => _toggle(person))
-            else
-              OutlineButton(
-                  label: status == 'requested' ? tr('Хүсэлттэй') : tr('Дагасан'),
-                  size: GradientButtonSize.sm,
-                  onPressed: busy ? null : () => _toggle(person)),
+            FollowButton(id, followsMe: person.followsMe, suggested: true),
           ]),
         ),
         Positioned(

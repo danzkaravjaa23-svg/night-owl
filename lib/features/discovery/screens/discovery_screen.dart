@@ -13,6 +13,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/constants/app_constants.dart';
 import '../services/discovery_service.dart';
+import '../../profile/widgets/follow_button.dart';
 import '../../../core/l10n/tr.dart';
 
 class DiscoveryScreen extends StatefulWidget {
@@ -180,8 +181,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                                 ].join('\n'),
                                                 maxLines: 3,
                                                 overflow: TextOverflow.ellipsis),
-                                            trailing:
-                                                const Icon(AppIcons.forward),
+                                            trailing: FollowButton(
+                                                row['id'] as String),
                                             onTap: () => context.push('/creator/${row['id']}'))
                                     ])))
                         ]),

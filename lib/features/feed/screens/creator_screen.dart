@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/authorized_media.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +8,6 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/app_avatar.dart';
@@ -27,8 +25,10 @@ import '../../auth/providers/auth_provider.dart'
 import '../../post/services/content_publication.dart';
 import '../../profile/screens/profile_screen.dart' show RepostsGrid;
 import '../../profile/services/block_report_service.dart';
+import '../../profile/services/people_service.dart';
 import '../../profile/utils/app_links.dart';
 import '../../profile/widgets/block_report_sheet.dart';
+import '../../profile/widgets/profile_header.dart';
 import '../providers/feed_provider.dart';
 import '../providers/follow_refresh.dart';
 import '../services/profile_grid.dart';
@@ -64,6 +64,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
   int _loadGen = 0; // давхар _load-ийн хуучин хариуг хаяна
   bool _isFollowing = false;
   bool _followRequested = false;
+  bool _followsMe = false;
   bool _canView = false;
   bool _followLoading = false;
   bool _isBlocked = false;
@@ -96,6 +97,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     if (seen == null) return false;
     _profile = seen.profile;
     _isFollowing = seen.following;
+    _followsMe = seen.followsMe;
     _followRequested = seen.requested;
     _canView = seen.canView;
     _isBlocked = seen.blocked;
@@ -116,6 +118,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
         _CreatorSeen(
             profile: profile,
             following: _isFollowing,
+            followsMe: _followsMe,
             requested: _followRequested,
             canView: _canView,
             blocked: _isBlocked,
@@ -163,6 +166,8 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       _error = false;
       _canView = false;
       _isFollowing = false;
+      _followsMe = false;
+      _known = const [];
       _followRequested = false;
       _isBlocked = false;
       _followLoading = false;
@@ -208,6 +213,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
   Future<void> _load({bool silent = false}) async {
     _loadStories();
     _loadCollections();
+    _loadKnown();
     final epoch = _scopeEpoch;
     final gen = ++_loadGen;
     final me = SupabaseService.currentUser?.id;
@@ -230,8 +236,8 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
           SupabaseService.client
               .from('follows')
               .select('follower_id')
-              .eq('follower_id', me)
-              .eq('following_id', widget.creatorId)
+              .eq('follower_id', widget.creatorId)
+              .eq('following_id', me)
               .maybeSingle()
         else
           Future<dynamic>.value(null),
@@ -246,7 +252,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       DiscoveryService().activity('profile_view', target: widget.creatorId);
       setState(() {
         _profile = results[0] as Map<String, dynamic>?;
-        _isFollowing = results[1] != null;
+        _followsMe = results[1] != null;
         _isBlocked = results[2] == true;
         final relation = results[3] as SocialRelationship;
         _isBlocked = _isBlocked || relation.blocked;
@@ -276,7 +282,27 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     }
   }
 
-  /// The ring of the picture. Without an answer it stays as it is.
+  /// The people I follow who follow them too, newest first.
+  List<String> _known = const [];
+
+  Future<void> _loadKnown() async {
+    final me = SupabaseService.currentUser?.id;
+    if (me == null || _isMe) return;
+    final epoch = _scopeEpoch;
+    try {
+      final people = await ref
+          .read(peopleServiceProvider)
+          .followedBy(widget.creatorId, me);
+      if (_current(epoch)) {
+        setState(() => _known = [
+              for (final person in people)
+                UserProfile.nameToShow(person['username'] as String?,
+                    person['full_name'] as String?)
+            ]);
+      }
+    } catch (_) {}
+  }
+
   /// Whether they have places to show: a button to an empty page helps nobody.
   bool _hasCollections = false;
 
@@ -291,6 +317,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     } catch (_) {}
   }
 
+  /// The ring of the picture. Without an answer it stays as it is.
   Future<void> _loadStories() async {
     final epoch = _scopeEpoch;
     try {
@@ -582,19 +609,16 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       ));
     }
 
-    final username = _profile?['username'] as String? ?? 'User';
-    final handle = username.replaceAll('@', '');
-    final bio = _profile?['bio'] as String?;
-    final avatarUrl = _profile?['avatar_url'] as String?;
-    final coverUrl = _profile?['cover_url'] as String?;
-    final initial = handle.isNotEmpty ? handle[0].toUpperCase() : '?';
-    final followers = (_profile?['followers_count'] as num?)?.toInt() ?? 0;
-    final following = (_profile?['following_count'] as num?)?.toInt() ?? 0;
-    // posts_count (trigger-ээр шинэчлэгддэг) — ачаалсан хуудсаас бага байж болохгүй
-    final postsCount = math.max(
-        (_profile?['posts_count'] as num?)?.toInt() ?? 0,
-        _postsPager.items.length);
+    final row = _profile!;
+    final handle = (row['username'] as String? ?? 'User').replaceAll('@', '');
     final isMe = _isMe;
+    final person = UserProfile.fromJson({
+      ...row,
+      'id': widget.creatorId,
+      // Kept by a trigger; never less than what is on the page.
+      'posts_count': math.max((row['posts_count'] as num?)?.toInt() ?? 0,
+          _postsPager.items.length),
+    });
 
     return Scaffold(
       backgroundColor: AppColors.bgBase,
@@ -611,309 +635,108 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
             // Агуулга богино үед ч pull-to-refresh ажиллана
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              // ── Hero: бүтэн өргөн cover + голд давхарласан avatar (профайлтай ижил) ──
               SliverToBoxAdapter(
-                child: Column(children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      // Room for the lower half of the picture, which would
-                      // not feel a tap outside of this box.
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 48),
-                          child: DarkSystemUi(child: _CreatorCover(url: coverUrl))),
-                      // Дээд толгой (DS-06) — буцах + options, cover дээгүүр
-                      // медиа горимын шилэн товч; status bar-ыг өөрөө тооцно
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: AppHeader.media(
-                          scrim: true,
-                          onBack: _goBack,
-                          actions: [
-                            if (!isMe && !_isBlocked)
-                              GlassIconButton(
-                                icon: AppIcons.share,
-                                onMedia: true,
-                                tooltip: tr('Хуваалцах'),
-                                onTap: () => showShareSheet(
-                                    context,
-                                    ShareContent(
-                                        url: profileLink(widget.creatorId),
-                                        title: profileShareTitle(handle)),
-                                    chatMessage:
-                                        profileChatMessage(widget.creatorId)),
-                              ),
-                            if (isMe)
-                              GlassIconButton(
-                                icon: Icons.settings_outlined,
-                                onMedia: true,
-                                tooltip: tr('Тохиргоо'),
-                                onTap: () => context.push(AppRoutes.settings),
-                              )
-                            else
-                              GlassIconButton(
-                                icon: AppIcons.more,
-                                onMedia: true,
-                                tooltip: tr('Бусад'),
-                                onTap: () => showUserOptionsSheet(
-                                  context,
-                                  userId: widget.creatorId,
-                                  username: handle,
-                                  onBlocked: _onBlocked,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      // Avatar 96 — cover-ийг -48 давхарлан голд, неон glow
-                      Positioned(
-                        bottom: 0,
-                        child: Container(
-                          width: 96,
-                          height: 96,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.bgBase,
-                            boxShadow: [
-                              BoxShadow(
-                                  color: AppColors.neonCyan
-                                      .withValues(alpha: 0.30),
-                                  blurRadius: 24,
-                                  spreadRadius: -2),
-                              BoxShadow(
-                                  color:
-                                      AppColors.magenta.withValues(alpha: 0.22),
-                                  blurRadius: 28,
-                                  spreadRadius: -4),
-                            ],
-                          ),
-                          child: Semantics(
-                            button: _stories != null,
-                            label: _stories == null ? null : tr('Story үзэх'),
-                            child: GestureDetector(
-                              key: const ValueKey('creator-story'),
-                              onTap: _stories == null ? null : _openStories,
-                              child: AppAvatar(
-                                  imageUrl: avatarUrl,
-                                  initial: initial,
-                                  size: 88,
-                                  showRing: _stories != null),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: ProfileHeader(
+                profile: person,
+                avatar: Semantics(
+                  button: _stories != null,
+                  label: _stories == null ? null : tr('Story үзэх'),
+                  child: GestureDetector(
+                    key: const ValueKey('creator-story'),
+                    onTap: _stories == null ? null : _openStories,
+                    child: AppAvatar(
+                        imageUrl: person.avatarUrl,
+                        initial: person.initial,
+                        size: 96,
+                        showRing: _stories != null),
                   ),
-                  const SizedBox(height: AppSpacing.x3),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          // ── Нэр (голд, h2) + @handle eyebrow ──
-                          // The same name as on their stories and posts.
-                          Text(
-                              UserProfile.nameToShow(
-                                  handle, _profile?['full_name'] as String?),
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.h2),
-                          const SizedBox(height: 4),
-                          Text('@$handle',
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.labelSm.copyWith(
-                                  color: AppColors.neonCyan,
-                                  letterSpacing: 1.2)),
-
-                          // ── Bio (голд, 2 мөр) ──
-                          if (bio != null && bio.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 300),
-                              child: Text(bio,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.bodySm.copyWith(
-                                      color: AppColors.textSecondary,
-                                      height: 1.45)),
-                            ),
-                          ],
-                          const SizedBox(height: 20),
-
-                          // ── Stats — нэг glass card, hairline хуваагчтай (профайлтай ижил) ──
-                          Container(
-                            decoration: BoxDecoration(
-                              color:
-                                  AppColors.bgElevated.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(AppRadii.lg),
-                              boxShadow: AppColors.shadowCard,
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 18),
-                            child: Row(children: [
-                              Expanded(
-                                  child: _Stat(
-                                      label: postsCount == 1
-                                          ? tr('Пост##Post')
-                                          : tr('Пост'),
-                                      value: postsCount)),
-                              Container(
-                                  width: 1,
-                                  height: 36,
-                                  color: AppColors.hairline),
-                              // The two counts open the lists: said to a
-                              // screen reader as buttons.
-                              Expanded(
-                                  child: Semantics(
-                                button: true,
-                                child: MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    // Жагсаалтаас буцахад тоог серверээс дахин уншина
-                                    onTap: () async {
-                                      await context.push(
-                                          '/follows/${widget.creatorId}?tab=followers');
-                                      if (mounted) _refreshCounts();
-                                    },
-                                    child: _Stat(
-                                        label: followers == 1
-                                            ? tr('Дагагч##one')
-                                            : tr('Дагагч'),
-                                        value: followers,
-                                        gradient: true)),
-                              ))),
-                              Container(
-                                  width: 1,
-                                  height: 36,
-                                  color: AppColors.hairline),
-                              Expanded(
-                                  child: Semantics(
-                                button: true,
-                                child: MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () async {
-                                      await context.push(
-                                          '/follows/${widget.creatorId}?tab=following');
-                                      if (mounted) _refreshCounts();
-                                    },
-                                    child: _Stat(
-                                        label: tr('Дагаж буй'), value: following)),
-                              ))),
-                            ]),
-                          ),
-                          const SizedBox(height: 16),
-
-                          // ── Action мөр — бүтэн өргөн pill товчнууд ──
-                          if (isMe)
-                            GradientButton(
-                              label: tr('Профайл засах'),
-                              height: 48,
-                              icon: const Icon(Icons.edit_outlined,
-                                  color: Colors.white, size: 16),
-                              // /auth/setup биш — router бүртгэлтэйг feed рүү
-                              // шиддэг. Буцахад шинэ bio/avatar-ыг чимээгүй ачаална.
-                              onPressed: () async {
-                                await context.push(AppRoutes.editProfile);
-                                if (mounted) _load(silent: true);
-                              },
-                            )
-                          else if (_isBlocked)
-                            _BlockedNotice(
-                                busy: _unblocking, onUnblock: _unblock)
-                          else
-                            // Нарийн дэлгэц эсвэл томруулсан бичвэрт хоёр товч
-                            // дээр-доороо бүтэн өргөнөөр: хагас өргөнд "Мессеж",
-                            // "Хүсэлттэй" үгийн дундуур тасардаг.
-                            LayoutBuilder(builder: (context, constraints) {
-                              // Дагах (primary) ↔ Дагасан / Хүсэлттэй (secondary)
-                              final follow = _FollowBtn(
-                                  isFollowing: _isFollowing,
-                                  requested: _followRequested,
-                                  loading: _followLoading,
-                                  onTap: _toggleFollow);
-                              // Мессеж — secondary pill (DS-03)
-                              final message = OutlineButton(
-                                label: tr('Мессеж##Message'),
-                                height: 48,
-                                icon: const Icon(AppIcons.message, size: 16),
-                                onPressed: () =>
-                                    context.push('/dm/${widget.creatorId}'),
-                              );
-                              final stack = constraints.maxWidth < 300 ||
-                                  MediaQuery.textScalerOf(context).scale(15) >
-                                      16.5;
-                              return stack
-                                  ? Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        follow,
-                                        const SizedBox(height: AppSpacing.x3),
-                                        message,
-                                      ],
-                                    )
-                                  : Row(children: [
-                                      Expanded(child: follow),
-                                      const SizedBox(width: 12),
-                                      Expanded(child: message),
-                                    ]);
-                            }),
-                          // Above the tabs, as on my own profile: under
-                          // them it read as part of the grid.
-                          // Secondary pill (DS-03), Мессеж товчтой ижил өндөр.
-                          if (isMe || _hasCollections) ...[
-                          const SizedBox(height: 12),
-                          OutlineButton(
-                              label: tr('Газрын цуглуулга'),
-                              height: 48,
-                              icon: const Icon(AppIcons.collection, size: 16),
-                              onPressed: () => context
-                                  .push('/collections/${widget.creatorId}')),
-                          ],
-                          const SizedBox(height: 20),
-                          if (_canView || isMe)
-                            HighlightsRow(
-                                person: UserProfile.fromJson(
-                                    {..._profile!, 'id': widget.creatorId}),
-                                mine: isMe),
-
-                          // ── Icon-only таб (grid / reels) — профайлтай ижил underline ──
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _IconTab(
-                                  icon: Icons.grid_on,
-                                  label: tr('Нийтлэл'),
-                                  selected: _tab == 0,
-                                  onTap: () => setState(() => _tab = 0)),
-                              const SizedBox(width: AppSpacing.x8),
-                              // Богино видео: идэвхгүй = outline, идэвхтэй = filled
-                              _IconTab(
-                                  icon: _tab == 1
-                                      ? AppIcons.shortVideoActive
-                                      : AppIcons.shortVideo,
-                                  label: tr('Бичлэг'),
-                                  selected: _tab == 1,
-                                  onTap: () => setState(() => _tab = 1)),
-                              const SizedBox(width: AppSpacing.x8),
-                              _IconTab(
-                                  icon: Icons.repeat_rounded,
-                                  label: tr('Repost##many'),
-                                  selected: _tab == 2,
-                                  onTap: () => setState(() => _tab = 2)),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                        ]),
-                  ),
-                ]),
-              ),
+                ),
+                onBack: _goBack,
+                actions: [
+                  if (!isMe && !_isBlocked)
+                    GlassIconButton(
+                        icon: AppIcons.share,
+                        onMedia: true,
+                        tooltip: tr('Хуваалцах'),
+                        onTap: () => _share(handle)),
+                  if (isMe)
+                    GlassIconButton(
+                        icon: Icons.settings_outlined,
+                        onMedia: true,
+                        tooltip: tr('Тохиргоо'),
+                        onTap: () => context.push(AppRoutes.settings))
+                  else
+                    GlassIconButton(
+                        icon: AppIcons.more,
+                        onMedia: true,
+                        tooltip: tr('Бусад'),
+                        onTap: () => showUserOptionsSheet(context,
+                            userId: widget.creatorId,
+                            username: handle,
+                            onBlocked: _onBlocked)),
+                ],
+                note: _known.isEmpty || _isBlocked ? null : _knownLine(),
+                buttons: [
+                  if (isMe) ...[
+                    ProfileButton(
+                        icon: Icons.edit_outlined,
+                        label: tr('Профайл засах'),
+                        // /auth/setup биш — router бүртгэлтэйг feed рүү
+                        // шиддэг. Буцахад шинэ bio/avatar-ыг чимээгүй ачаална.
+                        onPressed: () async {
+                          await context.push(AppRoutes.editProfile);
+                          if (mounted) _load(silent: true);
+                        }),
+                    ProfileButton(
+                        icon: AppIcons.share,
+                        label: tr('Хуваалцах'),
+                        onPressed: () => _share(handle)),
+                  ] else if (_isBlocked)
+                    _BlockedNotice(busy: _unblocking, onUnblock: _unblock)
+                  else ...[
+                    if (_isFollowing || _followRequested)
+                      ProfileButton(
+                          icon: _isFollowing
+                              ? Icons.check
+                              : Icons.person_add_alt_1,
+                          label:
+                              _isFollowing ? tr('Дагасан') : tr('Хүсэлттэй'),
+                          busy: _followLoading,
+                          onPressed: _toggleFollow)
+                    else
+                      GradientButton(
+                          label:
+                              _followsMe ? tr('Буцааж дагах') : tr('Дагах'),
+                          size: GradientButtonSize.sm,
+                          busy: _followLoading,
+                          onPressed: _toggleFollow),
+                    ProfileButton(
+                        icon: AppIcons.message,
+                        label: tr('Мессеж##Message'),
+                        onPressed: () =>
+                            context.push('/dm/${widget.creatorId}')),
+                  ],
+                ],
+                // My own are a button on my profile's tab.
+                extra: _hasCollections && !isMe && !_isBlocked
+                    ? ProfileButton(
+                        icon: AppIcons.collection,
+                        tooltip: tr('Газрын цуглуулга'),
+                        onPressed: () =>
+                            context.push('/collections/${widget.creatorId}'))
+                    : null,
+                onFollowers: () => _openFollows('followers'),
+                onFollowing: () => _openFollows('following'),
+              )),
+              if (_canView || isMe)
+                SliverToBoxAdapter(
+                    child: HighlightsRow(person: person, mine: isMe)),
+              SliverToBoxAdapter(
+                  child: ProfileContentTabs(
+                      selected: _tab,
+                      saved: false,
+                      onChanged: (tab) => setState(() => _tab = tab))),
+              const SliverToBoxAdapter(child: SizedBox(height: 2)),
 
               // ── Posts grid — нягт 2px завсартай, cursor хуудаслалттай ──
               if (!_canView && !isMe)
@@ -936,6 +759,39 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       ),
     );
   }
+
+  void _share(String handle) => showShareSheet(
+      context,
+      ShareContent(
+          url: profileLink(widget.creatorId), title: profileShareTitle(handle)),
+      chatMessage: profileChatMessage(widget.creatorId));
+
+  Future<void> _openFollows(String tab) async {
+    await context.push('/follows/${widget.creatorId}?tab=$tab');
+    // Жагсаалтаас буцахад тоог серверээс дахин уншина
+    if (mounted) _refreshCounts();
+  }
+
+  /// "yumi_24, navch дагадаг": the people I know who follow them.
+  Widget _knownLine() => InkWell(
+        key: const ValueKey('creator-known'),
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        onTap: () => _openFollows('followers'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text(
+              switch (_known) {
+                [final one] => tr('{0} дагадаг', [one]),
+                [final one, final two] => tr('{0}, {1} дагадаг', [one, two]),
+                [final one, final two, ...final more] => tr(
+                    '{0}, {1} болон өөр {2} хүн дагадаг',
+                    [one, two, more.length]),
+                _ => '',
+              },
+              style: AppTextStyles.bodySm
+                  .copyWith(color: AppColors.textSecondary)),
+        ),
+      );
 
   List<Widget> _gridSlivers(bool isMe) {
     if (_tab == 2) return [RepostsGrid(userId: widget.creatorId)];
@@ -975,15 +831,17 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     }
 
     return [
-      SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          sliver: SliverGrid(
-            delegate: SliverChildBuilderDelegate((_, i) => _tile(shown[i]),
-                // Builder нь shown[i]-г уншдаг тул тоо нь ч shown-оос
-                childCount: shown.length),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3, mainAxisSpacing: 2, crossAxisSpacing: 2),
-          )),
+      SliverGrid(
+        delegate: SliverChildBuilderDelegate((_, i) => _tile(shown[i]),
+            // Builder нь shown[i]-г уншдаг тул тоо нь ч shown-оос
+            childCount: shown.length),
+        // The same shapes as on my own profile.
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            mainAxisSpacing: 2,
+            crossAxisSpacing: 2,
+            childAspectRatio: _tab == 1 ? 9 / 16 : 3 / 4),
+      ),
       // Footer — SliverList дотор тул дэлгэцэнд ойртоход л build хийгдэнэ,
       // дараагийн хуудас гүйлгэж хүрэхэд татагдана (бүгдийг нэг дор биш)
       SliverList(
@@ -1045,9 +903,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
           // Буцахад устгасан/like өөрчлөгдсөн эсэхийг тусгана
           if (mounted) _syncTile(id);
         },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: Stack(fit: StackFit.expand, children: [
+        child: Stack(fit: StackFit.expand, children: [
             if (isVid)
               // Видеоны эхний кадрыг cover болгож харуулна
               // (профайлын grid-тэй ижил — posterOnly дарагдана)
@@ -1116,7 +972,6 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                             ])),
                   ])),
           ]),
-        ),
       ),
     );
   }
@@ -1132,13 +987,14 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
 /// What a profile showed last time (see [ScreenCache]).
 class _CreatorSeen {
   final Map<String, dynamic> profile;
-  final bool following, requested, canView, blocked;
+  final bool following, followsMe, requested, canView, blocked;
   final List<Map<String, dynamic>> posts;
   final String? cursor;
   final bool hasMore;
   const _CreatorSeen(
       {required this.profile,
       required this.following,
+      required this.followsMe,
       required this.requested,
       required this.canView,
       required this.blocked,
@@ -1196,191 +1052,4 @@ class _BlockedNotice extends StatelessWidget {
           ),
         ]),
       );
-}
-
-/// Creator cover — бүтэн өргөн 160, доошоо bgBase руу уусна,
-/// cover байхгүй бол неон gradient wash fallback.
-class _CreatorCover extends StatelessWidget {
-  final String? url;
-  const _CreatorCover({required this.url});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 160,
-      width: double.infinity,
-      child: Stack(fit: StackFit.expand, children: [
-        if (url != null && url!.isNotEmpty)
-          AuthorizedImage(
-              imageUrl: url!,
-              fit: BoxFit.cover,
-              memCacheWidth: 900,
-              fadeInDuration: const Duration(milliseconds: 180),
-              placeholder: (_, __) => Container(color: AppColors.bgSurface),
-              errorWidget: (_, __, ___) => _fallback())
-        else
-          _fallback(),
-        // Доод fade — void bg руу бүрэн уусаж avatar ялгарна
-        // (дунд цэг = bgBase 40% — харанхуйд хуучин 0x66050505-тай ижил)
-        DecoratedBox(
-            decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-              Colors.transparent,
-              AppColors.bgBase.withValues(alpha: 0.4),
-              AppColors.bgBase,
-            ],
-                    stops: const [
-              0.4,
-              0.75,
-              1.0
-            ]))),
-      ]),
-    );
-  }
-
-  // Неон wash — magenta дээрээс void bg руу уусна (хуучин header-ийн өнгө)
-  Widget _fallback() => Container(
-        decoration: BoxDecoration(
-            gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomCenter,
-                colors: [
-              AppColors.magenta.withValues(alpha: 0.22),
-              AppColors.accentPurple.withValues(alpha: 0.10),
-              AppColors.bgBase,
-            ],
-                stops: const [
-              0.0,
-              0.45,
-              1.0
-            ])),
-      );
-}
-
-// ─── Icon-only таб — сонгогдсон үед cyan underline glow bar 24×3 ───
-// (профайлын дэлгэцтэй ижил харагдац — creator mirror)
-class _IconTab extends StatelessWidget {
-  final IconData icon;
-
-  /// What a screen reader says: the same words as the tabs of my own
-  /// profile.
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _IconTab(
-      {required this.icon,
-      required this.label,
-      required this.selected,
-      required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            // 44 px to touch (the icon and its line alone are 41).
-            constraints: const BoxConstraints(minHeight: 44),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon,
-                  size: 24,
-                  color:
-                      selected ? AppColors.neonCyan : AppColors.textTertiary),
-              const SizedBox(height: 6),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOut,
-                width: 24,
-                height: 3,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(2),
-                  color: selected ? AppColors.neonCyan : Colors.transparent,
-                  boxShadow: selected
-                      ? AppColors.glowShadow(AppColors.neonCyan)
-                      : null,
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ));
-}
-
-class _Stat extends StatelessWidget {
-  final String label;
-  final int value;
-  final bool gradient;
-  const _Stat(
-      {required this.label, required this.value, this.gradient = false});
-  @override
-  Widget build(BuildContext context) {
-    final numStyle = AppTextStyles.displaySm.copyWith(fontSize: 22, height: 1);
-    final numWidget = gradient
-        ? ShaderMask(
-            shaderCallback: (r) => AppColors.accentGradient.createShader(r),
-            child: Text(_fmt(value),
-                style: numStyle.copyWith(color: Colors.white)),
-          )
-        : Text(_fmt(value), style: numStyle);
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      numWidget,
-      const SizedBox(height: 6),
-      Text(label,
-          style: AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
-    ]);
-  }
-
-  String _fmt(int n) {
-    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
-    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
-    return '$n';
-  }
-}
-
-/// Дагах / Дагасан — бүтэн өргөн pill (DS-03): "Дагах" нь primary
-/// [GradientButton], "Дагасан" / "Хүсэлттэй" нь secondary [OutlineButton].
-class _FollowBtn extends StatelessWidget {
-  final bool isFollowing;
-  final bool requested;
-  final bool loading;
-  final VoidCallback onTap;
-  const _FollowBtn({
-    required this.isFollowing,
-    this.requested = false,
-    required this.loading,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (!isFollowing && !requested) {
-      return GradientButton(
-        label: tr('Дагах'),
-        height: 48,
-        busy: loading,
-        icon: const Icon(Icons.person_add_alt_1, size: 16),
-        onPressed: onTap,
-      );
-    }
-    return OutlineButton(
-      label: requested ? tr('Хүсэлттэй') : tr('Дагасан'),
-      height: 48,
-      // Хүсэлт явж байхад товч идэвхгүй, icon-ы оронд owl — "Дагах"-ын busy
-      // төлөв ба дагагчдын жагсаалтын follow товчтой ижил.
-      icon: loading
-          ? const OwlLoading(size: 16, compact: true)
-          : Icon(isFollowing ? Icons.check : Icons.person_add_alt_1, size: 16),
-      onPressed: loading ? null : onTap,
-    );
-  }
 }

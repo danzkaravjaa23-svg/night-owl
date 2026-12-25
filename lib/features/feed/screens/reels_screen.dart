@@ -585,17 +585,27 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                     Navigator.of(s).pop();
                     _copyReelLink(reel);
                   }),
-              ListTile(
-                  leading: Icon(Icons.flag_outlined, color: AppColors.danger),
-                  title: Text(tr('Мэдэгдэх'),
-                      style: AppTextStyles.bodyMd
-                          .copyWith(color: AppColors.danger)),
-                  onTap: () {
-                    Navigator.of(s).pop('report');
-                  }),
+              // My own: nothing to report, but it can be deleted.
+              if (reel['user_id'] == _myId)
+                ListTile(
+                    key: const ValueKey('reel-delete'),
+                    leading:
+                        Icon(Icons.delete_outline, color: AppColors.danger),
+                    title: Text(tr('Устгах'),
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.danger)),
+                    onTap: () => Navigator.of(s).pop('delete'))
+              else
+                ListTile(
+                    leading: Icon(Icons.flag_outlined, color: AppColors.danger),
+                    title: Text(tr('Мэдэгдэх'),
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.danger)),
+                    onTap: () => Navigator.of(s).pop('report')),
               const SizedBox(height: 8),
             ]))),
       );
+      if (action == 'delete' && mounted) await _deleteReel(reel);
       if (action == 'report' && mounted) {
         final profile = reel['profiles'];
         await showReportSheet(context,
@@ -786,7 +796,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                       onShare: () => _shareReel(reel),
                       onMore: () => _moreSheet(reel),
                       onFollow: () => _follow(uid),
-                      onDelete: () => _deleteReel(reel),
                       onNavigate: _pushCovered,
                     );
                   },
@@ -965,6 +974,8 @@ class _Pressable extends StatelessWidget {
       container: true,
       label: semanticLabel,
       toggled: toggled,
+      // Without this an iPhone reads a switch as "dimmed".
+      enabled: toggled == null ? null : true,
       child: TextButton(
         onPressed: onTap,
         onLongPress: onLongPress,
@@ -1060,7 +1071,6 @@ class _ReelPage extends StatefulWidget {
   final VoidCallback onShare;
   final VoidCallback onMore;
   final VoidCallback onFollow;
-  final VoidCallback? onDelete;
   final Future<void> Function(String route) onNavigate;
   const _ReelPage({
     super.key,
@@ -1080,7 +1090,6 @@ class _ReelPage extends StatefulWidget {
     required this.onFollow,
     required this.onNavigate,
     this.isOwn = false,
-    this.onDelete,
   });
 
   @override
@@ -1378,7 +1387,7 @@ class _ReelPageState extends State<_ReelPage>
                       icon: liked ? AppIcons.likeActive : AppIcons.like,
                       iconColor: liked ? AppColors.likeOnMedia : Colors.white,
                       glow: liked ? AppColors.likeOnMedia : null,
-                      label: _fmtCount(likes),
+                      label: likes == 0 ? null : _fmtCount(likes),
                       semanticLabel: tr('Таалагдах, {0}', [likes]),
                       toggled: liked,
                       onTap: widget.onLike,
@@ -1389,7 +1398,7 @@ class _ReelPageState extends State<_ReelPage>
                     // (3) COMMENT 30 → /post/:id (reel-ийн дуу зогсоно)
                     _RailButton(
                       icon: Icons.mode_comment_outlined,
-                      label: _fmtCount(comments),
+                      label: comments == 0 ? null : _fmtCount(comments),
                       semanticLabel: tr('Сэтгэгдэл, {0}', [comments]),
                       onTap: () => widget.onNavigate('/post/${reel['id']}'),
                     ),
@@ -1427,18 +1436,6 @@ class _ReelPageState extends State<_ReelPage>
                         size: 26,
                         onTap: widget.onMore),
 
-                    // Өөрийн бичлэг (live/reel) бол устгах
-                    if (widget.isOwn) ...[
-                      const SizedBox(height: 18),
-                      _RailButton(
-                        icon: Icons.delete_outline,
-                        semanticLabel: tr('Бичлэг устгах'),
-                        // Харанхуй канвас — горимоос үл хамааран Night-ийн danger
-                        iconColor: AppColors.dangerDark,
-                        size: 26,
-                        onTap: widget.onDelete,
-                      ),
-                    ],
                     const SizedBox(height: 18),
 
                     // Доод: эргэлддэг музикийн диск (creator avatar дотор)

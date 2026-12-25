@@ -54,6 +54,7 @@ import '../widgets/chat_video.dart';
 import '../widgets/group_avatar.dart';
 import '../widgets/group_poll.dart';
 import '../widgets/message_text.dart';
+import '../widgets/shared_card.dart';
 import '../widgets/search_field.dart';
 import '../widgets/voice_message.dart';
 import '../../../core/l10n/tr.dart';
@@ -1862,7 +1863,8 @@ class _GroupBubble extends StatelessWidget {
       }
       return isEmojiOnly(text)
           ? Text(text, style: const TextStyle(fontSize: 46))
-          : _words(maxWidth);
+          : withSharedCard(text,
+              bubble: _words(maxWidth), maxWidth: maxWidth, isMe: isMe);
     }
     final url = chatMediaUrl(path);
     final kind = chatMediaKind(path);

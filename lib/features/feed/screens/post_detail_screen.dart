@@ -1098,6 +1098,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           Semantics(
             button: true,
             toggled: post.isLikedByMe,
+            enabled: true,
             label: tr('Таалагдах'),
             child: _Press(
               scale: 0.85,
@@ -1155,6 +1156,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
           Semantics(
             button: true,
             toggled: _saved,
+            enabled: true,
             label: tr('Хадгалах'),
             child: _Press(
               scale: 0.85,
@@ -1364,6 +1366,7 @@ class _CommentTileState extends State<_CommentTile> {
         Semantics(
           button: true,
           toggled: _liked,
+          enabled: true,
           label: tr('Таалагдах'),
           child: _Press(
             scale: 0.8,

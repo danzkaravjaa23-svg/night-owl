@@ -1,109 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../discovery/services/discovery_service.dart';
 
-// ─── Is following a user ──────────────────────────────────────────────────────
-final isFollowingProvider =
-    FutureProvider.family<bool, String>((ref, targetUserId) async {
+/// Whom I follow ('following') and whom I asked to ('requested'), by id.
+final followStatesProvider =
+    FutureProvider.autoDispose<Map<String, String>>((ref) async {
   final me = ref.watch(sessionUserIdProvider);
-  if (me == null || me == targetUserId) return false;
-
-  final data = await SupabaseService.client
-      .from('follows')
-      .select('follower_id')
-      .eq('follower_id', me)
-      .eq('following_id', targetUserId)
-      .maybeSingle();
-
-  return data != null;
-});
-
-// ─── Follow state notifier (optimistic) ──────────────────────────────────────
-class FollowNotifier extends StateNotifier<AsyncValue<bool>> {
-  final String targetUserId;
-
-  /// toggle() бүтэлгүйтэж rollback хийсэн бол UI-д toast харуулах callback.
-  /// (Провайдер өөрөө snackbar харуулж чадахгүй тул дээд давхарга бүртгэнэ.)
-  void Function()? onFailure;
-  bool _busy = false;
-  final void Function()? onChanged;
-
-  FollowNotifier(this.targetUserId,{this.onChanged}) : super(const AsyncValue.loading()) {
-    _init();
-  }
-
-  Future<void> _init() async {
-    final me = SupabaseService.currentUser?.id;
-    if (me == null || me == targetUserId) {
-      state = const AsyncValue.data(false);
-      return;
-    }
-    try {
-      final data = await SupabaseService.client
-          .from('follows')
-          .select('follower_id')
-          .eq('follower_id', me)
-          .eq('following_id', targetUserId)
-          .maybeSingle();
-      if (mounted) state = AsyncValue.data(data != null);
-    } catch (e, st) {
-      if (mounted) state = AsyncValue.error(e, st);
-    }
-  }
-
-  /// Дагах/болих. Амжилттай бол true, бүтэлгүйтэж rollback хийвэл false буцаана.
-  Future<bool> toggle() async {
-    final me = SupabaseService.currentUser?.id;
-    if (me == null || me == targetUserId || _busy || state.isLoading) return false;
-    _busy = true;
-    final current = state.valueOrNull ?? false;
-
-    // Optimistic
-    state = AsyncValue.data(!current);
-
-    try {
-      final result=await DiscoveryService().follow(targetUserId,!current);
-      if(mounted)state=AsyncValue.data(result=='following');
-      onChanged?.call();
-      return true;
-    } catch (_) {
-      // Rollback + UI-д мэдэгдэх
-      if (mounted) state = AsyncValue.data(current);
-      onFailure?.call();
-      return false;
-    } finally { _busy = false; }
-  }
-}
-
-final followProvider =
-    StateNotifierProvider.family<FollowNotifier, AsyncValue<bool>, String>(
-        (ref, userId) {
-          ref.watch(sessionUserIdProvider);
-          return FollowNotifier(userId,onChanged:()=>ref.read(socialVersionProvider.notifier).state++);
-        });
-
-// ─── Follower / following counts ─────────────────────────────────────────────
-class FollowCounts {
-  final int followers;
-  final int following;
-  const FollowCounts({this.followers = 0, this.following = 0});
-}
-
-final followCountsProvider =
-    FutureProvider.family<FollowCounts, String>((ref, userId) async {
-  final data = await SupabaseService.client
-      .from('profiles')
-      .select('followers_count, following_count')
-      .eq('id', userId)
-      .maybeSingle();
-
-  if (data == null) return const FollowCounts();
-  final d = data;
-  return FollowCounts(
-    followers: d['followers_count'] as int? ?? 0,
-    following: d['following_count'] as int? ?? 0,
-  );
+  if (me == null) return const {};
+  final client = SupabaseService.client;
+  final (follows, requests) = await (
+    client.from('follows').select('following_id').eq('follower_id', me),
+    client
+        .from('follow_requests')
+        .select('target_id')
+        .eq('requester_id', me)
+  ).wait.timeout(const Duration(seconds: 12));
+  return {
+    for (final row in requests) row['target_id'] as String: 'requested',
+    for (final row in follows) row['following_id'] as String: 'following',
+  };
 });
 
 // ─── Follow service ───────────────────────────────────────────────────────────
@@ -151,17 +66,5 @@ class FollowService {
         .select('following_id')
         .eq('follower_id', me);
     return {for (final r in (data as List)) r['following_id'] as String};
-  }
-
-  static Future<void> follow(String userId) async {
-    final me = SupabaseService.currentUser?.id;
-    if (me == null || me == userId) return;
-    await DiscoveryService().follow(userId,true);
-  }
-
-  static Future<void> unfollow(String userId) async {
-    final me = SupabaseService.currentUser?.id;
-    if (me == null) return;
-    await DiscoveryService().follow(userId,false);
   }
 }

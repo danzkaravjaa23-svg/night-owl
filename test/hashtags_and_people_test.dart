@@ -9,6 +9,7 @@ import 'package:night_owl_ub/features/feed/services/hashtags.dart';
 import 'package:night_owl_ub/features/feed/widgets/tag_suggestions.dart';
 import 'package:night_owl_ub/features/feed/widgets/tagged_text.dart';
 import 'package:night_owl_ub/features/profile/services/people_service.dart';
+import 'package:night_owl_ub/features/profile/widgets/follow_button.dart';
 import 'package:night_owl_ub/features/profile/widgets/suggested_people.dart';
 
 Map<String, dynamic> _person(String id, String name, [String? full]) =>

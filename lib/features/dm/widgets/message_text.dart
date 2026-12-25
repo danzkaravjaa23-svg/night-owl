@@ -8,6 +8,8 @@ import '../../../core/utils/chat_links.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
+import '../../profile/utils/app_links.dart' show sharedWords;
+import 'shared_card.dart';
 import '../../../core/l10n/tr.dart';
 
 /// Tapping a message with a link opens it (several links: pick one).
@@ -69,14 +71,13 @@ String shownBody(String body) {
       body == unsentLabel) {
     return tr(body);
   }
-  for (final start in const [
-    '🎤 Дуут мессеж · ',
-    'Пост хуваалцлаа: ',
-    'Профайл хуваалцлаа: '
-  ]) {
-    if (body.startsWith(start)) {
-      return tr('$start{0}', [body.substring(start.length)]);
-    }
+  const voice = '🎤 Дуут мессеж · ';
+  if (body.startsWith(voice)) {
+    return tr('$voice{0}', [body.substring(voice.length)]);
+  }
+  // The card in the chat shows what it is; nobody reads its link.
+  for (final said in sharedWords) {
+    if (body.startsWith('$said: ')) return tr(said);
   }
   const point = '📍 Байршил\n';
   return body.startsWith(point)
@@ -117,7 +118,8 @@ class MessageText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = shownBody(this.text);
+    // A shared page whose card did not come keeps its link.
+    final text = onlyShares(this.text) ? this.text : shownBody(this.text);
     final style = AppTextStyles.bodyMd
         .copyWith(color: isMe ? Colors.white : AppColors.textPrimary);
     final links = findLinks(text);

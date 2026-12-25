@@ -222,6 +222,9 @@ const en = <String, String>{
   '{0} гишүүн · харах': '{0} member · view|{0} members · view',
   '{0} гишүүн нэмэгдлээ, {1} хүнд урилга илгээлээ':
       '{0} member added, {1} invited|{0} members added, {1} invited',
+  '{0} дагагч': '{0} followers',
+  '{0} дагагч##one': '{0} follower',
+  '{0} дагадаг': 'Followed by {0}',
   '{0} долоо хоног': '{0}w',
   '{0} дотор {1} газар': 'Places within {0}: {1}',
   '{0} дотор газар алга': 'No places within {0}',
@@ -268,6 +271,8 @@ const en = <String, String>{
   '{0} өд': '{0} feather|{0} feathers',
   '{0} өдрийн өмнө': '{0}d ago',
   '{0} өдөр': '{0}d',
+  '{0}, {1} болон өөр {2} хүн дагадаг': 'Followed by {0}, {1} and {2} more',
+  '{0}, {1} дагадаг': 'Followed by {0} and {1}',
   '{0}, {1} санал': '{0}, votes: {1}',
   '{0}, Улаанбаатар': '{0}, Ulaanbaatar',
   '{0}, илгээсэн': '{0}, sent',
@@ -444,7 +449,6 @@ const en = <String, String>{
   'Бичлэг нэмэх': 'Add video',
   'Бичлэг тоглуулах': 'Play video',
   'Бичлэг устгагдлаа': 'Video deleted',
-  'Бичлэг устгах': 'Delete video',
   'Бичлэг устгах уу?': 'Delete this video?',
   'Бичлэг хадгалагдсангүй. Дахин оролдоно уу.':
       'Couldn\'t save the video. Try again.',
@@ -618,6 +622,7 @@ const en = <String, String>{
   'Газар хадгаллаа': 'Place saved',
   'Газар хайх': 'Search places',
   'Газар хайх...': 'Search places...',
+  'Газар хуваалцлаа': 'Shared a place',
   'Газар үүсгэх': 'Add place',
   'Газар##Places': 'Places',
   'Газар, дүүрэг, хаяг хайх…': 'Place, district or address…',
@@ -1173,7 +1178,6 @@ const en = <String, String>{
       'Microphone access is off, so the video has no sound.',
   'Миний байгаа газар': 'Your location',
   'Миний байршил': 'Your location',
-  'Миний профайл': 'Your profile',
   'Миний сэтгэгдлийг засах': 'Edit your review',
   'Миний өд': 'Your feathers',
   'Миний, танил хүний эсвэл алдартай хүний нэрээр':
@@ -1549,7 +1553,7 @@ const en = <String, String>{
   'Пост устгагдлаа': 'Post deleted',
   'Пост хадгалсан хэвээр үлдэнэ': 'The post stays saved',
   'Пост хуваалцах': 'Share a post',
-  'Пост хуваалцлаа: {0}': 'Shared a post: {0}',
+  'Пост хуваалцлаа': 'Shared a post',
   'Пост өөрчлөгдсөн байна': 'This post has changed',
   'Пост##Post': 'Post',
   'Постоор хуваалцсан бичлэгүүд тань энэ хэсэгт харагдана.':
@@ -1576,7 +1580,7 @@ const en = <String, String>{
   'Профайл хадгалагдлаа': 'Profile saved',
   'Профайл харах': 'View profile',
   'Профайл хуваалцах': 'Share profile',
-  'Профайл хуваалцлаа: {0}': 'Shared a profile: {0}',
+  'Профайл хуваалцлаа': 'Shared a profile',
   'Профайл үзэх': 'View profile',
   'Профайл үүсгэх': 'Create profile',
   'Профайлаас алга болно. Story-нууд нь таны архивт үлдэнэ.':
@@ -1894,6 +1898,7 @@ const en = <String, String>{
   'Устгах үйлдлээ дахин баталгаажуулна уу.': 'Confirm the deletion again.',
   'Устгах үйлчилгээ одоогоор бэлэн биш. Устгал амжилттай болсон гэж батлаагүй.':
       'Account deletion isn\'t available right now. We can\'t confirm that your account was deleted.',
+  'Устсан эсвэл танд харагдахгүй байна': 'Deleted, or not visible to you',
   'Утас': 'Phone',
   'Утсанд хадгалах': 'Save to phone',
   'Утсанд хадгаллаа': 'Saved to your phone',
@@ -2046,7 +2051,10 @@ const en = <String, String>{
   'Хоёр хуруугаар томруулж, чирж тайрна': 'Pinch to zoom, drag to crop',
   'Хуваалцах': 'Share',
   'Хуваалцах ({0})': 'Share ({0})',
+  'Хуваалцсан газар': 'Shared place',
   'Хуваалцсан зүйлс': 'Shared in this chat',
+  'Хуваалцсан пост': 'Shared post',
+  'Хуваалцсан профайл': 'Shared profile',
   'Хувийн болгох': 'Make private',
   'Хувийн мэдээлэл оруулахгүй. Аудитад хадгална.':
       'Don\'t include personal info. The reason is saved in the audit log.',
@@ -2211,6 +2219,7 @@ const en = <String, String>{
       'Write a reason of 3–1,000 characters.',
   'Шар шувуунаас сонгох эсвэл өөрийн зургаа оруулаарай.':
       'Choose an owl or upload your own photo.',
+  'Шар шувууны дүрс сонгох': 'Choose an owl picture',
   'Шийдвэр болон аудитын баримтыг хадгаллаа.':
       'Decision saved and added to the audit log.',
   'Шийдвэрийн үндэслэлээ бичнэ үү': 'Explain your decision',
@@ -2655,8 +2664,6 @@ const en = <String, String>{
   '🎤 Дуут мессеж · {0}': '🎤 Voice message · {0}',
   '🎬 Бичлэг': '🎬 Video',
   '📷 Зураг': '📷 Photo',
-  '📷 Хуваалцсан пост': '📷 Shared post',
-  '📷 Хуваалцсан пост\nДарж үзнэ үү ›': '📷 Shared post\nTap to view ›',
   '🦉 Night Owl UB — Улаанбаатарын шөнийн амьдралын апп. Над дээр нэгдээрэй!':
       '🦉 Night Owl UB is the app for nights out in Ulaanbaatar. Join me!',
 };

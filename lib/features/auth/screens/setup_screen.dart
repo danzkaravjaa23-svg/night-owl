@@ -83,6 +83,7 @@ class _SetupScreenState extends State<SetupScreen> {
   Uint8List? _avatarBytes;
   String? _avatarUrl; // одоо байгаа аватар (edit mode-д харуулна)
   bool _avatarChanged = false;
+  bool _owlsAsked = false; // дүрсүүдийг өөрөө нээсэн
   bool _pickingAvatar = false;
   bool _accountChanged = false;
   List<String> _interests = [];
@@ -801,6 +802,18 @@ class _SetupScreenState extends State<SetupScreen> {
                 ? tr('Зураг сонгож байна...')
                 : tr('Өөрийн зураг оруулах')),
           )),
+          // Somebody with a photo came for the fields below: the owls wait
+          // behind a button.
+          if (_isEditMode &&
+              !_owlsAsked &&
+              (_avatarBytes != null ||
+                  NightOwlAvatars.isNetworkPhoto(_avatarUrl)))
+            Center(
+                child: TextButton(
+                    key: const ValueKey('setup-show-owls'),
+                    onPressed: () => setState(() => _owlsAsked = true),
+                    child: Text(tr('Шар шувууны дүрс сонгох'))))
+          else ...[
           const SizedBox(height: 16),
           Text(tr('Өөртөө тохирох дүрээ сонго'), style: AppTextStyles.h3),
           const SizedBox(height: 6),
@@ -879,6 +892,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     )),
             ]);
           }),
+          ],
         ],
       );
 

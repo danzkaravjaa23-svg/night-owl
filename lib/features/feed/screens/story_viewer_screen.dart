@@ -1445,6 +1445,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                 Semantics(
                                   button: true,
                                   toggled: _likedMap[story.id] ?? false,
+                                  enabled: true,
                                   label: tr('Таалагдах'),
                                   child: _Pressable(
                                     onTap: _toggleLike,

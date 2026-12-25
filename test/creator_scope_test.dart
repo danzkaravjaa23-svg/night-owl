@@ -211,7 +211,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Пост алга байна'), findsOneWidget);
     expect(find.text('Creator').hitTestable(), findsOneWidget);
-    expect(find.text('@sr6rbkd4yk'), findsOneWidget);
+    expect(find.text('sr6rbkd4yk'), findsOneWidget); // the page's title
   });
 
   testWidgets('the picture has a ring and opens the stories only when there are',

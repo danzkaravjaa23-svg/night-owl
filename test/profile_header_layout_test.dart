@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
+import 'package:night_owl_ub/core/widgets/glass_icon_button.dart';
 import 'package:night_owl_ub/core/widgets/sculpted_icon.dart';
 import 'package:night_owl_ub/features/profile/widgets/profile_header.dart';
 import 'package:night_owl_ub/models/user_profile.dart';
@@ -54,14 +55,35 @@ void main() {
                                                   height: 96,
                                                   child: CircleAvatar(
                                                       child: Text('A'))),
-                                              onEdit: () => calls.add('edit'),
-                                              onShare: () => calls.add('share'),
+                                              leading: GlassIconButton(
+                                                  icon: Icons.more_horiz,
+                                                  onMedia: true,
+                                                  tooltip: 'Профайлын үйлдлүүд',
+                                                  onTap: () =>
+                                                      calls.add('actions')),
+                                              actions: [
+                                                GlassIconButton(
+                                                    icon: Icons
+                                                        .settings_outlined,
+                                                    onMedia: true,
+                                                    tooltip: 'Тохиргоо',
+                                                    onTap: () =>
+                                                        calls.add('settings')),
+                                              ],
+                                              buttons: [
+                                                ProfileButton(
+                                                    icon: Icons.edit_outlined,
+                                                    label: 'Профайл засах',
+                                                    onPressed: () =>
+                                                        calls.add('edit')),
+                                                ProfileButton(
+                                                    icon: Icons.ios_share,
+                                                    label: 'Хуваалцах',
+                                                    onPressed: () =>
+                                                        calls.add('share')),
+                                              ],
                                               onEditCover: () =>
                                                   calls.add('cover'),
-                                              onSettings: () =>
-                                                  calls.add('settings'),
-                                              onActions: () =>
-                                                  calls.add('actions'),
                                               onFollowers: () =>
                                                   calls.add('followers'),
                                               onFollowing: () =>
@@ -214,11 +236,13 @@ void main() {
                 child: ProfileHeader(
                     profile: UserProfile(id: 'verified-user', isVerified: true),
                     avatar: const CircleAvatar(),
-                    onEdit: () {},
-                    onShare: () {},
+                    buttons: [
+                      ProfileButton(
+                          icon: Icons.edit_outlined,
+                          label: 'Профайл засах',
+                          onPressed: () {}),
+                    ],
                     onEditCover: () {},
-                    onSettings: () {},
-                    onActions: () {},
                     onFollowers: () {},
                     onFollowing: () {})))));
     await tester.pumpAndSettle();
@@ -241,10 +265,12 @@ Widget _identityFixture(UserProfile profile,
                     child: ProfileHeader(
                         profile: profile,
                         avatar: const CircleAvatar(child: Text('A')),
-                        onEdit: () {},
-                        onShare: () {},
+                        buttons: [
+                          ProfileButton(
+                              icon: Icons.edit_outlined,
+                              label: 'Профайл засах',
+                              onPressed: () {}),
+                        ],
                         onEditCover: onEditCover ?? () {},
-                        onSettings: () {},
-                        onActions: () {},
                         onFollowers: () {},
                         onFollowing: () {})))));

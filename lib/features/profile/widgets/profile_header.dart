@@ -14,16 +14,29 @@ import '../../../core/widgets/owl_loading.dart';
 import '../../../models/user_profile.dart';
 import '../../../core/l10n/tr.dart';
 
-/// Profile identity and actions, using the person's actual profile data.
+/// The top of a profile, mine and everybody else's: the cover with its
+/// buttons, the picture beside the counts, the name, the words and [buttons].
 class ProfileHeader extends StatelessWidget {
   final UserProfile profile;
   final Widget avatar;
   final bool coverBusy;
-  final VoidCallback onEdit;
-  final VoidCallback onShare;
-  final VoidCallback onEditCover;
-  final VoidCallback onSettings;
-  final VoidCallback onActions;
+
+  /// On the cover: at its left end (or [onBack]) and at its right end.
+  final Widget? leading;
+  final VoidCallback? onBack;
+  final List<Widget> actions;
+
+  /// Null where the cover cannot be changed.
+  final VoidCallback? onEditCover;
+
+  /// Under the words: who of my people follow them.
+  final Widget? note;
+
+  /// Side by side; one under another on a narrow phone with large text.
+  final List<Widget> buttons;
+
+  /// A small button at the end of [buttons].
+  final Widget? extra;
   final VoidCallback onFollowers;
   final VoidCallback onFollowing;
 
@@ -31,11 +44,13 @@ class ProfileHeader extends StatelessWidget {
     super.key,
     required this.profile,
     required this.avatar,
-    required this.onEdit,
-    required this.onShare,
-    required this.onEditCover,
-    required this.onSettings,
-    required this.onActions,
+    this.leading,
+    this.onBack,
+    this.actions = const [],
+    this.onEditCover,
+    this.note,
+    required this.buttons,
+    this.extra,
     required this.onFollowers,
     required this.onFollowing,
     this.coverBusy = false,
@@ -96,22 +111,12 @@ class ProfileHeader extends StatelessWidget {
                         left: 0,
                         right: 0,
                         child: AppHeader.media(
-                            title:
-                                username.isEmpty ? tr('Миний профайл') : username,
+                            title: username.isEmpty ? null : username,
                             centerTitle: true,
                             scrim: true,
-                            leading: GlassIconButton(
-                                icon: AppIcons.more,
-                                onMedia: true,
-                                tooltip: tr('Профайлын үйлдлүүд'),
-                                onTap: onActions),
-                            actions: [
-                              GlassIconButton(
-                                  icon: Icons.settings_outlined,
-                                  onMedia: true,
-                                  tooltip: tr('Тохиргоо'),
-                                  onTap: onSettings),
-                            ])),
+                            leading: leading,
+                            onBack: onBack,
+                            actions: actions)),
                   ]),
                 ),
                 Padding(
@@ -207,50 +212,12 @@ class ProfileHeader extends StatelessWidget {
                                             height: 1.3))),
                             ]),
                           ],
+                          if (note != null) ...[
+                            const SizedBox(height: 10),
+                            note!,
+                          ],
                           const SizedBox(height: 14),
                           LayoutBuilder(builder: (context, constraints) {
-                            final edit = PressFeedback(
-                                child: FilledButton.icon(
-                                    onPressed: onEdit,
-                                    style: FilledButton.styleFrom(
-                                        backgroundColor: AppColors.silver
-                                            .withValues(alpha: .14),
-                                        foregroundColor: AppColors.textPrimary,
-                                        elevation: 0,
-                                        minimumSize: const Size.fromHeight(36),
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 8),
-                                        shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                                AppRadii.pill)),
-                                        textStyle: AppTextStyles.btnSm.copyWith(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600)),
-                                    icon: SculptedIcon(Icons.edit_outlined,
-                                        size: 16, color: AppColors.textPrimary),
-                                    label: Text(tr('Профайл засах'),
-                                        textAlign: TextAlign.center)));
-                            final share = PressFeedback(
-                                child: OutlinedButton.icon(
-                                    onPressed: onShare,
-                                    style: OutlinedButton.styleFrom(
-                                        foregroundColor: AppColors.textPrimary,
-                                        backgroundColor: AppColors.silver
-                                            .withValues(alpha: .14),
-                                        minimumSize: const Size.fromHeight(36),
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 8),
-                                        side: BorderSide.none,
-                                        shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                                AppRadii.pill)),
-                                        textStyle: AppTextStyles.btnSm.copyWith(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600)),
-                                    icon: SculptedIcon(AppIcons.share,
-                                        size: 16, color: AppColors.textPrimary),
-                                    label: Text(tr('Хуваалцах'),
-                                        textAlign: TextAlign.center)));
                             if (constraints.maxWidth < 360 &&
                                 MediaQuery.textScalerOf(context).scale(13) >
                                     17) {
@@ -258,15 +225,25 @@ class ProfileHeader extends StatelessWidget {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    edit,
-                                    const SizedBox(height: 8),
-                                    share
+                                    for (final button in [
+                                      ...buttons,
+                                      if (extra != null) extra!
+                                    ])
+                                      Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 8),
+                                          child: button),
                                   ]);
                             }
                             return Row(children: [
-                              Expanded(child: edit),
-                              const SizedBox(width: 6),
-                              Expanded(child: share)
+                              for (final (i, button) in buttons.indexed) ...[
+                                if (i > 0) const SizedBox(width: 6),
+                                Expanded(child: button),
+                              ],
+                              if (extra != null) ...[
+                                const SizedBox(width: 6),
+                                extra!,
+                              ],
                             ]);
                           }),
                         ])),
@@ -274,28 +251,91 @@ class ProfileHeader extends StatelessWidget {
               // Keep the entire cover-edit target hittable across the overlapping edge.
               // The 44 px hit box has a 2 px inset, so right 18 puts the 40 px
               // disc on the 20 px gutter, like AppHeader's actions above it.
-              Positioned(
-                  right: 18,
-                  top: coverHeight - 52,
-                  child: GlassIconButton(
-                      icon: Icons.photo_camera_outlined,
-                      onMedia: true,
-                      tooltip: tr('Нүүр зураг солих'),
-                      onTap: coverBusy ? null : onEditCover)),
+              if (onEditCover != null)
+                Positioned(
+                    right: 18,
+                    top: coverHeight - 52,
+                    child: GlassIconButton(
+                        icon: Icons.photo_camera_outlined,
+                        onMedia: true,
+                        tooltip: tr('Нүүр зураг солих'),
+                        onTap: coverBusy ? null : onEditCover)),
             ])));
+  }
+}
+
+/// A quiet button of a profile (edit, share, message, following). Without a
+/// [label] only its icon shows, and [tooltip] says what it is.
+class ProfileButton extends StatelessWidget {
+  final IconData icon;
+  final String? label;
+  final String? tooltip;
+  final bool busy;
+  final VoidCallback? onPressed;
+  const ProfileButton(
+      {super.key,
+      required this.icon,
+      this.label,
+      this.tooltip,
+      this.busy = false,
+      required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = this.label;
+    final glyph = busy
+        ? const OwlLoading(size: 16, compact: true)
+        : SculptedIcon(icon, size: 16, color: AppColors.textPrimary);
+    final style = FilledButton.styleFrom(
+        backgroundColor: AppColors.silver.withValues(alpha: .14),
+        disabledBackgroundColor: AppColors.silver.withValues(alpha: .14),
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
+        minimumSize: label == null
+            ? const Size(44, 36)
+            : const Size.fromHeight(36),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.pill)),
+        textStyle: AppTextStyles.btnSm
+            .copyWith(fontSize: 14, fontWeight: FontWeight.w600));
+    final button = PressFeedback(
+        child: label == null
+            ? FilledButton(
+                onPressed: busy ? null : onPressed, style: style, child: glyph)
+            : FilledButton.icon(
+                onPressed: busy ? null : onPressed,
+                style: style,
+                icon: glyph,
+                label: Text(label, textAlign: TextAlign.center)));
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }
 
 class ProfileContentTabs extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onChanged;
+
+  /// The saved posts: only on my own profile.
+  final bool saved;
   const ProfileContentTabs(
-      {super.key, required this.selected, required this.onChanged});
+      {super.key,
+      required this.selected,
+      required this.onChanged,
+      this.saved = true});
 
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
-        final labels = [tr('Нийтлэл'), tr('Хадгалсан'), tr('Бичлэг'), tr('Repost##many')];
+        // DS-09: идэвхгүй — outline, идэвхтэй — filled (shared AppIcons for
+        // saved and short video).
+        final tabs = [
+          (tr('Нийтлэл'), Icons.grid_on_rounded, Icons.grid_on_rounded),
+          if (saved) (tr('Хадгалсан'), AppIcons.save, AppIcons.saveActive),
+          (tr('Бичлэг'), AppIcons.shortVideo, AppIcons.shortVideoActive),
+          (tr('Repost##many'), Icons.repeat_rounded, Icons.repeat_rounded),
+        ];
+        final labels = [for (final tab in tabs) tab.$1];
         final labelStyle = AppTextStyles.labelLg.copyWith(fontSize: 13);
         final labelWidth = constraints.maxWidth / labels.length - 8;
         final stacked = labels.any((label) {
@@ -310,14 +350,8 @@ class ProfileContentTabs extends StatelessWidget {
           return doesNotFit;
         });
 
-        // DS-09: идэвхгүй — outline, идэвхтэй — filled (shared AppIcons for
-        // saved and short video).
-        IconData glyph(int index, bool active) => switch (index) {
-              0 => Icons.grid_on_rounded,
-              1 => active ? AppIcons.saveActive : AppIcons.save,
-              2 => active ? AppIcons.shortVideoActive : AppIcons.shortVideo,
-              _ => Icons.repeat_rounded,
-            };
+        IconData glyph(int index, bool active) =>
+            active ? tabs[index].$3 : tabs[index].$2;
 
         Widget tab(int index) {
           final active = selected == index;

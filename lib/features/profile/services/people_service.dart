@@ -152,6 +152,32 @@ class PeopleService {
     ];
   }
 
+  /// The people [me] follows who follow [id] too, newest first. Looks among
+  /// the hundred [me] followed last.
+  Future<List<PersonRow>> followedBy(String id, String me) async {
+    final mine = await SupabaseService.client
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', me)
+        .neq('following_id', id)
+        .order('created_at', ascending: false)
+        .limit(100)
+        .timeout(_timeout);
+    if ((mine as List).isEmpty) return const [];
+    final rows = await SupabaseService.client
+        .from('follows')
+        .select('created_at, profiles!follower_id ($_columns)')
+        .eq('following_id', id)
+        .inFilter('follower_id', [for (final row in mine) row['following_id']])
+        .order('created_at', ascending: false)
+        .timeout(_timeout);
+    return [
+      for (final row in rows as List)
+        if (row['profiles'] case final Map person)
+          Map<String, dynamic>.from(person)
+    ];
+  }
+
   Future<List<PersonRow>> _matching(
       List<String> patterns, String me, int limit) async {
     final rows = await SupabaseService.client

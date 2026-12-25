@@ -45,6 +45,7 @@ import '../widgets/invite_sheet.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/suggested_people.dart';
 import '../utils/app_links.dart';
+import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/services/media_access.dart' show postThumbnailUrl;
 import '../../../core/share/share_sheet.dart';
@@ -290,12 +291,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                                     initial: profile.initial,
                                     ring: myRing),
                                 coverBusy: _coverBusy,
-                                onEdit: _openEditProfile,
-                                onShare: () => _shareProfile(context, profile),
+                                leading: GlassIconButton(
+                                    icon: AppIcons.more,
+                                    onMedia: true,
+                                    tooltip: tr('Профайлын үйлдлүүд'),
+                                    onTap: () => _showActions(profile)),
+                                actions: [
+                                  GlassIconButton(
+                                      icon: Icons.settings_outlined,
+                                      onMedia: true,
+                                      tooltip: tr('Тохиргоо'),
+                                      onTap: () =>
+                                          context.push(AppRoutes.settings)),
+                                ],
+                                buttons: [
+                                  ProfileButton(
+                                      icon: Icons.edit_outlined,
+                                      label: tr('Профайл засах'),
+                                      onPressed: _openEditProfile),
+                                  ProfileButton(
+                                      icon: AppIcons.share,
+                                      label: tr('Хуваалцах'),
+                                      onPressed: () =>
+                                          _shareProfile(context, profile)),
+                                ],
                                 onEditCover: () => _changeCover(profile.id),
-                                onSettings: () =>
-                                    context.push(AppRoutes.settings),
-                                onActions: () => _showActions(profile),
                                 onFollowers: () =>
                                     _openFollows(profile.id, 'followers'),
                                 onFollowing: () =>

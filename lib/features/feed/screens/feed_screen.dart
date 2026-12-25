@@ -1,7 +1,7 @@
 import '../../../core/widgets/content_review_notice.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/rendering.dart' show ScrollCacheExtent, ScrollDirection;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,6 +74,20 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   bool _followingOnly = false;
   Timer? _introTimer;
 
+  /// The bar at the top leaves on the way down and is back on the way up, as
+  /// in Instagram: more of a post fits on the screen.
+  final _barHidden = ValueNotifier(false);
+
+  bool _onDirection(UserScrollNotification scroll) {
+    if (scroll.metrics.axis == Axis.vertical) {
+      if (scroll.direction == ScrollDirection.forward) _barHidden.value = false;
+      if (scroll.direction == ScrollDirection.reverse) {
+        _barHidden.value = scroll.metrics.pixels > AppHeader.height;
+      }
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -86,6 +100,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 
   void _onScroll() {
+    if (_scrollCtrl.position.pixels <= 0) _barHidden.value = false;
     // The next page is asked for two or three posts before the end, so it is
     // usually there when the person arrives.
     if (_scrollCtrl.position.pixels >=
@@ -102,11 +117,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     _introTimer?.cancel();
     _scrollCtrl.removeListener(_onScroll);
     _scrollCtrl.dispose();
+    _barHidden.dispose();
     super.dispose();
   }
 
   Future<void> _onReselect() async {
     if (!mounted) return;
+    _barHidden.value = false;
     HapticFeedback.selectionClick();
     if (_scrollCtrl.hasClients && _scrollCtrl.offset > 0) {
       await _scrollCtrl.animateTo(0,
@@ -146,9 +163,24 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       backgroundColor: AppColors.bgBase,
       body: SafeArea(
         child: Column(children: [
-          _FeedTopBar(),
+          ClipRect(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _barHidden,
+              child: _FeedTopBar(),
+              builder: (context, hidden, bar) => AnimatedAlign(
+                  key: const ValueKey('feed-bar'),
+                  duration: AppMotion.duration(
+                      context, const Duration(milliseconds: 220)),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: hidden ? 0 : 1,
+                  child: bar),
+            ),
+          ),
           Expanded(
-            child: RefreshIndicator(
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: _onDirection,
+              child: RefreshIndicator(
               key: _refreshKey,
               color: AppColors.accentText,
               backgroundColor: AppColors.bgElevated,
@@ -163,7 +195,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                       child: AppEntrance(
                           child: Padding(
                               padding:
-                                  const EdgeInsets.only(top: 8, bottom: 8),
+                                  const EdgeInsets.only(top: 6, bottom: 2),
                               child: LiveStoryBar(rings: rings)))),
                   SliverToBoxAdapter(
                     child: _FeedToolbar(
@@ -272,6 +304,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 ],
               ),
             ),
+            ),
           ),
         ]),
       ),
@@ -294,7 +327,7 @@ class _FeedSearch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.page, AppSpacing.x3, AppSpacing.page, 0),
+            AppSpacing.page, AppSpacing.x2, AppSpacing.page, 0),
         child: Semantics(
           key: const ValueKey('feed-search'),
           button: true,
@@ -305,7 +338,7 @@ class _FeedSearch extends StatelessWidget {
             scale: 0.98,
             onTap: () => context.push('/search?typing=1'),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.x4, vertical: AppSpacing.x2),
               decoration: BoxDecoration(
@@ -390,7 +423,7 @@ class _FeedToolbar extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         // One row: the title is the filter itself (as in Instagram), so the
         // first post starts a row higher on the screen.
-        padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+        padding: const EdgeInsets.fromLTRB(20, 0, 12, 0),
         child: Row(children: [
           Expanded(
               child: Align(
@@ -440,9 +473,9 @@ class _FeedToolbar extends StatelessWidget {
                                         key: const ValueKey('feed-title'),
                                         maxLines: 1,
                                         style: AppTextStyles.h2.copyWith(
-                                            fontSize: 24,
+                                            fontSize: 20,
                                             fontWeight: FontWeight.w700,
-                                            letterSpacing: -.5))))),
+                                            letterSpacing: -.3))))),
                         const SizedBox(width: 2),
                         Icon(Icons.keyboard_arrow_down_rounded,
                             color: AppColors.textSecondary, size: 26),
@@ -1083,6 +1116,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                     Semantics(
                       button: true,
                       toggled: liked,
+                      enabled: true,
                       label: tr('Таалагдах'),
                       child: _ActionBtn(
                         onTap: () {
