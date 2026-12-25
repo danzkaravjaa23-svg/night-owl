@@ -1140,17 +1140,20 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
             ),
           ),
           const Spacer(),
-          Tooltip(
-            message: tr('Хуваалцах'),
-            child: _Press(
-              scale: 0.85,
-              onTap: _share,
-              child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Center(
-                      child: Icon(Icons.send_outlined,
-                          color: AppColors.textSecondary, size: 24))),
+          Semantics(
+            button: true,
+            child: Tooltip(
+              message: tr('Хуваалцах'),
+              child: _Press(
+                scale: 0.85,
+                onTap: _share,
+                child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                        child: Icon(Icons.send_outlined,
+                            color: AppColors.textSecondary, size: 24))),
+              ),
             ),
           ),
           Semantics(

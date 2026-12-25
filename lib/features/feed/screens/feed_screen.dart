@@ -196,6 +196,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     child: _FeedToolbar(
                       followingOnly: _followingOnly,
                       onFilterChanged: (value) {
+                        // The other list may be too short to scroll back up.
+                        _barHidden.value = false;
                         setState(() => _followingOnly = value);
                         if (value) ref.invalidate(feedFollowingIdsProvider);
                       },
