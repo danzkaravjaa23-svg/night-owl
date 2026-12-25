@@ -1,6 +1,6 @@
 # Bundled app fonts
 
-These unmodified TTFs are the exact files described by the resolved
+All but the last four of these unmodified TTFs are the exact files described by the resolved
 `google_fonts` **6.3.3** package (the pubspec constraint is `^6.2.1`). They were
 downloaded from Google's `fonts.gstatic.com` CDN and checked against the
 package's expected SHA-256 and byte length. `manifest.json` records each
@@ -24,6 +24,12 @@ Only variants requested by the current code are included:
 | Manrope | 800 | Story text option 0 |
 | Playfair Display | 700 | Story text option 1 |
 | Pacifico | 400 | Story text option 2 |
+| Lobster | 400 | Story text option 4 (pubspec family) |
+| Caveat, Comfortaa, Oswald | one variable file each | Story text options 5, 6, 7 (pubspec families; the weight is set with `fontVariations`) |
+
+Lobster, Caveat, Comfortaa and Oswald were added on 2026-12-26, with the owner's
+word, from the fonts' own repository (`github.com/google/fonts`, the commit in
+`manifest.json`).
 
 Montserrat is also declared as a pubspec font family (`flutter > fonts` in
 `pubspec.yaml`, one file per weight: 400, 500, 600, 700, 800). The engine

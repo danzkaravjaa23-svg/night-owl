@@ -36,6 +36,32 @@ final storyFonts = <({String name, TextStyle Function(double size) style})>[
     name: 'Бичгийн машин',
     style: (size) => GoogleFonts.jetBrainsMono(fontSize: size * 0.92)
   ),
+  (
+    name: 'Зурагт хуудас',
+    style: (size) => TextStyle(fontFamily: 'Lobster', fontSize: size * 1.05)
+  ),
+  // One file has every weight: a fontWeight would only smear it bolder.
+  (
+    name: 'Гар бичмэл',
+    style: (size) => TextStyle(
+        fontFamily: 'Caveat',
+        fontSize: size * 1.2,
+        fontVariations: const [FontVariation.weight(700)])
+  ),
+  (
+    name: 'Дугуй',
+    style: (size) => TextStyle(
+        fontFamily: 'Comfortaa',
+        fontSize: size * 0.95,
+        fontVariations: const [FontVariation.weight(700)])
+  ),
+  (
+    name: 'Өндөр',
+    style: (size) => TextStyle(
+        fontFamily: 'Oswald',
+        fontSize: size * 1.05,
+        fontVariations: const [FontVariation.weight(600)])
+  ),
 ];
 
 /// The words on a story in one of the [storyFonts] and six colours. On a

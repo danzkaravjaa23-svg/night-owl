@@ -685,6 +685,7 @@ const en = <String, String>{
   'Газрын үнэлгээ': 'Place review',
   'Газрынхаа мэдээллийг удирдах': 'Manage your place info',
   'Галтай': 'On fire',
+  'Гар бичмэл': 'Handwriting',
   'Гарах': 'Leave',
   'Гарах##Sign out': 'Sign out',
   'Гарах, өөр бүртгэлээр нэвтрэх': 'Sign out and switch accounts',
@@ -773,6 +774,7 @@ const en = <String, String>{
   'Дор хаяж 8 тэмдэгт': 'At least 8 characters',
   'Доромжлох, айлгах, дахин дахин хүсээгүй мессеж бичих':
       'Insults, threats, repeated unwanted messages',
+  'Дугуй': 'Round',
   'Дулаан': 'Warm',
   'Дуртай газруудаа нэг дор цуглуулаад найзуудтайгаа хуваалцаарай.':
       'Keep your favorite places together and share them with friends.',
@@ -944,6 +946,7 @@ const en = <String, String>{
   'Зураггүй пост: бичвэр тань энэ өнгөт карт болж нийтлэгдэнэ.':
       'Your text will be posted on this colored card.',
   'Зурагнууд нь хамт устна.': 'Its photos will be deleted too.',
+  'Зурагт хуудас': 'Poster',
   'Зурах': 'Draw',
   'Зургийг JPEG болгож чадсангүй': 'Couldn\'t convert the photo to JPEG',
   'Зургийг засаж чадсангүй. Дахин оролдоно уу.':
@@ -2616,6 +2619,7 @@ const en = <String, String>{
   'Өнгөний горим хадгалж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t save the theme. Try again.',
   'Өнгөний хэв сонгоно уу': 'Choose a filter',
+  'Өндөр': 'Tall',
   'Өнөө орой хаана вэ?': 'Where to tonight?',
   'Өнөө орой хаашаа вэ?': 'Where to tonight?',
   'Өнөө оройн мөчөө хуваалцах': 'Share a moment from tonight',

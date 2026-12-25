@@ -83,8 +83,8 @@ void main() {
       ...provenance['fonts'] as List,
       ...provenance['licenses'] as List,
     ];
-    expect((provenance['fonts'] as List), hasLength(9));
-    expect((provenance['licenses'] as List), hasLength(5));
+    expect((provenance['fonts'] as List), hasLength(13));
+    expect((provenance['licenses'] as List), hasLength(9));
     // Detect a dependency update that changes the requested files, instead of
     // silently retaining a differently-versioned asset under the same name.
     final packageConfig = jsonDecode(
@@ -100,6 +100,10 @@ void main() {
     expect(packagePubspec,
         contains('version: ${provenance['google_fonts_version']}'));
     for (final font in provenance['fonts'] as List) {
+      // The rest are pubspec families, from the fonts' own repository.
+      if (!'${font['source']}'.startsWith('https://fonts.gstatic.com/')) {
+        continue;
+      }
       final family = font['family'] as String;
       final source = File.fromUri(packageRoot.resolve(
         'lib/src/google_fonts_parts/part_${family[0].toLowerCase()}.g.dart',
@@ -155,14 +159,17 @@ void main() {
     }, bundledMontserrat);
   });
 
-  test('every Mongolian letter is in every weight of the app font', () async {
+  test('every Mongolian letter is in every font', () async {
     const letters = 'АБВГДЕЁЖЗИЙКЛМНОӨПРСТУҮФХЦЧШЩЪЫЬЭЮЯ';
-    for (final font
-        in _pubspecFonts().where((f) => f.family == AppTextStyles.fontFamily)) {
-      final known = _characters(await rootBundle.load(font.asset));
+    final provenance = jsonDecode(
+      await rootBundle.loadString('assets/fonts/manifest.json'),
+    ) as Map<String, dynamic>;
+    for (final font in provenance['fonts'] as List) {
+      final asset = 'assets/fonts/${font['file']}';
+      final known = _characters(await rootBundle.load(asset));
       for (final letter in (letters + letters.toLowerCase()).split('')) {
         expect(known, contains(letter.codeUnitAt(0)),
-            reason: '$letter is missing from ${font.asset}');
+            reason: '$letter is missing from $asset');
       }
     }
   });
@@ -357,7 +364,7 @@ void main() {
     expect(requested.union(declared), unorderedEquals(bundled));
   });
 
-  test('all five bundled OFLs are registered once for the app license screen',
+  test('every bundled OFL is registered once for the app license screen',
       () async {
     AppFonts.configure();
     AppFonts.configure();
@@ -367,11 +374,15 @@ void main() {
       'Manrope',
       'PlayfairDisplay',
       'Pacifico',
+      'Lobster',
+      'Caveat',
+      'Comfortaa',
+      'Oswald',
     };
     final entries = await LicenseRegistry.licenses
         .where((entry) => entry.packages.any(families.contains))
         .toList();
-    expect(entries, hasLength(5));
+    expect(entries, hasLength(families.length));
     expect(
         entries.expand((entry) => entry.packages), unorderedEquals(families));
     for (final entry in entries) {

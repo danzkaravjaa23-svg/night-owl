@@ -81,6 +81,42 @@
       "sha256": "d00add3a7d91f903eb33bcb08d397693c60d68bb5673410ba279a83490f8b054",
       "bytes": 170408,
       "source": "https://fonts.gstatic.com/s/a/d00add3a7d91f903eb33bcb08d397693c60d68bb5673410ba279a83490f8b054.ttf"
+    },
+    {
+      "family": "Lobster",
+      "weight": 400,
+      "style": "normal",
+      "file": "Lobster-Regular.ttf",
+      "sha256": "d6568e697fd50cedc0be04d8aae4127fe95add607e7bff954ca88604be80c205",
+      "bytes": 406076,
+      "source": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lobster/Lobster-Regular.ttf"
+    },
+    {
+      "family": "Caveat",
+      "weight": 400,
+      "style": "normal",
+      "file": "Caveat-Variable.ttf",
+      "sha256": "0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988",
+      "bytes": 403648,
+      "source": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/caveat/Caveat%5Bwght%5D.ttf"
+    },
+    {
+      "family": "Comfortaa",
+      "weight": 400,
+      "style": "normal",
+      "file": "Comfortaa-Variable.ttf",
+      "sha256": "0fc3f45dc48b614db9c39181502544b37217ecbf8bee2fb35886992bc96c5bd3",
+      "bytes": 201756,
+      "source": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/comfortaa/Comfortaa%5Bwght%5D.ttf"
+    },
+    {
+      "family": "Oswald",
+      "weight": 400,
+      "style": "normal",
+      "file": "Oswald-Variable.ttf",
+      "sha256": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817",
+      "bytes": 172088,
+      "source": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/oswald/Oswald%5Bwght%5D.ttf"
     }
   ],
   "license_repository_commit": "2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc",
@@ -119,6 +155,34 @@
       "source": "https://raw.githubusercontent.com/google/fonts/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/ofl/pacifico/OFL.txt",
       "sha256": "a47e5daeda73568969395c656823102678f2eefb0d7d7ecb47aac4cc17e42204",
       "bytes": 4389
+    },
+    {
+      "family": "Lobster",
+      "file": "Lobster-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lobster/OFL.txt",
+      "sha256": "88aece7d90f2bb7049719f11619a560af22af3451af141f12aa4f46bb157a99b",
+      "bytes": 4430
+    },
+    {
+      "family": "Caveat",
+      "file": "Caveat-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/caveat/OFL.txt",
+      "sha256": "1f9d81d094273d82f3898a1ee8b598a717d050ecbf5ff7bede105b704880157b",
+      "bytes": 4385
+    },
+    {
+      "family": "Comfortaa",
+      "file": "Comfortaa-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/comfortaa/OFL.txt",
+      "sha256": "bc85bae0b512b799bbfb2b916e4d0a34cfd963d09778cd783e248b479e67760a",
+      "bytes": 4519
+    },
+    {
+      "family": "Oswald",
+      "file": "Oswald-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/oswald/OFL.txt",
+      "sha256": "0fd731a904b729a4e02eaf5e8ebd06783edd9abe400e8882760160230675b652",
+      "bytes": 4483
     }
   ]
 }
