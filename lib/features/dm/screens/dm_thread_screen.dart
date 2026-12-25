@@ -202,9 +202,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final from = _pages.complete || _msgs.isEmpty
         ? null
         : ChatPages.at(_msgs.first);
-    final calls = from == null
-        ? _calls
-        : [for (final c in _calls) if (!c.createdAt.isBefore(from)) c];
+    // Deleting the chat takes its calls too; until it is known whether it
+    // was, none is shown.
+    final hidden = _hiddenAt;
+    final calls = [
+      for (final c in _chatStateKnown ? _calls : const <CallInfo>[])
+        if ((from == null || !c.createdAt.isBefore(from)) &&
+            (hidden == null || c.createdAt.isAfter(hidden)))
+          c
+    ];
     if (calls.isEmpty) return _msgs;
     final merged = _timelineRows;
     if (merged != null &&
@@ -331,6 +337,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   bool _chatStateKnown = false;
 
+  /// The first answer about this chat, or two seconds: a chat I deleted must
+  /// not show its old messages for a moment when a profile opens it.
+  late final Future<void> _firstState;
+
   Future<void> _loadChatState() async {
     try {
       final states = await loadChatStates(_myId, (rows) {
@@ -352,6 +362,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _pinned = state?['pinned_at'] != null;
     _archived = state?['archived_at'] != null;
     _muted = state?['muted_at'] != null;
+    // A new list also when nothing goes: the calls are looked at again.
     if (_hiddenAt != null) _msgs = _msgs.where(_visibleAfterHide).toList();
   }
 
@@ -1224,9 +1235,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _restoreSeen();
     final states = knownChatStates(_myId); // from the list of chats
     if (states != null) _applyChatState(states);
+    _firstState = _loadChatState()
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
     _loadPartner();
     _subscribe();
-    _loadChatState();
     _loadPinnedMessage();
     _checkClipboard();
     CallScreen.history.addListener(_onCallHistory);
@@ -1437,57 +1449,68 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           _reading = false;
           if (!_isCurrent) return;
           _pages.live(data);
-          final msgs = _shownOf(_pages.rows);
-          final prevLen = _msgs.length;
-          // The list is built anew after loading or an error, at the top.
-          final rebuilt = _loading || _streamError;
-          final wasNearBottom = _isNearBottom();
-          final grew = msgs.length > prevLen;
-          final newestMine = msgs.isNotEmpty && msgs.last['sender_id'] == me;
-          final incomingNew = grew && !newestMine; // партнёроос ШИНЭ мессеж
-          // Партнёроос шинэ мессеж ирвэл "уншаагүй" төлөв дуусна
-          if (incomingNew) {
-            _markedUnread = false;
-            _typing?.stopped();
+          if (_loading && !_chatStateKnown) {
+            _firstState.whenComplete(() {
+              if (_isCurrent) _showRows(me);
+            });
+          } else {
+            _showRows(me);
           }
-          // Sent before the chat was left and opened again: it has arrived.
-          if (grew &&
-              newestMine &&
-              !_sending &&
-              _editing == null &&
-              msgs.last['body'] == _ctrl.text.trim()) {
-            _ctrl.clear();
-          }
-          setState(() {
-            _msgs = msgs;
-            _loading = false;
-            _streamError = false;
-          });
-          // Rows that left the chat free their keys; if the pinned message
-          // was among them (the other person unsent it), drop its bar now.
-          final ids = {for (final m in msgs) m['id']};
-          _messageKeys.removeWhere((id, _) => !ids.contains(id));
-          if (msgs.length < prevLen && _pinnedMessage != null) {
-            _loadPinnedMessage();
-          }
-          if (_reactionsFor != msgs.length) _loadReactions();
-          // Уншиж байх үед (дээшээ гүйлгэсэн) read-receipt эсвэл ирсэн мессеж
-          // хэрэглэгчийг доош "татахгүй" — зөвхөн шинэ мессеж нэмэгдсэн бөгөөд
-          // хэрэглэгч аль хэдийн доор байгаа, эсвэл шинэ мессеж минийх бол гүйлгэнэ.
-          if (rebuilt) {
-            _jumpToBottom();
-          } else if (grew && (wasNearBottom || newestMine)) {
-            _scrollToBottom();
-          }
-          // Уншсан болгох: зөвхөн анх нээхэд ЭСВЭЛ партнёроос шинэ мессеж ирэхэд.
-          // Гараар "уншаагүй болгосон" бол stream-ийн UPDATE эргэж уншсан болгодог
-          // байсныг зогсоов (шинэ мессеж иртэл, эсвэл дахин нээх хүртэл хэвээр).
-          if (!_markedUnread && (_firstLoad || incomingNew)) _markRead();
-          _firstLoad = false;
         }, onError: (Object _) => _streamLost(), onDone: () {
           _reading = false; // refused, or no network
           _streamLost();
         });
+  }
+
+  /// Puts what has arrived on the screen.
+  void _showRows(String me) {
+    final msgs = _shownOf(_pages.rows);
+    final prevLen = _msgs.length;
+    // The list is built anew after loading or an error, at the top.
+    final rebuilt = _loading || _streamError;
+    final wasNearBottom = _isNearBottom();
+    final grew = msgs.length > prevLen;
+    final newestMine = msgs.isNotEmpty && msgs.last['sender_id'] == me;
+    final incomingNew = grew && !newestMine; // партнёроос ШИНЭ мессеж
+    // Партнёроос шинэ мессеж ирвэл "уншаагүй" төлөв дуусна
+    if (incomingNew) {
+      _markedUnread = false;
+      _typing?.stopped();
+    }
+    // Sent before the chat was left and opened again: it has arrived.
+    if (grew &&
+        newestMine &&
+        !_sending &&
+        _editing == null &&
+        msgs.last['body'] == _ctrl.text.trim()) {
+      _ctrl.clear();
+    }
+    setState(() {
+      _msgs = msgs;
+      _loading = false;
+      _streamError = false;
+    });
+    // Rows that left the chat free their keys; if the pinned message
+    // was among them (the other person unsent it), drop its bar now.
+    final ids = {for (final m in msgs) m['id']};
+    _messageKeys.removeWhere((id, _) => !ids.contains(id));
+    if (msgs.length < prevLen && _pinnedMessage != null) {
+      _loadPinnedMessage();
+    }
+    if (_reactionsFor != msgs.length) _loadReactions();
+    // Уншиж байх үед (дээшээ гүйлгэсэн) read-receipt эсвэл ирсэн мессеж
+    // хэрэглэгчийг доош "татахгүй" — зөвхөн шинэ мессеж нэмэгдсэн бөгөөд
+    // хэрэглэгч аль хэдийн доор байгаа, эсвэл шинэ мессеж минийх бол гүйлгэнэ.
+    if (rebuilt) {
+      _jumpToBottom();
+    } else if (grew && (wasNearBottom || newestMine)) {
+      _scrollToBottom();
+    }
+    // Уншсан болгох: зөвхөн анх нээхэд ЭСВЭЛ партнёроос шинэ мессеж ирэхэд.
+    // Гараар "уншаагүй болгосон" бол stream-ийн UPDATE эргэж уншсан болгодог
+    // байсныг зогсоов (шинэ мессеж иртэл, эсвэл дахин нээх хүртэл хэвээр).
+    if (!_markedUnread && (_firstLoad || incomingNew)) _markRead();
+    _firstLoad = false;
   }
 
   /// The signal is gone, or the channel was refused with an old sign-in. The

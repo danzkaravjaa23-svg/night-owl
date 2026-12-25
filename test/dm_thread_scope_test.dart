@@ -155,6 +155,59 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a deleted chat opened from a profile is empty, calls and all',
+      (tester) async {
+    // Deleted on the 21st: one message and one call are from before.
+    Map<String, Object?> call(String id, String at) => {
+          'id': id,
+          'caller_id': _peer,
+          'callee_id': _me,
+          'kind': 'audio',
+          'status': 'missed',
+          'created_at': at,
+        };
+    final state = Completer<void>();
+    var calls = [call('c1', '2026-10-20T10:00:00Z')];
+    respond = (r) async {
+      if (r.url.path.endsWith('/my_chat_state')) {
+        await state.future;
+        return json(r, [
+          {'partner_id': _peer, 'hidden_at': '2026-10-21T00:00:00Z'}
+        ]);
+      }
+      return r.url.path.endsWith('/calls') ? json(r, calls) : reply(r);
+    };
+    final peer = StateProvider((_) => _peer);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    addTearDown(() async => tester.pumpWidget(const SizedBox()));
+    Widget page() => UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+            home: Consumer(
+                builder: (_, ref, __) =>
+                    DmThreadScreen(threadId: ref.watch(peer)))));
+    await tester.pumpWidget(page());
+    // Before the answer about the chat nothing old shows, not for a moment.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('private history'), findsNothing);
+      expect(find.text('Аваагүй дуут дуудлага'), findsNothing);
+    }
+    state.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('private history'), findsNothing);
+    expect(find.text('Аваагүй дуут дуудлага'), findsNothing);
+    expect(find.text('Яриа эхлүүлээрэй!'), findsOneWidget);
+
+    // A call from after that is there.
+    calls = [...calls, call('c2', '2026-10-22T10:00:00Z')];
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(page());
+    await tester.pumpAndSettle();
+    expect(find.text('Аваагүй дуут дуудлага'), findsOneWidget);
+  });
+
   testWidgets('a lost live channel keeps the messages and is joined again',
       (tester) async {
     await render(tester, StateProvider<String>((ref) => _peer));
