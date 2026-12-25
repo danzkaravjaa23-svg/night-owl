@@ -50,6 +50,7 @@ const _tables = {
   'lib/features/calls/services/call_video_filters.dart',
   'lib/features/discovery/screens/review_place_screen.dart',
   'lib/features/dm/services/chat_media.dart',
+  'lib/features/feed/widgets/story_overlays.dart',
   'lib/features/map/data/featured_places.dart',
   'lib/features/notifications/providers/notification_provider.dart',
   'lib/features/profile/utils/app_links.dart',

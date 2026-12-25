@@ -137,7 +137,7 @@ void main() {
     testWidgets('Note composer and its venue picker show one handle ($mode)',
         (tester) async {
       await render(tester, dark, const NotesRow());
-      await tester.tap(find.text('Note үлдээх...'));
+      await tester.tap(find.text(notePrompt));
       await tester.pumpAndSettle();
       expect(find.text('Найзууд чинь 24 цаг харна'), findsOneWidget);
       expect(handleCount(tester), 1);

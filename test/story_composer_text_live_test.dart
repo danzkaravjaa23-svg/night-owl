@@ -176,7 +176,7 @@ void main() {
   testWidgets('a words-only story without words is not shared',
       (tester) async {
     await startTextStory(tester);
-    await tester.tap(find.text('Болих'));
+    await tester.tap(find.text('Болсон'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Дэвсгэр солих'), findsOneWidget);
     await share(tester);

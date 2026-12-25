@@ -18,18 +18,40 @@ const storyTextColors = [
   Color(0xFF7CFF6B),
 ];
 
-/// The words on a story in one of the four fonts and six colours.
-TextStyle storyTextStyle(int font, int color, double size) {
-  final c = storyTextColors[color];
-  return switch (font) {
-    1 => GoogleFonts.playfairDisplay(
-        fontSize: size, color: c, fontWeight: FontWeight.w700),
-    2 => GoogleFonts.pacifico(fontSize: size * 0.92, color: c),
-    3 => GoogleFonts.jetBrainsMono(fontSize: size * 0.92, color: c),
-    _ => GoogleFonts.manrope(
-        fontSize: size, color: c, fontWeight: FontWeight.w800),
-  }
-      .copyWith(shadows: const [Shadow(blurRadius: 12, color: Colors.black54)]);
+/// The fonts for the words of a story. A story keeps the number: add at the
+/// end only, and only a font that has Ө and Ү.
+final storyFonts = <({String name, TextStyle Function(double size) style})>[
+  (
+    name: 'Энгийн',
+    style: (size) =>
+        GoogleFonts.manrope(fontSize: size, fontWeight: FontWeight.w800)
+  ),
+  (
+    name: 'Сонгодог',
+    style: (size) =>
+        GoogleFonts.playfairDisplay(fontSize: size, fontWeight: FontWeight.w700)
+  ),
+  (name: 'Бийр', style: (size) => GoogleFonts.pacifico(fontSize: size * 0.92)),
+  (
+    name: 'Бичгийн машин',
+    style: (size) => GoogleFonts.jetBrainsMono(fontSize: size * 0.92)
+  ),
+];
+
+/// The words on a story in one of the [storyFonts] and six colours. On a
+/// [ground] of that colour they are black or white, whichever is read.
+TextStyle storyTextStyle(int font, int color, double size,
+    {bool ground = false}) {
+  final chosen = storyTextColors[color];
+  return storyFonts[font].style(size).copyWith(
+      color: !ground
+          ? chosen
+          : chosen.computeLuminance() > .4
+              ? Colors.black
+              : Colors.white,
+      shadows: ground
+          ? null
+          : const [Shadow(blurRadius: 12, color: Colors.black54)]);
 }
 
 /// Done once the fonts asked for with [storyTextStyle] have come: words are
@@ -41,12 +63,14 @@ Future<void> storyFontsReady() => GoogleFonts.pendingFonts();
 class StoryWords extends StatelessWidget {
   final String text;
   final TextStyle? style;
+  final TextAlign align;
   final void Function(String location)? onOpen;
-  const StoryWords(this.text, {super.key, this.onOpen, this.style});
+  const StoryWords(this.text,
+      {super.key, this.onOpen, this.style, this.align = TextAlign.center});
 
   @override
   Widget build(BuildContext context) => TaggedText(text,
-      textAlign: TextAlign.center,
+      textAlign: align,
       tagColor: style?.color ?? Colors.white,
       onOpen: onOpen,
       style: style ??

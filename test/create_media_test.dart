@@ -273,6 +273,7 @@ void main() {
     // Its words are not drawn into it: the viewer writes them where the
     // author put them, in the middle at first.
     await tester.tap(find.byIcon(Icons.text_fields_rounded));
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.enterText(find.byType(TextField), 'Өнөө орой');
     await tester.tap(find.text('Болсон'));

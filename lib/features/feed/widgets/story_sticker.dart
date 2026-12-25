@@ -80,19 +80,33 @@ class StorySticker {
 /// they are checked and searched, and older builds show them at the bottom.
 class StoryWordsPlace extends StorySticker {
   int font, color;
+
+  /// Which side the lines keep to: 0 the middle, 1 left, 2 right.
+  int lines;
+
+  /// On a ground of their colour.
+  bool ground;
   StoryWordsPlace(
       {super.center = const Offset(0.5, 0.45),
       super.scale,
       super.angle,
       this.font = 0,
-      this.color = 0})
+      this.color = 0,
+      this.lines = 0,
+      this.ground = false})
       : super(_mark);
 
   /// Has letters, so [StorySticker.listFrom] of every build leaves it out.
   static const _mark = '#words';
 
   @override
-  Map<String, dynamic> toJson() => {...super.toJson(), 'f': font, 'c': color};
+  Map<String, dynamic> toJson() => {
+        ...super.toJson(),
+        'f': font,
+        'c': color,
+        if (lines != 0) 'l': lines,
+        if (ground) 'b': 1,
+      };
 
   static StoryWordsPlace? from(Object? json) {
     if (json is! List) return null;
@@ -105,7 +119,7 @@ class StoryWordsPlace extends StorySticker {
             's': final num scale,
             'a': final num angle
           }) {
-        final font = row['f'], color = row['c'];
+        final font = row['f'], color = row['c'], lines = row['l'];
         return StoryWordsPlace(
             center: Offset(
                 x.toDouble().clamp(0.0, 1.0), y.toDouble().clamp(0.0, 1.0)),
@@ -113,29 +127,50 @@ class StoryWordsPlace extends StorySticker {
                 .toDouble()
                 .clamp(StorySticker.minScale, StorySticker.maxScale),
             angle: angle.toDouble(),
-            font: font is int ? font.clamp(0, 3) : 0,
+            // A font of a newer build is the plain one here.
+            font: font is int && font >= 0 && font < storyFonts.length
+                ? font
+                : 0,
             color: color is int
                 ? color.clamp(0, storyTextColors.length - 1)
-                : 0);
+                : 0,
+            lines: lines is int ? lines.clamp(0, 2) : 0,
+            ground: row['b'] == 1);
       }
     }
     return null;
   }
 
   static double _width(Size canvas) => canvas.width * 0.8;
-  static double _letters(Size canvas) => canvas.width / 13;
+  static double letters(Size canvas) => canvas.width / 13;
+
+  TextAlign get align =>
+      const [TextAlign.center, TextAlign.left, TextAlign.right][lines];
+
+  TextStyle style(double letters) =>
+      storyTextStyle(font, color, letters, ground: ground);
+
+  static EdgeInsets groundPadding(double letters) =>
+      EdgeInsets.symmetric(horizontal: letters * .4, vertical: letters * .2);
+
+  BoxDecoration? decoration(double letters) => ground
+      ? BoxDecoration(
+          color: storyTextColors[color],
+          borderRadius: BorderRadius.circular(letters * .35))
+      : null;
 
   /// How much room [words] take on [canvas].
   Size sizeOn(Size canvas, String words) {
     final painter = TextPainter(
         text: TextSpan(
-            text: words, style: storyTextStyle(font, color, _letters(canvas))),
-        textAlign: TextAlign.center,
+            text: words, style: style(letters(canvas))),
+        textAlign: align,
         textDirection: TextDirection.ltr)
       ..layout(maxWidth: _width(canvas));
-    final size = painter.size * scale;
+    var size = painter.size;
     painter.dispose();
-    return size;
+    if (ground) size = groundPadding(letters(canvas)).inflateSize(size);
+    return size * scale;
   }
 
   /// The words themselves, to be put into a box of [sizeOn]. The phone's text
@@ -143,12 +178,18 @@ class StoryWordsPlace extends StorySticker {
   Widget picture(Size canvas, String words,
           {void Function(String location)? onOpen}) =>
       FittedBox(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: _width(canvas)),
-          child: MediaQuery.withNoTextScaling(
-            child: StoryWords(words,
-                onOpen: onOpen,
-                style: storyTextStyle(font, color, _letters(canvas))),
+        child: Container(
+          padding:
+              ground ? groundPadding(letters(canvas)) : EdgeInsets.zero,
+          decoration: decoration(letters(canvas)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: _width(canvas)),
+            child: MediaQuery.withNoTextScaling(
+              child: StoryWords(words,
+                  onOpen: onOpen,
+                  align: align,
+                  style: style(letters(canvas))),
+            ),
           ),
         ),
       );

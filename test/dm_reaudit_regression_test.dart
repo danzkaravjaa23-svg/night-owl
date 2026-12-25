@@ -271,7 +271,7 @@ void main() {
                     body: NotesRow(
                         key: ValueKey(ref.watch(sessionUserIdProvider))))))));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Note үлдээх...'));
+    await tester.tap(find.text(notePrompt));
     await tester.pumpAndSettle();
     await tester.enterText(
         find.byType(TextField).first, 'private draft from first account');

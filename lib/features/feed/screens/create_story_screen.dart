@@ -46,8 +46,8 @@ import '../services/post_story_card.dart' show postStoryCardSize;
 import '../widgets/story_overlays.dart';
 import '../widgets/story_poll.dart';
 import '../widgets/story_sticker.dart';
+import '../widgets/story_text_writer.dart';
 import '../widgets/story_video.dart';
-import '../widgets/tag_suggestions.dart';
 import '../services/close_friends.dart';
 import '../services/story_drafts.dart';
 import '../../calls/screens/call_screen.dart' show callLayerProvider;
@@ -228,8 +228,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   /// Never part of the picture: whoever sees the story votes on it.
   StoryPoll? _poll;
   StorySticker? _stickerPicked;
-  int _font = 0;
-  int _color = 0;
+
+  /// The words are being written over the story: its tools stand aside.
+  bool _writing = false;
 
   // Өнгөний filter
   int _filter = 0;
@@ -329,8 +330,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         'textCard': _textCard,
         'stickers': [for (final sticker in _stickers) sticker.toJson()],
         'poll': _poll?.toJson(),
-        'font': _font,
-        'color': _color,
         'filter': _filter,
         'venueId': _venueId,
         'venueRef': _venueRef,
@@ -411,9 +410,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
             ..clear()
             ..addAll(StorySticker.listFrom(state['stickers']));
           _poll = StoryPoll.from(state['poll']);
-          _font = (state['font'] as int? ?? 0).clamp(0, 3);
-          _color = (state['color'] as int? ?? 0)
-              .clamp(0, storyTextColors.length - 1);
           _filter = (state['filter'] as int? ?? 0)
               .clamp(0, kPhotoFilters.length - 1);
           _venueId = state['venueId'] as String?;
@@ -656,7 +652,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         _stickerPicked = null;
         _strokes.clear();
         _drawMode = false;
-        _font = _color = _filter = 0;
+        _filter = 0;
         _filterBar = false;
         _photoFrame.value = Matrix4.identity();
         _venueId = _venueRef = _venueName = _sharedPostId = null;
@@ -871,47 +867,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   Future<void> _editText() async {
     if (!_canEdit) return;
-    final ctrl = TextEditingController(text: _text);
-    // Диалог/sheet нь энгийн UI гадаргуу — theme-ийг дагана
-    // (зөвхөн story канвас өөрөө үргэлж харанхуй)
-    final res = await showDialog<String>(
-      context: context,
-      // Диалогийг өөрийнх нь context-оор хаана — хуудасны context нь
-      // хуудсыг өөрийг нь pop хийж болзошгүй.
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.bgElevated,
-        title: Text(tr('Текст')),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              // Mongolian in Latin letters: "baina" became "Bain's".
-              autocorrect: false,
-              maxLines: 3,
-              style: TextStyle(color: AppColors.textPrimary),
-              decoration: InputDecoration(
-                  hintText: tr('Текст бичих... @нэр гэж хүн тэмдэглэнэ'),
-                  hintStyle: TextStyle(color: AppColors.textTertiary)),
-            ),
-            TagSuggestions(
-                controller: ctrl,
-                padding: const EdgeInsets.only(top: AppSpacing.x2)),
-          ]),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(tr('Болих'))),
-          TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(ctrl.text),
-              child: Text(tr('Болсон'))),
-        ],
-      ),
-    );
-    if (res == null || !mounted || !_canEdit) return;
+    setState(() => _writing = true);
+    final res = await writeStoryWords(context, text: _text, place: _words);
+    if (!mounted) return;
+    if (!_canEdit) return setState(() => _writing = false);
     setState(() {
+      _writing = false;
       _text = res;
       // Its corner and frame say at once that it can be moved and resized.
       _stickerPicked = res.trim().isEmpty ? null : _words;
@@ -925,7 +886,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   // уншигдана. Хаахдаа ЗӨВХӨН sheet-ийн context-ийг хэрэглэнэ.
   /// The words are measured anew once their font has come.
   void _measureWords() {
-    storyTextStyle(_font, _color, 20); // asks for it
+    _words.style(20); // asks for it
     storyFontsReady().then((_) {
       if (mounted) setState(() {});
     }, onError: (Object _) {});
@@ -1223,8 +1184,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       if (video && (_stickers.isNotEmpty || _text.trim().isNotEmpty))
         'stickers': [
           for (final sticker in _stickers) sticker.toJson(),
-          if (_text.trim().isNotEmpty)
-            {..._words.toJson(), 'f': _font, 'c': _color},
+          if (_text.trim().isNotEmpty) _words.toJson(),
         ],
       if (_poll != null) 'poll': _poll!.toJson(),
       if (_mentions.isNotEmpty)
@@ -1401,7 +1361,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     _stickers.remove(sticker);
                     _stickerPicked = null;
                   })),
-        if (_text.trim().isNotEmpty) _wordsView(canvas),
+        if (_text.trim().isNotEmpty && !_writing) _wordsView(canvas),
       ];
 
   Future<void> _editPoll() async {
@@ -1428,9 +1388,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   Widget _wordsView(Size canvas) {
     final words = _text.trim();
-    _words
-      ..font = _font
-      ..color = _color;
     return StoryStickerView(
         key: const ValueKey('story-words-view'),
         sticker: _words,
@@ -1454,6 +1411,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     final hasText = _text.trim().isNotEmpty;
     return Scaffold(
       backgroundColor: Colors.black,
+      // The keyboard belongs to a page over this one; the story stays still.
+      resizeToAvoidBottomInset: false,
       body: Stack(fit: StackFit.expand, children: [
         // ── Preview ──
         if (_isVideo)
@@ -1585,7 +1544,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               title: _songTitle, artist: _songArtist, onTap: _musicSheet),
 
         // Дээд: хаах (шууд URL-ээр орсон бол feed рүү)
-        SafeArea(
+        if (!_writing)
+          SafeArea(
             child: Align(
                 alignment: Alignment.topLeft,
                 child: Padding(
@@ -1600,7 +1560,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         // Bounded to the space above the bottom panel (measured, so it grows
         // with the filter strip, venue, mentions and large text) and
         // scrollable, so its buttons are never covered on short phones.
-        if (!_drawMode)
+        if (!_drawMode && !_writing)
           SafeArea(
             child: LayoutBuilder(
               builder: (context, safe) => Align(
@@ -1626,25 +1586,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                           message: tr('Текст'),
                           child: _toolBtn(
                               Icons.text_fields_rounded, _editText)),
-                      if (hasText) ...[
-                        _toolBtnChild(
-                            Text('Aa',
-                                style: storyTextStyle(_font, 0, 15)),
-                            () {
-                              setState(() => _font = (_font + 1) % 4);
-                              _measureWords();
-                            }),
-                        _toolBtnChild(
-                            Container(
-                                width: 18,
-                                height: 18,
-                                decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: storyTextColors[_color],
-                                    border: Border.all(color: Colors.white54))),
-                            () => setState(() =>
-                                _color = (_color + 1) % storyTextColors.length)),
-                      ],
                       if (_textCard != null)
                         Tooltip(
                             message: tr('Дэвсгэр солих'),
@@ -1778,7 +1719,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                   ))),
 
         // Доод: chips + share
-        SafeArea(
+        if (!_writing)
+          SafeArea(
           top: false,
           child: Align(
               alignment: Alignment.bottomCenter,

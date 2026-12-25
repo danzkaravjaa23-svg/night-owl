@@ -135,6 +135,14 @@ void main() {
     final back = StoryWordsPlace.from(saved)!;
     expect(back.center, const Offset(0.2, 0.7));
     expect((back.scale, back.angle, back.font, back.color), (1.8, 0.3, 2, 4));
+    expect((back.lines, back.ground), (0, false));
+    final boxed = StoryWordsPlace(lines: 2, ground: true);
+    final kept = StoryWordsPlace.from([boxed.toJson()])!;
+    expect((kept.align, kept.ground), (TextAlign.right, true));
+    // A ground needs room around the words.
+    const canvas = Size(390, 844);
+    expect(boxed.sizeOn(canvas, 'owl').width,
+        greaterThan(StoryWordsPlace().sizeOn(canvas, 'owl').width));
     // Builds that know only stickers do not take it for one.
     expect(StorySticker.listFrom(saved).map((s) => s.text), ['🔥']);
     expect(StoryWordsPlace.from([StorySticker('🔥').toJson()]), isNull);
@@ -143,7 +151,7 @@ void main() {
       {...place.toJson(), 'x': 7, 's': 90, 'f': 12, 'c': 'red'}
     ])!;
     expect((odd.center.dx, odd.scale, odd.font, odd.color),
-        (1, StorySticker.maxScale, 3, 0));
+        (1, StorySticker.maxScale, 0, 0));
   });
 
   testWidgets('words are dragged, and pinched to another size', (tester) async {

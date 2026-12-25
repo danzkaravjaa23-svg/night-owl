@@ -129,7 +129,6 @@ const en = <String, String>{
   'Note хадгалж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t save your note. Try again.',
   'Note үлдээх': 'Leave a note',
-  'Note үлдээх...': 'Leave a note...',
   'Note-г мэдээлэх': 'Report note',
   'Note-д хариулах': 'Reply to note',
   'Note-д хариулсан': 'Replied to their note',
@@ -347,6 +346,7 @@ const en = <String, String>{
   'Амиа хорлох, өөрийгөө гэмтээх': 'Suicide or self-harm',
   'Амиа хорлох, өөрийгөө гэмтээх эсвэл хооллолтын эмгэг':
       'Suicide, self-harm or eating disorders',
+  'Амралтаар юу хийх вэ?': 'Any weekend plans?',
   'Амьд хөгжим': 'Live music',
   'Амьдрал · Сэтгэгдэл': 'Buzz · Reviews',
   'Апп доторх мэдэгдэл': 'In-app notifications',
@@ -440,7 +440,9 @@ const en = <String, String>{
   'Бизнес самбар руу буцах': 'Back to Business dashboard',
   'Бизнес хаяг идэвхжүүлэх': 'Switch to business account',
   'Бизнесийн мэдээлэл ачаалж байна': 'Loading your dashboard',
+  'Бийр': 'Brush',
   'Бичвэр нэмэх': 'Add text',
+  'Бичгийн машин': 'Typewriter',
   'Бичлэг': 'Videos',
   'Бичлэг алга байна': 'No videos yet',
   'Бичлэг зогсоох': 'Stop recording',
@@ -815,6 +817,7 @@ const en = <String, String>{
   'Дуут мессежийг тоглуулж чадсангүй': 'Couldn\'t play the voice message',
   'Дуут мессежийг устгах': 'Delete voice message',
   'Дуутай болгох': 'Unmute',
+  'Дэвсгэр': 'Background',
   'Дэвсгэр бэлдэж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t prepare the background. Try again.',
   'Дэвсгэр солих': 'Change background',
@@ -956,6 +959,7 @@ const en = <String, String>{
       'Allow adding to Photos in Settings.',
   'Зургийн форматыг таньсангүй. JPG эсвэл PNG зураг сонгоно уу.':
       'This photo format isn\'t supported. Choose a JPG or PNG.',
+  'Зэрэгцүүлэх': 'Align',
   'Зөв имэйл хаяг оруулна уу': 'Enter a valid email',
   'Зөвхөн Бичлэг хэсэгт харуулах': 'Show only in Videos',
   'Зөвхөн латин үсэг, тоо, _ болон . зөвшөөрнө':
@@ -1178,6 +1182,7 @@ const en = <String, String>{
       'Microphone access is off, so the video has no sound.',
   'Миний байгаа газар': 'Your location',
   'Миний байршил': 'Your location',
+  'Миний нууц авьяас…': 'My hidden talent…',
   'Миний сэтгэгдлийг засах': 'Edit your review',
   'Миний өд': 'Your feathers',
   'Миний, танил хүний эсвэл алдартай хүний нэрээр':
@@ -1430,6 +1435,7 @@ const en = <String, String>{
       'It opens once, then it\'s gone. Unopened photos are deleted after 24 hours.',
   'Нэг хүний төсөв · доод (₮)': 'Budget per person · min (₮)',
   'Нэг хүний төсөв · дээд (₮)': 'Budget per person · max (₮)',
+  'Нэг үгээр өнөөдөр…': 'Today in one word…',
   'Нэгдэх': 'Join',
   'Нэгийг сонгоно уу': 'Choose one',
   'Нэмж чадсангүй. Дахин оролдоно уу.': 'Couldn\'t add them. Try again.',
@@ -1629,6 +1635,7 @@ const en = <String, String>{
   'Систем': 'System',
   'Систем горим төхөөрөмжийн тохиргоог дагана.':
       'System mode follows your device\'s settings.',
+  'Сонгодог': 'Classic',
   'Сонголт\nтаных': 'The choice\nis yours',
   'Сонголт хаах': 'Close',
   'Сонголтоос хасах': 'Remove from picks',
@@ -1784,13 +1791,13 @@ const en = <String, String>{
   'Татгалзсан': 'Declined',
   'Татгалзсан##Rejected': 'Rejected',
   'Текст': 'Text',
-  'Текст бичих... @нэр гэж хүн тэмдэглэнэ':
-      'Write something... Tag people with @username',
+  'Текст бичих…': 'Write something…',
   'Тийм': 'Yes',
   'Тоглуулах': 'Play',
   'Тод': 'Vivid',
   'Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.':
       'To report a specific message, press and hold it.',
+  'Толгойд эргэх дуу…': 'Song in your head…',
   'Томруулах': 'Zoom in',
   'Тохиргоо': 'Settings',
   'Тохиргоо нээх': 'Open Settings',
@@ -1916,6 +1923,7 @@ const en = <String, String>{
       'Couldn\'t open the file. Try again.',
   'Флаш асаах': 'Turn on flash',
   'Флаш унтраах': 'Turn off flash',
+  'Фонт': 'Font',
   'Хааж чадсангүй. Дахин оролдоно уу.': 'Couldn\'t close the poll. Try again.',
   'Хаасны дараа санал өгөх боломжгүй.': 'No one can vote after it\'s closed.',
   'Хаах': 'Close',
@@ -1958,6 +1966,7 @@ const en = <String, String>{
   'Хайх': 'Search',
   'Хайх, баталгаажуулах, хориг удирдах': 'Search, verify, ban or unban',
   'Хайх...': 'Search...',
+  'Хамгийн амттай юм…': 'Best thing you ate…',
   'Хамгийн багадаа 3 тэмдэгт': 'At least 3 characters',
   'Хамгийн багадаа 8 тэмдэгт': 'At least 8 characters',
   'Хамгийн багадаа {0} тэмдэгт': 'At least {0} characters',
@@ -2078,6 +2087,8 @@ const en = <String, String>{
   'Хэд хэдэн хариулт сонгож болно': 'Allow multiple answers',
   'Хэмжээ': 'Size',
   'Хэмнэл уншиж байна…': 'Loading vibes…',
+  'Хэн бүжиглэх вэ?': 'Who will dance?',
+  'Хэн кофе уух вэ?': 'Who wants coffee?',
   'Хэн мессеж бичих вэ?': 'Who can message you?',
   'Хэн нэгэн': 'Someone',
   'Хэн таныг урьсан бэ?': 'Who invited you?',
@@ -2269,6 +2280,7 @@ const en = <String, String>{
   'Шөнийн гудамж': 'Night street',
   'Шөнийн клуб': 'Nightclub',
   'Шөнө': 'Dark',
+  'Шөнө 3 цагийн бодол…': '3 a.m. thought…',
   'Шөнөө арай илүү амттай болго. Mega Centro-д байрлах lounge: оройн хоол, коктейль, KTV өрөөнүүд, долоо хоног бүрийн эвент, уран бүтээлчдийн тоглолт.':
       'Make your night a little sweeter. A lounge in Mega Centro with dinner, cocktails, KTV rooms, weekly events and live performances.',
   'Эвент': 'Event',
@@ -2322,6 +2334,7 @@ const en = <String, String>{
   'Эндээсээ story, пост оруулбал +{0} өд.':
       'Share a story or post from here for +{0} more.',
   'Энэ 7 хоног': 'Last 7 days',
+  'Энэ 7 хоногийн од…': 'Star of the week…',
   'Энэ hashtag-тай пост одоохондоо алга.':
       'No one has posted with this hashtag yet.',
   'Энэ live/reel бичлэгийг бүрмөсөн устгана.':
@@ -2459,13 +2472,13 @@ const en = <String, String>{
   'Юу асуух вэ? Жишээ нь: Хаана уулзах вэ?':
       'What do you want to ask? For example: Where should we meet?',
   'Юу бичих вэ?': 'Write something',
-  'Юу бодож байна?': 'What\'s on your mind?',
   'Юу болсныг товч бичнэ үү': 'Briefly describe what happened',
   'Юунд мэдээлэх вэ?': 'Why are you reporting this?',
   'Яг Одоо': 'Right Now',
   'Яг Одоо зураг авах': 'Take a Right Now photo',
   'Яг Одоо илгээгдлээ. Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс харна.':
       'Right Now photo sent. Your friends will see it at the top of Messages.',
+  'Яг одоо хүсэж байна…': 'Right now I want…',
   'Ядаж нэг story сонгоорой.': 'Choose at least one story.',
   'Ямар мэдэгдэл авах': 'Which notifications to get',
   'Яриа': 'Chat',
@@ -2598,10 +2611,12 @@ const en = <String, String>{
       'This checks your earlier deletion request. It won\'t start a new one.',
   'Өмнөх хүсэлтийн төлөвийг ачаалж байна…': 'Checking for an earlier request…',
   'Өмнөх ярианууд хэвээр байна.': 'Your earlier chats are still here.',
+  'Өнгө': 'Colour',
   'Өнгө {0}': 'Color {0}',
   'Өнгөний горим хадгалж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t save the theme. Try again.',
   'Өнгөний хэв сонгоно уу': 'Choose a filter',
+  'Өнөө орой хаана вэ?': 'Where to tonight?',
   'Өнөө орой хаашаа вэ?': 'Where to tonight?',
   'Өнөө оройн мөчөө хуваалцах': 'Share a moment from tonight',
   'Өнөө шөнийн story, пост тань бас тооцогдлоо.':
@@ -2618,6 +2633,7 @@ const en = <String, String>{
       'No official source confirms today\'s hours or this branch. What guests post doesn\'t prove on its own that it\'s open.',
   'Өнөөдрийн газрын зурагт story-гийн идэвх нэмэгдэнэ':
       'Your story will count toward this place\'s vibe today',
+  'Өнөөдрийн инээдэм…': 'Funniest thing today…',
   'Өнөөдөр': 'Today',
   'Өнөөдөр хэт олон "Яг Одоо" илгээлээ. Маргааш дахин оролдоорой.':
       'You\'ve sent too many Right Now photos today. Try again tomorrow.',

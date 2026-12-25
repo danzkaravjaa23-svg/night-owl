@@ -42,8 +42,28 @@ const double _noteBubblePadV = 7;
 /// How far the bubble's tail reaches down towards the avatar.
 const double _noteTailDrop = 6;
 
-/// Shown in my own bubble while I have no note.
-String get _notePlaceholder => tr('Note үлдээх...');
+/// Something to begin a note with, another one every hour: "leave a note"
+/// gave nobody an idea. In my empty bubble (two short lines at most) and in
+/// the field it opens.
+String get notePrompt {
+  final prompts = [
+    tr('Өнөө орой хаана вэ?'),
+    tr('Хамгийн амттай юм…'),
+    tr('Толгойд эргэх дуу…'),
+    tr('Хэн кофе уух вэ?'),
+    tr('Яг одоо хүсэж байна…'),
+    tr('Өнөөдрийн инээдэм…'),
+    tr('Миний нууц авьяас…'),
+    tr('Шөнө 3 цагийн бодол…'),
+    tr('Хэн бүжиглэх вэ?'),
+    tr('Энэ 7 хоногийн од…'),
+    tr('Амралтаар юу хийх вэ?'),
+    tr('Нэг үгээр өнөөдөр…'),
+  ];
+  return prompts[DateTime.now().millisecondsSinceEpoch ~/
+      Duration.millisecondsPerHour %
+      prompts.length];
+}
 
 TextStyle _noteBubbleStyle(Color color) =>
     AppTextStyles.bodyXs.copyWith(color: color, height: 1.15);
@@ -54,7 +74,7 @@ TextStyle _noteBubbleStyle(Color color) =>
 double _notesRailHeight(BuildContext context,
     [Iterable<Map<String, dynamic>?> notes = const []]) {
   final scaler = MediaQuery.textScalerOf(context);
-  // Measured, not assumed: with large text even "Note үлдээх..." wraps.
+  // Measured, not assumed: with large text even a short one wraps.
   double textHeight(String text) {
     final painter = TextPainter(
         text: TextSpan(
@@ -68,11 +88,11 @@ double _notesRailHeight(BuildContext context,
     return height;
   }
 
-  var bubble = textHeight(_notePlaceholder);
+  var bubble = textHeight(notePrompt);
   for (final note in notes) {
     if (note == null) continue;
     final text = (note['text'] as String? ?? '').trim();
-    var height = textHeight(text.isEmpty ? _notePlaceholder : text);
+    var height = textHeight(text.isEmpty ? notePrompt : text);
     if (note['venue_name'] != null) height += scaler.scale(11) * 1.2;
     if (height > bubble) bubble = height;
   }
@@ -399,7 +419,7 @@ class _NoteBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final initial = username.isNotEmpty ? username[0].toUpperCase() : '?';
     final hasNote = noteText != null && (noteText as String).trim().isNotEmpty;
-    final bubbleText = hasNote ? noteText! : (isMine ? _notePlaceholder : '');
+    final bubbleText = hasNote ? noteText! : (isMine ? notePrompt : '');
     final ago = hasNote ? _noteAgoShort(createdAt) : '';
     return _Pressable(
       onTap: onTap,
@@ -693,7 +713,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
               style:
                   AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
               decoration: InputDecoration(
-                  hintText: tr('Юу бодож байна?'),
+                  hintText: notePrompt,
                   hintStyle: AppTextStyles.bodyMd
                       .copyWith(color: AppColors.textTertiary),
                   filled: true,

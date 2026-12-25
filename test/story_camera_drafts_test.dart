@@ -545,7 +545,7 @@ void main() {
       final field = find.byType(TextField);
       await until(tester, () => field.evaluate().isNotEmpty);
       expect(tester.widget<TextField>(field.first).controller!.text, isEmpty);
-      await tester.tap(find.text('Болих'));
+      await tester.tap(find.text('Болсон'));
       await work(tester);
       await throwAway();
       // X on the camera closes the page.

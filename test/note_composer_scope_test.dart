@@ -104,7 +104,7 @@ void main() {
         (tester) async {
       await render(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Note үлдээх...'));
+      await tester.tap(find.text(notePrompt));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Private draft');
       await tester.tap(find.text('Газар тэмдэглэх (заавал биш)'));
@@ -144,7 +144,7 @@ void main() {
     };
     await render(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Note үлдээх...'));
+    await tester.tap(find.text(notePrompt));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Газар тэмдэглэх (заавал биш)'));
     await tester.pumpAndSettle();
@@ -163,7 +163,7 @@ void main() {
   testWidgets('note place search asks once the typing rests', (tester) async {
     await render(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Note үлдээх...'));
+    await tester.tap(find.text(notePrompt));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Газар тэмдэглэх (заавал биш)'));
     await tester.pumpAndSettle();
@@ -211,7 +211,7 @@ void main() {
       };
       await render(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Note үлдээх...'));
+      await tester.tap(find.text(notePrompt));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Tonight at the bar');
       await tester.tap(find.text('Хуваалцах'));
@@ -250,7 +250,7 @@ void main() {
     };
     await render(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Note үлдээх...'));
+    await tester.tap(find.text(notePrompt));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Unconfirmed note');
     await tester.tap(find.text('Хуваалцах'));
