@@ -163,8 +163,30 @@ class FeatherVisit {
       };
 }
 
-/// The code on the staff's phone and how long it stays.
-typedef FeatherCode = ({String name, String code, int seconds});
+/// The code on the staff's phone and how long it stays. [until]: when the
+/// shift of somebody who signed in ends; null for staff made by an admin.
+typedef FeatherCode = ({String name, String code, int seconds, DateTime? until});
+
+/// I am no staff of the place, or my shift is over.
+class FeatherShiftOver implements Exception {
+  const FeatherShiftOver();
+}
+
+/// What came of the name and password of a place; [ref] is that place.
+class StaffSignIn {
+  final String status;
+  final String? ref;
+  StaffSignIn(Map<String, dynamic> row)
+      : status = '${row['status']}',
+        ref = row['status'] == 'ok' ? row['ref'] as String? : null;
+
+  /// Why nobody is signed in.
+  String get message => switch (status) {
+        'wrong' => tr('Нэвтрэх нэр эсвэл нууц үг буруу байна.'),
+        'slow' => tr('Хэт олон удаа оролдлоо. Нэг цагийн дараа дахин оролдоорой.'),
+        _ => tr('Холбогдож чадсангүй. Дахин оролдоно уу.'),
+      };
+}
 
 /// One partner place on the admin screen.
 class AdminFeatherVenue {
@@ -172,12 +194,18 @@ class AdminFeatherVenue {
   final bool active;
   final int tonight, month;
   final List<({String id, String username})> staff;
+
+  /// The name its staff sign in with, and how many phones are signed in.
+  final String? login;
+  final int onShift;
   AdminFeatherVenue(Map<String, dynamic> row)
       : ref = '${row['ref']}',
         name = row['name'] as String? ?? tr('Газар'),
         active = row['active'] == true,
         tonight = _int(row['tonight']),
         month = _int(row['month']),
+        login = row['login'] as String?,
+        onShift = _int(row['on_shift']),
         staff = [
           for (final r in _rows(row['staff']))
             (id: '${r['id']}', username: r['username'] as String? ?? '')
@@ -255,14 +283,33 @@ class FeatherService {
   }
 
   Future<FeatherCode> venueCode(String ref) async {
-    final row =
-        (await _ask('feather_venue_code', {'p_ref': ref}) as Map).cast();
-    return (
-      name: row['name'] as String? ?? tr('Газар'),
-      code: row['code'] as String,
-      seconds: _int(row['seconds'], 1),
-    );
+    try {
+      final row =
+          (await _ask('feather_venue_code', {'p_ref': ref}) as Map).cast();
+      return (
+        name: row['name'] as String? ?? tr('Газар'),
+        code: row['code'] as String,
+        seconds: _int(row['seconds'], 1),
+        until: _time(row['until']),
+      );
+    } on PostgrestException catch (error) {
+      if (error.code == '42501') throw const FeatherShiftOver();
+      rethrow;
+    }
   }
+
+  Future<StaffSignIn> staffSignIn(String name, String password) async {
+    try {
+      final row = await _ask('feather_staff_sign_in',
+          {'p_name': name.trim(), 'p_password': password});
+      return StaffSignIn(row is Map ? row.cast() : const {});
+    } catch (_) {
+      return StaffSignIn(const {});
+    }
+  }
+
+  Future<void> staffSignOut(String ref) =>
+      _ask('feather_staff_sign_out', {'p_ref': ref});
 
   // Who already said "opened today", and for which night.
   static String? _said;
@@ -293,6 +340,19 @@ class FeatherService {
       _ask('admin_set_feather_venue', {'p_ref': ref, 'p_active': active});
   Future<void> setStaff(String ref, String user, bool on) => _ask(
       'admin_set_feather_staff', {'p_ref': ref, 'p_user': user, 'p_on': on});
+
+  /// A login for the staff of a place, or a new password for the one it has.
+  /// The password is in this answer and nowhere else.
+  Future<({String name, String password})> makeLogin(
+      String ref, String name) async {
+    final row = (await _ask(
+            'admin_make_feather_login', {'p_ref': ref, 'p_name': name.trim()})
+        as Map);
+    return (name: row['name'] as String, password: row['password'] as String);
+  }
+
+  Future<void> dropLogin(String ref) =>
+      _ask('admin_drop_feather_login', {'p_ref': ref});
   Future<void> setEnabled(bool enabled) =>
       _ask('admin_set_feathers_enabled', {'p_enabled': enabled});
 }

@@ -281,6 +281,8 @@ const en = <String, String>{
   '{0}-д хариулж байна': 'Replying to {0}',
   '{0}-ийн note-д хариулж байна': 'Replying to {0}\'s note',
   '{0}-ийн {1} шинэ Яг Одоо': 'Right Now from {0}, {1} new',
+  '{0}-ийн ажилтнууд "{1}" нэрээр нэвтрэхээ болино.':
+      'Staff of {0} can no longer sign in as "{1}".',
   '{0}-ийн кодыг цаашид харахгүй.': 'They won\'t see the code for {0} anymore.',
   '{0}-ийн кодыг энэ хүн утаснаасаа харна.':
       'This person will see the code for {0} on their phone.',
@@ -292,6 +294,8 @@ const en = <String, String>{
   '{0}: story, пост': '{0}: story or post',
   '{0}: {1} өд. Үйлдэл, шалтгаан түүхэнд бүртгэгдэнэ.':
       '{0} will lose {1} of their feathers. The action and reason are saved in the audit log.',
+  '{0}: латин жижиг үсэг, тоо, 3-30 тэмдэгт. Нууц үгийг нь бид үүсгэнэ.':
+      '{0}: small Latin letters and digits, 3 to 30. We make the password.',
   '{0}: очсон': '{0}: visit',
   '{0}: түр хүлээнэ үү': '{0}: one moment',
   '{0}MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.':
@@ -325,10 +329,14 @@ const en = <String, String>{
   'Ажилтан өөрийн газраас өд авахгүй.':
       'Staff can\'t collect feathers at their own place.',
   'Ажилтанд': 'For staff',
+  'Ажилтнаар нэвтрэх': 'Staff sign-in',
+  'Ажилтнаас гарах · {0} хүртэл': 'End shift · until {0}',
   'Ажилтнаас кодоо асуугаад энд оруулна.':
       'Ask the staff for the code and enter it here.',
   'Ажилтнаас кодыг нь асуугаарай. Код минут тутам солигдоно.':
       'Ask the staff for the code. It changes every minute.',
+  'Ажилтны нэвтрэх нэр': 'Staff login name',
+  'Ажилтны нэвтрэх нэр үүсгэх': 'Create a staff login',
   'Ажилтны утсан дээрх 6 оронтой кодыг оруулна. Нэг шөнө нэг удаа. Шөнө өглөөний 6 цагт дуусна. Юм худалдаж авах шаардлагагүй.':
       'Enter the 6-digit code from the staff\'s phone. It counts once a night, and the night ends at 6 a.m. You don\'t need to buy anything.',
   'Албан ёсны вэбсайт': 'Official website',
@@ -684,6 +692,9 @@ const en = <String, String>{
       'The owner of this place has changed.',
   'Газрын үнэлгээ': 'Place review',
   'Газрынхаа мэдээллийг удирдах': 'Manage your place info',
+  'Газрынхаа нэр, нууц үгийг менежерээсээ аваарай. 12 цагийн дараа өөрөө гарна.':
+      'Ask your manager for the name and password of your place. You are signed out after 12 hours.',
+  'Газрынхаа нэр, нууц үгээр': 'With the name and password of your place',
   'Галтай': 'On fire',
   'Гар бичмэл': 'Handwriting',
   'Гарах': 'Leave',
@@ -1349,6 +1360,8 @@ const en = <String, String>{
   'Нууц үг амжилттай шинэчлэгдлээ. Шинэ нууц үгээрээ нэвтэрнэ үү.':
       'Password updated. Sign in with your new password.',
   'Нууц үг давтах': 'Confirm password',
+  'Нууц үг дахин харагдахгүй. Одоо хуулж аваад ажилтнууддаа өгөөрэй.':
+      'The password is not shown again. Copy it now and give it to your staff.',
   'Нууц үг мартсан уу?': 'Forgot password?',
   'Нууц үг серверийн аюулгүй байдлын шаардлага хангахгүй байна. Илүү урт, таахад хэцүү нууц үг сонгоно уу.':
       'This password isn\'t secure enough. Choose a longer one that\'s harder to guess.',
@@ -1377,11 +1390,15 @@ const en = <String, String>{
       'Messages are limited by privacy settings',
   'Нэвтрэлт баталгаажаагүй байна. Дахин оролдоно уу.':
       'The sign-in wasn\'t confirmed. Try again.',
+  'Нэвтрэлт дууссан байна. "Өд" хэсгээс дахин нэвтэрнэ үү.':
+      'Your shift has ended. Sign in again from "Feathers".',
   'Нэвтрэлт цуцлагдлаа. Дахин оролдох эсвэл өөр аргаар нэвтэрнэ үү.':
       'Sign-in was canceled. Try again or sign in another way.',
   'Нэвтрэлт шинэчлэгдсэн байна. Энэ цонхыг хаагаад дахин нээнэ үү.':
       'Your sign-in has changed. Close this page and open it again.',
   'Нэвтрэлт: {0}': '{0}',
+  'Нэвтрэлтийг хаах': 'Close the login',
+  'Нэвтрэлтийг хаах уу?': 'Close this login?',
   'Нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t check Apple sign-in. Try again.',
   'Нэвтрэх': 'Sign in',
@@ -1392,6 +1409,9 @@ const en = <String, String>{
   'Нэвтрэх бүртгэл өөрчлөгдсөн. Групп үүсгэх цонхыг дахин нээнэ үү.':
       'The signed-in account has changed. Start the new group again.',
   'Нэвтрэх нэмэлт аргуудыг шалгаж байна…': 'Checking other ways to sign in…',
+  'Нэвтрэх нэр': 'Login name',
+  'Нэвтрэх нэр эсвэл нууц үг буруу байна.': 'Wrong login name or password.',
+  'Нэвтрэх нэр, нууц үгээ бичээрэй.': 'Enter the login name and password.',
   'Нэвтрэх рүү буцах': 'Back to sign in',
   'Нэвтрэх рүү очих': 'Go to sign in',
   'Нэвтрэх төлөв өөрчлөгдсөн эсвэл баталгаажуулж чадсангүй. Нэвтрэх хэсэг рүү буцаж, зөв бүртгэлээрээ сэргээх холбоосоо дахин нээнэ үү.':
@@ -1432,6 +1452,8 @@ const en = <String, String>{
   'Нэг story-д {0} хүн хүртэл тэмдэглэнэ.':
       'You can tag up to {0} people in a story.',
   'Нэг видео · {0}\nMP4, MOV, WebM': 'One video · {0}\nMP4, MOV, WebM',
+  'Нэг нэр, нууц үгээр бүх ажилтан нэвтэрнэ':
+      'One name and password for all the staff',
   'Нэг постод {0} хүртэл видео оруулна.':
       'You can add up to {0} videos to a post.',
   'Нэг удаа нээгдээд алга болно. Нээгээгүй бол 24 цагийн дараа устна.':
@@ -1491,6 +1513,8 @@ const en = <String, String>{
   'Огноо тодорхойгүй': 'Unknown date',
   'Огноотой үйл ажиллагааны мэдээлэл бий': 'Recent activity found',
   'Одоо': 'Just now',
+  'Одоо {0} утсанд нэвтэрсэн. Дарж шинэ нууц үг авна.':
+      'Phones signed in now: {0}. Tap for a new password.',
   'Одоо биш': 'Not now',
   'Одоо нийтэд харагдах: @{0} · {1}': 'Public now: @{0} · {1}',
   'Одоогийн @{0} нэрээр найзууд тань таныг олохгүй.':
@@ -2086,6 +2110,8 @@ const en = <String, String>{
   'Хуулж чадсангүй — {0}': 'Couldn\'t copy the link: {0}',
   'Хуулсан зураг олдсонгүй': 'No copied photo found',
   'Хуулсан зургийг илгээх': 'Send copied photo',
+  'Хуучин нууц үг ажиллахаа болино. Одоо нэвтэрсэн {0} утас гарна.':
+      'The old password stops working. Phones signed in now: {0}. They are signed out.',
   'Хэд хэдийг сонгож болно': 'Choose one or more',
   'Хэд хэдэн хариулт сонгож болно': 'Allow multiple answers',
   'Хэмжээ': 'Size',
@@ -2257,6 +2283,7 @@ const en = <String, String>{
   'Шинэ нууц үг': 'New password',
   'Шинэ нууц үг хуучин нууц үгээс өөр байх ёстой.':
       'Your new password can\'t be the same as your old one.',
+  'Шинэ нууц үг үүсгэх үү?': 'Make a new password?',
   'Шинэ пост': 'New post',
   'Шинэ сонголтууд удахгүй. Энд манай багийн онцолсон эвентүүд гарна.':
       'New picks are coming soon. Events chosen by our team will show up here.',

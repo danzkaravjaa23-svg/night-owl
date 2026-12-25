@@ -24,6 +24,12 @@ Future<void> showFeatherCodeSheet(BuildContext context, Feathers feathers) =>
     showAppSheet<void>(
         context: context, builder: (_) => _CodeSheet(feathers.rules));
 
+/// Asks for the name and password of a partner place. The place whose code
+/// can be shown now, or null.
+Future<String?> showStaffSignInSheet(BuildContext context) =>
+    showAppSheet<String>(
+        context: context, builder: (_) => const _StaffSignInSheet());
+
 /// How feathers are earned, in plain words.
 Future<void> showFeatherRules(BuildContext context, FeatherRules rules) =>
     showAppSheet<void>(context: context, builder: (_) => _RulesSheet(rules));
@@ -142,6 +148,111 @@ class _InviterSheetState extends ConsumerState<_InviterSheet> {
             GradientButton(
                 key: const ValueKey('inviter-send'),
                 label: tr('Илгээх'),
+                busy: _busy,
+                onPressed: _send),
+          ]),
+        ),
+      ]);
+}
+
+class _StaffSignInSheet extends ConsumerStatefulWidget {
+  const _StaffSignInSheet();
+
+  @override
+  ConsumerState<_StaffSignInSheet> createState() => _StaffSignInSheetState();
+}
+
+class _StaffSignInSheetState extends ConsumerState<_StaffSignInSheet> {
+  final _name = TextEditingController(), _password = TextEditingController();
+  bool _busy = false, _visible = false;
+  String? _problem;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_busy) return;
+    if (_name.text.trim().isEmpty || _password.text.trim().isEmpty) {
+      setState(() => _problem = tr('Нэвтрэх нэр, нууц үгээ бичээрэй.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    final answer = await ref
+        .read(featherServiceProvider)
+        .staffSignIn(_name.text, _password.text);
+    if (!mounted) return;
+    if (answer.ref case final place?) {
+      if (sheetOpen(context)) Navigator.of(context).pop(place);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _problem = answer.message;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => _SheetBody(children: [
+        AppSheetHeader(
+            title: tr('Ажилтнаар нэвтрэх'),
+            subtitle: tr(
+                'Газрынхаа нэр, нууц үгийг менежерээсээ аваарай. 12 цагийн дараа өөрөө гарна.')),
+        Padding(
+          padding: AppSpacing.pageH,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(
+              key: const ValueKey('staff-name'),
+              controller: _name,
+              autofocus: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              maxLength: 30,
+              textInputAction: TextInputAction.next,
+              style:
+                  AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
+              decoration: InputDecoration(
+                  hintText: tr('Нэвтрэх нэр'),
+                  counterText: '',
+                  prefixIcon: const Icon(Icons.storefront_outlined)),
+            ),
+            const SizedBox(height: AppSpacing.x3),
+            TextField(
+              key: const ValueKey('staff-password'),
+              controller: _password,
+              obscureText: !_visible,
+              autocorrect: false,
+              enableSuggestions: false,
+              maxLength: 40,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _send(),
+              style:
+                  AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
+              decoration: InputDecoration(
+                  hintText: tr('Нууц үг'),
+                  counterText: '',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                      tooltip: _visible
+                          ? tr('Нууц үгийг нуух')
+                          : tr('Нууц үгийг харуулах'),
+                      onPressed: () => setState(() => _visible = !_visible),
+                      icon: Icon(_visible
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined))),
+            ),
+            if (_problem != null) _Problem(_problem!),
+            const SizedBox(height: AppSpacing.x4),
+            GradientButton(
+                key: const ValueKey('staff-send'),
+                label: tr('Нэвтрэх'),
                 busy: _busy,
                 onPressed: _send),
           ]),

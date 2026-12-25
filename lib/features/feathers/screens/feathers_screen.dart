@@ -91,6 +91,15 @@ class _Page extends ConsumerWidget {
         .showSnackBar(SnackBar(content: Text(InviterAnswer.ok.message)));
   }
 
+  Future<void> _staff(BuildContext context, WidgetRef ref) async {
+    final place = await showStaffSignInSheet(context);
+    if (place == null || !context.mounted) return;
+    ref.invalidate(feathersProvider);
+    await context.push(AppRoutes.featherCode(place));
+    // Signed out there, perhaps.
+    ref.invalidate(feathersProvider);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rules = data.rules;
@@ -162,20 +171,26 @@ class _Page extends ConsumerWidget {
             ],
           ]),
         ],
-        if (mine.isNotEmpty) ...[
+        if (data.partners.isNotEmpty) ...[
           between,
           SettingsSectionLabel(tr('Ажилтанд')),
           under,
           SettingsCard(children: [
-            for (final (i, place) in mine.indexed) ...[
-              if (i > 0) const SettingsDivider(),
+            for (final place in mine) ...[
               SettingsRow(
                   key: ValueKey('feathers-show-${place.ref}'),
                   icon: Icons.pin_outlined,
                   title: place.name,
                   subtitle: tr('Зочдод үзүүлэх кодоо нээх'),
                   onTap: () => context.push(AppRoutes.featherCode(place.ref))),
+              const SettingsDivider(),
             ],
+            SettingsRow(
+                key: const ValueKey('feathers-staff-sign-in'),
+                icon: Icons.login_rounded,
+                title: tr('Ажилтнаар нэвтрэх'),
+                subtitle: tr('Газрынхаа нэр, нууц үгээр'),
+                onTap: () => _staff(context, ref)),
           ]),
         ],
         if (data.friends.isNotEmpty) ...[

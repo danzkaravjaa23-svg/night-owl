@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -99,6 +100,41 @@ class _FeathersState extends ConsumerState<_Feathers> {
       return;
     }
     await _change((service) => service.setStaff(venue.ref, person.id, false));
+  }
+
+  /// One login for a place: made, or given a new password.
+  Future<void> _login(AdminFeatherVenue venue) async {
+    final name = venue.login ??
+        await showDialog<String>(
+            context: context, builder: (_) => _LoginNameDialog(venue));
+    if (name == null || !mounted) return;
+    if (venue.login != null &&
+        !await _sure(
+            tr('Шинэ нууц үг үүсгэх үү?'),
+            tr('Хуучин нууц үг ажиллахаа болино. Одоо нэвтэрсэн {0} утас гарна.',
+                [venue.onShift]),
+            tr('Үүсгэх'))) {
+      return;
+    }
+    ({String name, String password})? made;
+    await _change((service) async => made = await service.makeLogin(venue.ref, name));
+    if (made case final login? when mounted) {
+      await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => _LoginDialog(venue.name, login));
+    }
+  }
+
+  Future<void> _dropLogin(AdminFeatherVenue venue) async {
+    if (!await _sure(
+        tr('Нэвтрэлтийг хаах уу?'),
+        tr('{0}-ийн ажилтнууд "{1}" нэрээр нэвтрэхээ болино.',
+            [venue.name, venue.login]),
+        tr('Хаах'))) {
+      return;
+    }
+    await _change((service) => service.dropLogin(venue.ref));
   }
 
   Future<void> _takeBack(AdminFeatherEntry row) async {
@@ -218,11 +254,123 @@ class _FeathersState extends ConsumerState<_Feathers> {
         ],
         const SettingsDivider(),
         SettingsRow(
+            key: ValueKey('admin-feather-login-${venue.ref}'),
+            icon: Icons.key_outlined,
+            title: venue.login ?? tr('Ажилтны нэвтрэх нэр үүсгэх'),
+            subtitle: venue.login == null
+                ? tr('Нэг нэр, нууц үгээр бүх ажилтан нэвтэрнэ')
+                : tr('Одоо {0} утсанд нэвтэрсэн. Дарж шинэ нууц үг авна.',
+                    [venue.onShift]),
+            onTap: _busy ? null : () => _login(venue),
+            trailing: venue.login == null
+                ? null
+                : IconButton(
+                    tooltip: tr('Нэвтрэлтийг хаах'),
+                    icon: const Icon(AppIcons.close),
+                    onPressed: _busy ? null : () => _dropLogin(venue))),
+        const SettingsDivider(),
+        SettingsRow(
             key: ValueKey('admin-feather-staff-${venue.ref}'),
             icon: Icons.person_add_alt_1_outlined,
             title: tr('Ажилтан нэмэх'),
             onTap: _busy ? null : () => _addStaff(venue)),
       ]);
+}
+
+class _LoginNameDialog extends StatefulWidget {
+  final AdminFeatherVenue venue;
+  const _LoginNameDialog(this.venue);
+  @override
+  State<_LoginNameDialog> createState() => _LoginNameDialogState();
+}
+
+class _LoginNameDialogState extends State<_LoginNameDialog> {
+  // "Sugar Lounge" → "sugarlounge": something to begin with.
+  late final _name = TextEditingController(
+      text: widget.venue.name.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), ''));
+
+  /// As the server takes it.
+  bool get _good =>
+      RegExp(r'^[a-z0-9][a-z0-9._-]{2,29}$').hasMatch(_name.text.trim());
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('Ажилтны нэвтрэх нэр')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(
+              tr('{0}: латин жижиг үсэг, тоо, 3-30 тэмдэгт. Нууц үгийг нь бид үүсгэнэ.',
+                  [widget.venue.name]),
+              style: AppTextStyles.bodyMd),
+          const SizedBox(height: AppSpacing.x3),
+          TextField(
+              key: const ValueKey('admin-login-name'),
+              controller: _name,
+              autofocus: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              maxLength: 30,
+              inputFormatters: [
+                TextInputFormatter.withFunction((_, typed) =>
+                    typed.copyWith(text: typed.text.toLowerCase()))
+              ],
+              onChanged: (_) => setState(() {})),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(tr('Болих'))),
+          FilledButton(
+              onPressed: _good
+                  ? () => Navigator.of(context).pop(_name.text.trim())
+                  : null,
+              child: Text(tr('Үүсгэх'))),
+        ],
+      );
+}
+
+/// The only time the password is seen.
+class _LoginDialog extends StatelessWidget {
+  final String venue;
+  final ({String name, String password}) login;
+  const _LoginDialog(this.venue, this.login);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(venue),
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('Нэвтрэх нэр'), style: AppTextStyles.bodySm),
+              SelectableText(login.name, style: AppTextStyles.h3),
+              const SizedBox(height: AppSpacing.x3),
+              Text(tr('Нууц үг'), style: AppTextStyles.bodySm),
+              SelectableText(login.password,
+                  key: const ValueKey('admin-login-password'),
+                  style: AppTextStyles.h3),
+              const SizedBox(height: AppSpacing.x3),
+              Text(
+                  tr('Нууц үг дахин харагдахгүй. Одоо хуулж аваад ажилтнууддаа өгөөрэй.'),
+                  style: AppTextStyles.bodySm
+                      .copyWith(color: AppColors.textSecondary)),
+            ]),
+        actions: [
+          TextButton(
+              onPressed: () => Clipboard.setData(ClipboardData(
+                  text: '$venue\n${tr('Нэвтрэх нэр')}: ${login.name}\n'
+                      '${tr('Нууц үг')}: ${login.password}')),
+              child: Text(tr('Хуулах'))),
+          FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(tr('Болсон'))),
+        ],
+      );
 }
 
 class _ReasonDialog extends StatefulWidget {

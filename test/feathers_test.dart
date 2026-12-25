@@ -100,8 +100,42 @@ class _Service extends FeatherService {
   @override
   Future<FeatherCode> venueCode(String ref) async {
     if (fail) throw StateError('offline');
+    if (over) throw const FeatherShiftOver();
     codes++;
-    return (name: 'Lounge', code: codes == 1 ? '012345' : '678901', seconds: 3);
+    return (
+      name: 'Lounge',
+      code: codes == 1 ? '012345' : '678901',
+      seconds: 3,
+      until: until
+    );
+  }
+
+  bool over = false;
+  DateTime? until;
+  String? login;
+
+  @override
+  Future<StaffSignIn> staffSignIn(String name, String password) async {
+    calls.add('in $name $password');
+    return StaffSignIn(password == 'right'
+        ? {'status': 'ok', 'ref': _place}
+        : {'status': 'wrong'});
+  }
+
+  @override
+  Future<void> staffSignOut(String ref) async => calls.add('out $ref');
+  @override
+  Future<({String name, String password})> makeLogin(
+      String ref, String name) async {
+    calls.add('login $ref $name');
+    login = name;
+    return (name: name, password: 'abcde-23456');
+  }
+
+  @override
+  Future<void> dropLogin(String ref) async {
+    calls.add('no login $ref');
+    login = null;
   }
 
   @override
@@ -117,6 +151,8 @@ class _Service extends FeatherService {
             'active': true,
             'tonight': 2,
             'month': 9,
+            'login': login,
+            'on_shift': 2,
             'staff': [
               {'id': 'staff-1', 'username': 'bataa'}
             ]
@@ -372,6 +408,58 @@ void main() {
     expect(opened.single, startsWith('/feathers/code/seed'));
   });
 
+  testWidgets('staff sign in with the name and password of their place',
+      (tester) async {
+    final service = _Service(_mine());
+    final opened = await show(tester, const FeathersScreen(), service,
+        width: 320, scale: 1.5);
+    // A guest has no code to show, only the way in.
+    expect(find.byKey(const ValueKey('feathers-show-$_place')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('feathers-staff-sign-in')));
+    await tester.pumpAndSettle();
+    final send = find.byKey(const ValueKey('staff-send'));
+    final password = find.byKey(const ValueKey('staff-password'));
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(service.calls, isEmpty);
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+    await tester.enterText(find.byKey(const ValueKey('staff-name')), 'sugar');
+    await tester.enterText(password, 'nope');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Нэвтрэх нэр эсвэл нууц үг буруу байна.'), findsOneWidget);
+    expect(opened, isEmpty);
+    await tester.enterText(password, 'right');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(service.calls, ['in sugar nope', 'in sugar right']);
+    expect(opened.single, startsWith('/feathers/code/seed'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a shift is left from the code, and says when it is over',
+      (tester) async {
+    final service = _Service(_mine())..until = DateTime(2026, 12, 26, 6, 5);
+    final opened = await show(
+        tester, const VenueCodeScreen(venueRef: _place), service,
+        more: [screenAwakeProvider.overrideWithValue(_Awake())]);
+    await tester.tap(find.text('Ажилтнаас гарах · 06:05 хүртэл'));
+    await tester.pumpAndSettle();
+    expect(service.calls, ['out $_place']);
+    expect(opened, ['/feathers']);
+
+    await show(tester, const VenueCodeScreen(venueRef: _place),
+        _Service(_mine())..over = true,
+        more: [screenAwakeProvider.overrideWithValue(_Awake())]);
+    expect(find.textContaining('Нэвтрэлт дууссан байна'), findsOneWidget);
+    expect(find.text('Дахин оролдох'), findsNothing);
+    // Staff made by an admin have no shift to end.
+    await show(tester, const VenueCodeScreen(venueRef: _place), _Service(),
+        more: [screenAwakeProvider.overrideWithValue(_Awake())]);
+    expect(find.byKey(const ValueKey('staff-leave')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the code changes by itself and the phone stays awake',
       (tester) async {
     final service = _Service(), awake = _Awake();
@@ -429,6 +517,50 @@ void main() {
       expect(find.byKey(const ValueKey('feather-card')), findsNothing);
       expect(find.byKey(const ValueKey('partner-place')), findsNothing);
     }
+  });
+
+  testWidgets('admin: one login for a place, its password seen once',
+      (tester) async {
+    final service = _Service(_mine());
+    final session = AdminFixtureSession();
+    addTearDown(session.close);
+    await show(tester, const AdminFeathersScreen(), service, more: [
+      adminConsoleAccessProvider.overrideWithValue(AdminConsoleAccess(
+          AdminConsoleFixtureService(),
+          session,
+          const AdminConsoleSummary(adminFixtureOwner, {})))
+    ]);
+    final row = find.byKey(const ValueKey('admin-feather-login-$_place'));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('admin-login-name'));
+    expect(tester.widget<TextField>(field).controller!.text, 'lounge');
+    final create = find.widgetWithText(FilledButton, 'Үүсгэх');
+    await tester.enterText(field, 'шар');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    await tester.enterText(field, 'Lounge-1');
+    await tester.pump();
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.text('abcde-23456'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Болсон'));
+    await tester.pumpAndSettle();
+    expect(find.text('abcde-23456'), findsNothing);
+    expect(find.text('lounge-1'), findsOneWidget);
+
+    // A new password ends the shifts, so it is asked first.
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Одоо нэвтэрсэн 2 утас'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Болих'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Нэвтрэлтийг хаах'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Хаах'));
+    await tester.pumpAndSettle();
+    expect(service.calls, ['login $_place lounge-1', 'no login $_place']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('admin: take feathers back, remove staff, stop everything',

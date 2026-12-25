@@ -29,7 +29,7 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
   late final ScreenAwake _awake = ref.read(screenAwakeProvider);
   FeatherCode? _code;
   int _left = 0;
-  bool _loading = false, _failed = false;
+  bool _loading = false, _failed = false, _over = false;
   Timer? _tick;
 
   @override
@@ -72,13 +72,29 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
       setState(() {
         _code = code;
         _left = code.seconds;
-        _failed = false;
+        _failed = _over = false;
       });
+    } on FeatherShiftOver {
+      if (mounted) setState(() => _failed = _over = true);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     } finally {
       _loading = false;
     }
+  }
+
+  Future<void> _leave() async {
+    try {
+      await ref.read(featherServiceProvider).staffSignOut(widget.venueRef);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Холбогдож чадсангүй. Дахин оролдоно уу.'))));
+      return;
+    }
+    if (!mounted) return;
+    ref.invalidate(feathersProvider);
+    AppHeader.goBack(context, fallbackLocation: AppRoutes.feathers);
   }
 
   @override
@@ -97,11 +113,15 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
             child: _failed
                 // An old code would only send the guest away empty-handed.
                 ? Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(tr('Кодыг авч чадсангүй. Сүлжээгээ шалгана уу.'),
+                    Text(
+                        _over
+                            ? tr('Нэвтрэлт дууссан байна. "Өд" хэсгээс дахин нэвтэрнэ үү.')
+                            : tr('Кодыг авч чадсангүй. Сүлжээгээ шалгана уу.'),
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyMd),
                     const SizedBox(height: AppSpacing.x4),
-                    GradientButton(
+                    if (!_over)
+                      GradientButton(
                         size: GradientButtonSize.md,
                         fullWidth: false,
                         label: tr('Дахин оролдох'),
@@ -152,5 +172,14 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
             textAlign: TextAlign.center,
             style:
                 AppTextStyles.bodySm.copyWith(color: AppColors.textTertiary)),
+        if (code.until case final until?) ...[
+          const SizedBox(height: AppSpacing.x5),
+          TextButton(
+              key: const ValueKey('staff-leave'),
+              onPressed: _leave,
+              child: Text(tr('Ажилтнаас гарах · {0} хүртэл', [
+                '${until.hour.toString().padLeft(2, '0')}:${until.minute.toString().padLeft(2, '0')}'
+              ]))),
+        ],
       ]);
 }
