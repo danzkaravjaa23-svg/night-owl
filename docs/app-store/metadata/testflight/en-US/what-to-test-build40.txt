@@ -1,0 +1,12 @@
+Build 40 - wishes from the testers' group
+
+1. Words on a story are written right on it, as on Instagram: tap Tt, write, and choose the font (8 of them), the colour, the side and a background above the keyboard. "Done" or a tap beside the words keeps them; tap the words to change them.
+2. An empty note begins with an idea, another one every hour.
+3. Staff of a partner place sign in with one name and password: Feathers > For staff > Staff sign-in. They can show the code of the place for 12 hours. An admin makes the login under Admin > Feathers; the password is shown once.
+4. A deleted chat is empty when you open it again from a profile: its calls are gone too.
+
+Please check on a real phone
+- Story: write with each font, with a background, on a photo and on a video. Do your friends see it the same?
+- Delete a chat, open that person's profile, tap Message: is it empty?
+- Staff sign-in: a wrong password first, then the right one. Show the code, then end the shift.
+- Notes: is the idea in your empty note readable?
