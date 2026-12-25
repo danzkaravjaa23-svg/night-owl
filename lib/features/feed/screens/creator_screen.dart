@@ -623,7 +623,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bgBase,
-      body: RefreshIndicator(
+      body: ProfileScroll(name: handle, onBack: _goBack, child: RefreshIndicator(
         onRefresh: () => _load(),
         color: AppColors.accentText,
         backgroundColor: AppColors.bgElevated,
@@ -757,7 +757,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                         ]))),
               if (_canView || isMe) ..._gridSlivers(isMe),
             ])),
-      ),
+      )),
     );
   }
 

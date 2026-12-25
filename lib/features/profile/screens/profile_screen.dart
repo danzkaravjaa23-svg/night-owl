@@ -255,7 +255,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
           return Center(
               child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
-                  child: RefreshIndicator(
+                  child: ProfileScroll(name: UserProfile.labelOf(profile), child: RefreshIndicator(
                     color: AppColors.accentText,
                     backgroundColor: AppColors.bgElevated,
                     // The header draws under the status bar; start the
@@ -376,7 +376,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
                             ],
                           )),
                     ),
-                  )));
+                  ))));
         },
       ),
     );

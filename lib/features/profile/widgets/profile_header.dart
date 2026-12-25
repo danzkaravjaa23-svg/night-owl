@@ -265,6 +265,56 @@ class ProfileHeader extends StatelessWidget {
   }
 }
 
+/// The scrolling page of a person: once the cover has gone by, their name
+/// stays on top, so nothing runs under the clock.
+class ProfileScroll extends StatefulWidget {
+  final String name;
+  final VoidCallback? onBack;
+  final Widget child;
+  const ProfileScroll(
+      {super.key, required this.name, this.onBack, required this.child});
+
+  @override
+  State<ProfileScroll> createState() => _ProfileScrollState();
+}
+
+class _ProfileScrollState extends State<ProfileScroll> {
+  bool _away = false;
+
+  bool _scrolled(ScrollNotification moved) {
+    final away = moved.metrics.pixels > 150;
+    if (moved.depth == 0 &&
+        moved.metrics.axis == Axis.vertical &&
+        away != _away) {
+      setState(() => _away = away);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        NotificationListener<ScrollNotification>(
+            onNotification: _scrolled, child: widget.child),
+        Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AnimatedSwitcher(
+                duration: AppMotion.duration(
+                    context, const Duration(milliseconds: 160)),
+                child: _away
+                    ? AppHeader.title(
+                        title: widget.name,
+                        compact: true,
+                        centerTitle: true,
+                        showBack: widget.onBack != null,
+                        onBack: widget.onBack,
+                        showDivider: true,
+                        backgroundColor: AppColors.bgBase)
+                    : const SizedBox.shrink())),
+      ]);
+}
+
 /// The shape of a profile while it loads: the same places, nothing jumps
 /// when the person comes.
 class ProfileSkeleton extends StatelessWidget {

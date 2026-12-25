@@ -471,6 +471,9 @@ void main() {
       await tester.scrollUntilVisible(find.byTooltip('Хадгалсан'), 150,
           scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
+      // Out from under the name that stays on top.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 100));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Хадгалсан'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Постууд үзэх'), 150,
