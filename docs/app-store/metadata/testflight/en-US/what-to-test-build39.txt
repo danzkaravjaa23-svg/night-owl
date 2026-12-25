@@ -1,0 +1,19 @@
+Build 39 - calmer, flatter, smoother
+
+After comparing Night Owl with Instagram on a real iPhone.
+
+1. Pages go on under the bar at the bottom: the feed, the map, your profile, short videos.
+2. A photo in a grid grows into its post when you tap it, and shrinks back when you close it. On your own profile it opens at once.
+3. A post looks like a post in the feed: who, the photo, the buttons, the comments.
+4. Photos appear faster, pages do not jump while they load, people no longer show as an owl first.
+5. Chats: one field for everything, quiet dates, the person at the top of the chat. Flat buttons, no glow.
+6. Comments: only "Reply" under each one. Edit, pin, delete and report are behind "..." or a long press. "View all comments" opens them over the feed.
+7. The name stays on top while you scroll a profile.
+
+Please check on a real phone
+- Scroll the feed and a long chat: is it smooth?
+- Open a photo from a profile and from Search, close it with the arrow and with a swipe from the left edge.
+- Write in a chat and in a group: photo, emoji, voice.
+- Is anything hidden behind the bar at the bottom?
+
+Gone: a photo of your own profile no longer opens the full-screen viewer that scrolled on through the grid. Tell us if you miss it.
