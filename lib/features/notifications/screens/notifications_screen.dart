@@ -11,7 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/widgets/owl_loading.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -882,13 +882,23 @@ class _SkeletonList extends StatelessWidget {
       AppColors.isDarkMode ? AppColors.bgElevated : AppColors.bgSurface;
 
   @override
-  Widget build(BuildContext context) => ListView.builder(
+  Widget build(BuildContext context) => Semantics(
+      label: tr('Мэдэгдэл ачаалж байна'),
+      liveRegion: true,
+      child: SkeletonPulse(
+          child: ListView.builder(
         physics: const NeverScrollableScrollPhysics(),
         itemCount: 9,
         itemBuilder: (_, i) => i == 0
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: OwlLoading(size: 40, message: tr('Мэдэгдэл ачаалж байна')))
+            // Where the first day's name stands.
+            ? Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                    margin: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+                    width: 76,
+                    height: 14,
+                    decoration: BoxDecoration(
+                        color: _skel, borderRadius: BorderRadius.circular(7))))
             : Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -927,7 +937,7 @@ class _SkeletonList extends StatelessWidget {
                           borderRadius: BorderRadius.circular(AppRadii.sm))),
                 ]),
               ),
-      );
+      )));
 }
 
 /// What the notifications list showed last time (see [ScreenCache]).

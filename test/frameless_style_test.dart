@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_radii.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/core/widgets/glass_icon_button.dart';
@@ -81,7 +80,8 @@ void main() {
     expect(tester.getTopLeft(find.byType(TextField)), before);
   });
 
-  testWidgets('round icon button: a flat disc without a rim', (tester) async {
+  testWidgets('icon button: only the icon, without a disc or a rim',
+      (tester) async {
     await tester.pumpWidget(MaterialApp(
         theme: AppTheme.light,
         home: Scaffold(
@@ -90,7 +90,8 @@ void main() {
                     icon: Icons.search, tooltip: 'Хайх', onTap: () {})))));
     final disc = _animatedDecoration(tester, find.byType(GlassIconButton));
     expect(disc.gradient, isNull);
-    expect(disc.color, AppColors.control);
+    expect(disc.color, Colors.transparent);
+    expect(disc.boxShadow, isNull);
     expect((disc.border! as Border).top.color, Colors.transparent);
   });
 

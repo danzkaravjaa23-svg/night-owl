@@ -10,7 +10,8 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/widgets/owl_loading.dart';
+import '../../../core/widgets/app_motion.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/bare_input.dart';
@@ -524,14 +525,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   // Read again after a deletion: the page must not jump.
                   commentsAsync.when(
                     skipLoadingOnRefresh: commentsAsync.hasValue,
-                    loading: () => SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Center(
-                            child: OwlLoading(
-                                size: 40, message: tr('Сэтгэгдэл ачаалж байна'))),
-                      ),
-                    ),
+                    loading: () =>
+                        const SliverToBoxAdapter(child: _CommentsSkeleton()),
                     error: (e, _) => SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
@@ -695,24 +690,20 @@ class _PostHeaderSkeleton extends StatelessWidget {
   const _PostHeaderSkeleton();
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.5, end: 1.0),
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-        builder: (_, o, child) => Opacity(opacity: o, child: child),
+  Widget build(BuildContext context) => Semantics(
+        label: tr('Пост ачаалж байна'),
+        liveRegion: true,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // Full-bleed медиа placeholder + доод талд sheet булан
+          // As high as the photo that comes, so the sheet under it stays.
           Stack(children: [
-            Container(
-                height: 340,
-                width: double.infinity,
-                color: AppColors.bgSurface),
-            Positioned.fill(
-                child: Center(child: OwlLoading(message: tr('Пост ачаалж байна')))),
+            AspectRatio(
+                aspectRatio: _DetailPhoto.tallest,
+                child: ColoredBox(color: AppColors.bgSurface)),
             const Positioned(left: 0, right: 0, bottom: 0, child: _SheetCap()),
           ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          SkeletonPulse(
+              child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
             child: Row(children: [
               Container(
                   width: 44,
@@ -727,18 +718,103 @@ class _PostHeaderSkeleton extends StatelessWidget {
                       color: AppColors.bgSurface,
                       borderRadius: BorderRadius.circular(6))),
             ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Container(
-                width: 160,
-                height: 12,
-                decoration: BoxDecoration(
-                    color: AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(6))),
-          ),
+          )),
+          SkeletonPulse(
+              child: Container(
+                  height: 52,
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  decoration: BoxDecoration(
+                      color: AppColors.bgSurface,
+                      borderRadius: BorderRadius.circular(AppRadii.lg)))),
         ]),
       );
+}
+
+/// Photos whose shape is known, so one opened again has its height at once.
+final _photoShapes = <String, double>{};
+
+/// The photo of a post at its own shape, a tall one cut at 3:4 as in the
+/// feeds people know, so its buttons and words are on the first screen too.
+/// Until its shape is known it stands as tall as the page's skeleton, and
+/// then settles softly.
+class _DetailPhoto extends StatefulWidget {
+  static const tallest = 3 / 4;
+  final String url;
+  const _DetailPhoto({required this.url});
+  @override
+  State<_DetailPhoto> createState() => _DetailPhotoState();
+}
+
+class _DetailPhotoState extends State<_DetailPhoto> {
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+        duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: AspectRatio(
+          aspectRatio: _photoShapes[widget.url] ?? _DetailPhoto.tallest,
+          child: AuthorizedImage(
+            imageUrl: widget.url,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            memCacheWidth: 1440,
+            onSize: (size) {
+              final shape = (size.width / size.height)
+                  .clamp(_DetailPhoto.tallest, 1.91)
+                  .toDouble();
+              if (_photoShapes[widget.url] == shape) return;
+              _photoShapes[widget.url] = shape;
+              if (mounted) setState(() {});
+            },
+            placeholder: (_, __) => ColoredBox(color: AppColors.bgSurface),
+            errorWidget: (_, __, ___) => ColoredBox(
+              color: AppColors.bgSurface,
+              child: Center(
+                  child: Icon(AppIcons.imageBroken,
+                      size: 34, color: AppColors.textTertiary)),
+            ),
+          ),
+        ),
+      );
+}
+
+/// The comments while they come: two of their rows.
+class _CommentsSkeleton extends StatelessWidget {
+  const _CommentsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width) => Container(
+        width: width,
+        height: 10,
+        decoration: BoxDecoration(
+            color: AppColors.bgSurface, borderRadius: AppRadii.pillR));
+    return Semantics(
+      label: tr('Сэтгэгдэл ачаалж байна'),
+      liveRegion: true,
+      child: SkeletonPulse(
+        child: Column(children: [
+          for (final width in const [170.0, 120.0])
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Row(children: [
+                Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                        color: AppColors.bgSurface, shape: BoxShape.circle)),
+                const SizedBox(width: 12),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  bar(80),
+                  const SizedBox(height: 8),
+                  bar(width),
+                ]),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
 }
 
 // ─── Пост татахад алдаа гарсан (олдсонгүйгээс тусдаа) ─────────────────────────
@@ -932,27 +1008,7 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     if (isVideoUrl(post.mediaUrl?.split('?').first)) {
       return PinchZoom(child: NetworkVideo(url: post.mediaUrl!));
     }
-    return PinchZoom(
-        child: ConstrainedBox(
-            // A tall photo is cut at 3:4, as in the feeds people know, so its
-            // buttons and words are on the first screen too.
-            constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).width * 4 / 3),
-            child: AuthorizedImage(
-              imageUrl: post.mediaUrl!,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              memCacheWidth: 1440,
-              placeholder: (_, __) =>
-                  Container(height: 360, color: AppColors.bgSurface),
-              errorWidget: (_, __, ___) => Container(
-                height: 300,
-                color: AppColors.bgSurface,
-                child: Center(
-                    child: Icon(AppIcons.imageBroken,
-                        size: 34, color: AppColors.textTertiary)),
-              ),
-            )));
+    return PinchZoom(child: _DetailPhoto(url: post.mediaUrl!));
   }
 
   @override
@@ -1083,17 +1139,10 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
         ]),
       ),
 
-      // ── Action glass bar — like / comment / share / save ──
-      // Each action has a 44pt hit box; the bar's padding shrinks by the same
-      // amount so the icons keep their positions and the bar its height.
-      Container(
-        margin: const EdgeInsets.symmetric(horizontal: 20),
-        padding: const EdgeInsets.fromLTRB(18, 2, 8, 2),
-        decoration: BoxDecoration(
-          color: AppColors.bgElevated.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          boxShadow: AppColors.shadowCard,
-        ),
+      // ── Like / comment / share / save, on the page itself as in the feed ──
+      // Each has a 44pt hit box; the icons stand on the page's edges.
+      Padding(
+        padding: const EdgeInsets.only(left: 20, right: 10),
         child: Row(children: [
           Semantics(
             button: true,
@@ -1435,15 +1484,8 @@ class _CommentInput extends StatelessWidget {
         bottom: mq.viewInsets.bottom + mq.padding.bottom + 10,
       ),
       decoration: BoxDecoration(
-        color: AppColors.bgElevated.withValues(alpha: 0.92),
+        color: AppColors.bgBase,
         border: Border(top: BorderSide(color: AppColors.hairline)),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
-              blurRadius: 18,
-              spreadRadius: -4,
-              offset: const Offset(0, -6)),
-        ],
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         // Reply banner

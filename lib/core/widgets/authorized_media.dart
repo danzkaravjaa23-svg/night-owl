@@ -285,6 +285,9 @@ class AuthorizedImage extends StatelessWidget {
         fit: fit,
         memCacheWidth: memCacheWidth,
         fadeInDuration: fadeInDuration,
+        // Its own choice is a whole second: every picture looked washed out
+        // until the grey over it had gone.
+        fadeOutDuration: fadeInDuration,
         placeholder: placeholder,
         errorWidget: errorWidget,
         imageBuilder: onSize == null

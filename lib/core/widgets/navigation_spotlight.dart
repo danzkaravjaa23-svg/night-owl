@@ -66,7 +66,7 @@ class _SpotlightPainter extends CustomPainter {
       ..quadraticBezierTo(x, bottom + 5, x - slot * .48, bottom)
       ..close();
 
-    // The cone fades before reaching the label/dot; no animated blur layers.
+    // The cone fades before reaching the label; no animated blur layers.
     final beamBounds = Rect.fromLTWH(x - slot / 2, 8.5, slot, bottom - 8.5);
     canvas.drawPath(
       beam,
@@ -115,19 +115,6 @@ class _SpotlightPainter extends CustomPainter {
           AppColors.accentStart,
         ]).createShader(source),
     );
-
-    final dot = Offset(x, size.height - 6);
-    final dotHalo = Rect.fromCircle(center: dot, radius: 7);
-    canvas.drawCircle(
-      dot,
-      7,
-      Paint()
-        ..shader = RadialGradient(colors: [
-          violet.withValues(alpha: .34),
-          violet.withValues(alpha: 0),
-        ]).createShader(dotHalo),
-    );
-    canvas.drawCircle(dot, 2.3, Paint()..color = violet);
   }
 
   @override

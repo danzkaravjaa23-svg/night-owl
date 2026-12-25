@@ -117,16 +117,15 @@ class _GlassIconButtonState extends State<GlassIconButton> {
               duration: AppMotion.duration(context, AppMotion.exit),
               width: widget.size,
               height: widget.size,
-              // Хүрээгүй хавтгай диск: Day — цагаан, зөөлөн сүүдэртэй хөвнө;
-              // Night — сууриас нэг шат цайвар. Медиа дээр тунгалаг бараан.
+              // On the app's own ground only the icon, as in Instagram and
+              // Threads. Over a picture a dark disc keeps it readable.
               // Хүрээ зөвхөн гарын фокус дээр гарна (өргөн нь тогтмол тул
               // icon шилжихгүй).
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: widget.onMedia
                     ? const Color(0x99181522)
-                    : AppColors.control,
-                boxShadow: widget.onMedia ? null : AppColors.shadowSoft,
+                    : Colors.transparent,
                 border: Border.all(
                   color: _focused && _enabled
                       ? (widget.onMedia ? Colors.white : AppColors.neonCyan)
@@ -137,7 +136,10 @@ class _GlassIconButtonState extends State<GlassIconButton> {
               child: Center(
                   child: SculptedIcon(
                 widget.icon,
-                size: widget.iconSize,
+                // Alone it needs the size its disc gave it.
+                size: widget.onMedia
+                    ? widget.iconSize
+                    : math.max(widget.iconSize, 24),
                 color: !_enabled
                     ? (widget.onMedia
                         ? Colors.white54

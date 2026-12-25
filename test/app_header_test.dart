@@ -73,9 +73,9 @@ void main() {
       // Шар шувууны зурагт ~2px тунгалаг зах бий — үзэгдэх ирмэг нь 20px дээр.
       expect(tester.getTopLeft(find.byType(NightOwlBrand)).dx,
           AppSpacing.page - 2);
-      // 44px хүрэх талбар 40px дискийг 2px-ээр тойрно: диск 390 − 20 дээр дуусна.
+      // 44px хүрэх талбарын дундах 24px дүрс 390 − 20 дээр дуусна.
       expect(tester.getTopRight(find.byType(GlassIconButton)).dx,
-          390 - AppSpacing.page + 2);
+          390 - AppSpacing.page + 10);
       final logo = tester.getSize(find.byType(NightOwlBrand));
 
       // Лого нь текстийн масштабаар томрохгүй — tab хооронд үсрэхгүй.
@@ -101,11 +101,11 @@ void main() {
       expect(find.byIcon(AppIcons.back), findsOneWidget);
       expect(find.byTooltip('Буцах'), findsOneWidget);
       expect(find.bySemanticsLabel('Буцах'), findsOneWidget);
-      // Буцах дискний зүүн ирмэг gutter дээр, гарчиг дискээс 12px зайтай.
+      // Буцах дүрс gutter дээр, гарчиг дүрснээс 15px зайтай.
       expect(tester.getTopLeft(find.byType(GlassIconButton)).dx,
-          AppSpacing.page - 2);
+          AppSpacing.page - 10);
       expect(tester.getTopLeft(find.text('Тохиргоо')).dx,
-          AppSpacing.page + 40 + 12);
+          AppSpacing.page + 24 + 15);
       expect(tester.getSemantics(find.text('Тохиргоо')),
           containsSemantics(label: 'Тохиргоо', isHeader: true));
       semantics.dispose();

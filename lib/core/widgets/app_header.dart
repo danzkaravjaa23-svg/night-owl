@@ -141,6 +141,10 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   /// [GlassIconButton]: 44px хүрэх талбар − 40px диск = тал бүрт 2px.
   static const double _hitInset = 2;
 
+  /// The same for an icon without a disc: 44 − 24, so the icon itself stands
+  /// on the gutter.
+  static const double _plainInset = 10;
+
   /// Хүрэх талбараас гарчиг хүртэлх зай (дискээс 12px).
   static const double _gap = 10;
 
@@ -264,13 +268,15 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
               )
             : null;
     final hasActions = actions.isNotEmpty;
+    final inset = isMedia ? _hitInset : _plainInset;
+    final gap = isMedia ? _gap : _plainInset / 2;
 
     // NavigationToolbar нь гарчгийн хоёр талд [_gap] зай тавьдаг тул padding-ийг
     // түүнд тааруулж: хүрэх талбар 18px-ээс, гарчиг/брэнд 20px-ээс эхэлнэ.
     final start = lead != null
-        ? _gutter - _hitInset
-        : _gutter - _gap - (isBrand ? _brandOpticalInset : 0.0);
-    final end = hasActions ? _gutter - _hitInset : _gutter - _gap;
+        ? _gutter - inset
+        : _gutter - gap - (isBrand ? _brandOpticalInset : 0.0);
+    final end = hasActions ? _gutter - inset : _gutter - gap;
 
     Widget bar = SizedBox(
       height: height,
@@ -284,7 +290,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
               ? Row(mainAxisSize: MainAxisSize.min, children: _spacedActions())
               : null,
           centerMiddle: centerTitle,
-          middleSpacing: _gap,
+          middleSpacing: gap,
         ),
       ),
     );

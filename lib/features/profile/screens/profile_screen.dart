@@ -204,8 +204,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
         // үлдээнэ — бүтэн дэлгэцийн "Алдаа гарлаа" зөвхөн өгөгдөлгүй үед
         skipError:
             cached != null && cached.id == SupabaseService.currentUser?.id,
-        loading: () =>
-            Center(child: OwlLoading(message: tr('Профайлыг ачаалж байна'))),
+        loading: () => const ProfileSkeleton(),
         error: (e, _) => Center(
             child: Padding(
           padding: const EdgeInsets.all(24),
@@ -217,8 +216,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with TabShown {
         data: (profile) {
           if (profile != null &&
               profile.id != SupabaseService.currentUser?.id) {
-            return Center(
-                child: OwlLoading(message: tr('Профайлыг ачаалж байна')));
+            return const ProfileSkeleton();
           }
           if (profile == null) {
             // Нэвтрээгүй (session дууссан/шууд холбоос) бол нэвтрэх рүү,

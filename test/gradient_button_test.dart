@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
-import 'package:night_owl_ub/core/widgets/premium_surface.dart';
 
 // DS-03: one primary button, always a pill, with the sizes, busy semantics
 // and disabled state the migration lanes rely on.
@@ -59,10 +58,6 @@ void main() {
           .shape!
           .resolve(<WidgetState>{});
       expect(shape, isA<StadiumBorder>(), reason: '$size');
-      final sheen = tester.widget<ActionSheen>(find.descendant(
-          of: find.byType(GradientButton),
-          matching: find.byType(ActionSheen)));
-      expect(sheen.radius, greaterThanOrEqualTo(height / 2), reason: '$size');
       expect(_decoration(tester).gradient, AppGradients.primary,
           reason: '$size');
     }

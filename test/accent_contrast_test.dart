@@ -248,9 +248,9 @@ void main() {
   test('accentGradient is the shared primary gradient', () {
     expect(AppColors.accentGradient, AppGradients.primary);
     expect(AppGradients.primary.colors, const [
-      Color(0xFF8661DC),
+      Color(0xFF7D5ADB),
       Color(0xFF7654D6),
-      Color(0xFF5D3AAB),
+      Color(0xFF6A49C4),
     ]);
   });
 

@@ -762,9 +762,12 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                   GroupInvitesSection(onJoined: _reloadLive),
                 if (_error && (_convos.isNotEmpty || _groups.isNotEmpty))
                   _RefreshError(onRetry: _load),
-                if (_loading)
+                if (_loading) ...[
+                  // The words are known already: they do not move later.
+                  if (_search.isEmpty && !_showArchived)
+                    _sectionHeader(tr('Мессежүүд'), top: 12),
                   const _ListSkeleton()
-                else if (_error && _convos.isEmpty && _groups.isEmpty)
+                ] else if (_error && _convos.isEmpty && _groups.isEmpty)
                   ConstrainedBox(
                       constraints: BoxConstraints(
                           minHeight: MediaQuery.of(context).size.height * 0.4),
@@ -1423,18 +1426,15 @@ class _RefreshError extends StatelessWidget {
 class _ListSkeleton extends StatelessWidget {
   const _ListSkeleton();
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 16),
-        // The pulsing rows alone say "loading" (a spinner and a caption on
-        // top of them read as two loaders); screen readers get the words.
-        child: Semantics(
-          label: tr('Яриануудыг ачаалж байна'),
-          liveRegion: true,
-          child: SkeletonPulse(
-              child: Column(children: [
-            for (var i = 0; i < 6; i++) const _SkeletonTile(),
-          ])),
-        ),
+  // The pulsing rows alone say "loading" (a spinner and a caption on top of
+  // them read as two loaders); screen readers get the words.
+  Widget build(BuildContext context) => Semantics(
+        label: tr('Яриануудыг ачаалж байна'),
+        liveRegion: true,
+        child: SkeletonPulse(
+            child: Column(children: [
+          for (var i = 0; i < 6; i++) const _SkeletonTile(),
+        ])),
       );
 }
 
@@ -1645,11 +1645,8 @@ class _ActivityPill extends StatelessWidget {
             onTap: onTap,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              // Frameless, like the round buttons beside it.
               decoration: BoxDecoration(
-                  color: AppColors.control,
-                  borderRadius: AppRadii.pillR,
-                  boxShadow: AppColors.shadowSoft),
+                  color: AppColors.quiet, borderRadius: AppRadii.pillR),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(
                     width: 8,

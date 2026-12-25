@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:night_owl_ub/features/dm/widgets/chat_dates.dart';
 import 'package:night_owl_ub/features/dm/services/chat_typing.dart';
 import 'package:night_owl_ub/core/constants/stickers.dart';
 import 'package:night_owl_ub/core/utils/chat_links.dart';
@@ -286,8 +287,8 @@ void main() {
       (tester) async {
     await render(tester);
     // Messages from October sit under a date with its year, not "10/20".
-    expect(find.text('2026 оны 10 сарын 20'), findsOneWidget);
-    expect(find.text('2026 оны 10 сарын 21'), findsOneWidget);
+    expect(find.text(chatDayLabel(DateTime(2026, 10, 20))), findsOneWidget);
+    expect(find.text(chatDayLabel(DateTime(2026, 10, 21))), findsOneWidget);
     // Two minutes old: just after midnight that was yesterday.
     final now = DateTime.now();
     final today = now.subtract(const Duration(minutes: 2)).day == now.day;
@@ -636,7 +637,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('scroll-day')),
-            matching: find.text('2026 оны 9 сарын 1')),
+            matching: find.text(chatDayLabel(DateTime(2026, 9, 1)))),
         findsOneWidget);
     // It fades once the list rests.
     await tester.pump(const Duration(seconds: 2));

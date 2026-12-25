@@ -21,6 +21,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/theme_toggle_button.dart';
 import '../../../core/widgets/owl_loading.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/pinch_zoom.dart';
@@ -205,13 +206,14 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                   ),
                   if (feedAsync.isLoading && feedAsync.valueOrNull == null) ...[
                     SliverToBoxAdapter(
-                        child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      child: OwlLoading(
-                          size: 40, message: tr('Нийтлэлүүдийг ачаалж байна')),
-                    )),
-                    SliverList.builder(
-                        itemCount: 2, itemBuilder: (_, __) => _SkeletonCard())
+                        child: Semantics(
+                            label: tr('Нийтлэлүүдийг ачаалж байна'),
+                            liveRegion: true,
+                            child: SkeletonPulse(
+                                child: Column(children: [
+                              _SkeletonCard(),
+                              _SkeletonCard()
+                            ]))))
                   ] else if (feedAsync.hasError &&
                       feedAsync.valueOrNull == null)
                     SliverToBoxAdapter(
@@ -1717,8 +1719,7 @@ class _ErrorView extends StatelessWidget {
 class _SkeletonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
-        // Match the card gutters and image ratio while content loads.
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.x2),
+        padding: const EdgeInsets.only(bottom: AppSpacing.x2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1736,7 +1737,7 @@ class _SkeletonCard extends StatelessWidget {
             ),
             Padding(
               padding: EdgeInsets.zero,
-              child: AspectRatio(aspectRatio: 4 / 3, child: _box(r: 16)),
+              child: AspectRatio(aspectRatio: 4 / 5, child: _box(r: 0)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),

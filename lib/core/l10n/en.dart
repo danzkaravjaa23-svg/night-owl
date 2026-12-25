@@ -1586,7 +1586,6 @@ const en = <String, String>{
   'Профайл үүсгэх': 'Create profile',
   'Профайлаас алга болно. Story-нууд нь таны архивт үлдэнэ.':
       'It will be gone from your profile. Its stories stay in your archive.',
-  'Профайлыг ачаалж байна': 'Loading your profile',
   'Профайлыг ачаалж чадсангүй': 'Couldn\'t load your profile',
   'Профайлыг нээж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t open the profile. Try again.',

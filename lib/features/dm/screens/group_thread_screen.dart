@@ -1292,7 +1292,6 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
       ),
       body: Stack(children: [
         // ── Aurora glow backdrop ──
-        const Positioned.fill(child: _AuroraBackdrop()),
         Column(children: [
           Expanded(
               child: Stack(children: [
@@ -1515,14 +1514,11 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                     count: _msgs.length),
           ])),
 
-          // ── Composer dock — дээд булан 28 шилэн панел: pill 52 + gradient FAB 44 ──
+          // ── Composer, on the page's own ground ──
           Container(
               decoration: BoxDecoration(
-                  color: AppColors.bgElevated.withValues(alpha: 0.9),
-                  borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(AppRadii.xl)),
-                  border: Border(top: BorderSide(color: AppColors.hairline2)),
-                  boxShadow: AppColors.shadowDock),
+                  color: AppColors.bgBase,
+                  border: Border(top: BorderSide(color: AppColors.hairline))),
               child: SafeArea(
                   top: false,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2017,15 +2013,11 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
-    // Web perf — BackdropFilter-гүй glass (өндөр alpha-аар)
-    return ClipRRect(
-      borderRadius:
-          const BorderRadius.vertical(bottom: Radius.circular(AppRadii.lg)),
-      child: Container(
+    return Container(
           padding: EdgeInsets.fromLTRB(12, topPad + 6, 10, 8),
           decoration: BoxDecoration(
-              color: AppColors.bgElevated,
-              border: Border(bottom: BorderSide(color: AppColors.hairline2))),
+              color: AppColors.bgBase,
+              border: Border(bottom: BorderSide(color: AppColors.hairline))),
           child: Row(children: [
             // Буцах — апп даяар нэг л хэлбэр (GlassIconButton)
             GlassIconButton(
@@ -2082,39 +2074,9 @@ class _GroupGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 iconSize: 19,
                 tooltip: tr('Гишүүд'),
                 onTap: onTapHeader),
-          ])),
+          ]),
     );
   }
-}
-
-// ── Aurora glow backdrop (radial cyan/magenta wash on void) ──
-class _AuroraBackdrop extends StatelessWidget {
-  const _AuroraBackdrop();
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.bgBase),
-      child: Stack(children: [
-        Positioned(
-            top: -40,
-            right: -30,
-            child: _glow(220, AppColors.accentPurple.withValues(alpha: 0.18))),
-        Positioned(
-            bottom: -60,
-            left: -40,
-            child: _glow(240, AppColors.neonCyan.withValues(alpha: 0.10))),
-      ]),
-    );
-  }
-
-  Widget _glow(double size, Color c) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [c, Colors.transparent]),
-        ),
-      );
 }
 
 // ── App bar гарчиг дээр hover cursor нэмэх wrapper ──

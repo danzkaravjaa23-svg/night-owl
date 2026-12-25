@@ -13,8 +13,7 @@ List<String> get _weekdays => [
 ];
 
 /// The separator above a day's messages: today, yesterday, the weekday for
-/// the past week, and the full date with its year before that, so an old
-/// conversation always says exactly when it happened.
+/// the past week, the date before that, and its year once it is another one.
 String chatDayLabel(DateTime day, {DateTime? now}) {
   final local = day.toLocal();
   final today = (now ?? DateTime.now()).toLocal();
@@ -25,6 +24,9 @@ String chatDayLabel(DateTime day, {DateTime? now}) {
   if (days <= 0) return tr('Өнөөдөр');
   if (days == 1) return tr('Өчигдөр');
   if (days < 7) return _weekdays[local.weekday - 1];
+  if (local.year == today.year) {
+    return tr('{0}-р сарын {1}', [local.month, local.day]);
+  }
   return tr('{0} оны {1} сарын {2}', [local.year, local.month, local.day]);
 }
 

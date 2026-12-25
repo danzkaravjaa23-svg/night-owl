@@ -290,6 +290,7 @@ abstract final class AppGradients {
   static const LinearGradient primary = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF8661DC), Color(0xFF7654D6), Color(0xFF5D3AAB)],
+    // Close to each other: a calm fill, not a shaded bar.
+    colors: [Color(0xFF7D5ADB), Color(0xFF7654D6), Color(0xFF6A49C4)],
   );
 }

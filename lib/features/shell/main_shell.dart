@@ -14,12 +14,12 @@ import '../../core/providers/user_settings_provider.dart';
 import '../feed/providers/feed_provider.dart' show feedTabReselectProvider;
 import '../calls/widgets/incoming_call_watcher.dart';
 import '../feathers/services/feather_service.dart' show featherServiceProvider;
+import '../../core/widgets/app_avatar.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/gradient_button.dart';
 import '../../core/widgets/night_owl_brand.dart';
 import '../../core/widgets/sculpted_icon.dart';
 import '../../core/widgets/app_motion.dart';
-import '../../core/widgets/premium_surface.dart';
 import '../../core/widgets/navigation_spotlight.dart';
 import '../notifications/activity_chime.dart';
 import '../notifications/push_listener.dart';
@@ -101,6 +101,16 @@ class _MainShellState extends ConsumerState<MainShell>
     } finally {
       _beating = false;
     }
+  }
+
+  bool _warmed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_warmed) return;
+    _warmed = true;
+    AppAvatar.warmOwls(context);
   }
 
   @override
@@ -439,21 +449,10 @@ class _NavItem extends StatelessWidget {
                                 duration: AppMotion.duration(
                                     context, AppMotion.release),
                                 curve: Curves.easeOutCubic,
-                                child: IconTheme.merge(
-                                  data: IconThemeData(
-                                      shadows: isActive
-                                          ? [
-                                              Shadow(
-                                                  color: AppColors.silver
-                                                      .withValues(alpha: .42),
-                                                  blurRadius: 8)
-                                            ]
-                                          : const []),
-                                  child: SculptedIcon(
-                                      isActive ? activeIcon : icon,
-                                      size: 24,
-                                      active: isActive),
-                                ),
+                                child: SculptedIcon(
+                                    isActive ? activeIcon : icon,
+                                    size: 24,
+                                    active: isActive),
                               ))),
                           if (badge > 0)
                             Positioned(
@@ -492,39 +491,24 @@ class _CreateFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PressFeedback(
         pressedScale: .94,
-        child: ActionSheen(
-          radius: 48,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF9879EC),
-                  Color(0xFF7654D6),
-                  Color(0xFF503294)
-                ],
-              ),
-              shape: BoxShape.circle,
-              border: Border.all(
-                  color: const Color(0xFFBCA6F8).withValues(alpha: .5)),
-              boxShadow: [
-                const BoxShadow(color: Color(0xFF493079), offset: Offset(0, 3)),
-                BoxShadow(
-                    color: AppColors.accentStart
-                        .withValues(alpha: AppColors.isDarkMode ? .24 : .12),
-                    offset: const Offset(0, 5),
-                    blurRadius: 18),
-              ],
-            ),
-            child: IconButton(
-              onPressed: onTap,
-              tooltip: tr('Шинээр үүсгэх'),
-              iconSize: 28,
-              style: IconButton.styleFrom(
-                  fixedSize: const Size(48, 48), foregroundColor: Colors.white),
-              icon: const Icon(AppIcons.add, color: Colors.white),
-            ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: AppColors.accentGradient,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                  color: AppColors.accentStart.withValues(alpha: .22),
+                  offset: const Offset(0, 4),
+                  blurRadius: 12),
+            ],
+          ),
+          child: IconButton(
+            onPressed: onTap,
+            tooltip: tr('Шинээр үүсгэх'),
+            iconSize: 28,
+            style: IconButton.styleFrom(
+                fixedSize: const Size(48, 48), foregroundColor: Colors.white),
+            icon: const Icon(AppIcons.add, color: Colors.white),
           ),
         ),
       );

@@ -9,6 +9,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/sculpted_icon.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../models/user_profile.dart';
@@ -79,8 +80,8 @@ class ProfileHeader extends StatelessWidget {
               offset: const Offset(0, 6))
         ]),
         child: avatar);
-    return AppEntrance(
-        child: ColoredBox(
+    // No entrance of its own: it comes with the page.
+    return ColoredBox(
             color: AppColors.bgBase,
             child: Stack(children: [
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -260,7 +261,80 @@ class ProfileHeader extends StatelessWidget {
                         onMedia: true,
                         tooltip: tr('Нүүр зураг солих'),
                         onTap: coverBusy ? null : onEditCover)),
-            ])));
+            ]));
+  }
+}
+
+/// The shape of a profile while it loads: the same places, nothing jumps
+/// when the person comes.
+class ProfileSkeleton extends StatelessWidget {
+  final VoidCallback? onBack;
+  const ProfileSkeleton({super.key, this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    final coverHeight = 140 + MediaQuery.paddingOf(context).top;
+    final grey = AppColors.bgSurface;
+    Widget bar(double width, double height) => Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(color: grey, borderRadius: AppRadii.pillR));
+    return Semantics(
+      label: tr('Профайл ачаалж байна'),
+      liveRegion: true,
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+              height: coverHeight - 24,
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: coverHeight,
+                    child: const _ProfileCover(blank: true)),
+                if (onBack != null)
+                  Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: AppHeader.media(onBack: onBack)),
+              ])),
+          SkeletonPulse(
+              child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Container(
+                        width: 96,
+                        height: 96,
+                        decoration:
+                            BoxDecoration(shape: BoxShape.circle, color: grey)),
+                    const SizedBox(width: 12),
+                    for (var i = 0; i < 3; i++)
+                      Expanded(
+                          child: Column(children: [
+                        bar(26, 16),
+                        const SizedBox(height: 9),
+                        bar(52, 10),
+                      ])),
+                  ]),
+                  const SizedBox(height: 16),
+                  bar(150, 14),
+                  const SizedBox(height: 20),
+                  Row(children: [
+                    Expanded(child: bar(double.infinity, 36)),
+                    const SizedBox(width: 6),
+                    Expanded(child: bar(double.infinity, 36)),
+                  ]),
+                ]),
+          )),
+        ]),
+      ),
+    );
   }
 }
 
@@ -505,7 +579,10 @@ class _ProfileStat extends StatelessWidget {
 class _ProfileCover extends StatelessWidget {
   final String? url;
   final bool busy;
-  const _ProfileCover({this.url, required this.busy});
+
+  /// Nothing is known yet: only the dark of it.
+  final bool blank;
+  const _ProfileCover({this.url, this.busy = false, this.blank = false});
 
   Widget _fallback() => Image.asset('assets/images/tonight_city.png',
       fit: BoxFit.cover,
@@ -516,15 +593,19 @@ class _ProfileCover extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
       height: 140,
       child: Stack(fit: StackFit.expand, children: [
-        if (url?.isNotEmpty == true)
+        if (blank)
+          const ColoredBox(color: AppColors.bgElevatedDark)
+        else if (url?.isNotEmpty == true)
           AuthorizedImage(
               imageUrl: url!,
               fit: BoxFit.cover,
               memCacheWidth: 1200,
-              placeholder: (_, __) => ColoredBox(color: AppColors.bgElevated),
+              // Dark, as the covers are: a white one flashed.
+              placeholder: (_, __) =>
+                  const ColoredBox(color: AppColors.bgElevatedDark),
               errorWidget: (_, __, ___) => _fallback())
         else
-          _fallback(),
+          ColoredBox(color: AppColors.bgElevatedDark, child: _fallback()),
         DecoratedBox(
             decoration: BoxDecoration(
                 gradient: LinearGradient(

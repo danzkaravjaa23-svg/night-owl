@@ -42,10 +42,11 @@ class AppAvatar extends StatelessWidget {
           width: avatarSize,
           height: avatarSize,
           fit: BoxFit.cover,
-          // Аватар жижиг тул decode-ыг 3x хэмжээгээр хязгаарлана (хурд + RAM)
-          memCacheWidth: (avatarSize * 3).round(),
+          memCacheWidth: decodeWidth(avatarSize),
           fadeInDuration: const Duration(milliseconds: 120),
-          placeholder: (_, __) => _placeholder(avatarSize),
+          // Not an owl: it looked like another person for a moment.
+          placeholder: (_, __) => ColoredBox(
+              color: onDark ? AppColors.bgSurfaceDark : AppColors.bgSurface),
           errorWidget: (_, __, ___) => _placeholder(avatarSize),
         ),
       );
@@ -108,6 +109,23 @@ class AppAvatar extends StatelessWidget {
     return SizedBox(width: size, height: size, child: avatar);
   }
 
+  /// How wide a picture is decoded. All small ones share one size, so a face
+  /// seen in one list is there at once in the next.
+  static int decodeWidth(double size) =>
+      size <= 64 ? 192 : (size * 3).round().clamp(1, 512);
+
+  /// The owls drawn for people without a photo, ready before the first list.
+  static void warmOwls(BuildContext context) {
+    for (final owl in NightOwlAvatars.all) {
+      for (final size in const [64.0, 96.0]) {
+        precacheImage(
+            ResizeImage(AssetImage(owl.assetPath), width: decodeWidth(size)),
+            context,
+            onError: (_, __) {});
+      }
+    }
+  }
+
   Widget _placeholder(double sz) {
     return _presetAvatar(sz, NightOwlAvatars.defaultPreset);
   }
@@ -117,7 +135,7 @@ class AppAvatar extends StatelessWidget {
             width: sz,
             height: sz,
             fit: BoxFit.cover,
-            cacheWidth: (sz * 3).round().clamp(1, 512),
+            cacheWidth: decodeWidth(sz),
             excludeFromSemantics: true,
             errorBuilder: (_, __, ___) => Image.asset(
                 'assets/icons/night_owl_mark.png',

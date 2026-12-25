@@ -9,7 +9,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -578,8 +577,9 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     ref.listen(sessionUserIdProvider, (_, __) => _scopeChanged());
     ref.listen(socialVersionProvider, (_, __) => _scopeChanged());
     if (_loading) {
-      return _shell(
-          Center(child: OwlLoading(message: tr('Профайл ачаалж байна'))));
+      return Scaffold(
+          backgroundColor: AppColors.bgBase,
+          body: ProfileSkeleton(onBack: _goBack));
     }
     if (_error || _profile == null) {
       // Сүлжээний алдаа эсвэл устсан/байхгүй хэрэглэгч (хуучин shared линк)

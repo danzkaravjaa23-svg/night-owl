@@ -31,7 +31,6 @@ import '../theme/app_radii.dart';
 import '../theme/app_text_styles.dart';
 import 'app_motion.dart';
 import 'owl_loading.dart';
-import 'premium_surface.dart';
 import 'sculpted_icon.dart';
 import '../l10n/tr.dart';
 
@@ -136,10 +135,7 @@ class GradientButton extends StatelessWidget {
     final effective = (busy || disabled) ? null : onPressed;
     final Widget button = PressFeedback(
       enabled: effective != null,
-      child: ActionSheen(
-          radius: AppRadii.pill,
-          enabled: effective != null,
-          child: SizedBox(
+      child: SizedBox(
             width: fullWidth ? double.infinity : null,
             child: AnimatedContainer(
               constraints: BoxConstraints(minHeight: h),
@@ -150,35 +146,17 @@ class GradientButton extends StatelessWidget {
                     ? AppGradients.primary
                     : LinearGradient(colors: [surface, surface]),
                 borderRadius: _pillRadius,
-                // Шилэн ирмэг — зөвхөн идэвхтэй үед дээд гэрлийн нарийн
-                // зураас; идэвхгүй товч хүрээгүй намуун дэвсгэр.
-                border: Border.all(
-                    color: !disabled
-                        ? Colors.white.withValues(alpha: 0.14)
-                        : Colors.transparent),
-                // Неон glow — magenta ойрын + pink холын давхар сүүдэр
-                boxShadow: !disabled
-                    ? [
-                        const BoxShadow(
-                            color: Color(0xFF49307B),
-                            offset: Offset(0, 3),
-                            blurRadius: 0),
+                // Flat, with one soft shadow of its own colour.
+                boxShadow: disabled
+                    ? const []
+                    : [
                         BoxShadow(
                           color: AppColors.accentStart
-                              .withValues(alpha: busy ? 0.10 : 0.16),
-                          blurRadius: 22,
-                          spreadRadius: -2,
-                          offset: const Offset(0, 8),
-                        ),
-                        BoxShadow(
-                          color: AppColors.accentEnd
-                              .withValues(alpha: busy ? 0.06 : 0.08),
-                          blurRadius: 32,
-                          spreadRadius: 0,
+                              .withValues(alpha: busy ? 0.10 : 0.18),
+                          blurRadius: 14,
                           offset: const Offset(0, 4),
                         ),
-                      ]
-                    : const [],
+                      ],
               ),
               child: ElevatedButton(
                 onPressed: effective,
@@ -267,7 +245,7 @@ class GradientButton extends StatelessWidget {
                 ),
               ),
             ),
-          )),
+          ),
     );
     if (!compact) return button;
     // One semantics node over the whole 44 px target, so the reported

@@ -1932,7 +1932,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       ),
       body: Stack(children: [
         // ── Aurora glow backdrop ──
-        const Positioned.fill(child: _AuroraBackdrop()),
         Column(children: [
           Expanded(
               child: Stack(children: [
@@ -2229,14 +2228,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   child: _pinnedBar()),
           ])),
 
-          // ── Composer dock — дээд булан 28 шилэн панел (note ишлэл + input + emoji нэг дор) ──
+          // ── Composer (note ишлэл + input + emoji нэг дор), on the page's own ground ──
           Container(
               decoration: BoxDecoration(
-                  color: AppColors.bgElevated.withValues(alpha: 0.9),
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-                  border: Border(top: BorderSide(color: AppColors.hairline2)),
-                  boxShadow: AppColors.shadowDock),
+                  color: AppColors.bgBase,
+                  border: Border(top: BorderSide(color: AppColors.hairline))),
               child: SafeArea(
                   top: false,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2709,15 +2705,12 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
-    // Web perf — BackdropFilter-гүй glass (өндөр alpha-аар)
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadii.lg)),
-      child: Container(
+    return Container(
         padding: EdgeInsets.fromLTRB(12, topPad + 6, 10, 8),
         decoration: BoxDecoration(
           // Solid: messages scrolled under it showed through the clock.
-          color: AppColors.bgElevated,
-          border: Border(bottom: BorderSide(color: AppColors.hairline2)),
+          color: AppColors.bgBase,
+          border: Border(bottom: BorderSide(color: AppColors.hairline)),
         ),
         child: Row(children: [
           // round glass back button — апп даяар нэг л хэлбэр
@@ -2813,7 +2806,6 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               tooltip: tr('Бусад'),
               onTap: onMore),
         ]),
-      ),
     );
   }
 }
@@ -2911,36 +2903,6 @@ class _ThreadErrorState extends StatelessWidget {
             size: GradientButtonSize.md,
             fullWidth: false),
       ]));
-}
-
-// ── Aurora glow backdrop (radial cyan/magenta wash on void) ──
-class _AuroraBackdrop extends StatelessWidget {
-  const _AuroraBackdrop();
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.bgBase),
-      child: Stack(children: [
-        Positioned(
-            top: -40,
-            right: -30,
-            child: _glow(220, AppColors.accentPurple.withValues(alpha: 0.18))),
-        Positioned(
-            bottom: -60,
-            left: -40,
-            child: _glow(240, AppColors.neonCyan.withValues(alpha: 0.10))),
-      ]),
-    );
-  }
-
-  Widget _glow(double size, Color c) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [c, Colors.transparent]),
-        ),
-      );
 }
 
 // ── Centered glass date-divider chip ──
