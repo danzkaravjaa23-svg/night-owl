@@ -2,6 +2,7 @@
 import { PGlite } from "npm:@electric-sql/pglite@0.2.17";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 const MIGRATION = new URL("../../../supabase/migrations/202612180001_feathers.sql", import.meta.url);
+const LOGINS = new URL("../../../supabase/migrations/202612260101_staff_login.sql", import.meta.url);
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${(16 + n).toString(16)}`;
 // An old member; two new friends; an admin; a doorman; someone blocked; banned.
 const [ANA, BAT, SARA, ADMIN, DOOR, BLOCKED, BANNED] = [1, 2, 3, 4, 5, 6, 7].map(id);
@@ -33,13 +34,17 @@ insert into public.profiles(id, username, is_banned, is_admin) values ('${ANA}',
   ('${ADMIN}','boss',false,true),('${DOOR}','door',false,false),('${BLOCKED}','blocked',false,false),('${BANNED}','banned',true,false);
 insert into public.venues values ('${CLUB}','Sugar Lounge'),('${BAR}','Other Bar');
 insert into public.venue_catalog values ('${CLUB}','${CLUB}','Sugar Lounge'),('${BAR}','${BAR}','Other Bar');
-grant usage on schema public to anon, authenticated;`;
+grant usage on schema public to anon, authenticated;
+-- PGlite has no pgcrypto: the shape of bcrypt, not its strength.
+create schema extensions;
+create function extensions.gen_salt(text, int) returns text language sql volatile as $$ select '$2a$' || left(md5(random()::text), 8) $$;
+create function extensions.crypt(p text, salt text) returns text language sql immutable as $$ select left(salt, 12) || md5(left(salt, 12) || p) $$;`;
 
 type Json = Record<string, unknown>;
 async function open() {
   const db = new PGlite(); await db.exec(BASE);
   // Twice: a migration that stopped half way can be run again.
-  for (let i = 0; i < 2; i++) await db.exec(await Deno.readTextFile(MIGRATION));
+  for (const file of [MIGRATION, LOGINS]) for (let i = 0; i < 2; i++) await db.exec(await Deno.readTextFile(file));
   const as = async <T>(u: string, fn: () => Promise<T>) => {
     await db.exec("set role authenticated"); await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [u]);
     try { return await fn(); } finally { await db.exec("reset role"); await db.exec("select set_config('request.jwt.claim.sub', '', false)"); }
@@ -189,6 +194,66 @@ Deno.test("staff show the code and do not collect it themselves", async () => {
   assertEquals((await db.query("select 1 from public.admin_audit_log")).rows.length, 3);
 });
 
+Deno.test("staff sign in with the name and password of their place, for twelve hours", async () => {
+  const { call, partner, code, db } = await open(); await partner();
+  const signIn = (u: string, name: string, password: string) => call(u, "feather_staff_sign_in", name, password);
+  await assertRejects(() => call(DOOR, "admin_make_feather_login", CLUB, "sugar"), Error, "Admins only");
+  for (const [ref, name] of [[BAR, "bar"], [CLUB, "x"], [CLUB, "Шар шувуу"]]) {
+    await assertRejects(() => call(ADMIN, "admin_make_feather_login", ref, name), Error, "Unavailable");
+  }
+  const made = await call(ADMIN, "admin_make_feather_login", CLUB, " Sugar ") as { name: string; password: string };
+  assertEquals(made.name, "sugar");
+  assert(/^[a-hjkmnp-z2-9]{5}-[a-hjkmnp-z2-9]{5}$/.test(made.password), made.password);
+  const kept = JSON.stringify((await db.query("select * from public.feather_logins")).rows) +
+    JSON.stringify((await db.query("select * from public.admin_audit_log")).rows);
+  assert(!kept.includes(made.password) && !kept.includes(made.password.replace("-", "")), "the password is not kept");
+
+  assertEquals(await signIn(DOOR, "sugar", "wrong"), { status: "wrong" });
+  assertEquals(await signIn(DOOR, "nobody", made.password), { status: "wrong" });
+  await assertRejects(() => code(DOOR), Error, "Staff only");
+  // As it is typed on a phone.
+  assertEquals(await signIn(DOOR, "Sugar ", made.password.replace("-", " ").toUpperCase()), { status: "ok", ref: CLUB, name: "Sugar Lounge" });
+  const seen = await call(DOOR, "feather_venue_code", CLUB);
+  assert(new Date(seen.until as string).getTime() > Date.now() + 11 * 3600e3);
+  assertEquals((await call(ADMIN, "feather_venue_code", CLUB)).until, null);
+  const place = () => call(ADMIN, "admin_feathers").then((all) => (all.venues as Json[])[0]);
+  assertEquals([(await place()).login, (await place()).on_shift, (await place()).staff], ["sugar", 1, []]);
+
+  // After the shift: no code, and no feathers for the night they worked.
+  await call(DOOR, "feather_staff_sign_out", CLUB);
+  await assertRejects(() => code(DOOR), Error, "Staff only");
+  assertEquals((await call(DOOR, "enter_feather_code", await code())).status, "staff");
+  await db.exec("update public.feather_staff set until = now() - interval '13 hours'");
+  assertEquals((await call(DOOR, "enter_feather_code", await code())).status, "ok");
+});
+
+Deno.test("a new password, or none, ends every shift; staff by hand stay", async () => {
+  const { call, partner, code, db } = await open(); await partner();
+  const make = async () => (await call(ADMIN, "admin_make_feather_login", CLUB, "sugar") as { password: string }).password;
+  const signIn = async (u: string, password: string) => (await call(u, "feather_staff_sign_in", "sugar", password)).status;
+  const first = await make();
+  assertEquals(await signIn(DOOR, first), "ok");
+  const seen = await code(DOOR), second = await make();
+  await assertRejects(() => code(DOOR), Error, "Staff only");
+  assertEquals((await call(BAT, "enter_feather_code", seen)).status, "wrong");
+  assertEquals([await signIn(DOOR, first), await signIn(DOOR, second)], ["wrong", "ok"]);
+  // By hand in the middle of a shift: for good, whatever happens to the login.
+  await call(ADMIN, "admin_set_feather_staff", CLUB, DOOR, true);
+  assertEquals(await signIn(DOOR, second), "ok");
+  assertEquals((await db.query("select until from public.feather_staff")).rows, [{ until: null }]);
+  await call(ADMIN, "admin_drop_feather_login", CLUB);
+  await code(DOOR);
+  assertEquals(await signIn(SARA, second), "wrong");
+  // A place that is switched off lets nobody in.
+  const third = await make(); await call(ADMIN, "admin_set_feather_venue", CLUB, false);
+  assertEquals(await signIn(SARA, third), "wrong");
+  // Two places cannot have the same name; guessing stops.
+  await partner(); await partner(BAR);
+  await assertRejects(() => call(ADMIN, "admin_make_feather_login", BAR, "sugar"), Error, "unique");
+  for (let i = 0; i < 6; i++) assertEquals(await signIn(SARA, "guess"), "wrong");
+  assertEquals(await signIn(SARA, third), "slow");
+});
+
 Deno.test("a story or post from the place counts on a night they were there", async () => {
   const { call, total, partner, code, db } = await open(); await partner();
   const post = async (u: string, venue: string | null, media: string | null = "a.jpg", status = "approved", table = "posts") => (await db.query<{ id: string }>(
@@ -233,7 +298,7 @@ Deno.test("admins see it all, take back, and can switch it off", async () => {
   await call(BAT, "enter_feather_code", await code());
   const all = await call(ADMIN, "admin_feathers");
   assertEquals([all.enabled, all.month_given, all.people], [true, 500, 1]);
-  assertEquals((all.venues as Json[])[0], { ref: CLUB, active: true, name: "Sugar Lounge", tonight: 1, month: 1, staff: [] });
+  assertEquals((all.venues as Json[])[0], { ref: CLUB, active: true, name: "Sugar Lounge", tonight: 1, month: 1, staff: [], login: null, on_shift: 0 });
   const entry = (all.entries as Json[])[0];
   assertEquals([entry.username, entry.kind, entry.venue], ["bat", "visit", "Sugar Lounge"]);
   await assertRejects(() => call(ADMIN, "admin_void_feathers", entry.id, " "), Error, "Reason needed");
@@ -258,10 +323,12 @@ Deno.test("the app cannot give itself feathers or read the book", async () => {
     "select public.feather_code(gen_random_uuid(), 1)", "select public.feather_can_show('x')", "select public.feather_audit('a','b','c','ddd')",
     "select * from public.feather_entries", "select * from public.feather_venues", "select * from public.feather_invites", "select * from public.feather_days",
     "select * from public.feather_rules", "update public.feather_rules set visit_amount = 9", "insert into public.feather_staff values ('x', auth.uid())",
-    "select * from public.feather_tries"];
+    "select * from public.feather_tries", "select * from public.feather_logins", "select public.feather_end_shifts('x')",
+    "select public.feather_password_key('x')"];
   for (const sql of attempts) await assertRejects(() => as(BAT, () => db.query(sql)), Error, "permission denied", sql);
   await db.exec("set role anon");
-  for (const sql of ["my_feathers()", "feathers_seen()", "name_my_inviter('ana')", "enter_feather_code('1')", "feather_venue_code('x')", "admin_feathers()"]) {
+  for (const sql of ["my_feathers()", "feathers_seen()", "name_my_inviter('ana')", "enter_feather_code('1')", "feather_venue_code('x')", "admin_feathers()",
+    "feather_staff_sign_in('a', 'b')", "feather_staff_sign_out('x')", "admin_make_feather_login('x', 'y')", "admin_drop_feather_login('x')"]) {
     await assertRejects(() => db.query(`select public.${sql}`), Error, "permission denied", sql);
   }
   await db.exec("reset role");
