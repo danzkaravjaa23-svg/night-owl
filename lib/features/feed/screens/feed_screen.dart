@@ -78,16 +78,6 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   /// in Instagram: more of a post fits on the screen.
   final _barHidden = ValueNotifier(false);
 
-  bool _onDirection(UserScrollNotification scroll) {
-    if (scroll.metrics.axis == Axis.vertical) {
-      if (scroll.direction == ScrollDirection.forward) _barHidden.value = false;
-      if (scroll.direction == ScrollDirection.reverse) {
-        _barHidden.value = scroll.metrics.pixels > AppHeader.height;
-      }
-    }
-    return false;
-  }
-
   @override
   void initState() {
     super.initState();
@@ -100,7 +90,14 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 
   void _onScroll() {
-    if (_scrollCtrl.position.pixels <= 0) _barHidden.value = false;
+    final position = _scrollCtrl.position;
+    if (position.pixels <= 0 ||
+        position.userScrollDirection == ScrollDirection.forward) {
+      _barHidden.value = false;
+    } else if (position.userScrollDirection == ScrollDirection.reverse &&
+        position.pixels > AppHeader.height) {
+      _barHidden.value = true;
+    }
     // The next page is asked for two or three posts before the end, so it is
     // usually there when the person arrives.
     if (_scrollCtrl.position.pixels >=
@@ -178,9 +175,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             ),
           ),
           Expanded(
-            child: NotificationListener<UserScrollNotification>(
-              onNotification: _onDirection,
-              child: RefreshIndicator(
+            child: RefreshIndicator(
               key: _refreshKey,
               color: AppColors.accentText,
               backgroundColor: AppColors.bgElevated,
@@ -303,7 +298,6 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                   ],
                 ],
               ),
-            ),
             ),
           ),
         ]),

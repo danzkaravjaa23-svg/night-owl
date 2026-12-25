@@ -18,6 +18,7 @@ import 'package:night_owl_ub/features/notifications/providers/notification_provi
 import 'package:night_owl_ub/core/widgets/tonight_card.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_icons.dart';
+import 'package:night_owl_ub/core/widgets/app_header.dart';
 import 'package:night_owl_ub/features/feed/providers/feed_provider.dart';
 import 'package:night_owl_ub/models/post.dart';
 
@@ -221,6 +222,24 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     semantics.dispose();
+  });
+
+  testWidgets('the top bar leaves on the way down and is back on the way up',
+      (tester) async {
+    await render(tester, 320);
+    tester.view.physicalSize = const Size(320, 480); // something to scroll
+    await tester.pumpAndSettle();
+    double bar() => tester.getSize(find.byKey(const ValueKey('feed-bar'))).height;
+    final feed = find.byType(CustomScrollView).first;
+    expect(bar(), AppHeader.height);
+    await tester.drag(feed, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(bar(), 0);
+    await tester.drag(feed, const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(bar(), AppHeader.height);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('posts follow each other with a narrow 8 px gap',
