@@ -165,6 +165,7 @@ const en = <String, String>{
   'Sticker нэмэх': 'Add sticker',
   'Sticker хасах': 'Remove sticker',
   'Sticker-ийн хэмжээ': 'Sticker size',
+  'Sticker-ийн өнцөг': 'Sticker angle',
   'Story бэлдэж байна…': 'Preparing your story…',
   'Story бэлдэж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t prepare your story. Try again.',

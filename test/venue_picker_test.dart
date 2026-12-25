@@ -49,6 +49,43 @@ void main() {
     expect(requests, hasLength(1));
   });
 
+  testWidgets('the keyboard coming up does not take the search field away',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    final asked = <String>[];
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () => pickDiscoveryVenue(context,
+                            helperText: 'A line that leaves while typing',
+                            loader: (
+                                {required query,
+                                required offset,
+                                required limit}) async {
+                          asked.add(query);
+                          return [venue('one', 'Sugar Lounge')];
+                        }),
+                    child: const Text('open'))))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    final field = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(field.widget.focusNode.hasFocus, isTrue);
+    // A real keyboard slides in and covers the lower part.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    await tester.pumpAndSettle();
+    expect(find.text('A line that leaves while typing'), findsNothing);
+    final now = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(identical(now, field), isTrue);
+    expect(now.widget.focusNode.hasFocus, isTrue);
+    await tester.enterText(find.byType(TextField), 'sugar');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(asked.last, 'sugar');
+  });
+
   testWidgets('selection returns canonical OSM ref and marks current choice',
       (tester) async {
     JsonRow? picked;

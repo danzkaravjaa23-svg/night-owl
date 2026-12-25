@@ -58,6 +58,32 @@ void main() {
     expect(sticker.scale, lessThan(before * 0.85));
     expect(sticker.center, place);
 
+    // The other corner turns it: a quarter around the middle, then a little
+    // off, which counts as straight.
+    final size = sticker.scale;
+    final middle = Offset(place.dx * 360, place.dy * 640);
+    Future<void> turn(double by) async {
+      final knob = find.byKey(const ValueKey('story-sticker-turn'));
+      final from = tester.getCenter(knob) - middle;
+      final to = Offset.fromDirection(from.direction + by, from.distance);
+      final finger = await tester.startGesture(middle + from);
+      await finger.moveBy(const Offset(-20, 0)); // past the first slop
+      await finger.moveTo(middle + to);
+      await finger.up();
+      await tester.pump();
+    }
+
+    sticker.angle = 0;
+    await tester.pump();
+    await turn(0.8);
+    expect(sticker.angle, closeTo(0.8, 0.25));
+    expect(sticker.scale, size);
+    expect(sticker.center, place);
+    sticker.angle = 0;
+    await tester.pump();
+    await turn(0.02);
+    expect(sticker.angle, 0);
+
     await tester.tap(remove);
     await tester.pump();
     expect(removed, isTrue);

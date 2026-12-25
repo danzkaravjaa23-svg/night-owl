@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../feed/widgets/tag_suggestions.dart';
 import '../../../core/utils/auth_return.dart';
 
 import 'package:flutter/material.dart';
@@ -1146,6 +1147,10 @@ class _SetupScreenState extends State<SetupScreen> {
                           icon: Icons.waving_hand_outlined)
                       .copyWith(counterText: ''),
                 ),
+                TagSuggestions(
+                    controller: _inviterCtrl,
+                    nameOnly: true,
+                    padding: const EdgeInsets.only(top: AppSpacing.x2)),
               ],
 
               // Шинэ хэрэглэгч: зөвшөөрлийн карт хадгалах товчны шууд дээр

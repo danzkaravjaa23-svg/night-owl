@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../feed/widgets/tag_suggestions.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -132,6 +133,10 @@ class _InviterSheetState extends ConsumerState<_InviterSheet> {
                   counterText: '',
                   prefixIcon: const Icon(Icons.alternate_email_rounded)),
             ),
+            TagSuggestions(
+                controller: _name,
+                nameOnly: true,
+                padding: const EdgeInsets.only(top: AppSpacing.x2)),
             if (_problem != null) _Problem(_problem!),
             const SizedBox(height: AppSpacing.x4),
             GradientButton(

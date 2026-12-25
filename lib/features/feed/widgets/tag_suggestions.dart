@@ -25,12 +25,17 @@ class TagSuggestions extends ConsumerStatefulWidget {
 
   /// The only people offered (the members of a group), and no hashtags.
   final List<PersonRow> Function()? among;
+
+  /// The field holds one name and nothing else: people are offered with or
+  /// without an @ in front.
+  final bool nameOnly;
   final EdgeInsets padding;
   const TagSuggestions(
       {super.key,
       required this.controller,
       this.maxLength,
       this.among,
+      this.nameOnly = false,
       this.padding = EdgeInsets.zero});
 
   @override
@@ -65,7 +70,12 @@ class _TagSuggestionsState extends ConsumerState<TagSuggestions> {
   }
 
   void _changed() {
-    final typed = tagBeingTyped(widget.controller.value);
+    final text = widget.controller.text.trim();
+    final typed = widget.nameOnly
+        ? text.isEmpty
+            ? null
+            : (start: 0, mention: true, query: text.replaceAll('@', ''))
+        : tagBeingTyped(widget.controller.value);
     final key =
         typed == null ? null : '${typed.mention ? '@' : '#'}${typed.query}';
     if (key == _asked) return;
@@ -141,6 +151,13 @@ class _TagSuggestionsState extends ConsumerState<TagSuggestions> {
       ];
 
   void _pick(String tag) {
+    if (widget.nameOnly) {
+      _asked = tag; // chosen: nothing more to offer
+      setState(() => _shown = const []);
+      widget.controller.value = TextEditingValue(
+          text: tag, selection: TextSelection.collapsed(offset: tag.length));
+      return;
+    }
     final next = completeTag(widget.controller.value, tag);
     final limit = widget.maxLength;
     if (limit != null && next.text.characters.length > limit) return;

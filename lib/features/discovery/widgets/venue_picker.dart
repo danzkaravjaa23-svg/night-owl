@@ -326,6 +326,10 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
                       child: Text(widget.helperText!,
                           style: Theme.of(context).textTheme.bodySmall))),
             Padding(
+                // Named: when the line above left for the keyboard, this one
+                // took its place in the tree, the field was made anew, lost
+                // the focus, and the keyboard went away at once.
+                key: const ValueKey('venue-search'),
                 padding: const EdgeInsets.fromLTRB(AppSpacing.page,
                     AppSpacing.x3, AppSpacing.page, AppSpacing.x3),
                 child: TextField(

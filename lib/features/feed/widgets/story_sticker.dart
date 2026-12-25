@@ -232,10 +232,18 @@ Widget _picture(String text, {bool animated = false}) => isOwlSticker(text)
     ? OwlSticker(text, animated: animated)
     : FittedBox(child: Text(text));
 
+/// Nearly upright or lying becomes exactly that: a finger does not find it.
+double _straightened(double turned) {
+  // Within one turn, however often the finger went around.
+  final angle = math.atan2(math.sin(turned), math.cos(turned));
+  final quarter = (angle / (math.pi / 2)).round() * math.pi / 2;
+  return (angle - quarter).abs() < 0.07 ? quarter : angle;
+}
+
 /// Draws [sticker] on a canvas of [canvas]. One finger moves it, two make it
 /// larger or smaller and turn it; a tap selects it, and the selected one has
-/// a button that takes it away and a corner that is dragged to change its
-/// size with one finger.
+/// a button that takes it away and two corners for one finger: one changes
+/// its size, the other turns it.
 class StoryStickerView extends StatefulWidget {
   final StorySticker sticker;
   final Size canvas;
@@ -284,6 +292,7 @@ class _StoryStickerViewState extends State<StoryStickerView> {
     const button = 44.0;
     final buttonLeft =
         math.min(box.width - button, canvas.width - left - button);
+    final turnLeft = math.max(0.0, -left);
     final buttonTop = math.max(0.0, -top);
     final cornerTop =
         math.min(box.height - button, canvas.height - top - button);
@@ -316,7 +325,7 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                   if (move.pointerCount > 1) {
                     sticker.scale = (_scale * move.scale)
                         .clamp(StorySticker.minScale, StorySticker.maxScale);
-                    sticker.angle = _angle + move.rotation;
+                    sticker.angle = _straightened(_angle + move.rotation);
                   }
                   widget.onChanged();
                 },
@@ -379,6 +388,31 @@ class _StoryStickerViewState extends State<StoryStickerView> {
                     flipX: true,
                     child:
                         const _Knob(Icons.open_in_full_rounded, size: button)),
+              ),
+            ),
+          ),
+          Positioned(
+            left: turnLeft,
+            top: cornerTop,
+            child: Semantics(
+              label: tr('Sticker-ийн өнцөг'),
+              child: GestureDetector(
+                key: const ValueKey('story-sticker-turn'),
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (_) {
+                  _angle = sticker.angle;
+                  _corner = _cornerFrom = Offset(
+                      turnLeft + button / 2 - box.width / 2,
+                      cornerTop + button / 2 - box.height / 2);
+                },
+                // Turns with the finger, around the middle.
+                onPanUpdate: (drag) {
+                  _corner += drag.delta;
+                  sticker.angle = _straightened(
+                      _angle + _corner.direction - _cornerFrom.direction);
+                  widget.onChanged();
+                },
+                child: const _Knob(Icons.rotate_right_rounded, size: button),
               ),
             ),
           ),

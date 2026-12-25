@@ -189,6 +189,35 @@ void main() {
     expect(find.text('@nobody нэртэй хүн олдсонгүй.'), findsOneWidget);
   });
 
+  testWidgets('a field for one name offers people without an @ too',
+      (tester) async {
+    final text = TextEditingController();
+    addTearDown(text.dispose);
+    await pump(
+        tester,
+        Column(children: [
+          TextField(controller: text),
+          TagSuggestions(controller: text, nameOnly: true),
+        ]));
+    Future<void> type(String value) async {
+      await tester.enterText(find.byType(TextField), value);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    await type('@');
+    expect(people.asked, ['following']);
+    expect(find.text('@friend'), findsOneWidget);
+    await type('nav');
+    expect(people.asked.last, 'search nav');
+    await tester.tap(find.byKey(const ValueKey('tag-suggestion-@navch')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(text.text, '@navch');
+    expect(people.asked, hasLength(2)); // chosen: nothing is asked again
+    expect(find.byKey(const ValueKey('tag-suggestions')), findsNothing);
+  });
+
   testWidgets('typing offers people and hashtags, and a tap writes them',
       (tester) async {
     final text = TextEditingController();
