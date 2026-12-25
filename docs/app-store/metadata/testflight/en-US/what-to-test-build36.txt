@@ -1,0 +1,12 @@
+Build 36 - the way you signed in last time
+
+New
+1. The sign-in pages show how you signed in last time: "Last used" is on the Google or the Apple button. It is kept on your phone only.
+
+Please check on a real phone
+- Sign out (Settings) and look at the sign-in page. Is the mark on the right button?
+- Sign in the other way, sign out again. Has the mark moved?
+
+If one account has both Google and Apple, the mark comes after your next sign-in.
+
+Still worth a try from build 35: the number on the app's icon, polls in stories, @names, typing and seen in groups, saving photos from a chat.
