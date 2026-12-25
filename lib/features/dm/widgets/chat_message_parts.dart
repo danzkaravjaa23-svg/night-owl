@@ -314,3 +314,48 @@ class _ToLatestButtonState extends State<ToLatestButton> {
     );
   }
 }
+
+/// The day above its messages: small quiet words, no ground behind them.
+class ChatDay extends StatelessWidget {
+  final String label;
+  const ChatDay({super.key, required this.label});
+
+  @override
+  Widget build(BuildContext context) => Text(label,
+      style: AppTextStyles.labelSm.copyWith(color: AppColors.textTertiary));
+}
+
+/// Who the chat is with: above its very first message, and alone in the
+/// middle while there is none.
+class ChatStart extends StatelessWidget {
+  final Widget avatar;
+  final String name, action;
+  final VoidCallback onAction;
+  const ChatStart(
+      {super.key,
+      required this.avatar,
+      required this.name,
+      required this.action,
+      required this.onAction});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.x4),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          avatar,
+          const SizedBox(height: AppSpacing.x3),
+          Text(name, style: AppTextStyles.h2, textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.x2),
+          TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                  backgroundColor: AppColors.quiet,
+                  foregroundColor: AppColors.textPrimary,
+                  textStyle: AppTextStyles.labelSm,
+                  minimumSize: const Size(0, 36),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.x4)),
+              child: Text(action)),
+        ]),
+      );
+}

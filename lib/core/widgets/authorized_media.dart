@@ -292,7 +292,7 @@ class AuthorizedImage extends StatelessWidget {
         errorWidget: errorWidget,
         imageBuilder: onSize == null
             ? null
-            : (_, provider) => _SizeReportingImage(
+            : (_, provider) => SizeReportingImage(
                 provider: provider,
                 width: width,
                 height: height,
@@ -312,23 +312,29 @@ class AuthorizedImage extends StatelessWidget {
   }
 }
 
+/// Width over height of the photos seen, by address: one shown again, in the
+/// feed or on its own page, has its height at once.
+final photoShapes = <String, double>{};
+
 /// Draws [provider] and reports its decoded size once per provider.
-class _SizeReportingImage extends StatefulWidget {
+@visibleForTesting
+class SizeReportingImage extends StatefulWidget {
   final ImageProvider provider;
   final double? width, height;
   final BoxFit? fit;
   final ValueChanged<Size> onSize;
-  const _SizeReportingImage(
-      {required this.provider,
+  const SizeReportingImage(
+      {super.key,
+      required this.provider,
       required this.onSize,
       this.width,
       this.height,
       this.fit});
   @override
-  State<_SizeReportingImage> createState() => _SizeReportingImageState();
+  State<SizeReportingImage> createState() => _SizeReportingImageState();
 }
 
-class _SizeReportingImageState extends State<_SizeReportingImage> {
+class _SizeReportingImageState extends State<SizeReportingImage> {
   ImageStream? _stream;
   ImageStreamListener? _listener;
 
@@ -339,7 +345,7 @@ class _SizeReportingImageState extends State<_SizeReportingImage> {
   }
 
   @override
-  void didUpdateWidget(covariant _SizeReportingImage old) {
+  void didUpdateWidget(covariant SizeReportingImage old) {
     super.didUpdateWidget(old);
     if (old.provider != widget.provider) _resolve();
   }
@@ -349,11 +355,19 @@ class _SizeReportingImageState extends State<_SizeReportingImage> {
         widget.provider.resolve(createLocalImageConfiguration(context));
     if (_stream?.key == stream.key) return;
     _stop();
-    _listener = ImageStreamListener((info, _) {
+    _listener = ImageStreamListener((info, atOnce) {
       final size =
           Size(info.image.width.toDouble(), info.image.height.toDouble());
       info.dispose();
-      if (mounted && size.width > 0 && size.height > 0) widget.onSize(size);
+      void tell() {
+        if (mounted && size.width > 0 && size.height > 0) widget.onSize(size);
+      }
+
+      // A picture already in memory answers in the middle of the build, when
+      // nobody may rebuild yet.
+      atOnce
+          ? WidgetsBinding.instance.addPostFrameCallback((_) => tell())
+          : tell();
     });
     _stream = stream..addListener(_listener!);
   }

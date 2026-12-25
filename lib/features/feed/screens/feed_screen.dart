@@ -1306,9 +1306,6 @@ class _PostCardState extends ConsumerState<_PostCard>
 /// post page.
 ValueNotifier<bool> get _feedMuted => feedSoundMuted;
 
-/// Natural image ratios already seen, so a recycled card keeps its height.
-final Map<String, double> _feedImageRatios = <String, double>{};
-
 /// Instagram clamps feed media between 4:5 (portrait) and 1.91:1 (landscape).
 double _clampFeedRatio(double r) => r.clamp(0.8, 1.91).toDouble();
 
@@ -1334,7 +1331,7 @@ class _FeedImage extends StatefulWidget {
 class _FeedImageState extends State<_FeedImage> {
   @override
   Widget build(BuildContext context) {
-    final ratio = _feedImageRatios[widget.url] ?? 0.8;
+    final ratio = _clampFeedRatio(photoShapes[widget.url] ?? 0.8);
     return AspectRatio(
       aspectRatio: ratio,
       // Two fingers pull the photo larger, above the page.
@@ -1346,9 +1343,9 @@ class _FeedImageState extends State<_FeedImage> {
         memCacheWidth: 1080,
         fadeInDuration: const Duration(milliseconds: 180),
         onSize: (size) {
-          final next = _clampFeedRatio(size.width / size.height);
-          if ((_feedImageRatios[widget.url] ?? -1) == next) return;
-          _feedImageRatios[widget.url] = next;
+          final shape = size.width / size.height;
+          if (photoShapes[widget.url] == shape) return;
+          photoShapes[widget.url] = shape;
           if (mounted) setState(() {});
         },
         placeholder: (_, __) => Container(color: AppColors.bgSurface),

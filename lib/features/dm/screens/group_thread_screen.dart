@@ -1291,7 +1291,6 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         nameOf: _senderName,
       ),
       body: Stack(children: [
-        // ── Aurora glow backdrop ──
         Column(children: [
           Expanded(
               child: Stack(children: [
@@ -1318,12 +1317,18 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                           12,
                                       20,
                                       12),
-                                  itemCount: _msgs.length +
-                                      (_pages.complete ? 0 : 1),
+                                  itemCount: _msgs.length + 1,
                                   findChildIndexCallback: _rowOfKey,
                                   itemBuilder: (_, fromNewest) {
                                     if (fromNewest == _msgs.length) {
-                                      return const OlderMessagesComing();
+                                      return _pages.complete
+                                          ? ChatStart(
+                                              avatar: GroupAvatar(
+                                                  photo: _photo, size: 88),
+                                              name: _name ?? tr('Групп'),
+                                              action: tr('Гишүүд'),
+                                              onAction: _showMembers)
+                                          : const OlderMessagesComing();
                                     }
                                     final i = _msgs.length - 1 - fromNewest;
                                     final m = _msgs[i];
@@ -1376,7 +1381,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                     padding: const EdgeInsets
                                                         .symmetric(
                                                         vertical: 12),
-                                                    child: _DateChip(
+                                                    child: ChatDay(
                                                         label: chatDayLabelOf(
                                                             time)))),
                                           AnimatedContainer(
@@ -1541,13 +1546,19 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                     _voice
                       ? VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
                       : Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                          // One field with everything in it.
+                          child: Container(
+                          constraints: const BoxConstraints(minHeight: 52),
+                          decoration: BoxDecoration(
+                              color: AppColors.bgSurface,
+                              borderRadius: AppRadii.lgR),
                           child: Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Padding(
-                                    padding: const EdgeInsets.only(
-                                        bottom: AppSpacing.x1),
+                                    padding: const EdgeInsets.fromLTRB(
+                                        4, 0, 6, 4),
                                     child: SizedBox.square(
                                         dimension: 44,
                                         child: _attaching
@@ -1568,33 +1579,6 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                 icon: const Icon(
                                                     Icons.add_rounded,
                                                     color: Colors.white)))),
-                                const SizedBox(width: AppSpacing.x2),
-                                // Шилэн pill — текст сунадаг, хүрээгүй TextField
-                                Expanded(
-                                    child: Container(
-                                        constraints:
-                                            const BoxConstraints(minHeight: 52),
-                                        decoration: BoxDecoration(
-                                            color: AppColors.bgSurface,
-                                            borderRadius: AppRadii.lgR),
-                                        child: Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.end,
-                                            children: [
-                                          const SizedBox(width: 4),
-                                          IconButton(
-                                              onPressed: _toggleEmoji,
-                                              tooltip: 'Emoji / Sticker',
-                                              icon: SculptedIcon(
-                                                  _showEmoji
-                                                      ? Icons.keyboard_outlined
-                                                      : Icons
-                                                          .emoji_emotions_outlined,
-                                                  size: 22,
-                                                  color: _showEmoji
-                                                      ? AppColors.neonCyan
-                                                      : AppColors
-                                                          .textSecondary)),
                                           Expanded(
                                               child: TextField(
                                                   controller: _ctrl,
@@ -1640,10 +1624,23 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                           InputBorder.none,
                                                       focusedBorder:
                                                           InputBorder.none))),
+                                          IconButton(
+                                              onPressed: _toggleEmoji,
+                                              tooltip: 'Emoji / Sticker',
+                                              icon: SculptedIcon(
+                                                  _showEmoji
+                                                      ? Icons.keyboard_outlined
+                                                      : Icons
+                                                          .emoji_emotions_outlined,
+                                                  size: 22,
+                                                  color: _showEmoji
+                                                      ? AppColors.neonCyan
+                                                      : AppColors
+                                                          .textSecondary)),
                                           ValueListenableBuilder<bool>(
                                               valueListenable: _canSend,
                                               builder: (_, written, __) => written
-                                                  ? const SizedBox(width: 8)
+                                                  ? const SizedBox.shrink()
                                                   : IconButton(
                                                       key: const ValueKey(
                                                           'chat-photo'),
@@ -1660,14 +1657,10 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                           size: 22,
                                                           color: AppColors
                                                               .textSecondary))),
-                                          const SizedBox(width: 6),
-                                        ]))),
-                                const SizedBox(width: 10),
-                                // SEND — gradient circle FAB 44 + glow.
-                                // Composer хоосон үед: glow-гүй, бүдэг дүүргэлт, дарагдахгүй.
+                                // Send, or speak while nothing is written.
                                 Padding(
                                     padding: const EdgeInsets.only(
-                                        bottom: AppSpacing.x1),
+                                        right: 4, bottom: 4),
                                     child: ValueListenableBuilder<bool>(
                                         valueListenable: _canSend,
                                         builder: (_, canSend, __) {
@@ -1709,14 +1702,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                             color: lit
                                                                 ? null
                                                                 : AppColors
-                                                                    .bgSurface,
-                                                            boxShadow: lit
-                                                                ? AppColors.glowShadow(AppColors.accentStart,
-                                                                    alpha: 0.45,
-                                                                    blur: 18,
-                                                                    offset: const Offset(
-                                                                        0, 8))
-                                                                : null),
+                                                                    .bgSurface),
                                                         child: _sending
                                                             ? const Padding(
                                                                 padding:
@@ -1729,7 +1715,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                             : SculptedIcon(AppIcons.send, color: lit ? Colors.white : AppColors.textTertiary, size: 19, active: lit, onDark: lit)),
                                                   )));
                                         })),
-                              ])),
+                              ]))),
                     if (_showEmoji && !_voice)
                       ChatEmojiPanel(
                           onEmoji: _addEmoji,
@@ -1963,24 +1949,6 @@ class _GroupBubble extends StatelessWidget {
                       style: AppTextStyles.bodyXs
                           .copyWith(color: AppColors.textSecondary))),
           ]),
-    );
-  }
-}
-
-// ── Огнооны шилэн pill (Өнөөдөр / Өчигдөр / M/D) ──
-class _DateChip extends StatelessWidget {
-  final String label;
-  const _DateChip({required this.label});
-  @override
-  Widget build(BuildContext context) {
-    // Web perf — BackdropFilter-гүй glass chip
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration:
-          BoxDecoration(color: AppColors.quiet, borderRadius: AppRadii.pillR),
-      child: Text(label,
-          style:
-              AppTextStyles.labelSm.copyWith(color: AppColors.textSecondary)),
     );
   }
 }

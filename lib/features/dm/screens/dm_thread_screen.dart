@@ -1872,6 +1872,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final initial = username.replaceAll('@', '').isNotEmpty
         ? username.replaceAll('@', '')[0].toUpperCase()
         : '?';
+    final start = ChatStart(
+        avatar: AppAvatar(imageUrl: avatarUrl, initial: initial, size: 88),
+        name: username,
+        action: tr('Профайл харах'),
+        onAction: () => context.push('/creator/${widget.threadId}'));
     _presenceShown = _presenceLabel;
     // Өөрийн илгээсэн хамгийн сүүлийн мессеж (түүн дор "Үзсэн" харуулна)
     final items = _relationship.blocked ? _msgs : _timeline;
@@ -1931,7 +1936,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         onMore: _showThreadOptions,
       ),
       body: Stack(children: [
-        // ── Aurora glow backdrop ──
         Column(children: [
           Expanded(
               child: Stack(children: [
@@ -1945,7 +1949,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     : _streamError
                         ? _ThreadErrorState(onRetry: _retrySubscribe)
                         : items.isEmpty
-                            // Хоосон thread — profile hero 96 + presence шилэн pill.
                             // Below the app bar, and scrollable: with the
                             // keyboard up the space is short.
                             ? Padding(
@@ -1957,31 +1960,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                    AppAvatar(
-                                        imageUrl: avatarUrl,
-                                        initial: initial,
-                                        size: 96,
-                                        showRing: true,
-                                        showOnlineDot: _partnerOnline),
-                                    const SizedBox(height: 16),
-                                    Text(username, style: AppTextStyles.h1),
-                                    const SizedBox(height: 8),
-                                    Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 5),
-                                        decoration: BoxDecoration(
-                                            color: AppColors.quiet,
-                                            borderRadius: AppRadii.pillR),
-                                        child: Text(_presenceLabel,
-                                            style: AppTextStyles.bodyXs
-                                                .copyWith(
-                                                    color: _partnerOnline
-                                                        ? AppColors.lime
-                                                        : AppColors
-                                                            .textSecondary,
-                                                    fontWeight:
-                                                        FontWeight.w600))),
-                                    const SizedBox(height: 12),
+                                    start,
                                     Text(tr('Яриа эхлүүлээрэй!'),
                                         style: AppTextStyles.bodyMd.copyWith(
                                             color: AppColors.textSecondary)),
@@ -2006,11 +1985,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                             12,
                                         20,
                                         12),
-                                    itemCount: items.length +
-                                        (_pages.complete ? 0 : 1),
+                                    itemCount: items.length + 1,
                                     itemBuilder: (_, index) {
                                       if (index == items.length) {
-                                        return const OlderMessagesComing();
+                                        if (!_pages.complete) {
+                                          return const OlderMessagesComing();
+                                        }
+                                        return start;
                                       }
                                       final i = items.length - 1 - index;
                                       final m = items[i];
@@ -2050,7 +2031,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                             const EdgeInsets
                                                                 .symmetric(
                                                                 vertical: 12),
-                                                        child: _DateChip(
+                                                        child: ChatDay(
                                                             label:
                                                                 chatDayLabelOf(
                                                                     time)))),
@@ -2091,7 +2072,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                               const EdgeInsets
                                                                   .symmetric(
                                                                   vertical: 12),
-                                                          child: _DateChip(
+                                                          child: ChatDay(
                                                               label:
                                                                   chatDayLabelOf(
                                                                       time)))),
@@ -2397,12 +2378,19 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                               : tr('{0}-д хариулж байна', [username]),
                           body: _replyTo!['body'] as String? ?? '',
                           onClose: () => setState(() => _replyTo = null)),
-                    // ── Messenger input: шилэн pill 52 + тусдаа gradient send FAB 44 ──
+                    // ── One field with everything in it: "+", the words, emoji, photo, voice ──
                     if (_voice)
                       VoiceRecordBar(onSend: _sendVoice, onClose: _closeVoice)
                     else
                       Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                      child: Container(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      decoration: BoxDecoration(
+                          color: AppColors.bgSurface,
+                          borderRadius: AppRadii.lgR),
+                      // The buttons stay beside the last line while a long
+                      // message makes the field taller.
                       child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -2413,38 +2401,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 builder: (_, value, __) =>
                                     value.text.trim().isNotEmpty ||
                                             _editing != null
-                                        ? const SizedBox.shrink()
+                                        ? const SizedBox(width: 12)
                                         : Padding(
-                                            padding: const EdgeInsets.only(
-                                                right: 8, bottom: 4),
+                                            padding: const EdgeInsets.fromLTRB(
+                                                4, 0, 6, 4),
                                             child: _attachButton())),
-                            // Шилэн pill — зүүн талд emoji toggle, текст сунадаг
-                            Expanded(
-                                child: Container(
-                              constraints: const BoxConstraints(minHeight: 52),
-                              decoration: BoxDecoration(
-                                  color: AppColors.bgSurface,
-                                  borderRadius: AppRadii.lgR),
-                              // The buttons stay beside the last line while
-                              // a long message makes the field taller.
-                              child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                const SizedBox(width: 4),
-                                // Emoji/sticker панел toggle (нээлттэй үед keyboard icon)
-                                IconButton(
-                                    onPressed: _sending
-                                        ? null
-                                        : _toggleEmoji,
-                                    tooltip: 'Emoji / Sticker',
-                                    icon: SculptedIcon(
-                                        _showEmoji
-                                            ? Icons.keyboard_outlined
-                                            : Icons.emoji_emotions_outlined,
-                                        size: 22,
-                                        color: _showEmoji
-                                            ? AppColors.neonCyan
-                                            : AppColors.textSecondary)),
                                 Expanded(
                                     child: TextField(
                                         controller: _ctrl,
@@ -2508,6 +2469,20 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                   ),
                                               ],
                                             ))),
+                                // Emoji/sticker панел toggle (нээлттэй үед keyboard icon)
+                                IconButton(
+                                    onPressed: _sending
+                                        ? null
+                                        : _toggleEmoji,
+                                    tooltip: 'Emoji / Sticker',
+                                    icon: SculptedIcon(
+                                        _showEmoji
+                                            ? Icons.keyboard_outlined
+                                            : Icons.emoji_emotions_outlined,
+                                        size: 22,
+                                        color: _showEmoji
+                                            ? AppColors.neonCyan
+                                            : AppColors.textSecondary)),
                                 ValueListenableBuilder<TextEditingValue>(
                                     valueListenable: _ctrl,
                                     builder: (_, value, __) => _sendingPhoto
@@ -2534,15 +2509,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                     size: 22,
                                                     color: AppColors
                                                         .textSecondary))),
-                                const SizedBox(width: 6),
-                              ]),
-                            )),
-                            const SizedBox(width: 10),
-                            // SEND — gradient circle FAB 44 + glow, дарахад агшина.
-                            // Composer хоосон үед: glow-гүй, бүдэг дүүргэлт, дарагдахгүй.
+                            // Send, or speak while nothing is written.
                             Padding(
                                 // In line with "+", in the middle of the pill.
-                                padding: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.only(
+                                    right: 4, bottom: 4),
                                 child: ValueListenableBuilder<bool>(
                                 valueListenable: _canSend,
                                 builder: (_, canSend, __) {
@@ -2583,15 +2554,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                         : null,
                                                     color: lit
                                                         ? null
-                                                        : AppColors.bgSurface,
-                                                    boxShadow: lit
-                                                        ? AppColors.glowShadow(AppColors.accentStart,
-                                                            alpha: 0.45,
-                                                            blur: 18,
-                                                            offset:
-                                                                const Offset(
-                                                                    0, 8))
-                                                        : null),
+                                                        : AppColors.bgSurface),
                                                 child: _sending
                                                     ? const Padding(
                                                         padding: EdgeInsets.all(12),
@@ -2600,7 +2563,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                           )));
                                 })),
                           ]),
-                    ),
+                    )),
                     if (_showEmoji)
                       ChatEmojiPanel(
                           onEmoji: _addEmoji, onSticker: _sendSticker),
@@ -2905,7 +2868,7 @@ class _ThreadErrorState extends StatelessWidget {
       ]));
 }
 
-// ── Centered glass date-divider chip ──
+// ── The day over the messages while scrolling: on a ground, to be read there ──
 class _DateChip extends StatelessWidget {
   final String label;
   const _DateChip({required this.label});

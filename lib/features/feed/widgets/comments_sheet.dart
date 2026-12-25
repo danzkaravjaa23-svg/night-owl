@@ -93,6 +93,68 @@ Future<bool> confirmDeleteComment(
   return confirmed == true;
 }
 
+/// What a comment's "···", or a long press on it, offers. Under every row the
+/// words stood in the way of what people wrote.
+typedef CommentOption = (IconData icon, String label, VoidCallback act);
+
+List<CommentOption> commentOptions(
+        {required bool pinned,
+        VoidCallback? onPin,
+        VoidCallback? onEdit,
+        VoidCallback? onDelete,
+        VoidCallback? onReport}) =>
+    [
+      if (onPin != null)
+        (
+          Icons.push_pin_outlined,
+          pinned ? tr('Бэхэлснийг болих') : tr('Бэхлэх'),
+          onPin
+        ),
+      if (onEdit != null) (Icons.edit_outlined, tr('Засах'), onEdit),
+      if (onReport != null) (Icons.flag_outlined, tr('Мэдээлэх'), onReport),
+      if (onDelete != null)
+        (Icons.delete_outline_rounded, tr('Устгах'), onDelete),
+    ];
+
+Future<void> showCommentOptions(
+    BuildContext context, List<CommentOption> options) async {
+  HapticFeedback.selectionClick();
+  final act = await showAppSheet<VoidCallback>(
+    context: context,
+    builder: (sheet) => SafeArea(
+      top: false,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final (icon, label, act) in options)
+          ListTile(
+              leading: Icon(icon, color: AppColors.textPrimary),
+              title: Text(label),
+              onTap: () => Navigator.of(sheet).pop(act)),
+      ]),
+    ),
+  );
+  act?.call();
+}
+
+/// The "···" beside "Хариулах".
+class CommentMore extends StatelessWidget {
+  final VoidCallback onTap;
+  const CommentMore({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tr('Бусад үйлдэл'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+              width: 44,
+              child: Icon(Icons.more_horiz_rounded,
+                  size: 16, color: AppColors.textSecondary)),
+        ),
+      );
+}
+
 /// My comment [c] in a window to correct it. What went wrong, if it did.
 Future<String?> editComment(BuildContext context, Comment c) async {
   final container = ProviderScope.containerOf(context, listen: false);
@@ -553,7 +615,7 @@ class _CommentTile extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-                0, AppSpacing.x1, AppSpacing.x8, AppSpacing.x2),
+                0, AppSpacing.x1, AppSpacing.x6, AppSpacing.x2),
             child: Text(word,
                 style: AppTextStyles.bodyXs.copyWith(
                     color: AppColors.textSecondary,
@@ -566,7 +628,17 @@ class _CommentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = comment.author;
     final name = UserProfile.labelOf(a);
-    return Padding(
+    void more() => showCommentOptions(
+        context,
+        commentOptions(
+            pinned: pinned,
+            onPin: onPin,
+            onEdit: onEdit,
+            onReport: isOwn ? null : onReport,
+            onDelete: canDelete ? onDelete : null));
+    return GestureDetector(
+      onLongPress: more,
+      child: Padding(
       // The bottom 8 is inside the "Хариулах" target below.
       padding: EdgeInsets.fromLTRB(isReply ? 56 : 16, 8, 4, 0),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -604,13 +676,9 @@ class _CommentTile extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             TaggedText(comment.body, style: AppTextStyles.bodyMd),
-            Wrap(children: [
+            Row(children: [
               _action(tr('Хариулах'), onReply),
-              if (onEdit != null) _action(tr('Засах'), onEdit!),
-              if (onPin != null)
-                _action(pinned ? tr('Бэхэлснийг болих') : tr('Бэхлэх'), onPin!),
-              if (canDelete) _action(tr('Устгах'), onDelete),
-              if (!isOwn) _action(tr('Мэдээлэх'), onReport),
+              CommentMore(onTap: more),
             ]),
           ]),
         ),
@@ -640,6 +708,6 @@ class _CommentTile extends StatelessWidget {
           ),
         ),
       ]),
-    );
+    ));
   }
 }

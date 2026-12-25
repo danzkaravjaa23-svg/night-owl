@@ -38,11 +38,14 @@ import '../../../core/share/share_sheet.dart';
 import '../services/saved_collections_service.dart';
 import '../widgets/comments_sheet.dart'
     show
+        CommentMore,
+        commentOptions,
         CommentsClosed,
-        PinnedCommentLabel,
         confirmDeleteComment,
         editComment,
-        pinComment;
+        pinComment,
+        PinnedCommentLabel,
+        showCommentOptions;
 import '../widgets/likers_sheet.dart';
 import '../widgets/tag_suggestions.dart';
 import '../widgets/tagged_text.dart';
@@ -730,9 +733,6 @@ class _PostHeaderSkeleton extends StatelessWidget {
       );
 }
 
-/// Photos whose shape is known, so one opened again has its height at once.
-final _photoShapes = <String, double>{};
-
 /// The photo of a post at its own shape, a tall one cut at 3:4 as in the
 /// feeds people know, so its buttons and words are on the first screen too.
 /// Until its shape is known it stands as tall as the page's skeleton, and
@@ -752,18 +752,17 @@ class _DetailPhotoState extends State<_DetailPhoto> {
         curve: Curves.easeOutCubic,
         alignment: Alignment.topCenter,
         child: AspectRatio(
-          aspectRatio: _photoShapes[widget.url] ?? _DetailPhoto.tallest,
+          aspectRatio: (photoShapes[widget.url] ?? _DetailPhoto.tallest)
+              .clamp(_DetailPhoto.tallest, 1.91),
           child: AuthorizedImage(
             imageUrl: widget.url,
             width: double.infinity,
             fit: BoxFit.cover,
             memCacheWidth: 1440,
             onSize: (size) {
-              final shape = (size.width / size.height)
-                  .clamp(_DetailPhoto.tallest, 1.91)
-                  .toDouble();
-              if (_photoShapes[widget.url] == shape) return;
-              _photoShapes[widget.url] = shape;
+              final shape = size.width / size.height;
+              if (photoShapes[widget.url] == shape) return;
+              photoShapes[widget.url] = shape;
               if (mounted) setState(() {});
             },
             placeholder: (_, __) => ColoredBox(color: AppColors.bgSurface),
@@ -1322,12 +1321,32 @@ class _CommentTileState extends State<_CommentTile> {
     }
   }
 
+  void _more() {
+    final comment = widget.comment;
+    showCommentOptions(
+        context,
+        commentOptions(
+            pinned: widget.pinned,
+            onPin: widget.onPin,
+            onEdit: widget.onEdit,
+            onReport: widget.isOwn
+                ? null
+                : () => showReportSheet(context,
+                    targetType: 'comment',
+                    targetId: comment.id,
+                    authorId: comment.userId,
+                    authorName: comment.author?.username),
+            onDelete: widget.canDelete ? widget.onDelete : null));
+  }
+
   @override
   Widget build(BuildContext context) {
     final comment = widget.comment;
     final author = comment.author;
     // Мөрийн хэмнэл: avatar 34 (reply 28), зай 12
-    return Padding(
+    return GestureDetector(
+      onLongPress: _more,
+      child: Padding(
       padding: EdgeInsets.fromLTRB(widget.isReply ? 54 : 20, 10, 20, 4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _Press(
@@ -1361,7 +1380,7 @@ class _CommentTileState extends State<_CommentTile> {
             TaggedText(comment.body,
                 style: AppTextStyles.bodyMd.copyWith(height: 1.4)),
             // Үйлдлийн мөр — текст 11px хэвээр, харин хүрэлтийн талбай 44px
-            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Row(children: [
               _Press(
                 scale: 0.95,
                 onTap: widget.onReply,
@@ -1372,45 +1391,7 @@ class _CommentTileState extends State<_CommentTile> {
                           fontWeight: FontWeight.w600)),
                 ),
               ),
-              if (!widget.isOwn)
-                TextButton.icon(
-                    onPressed: () => showReportSheet(context,
-                        targetType: 'comment',
-                        targetId: comment.id,
-                        authorId: comment.userId,
-                        authorName: comment.author?.username),
-                    icon: const Icon(Icons.flag_outlined, size: 16),
-                    label: Text(tr('Мэдээлэх'))),
-              for (final (word, act) in [
-                if (widget.onEdit case final act?) (tr('Засах'), act),
-                if (widget.onPin case final act?)
-                  (
-                    widget.pinned ? tr('Бэхэлснийг болих') : tr('Бэхлэх'),
-                    act
-                  ),
-              ])
-                _Press(
-                  scale: 0.95,
-                  onTap: act,
-                  child: _TapTarget(
-                    child: Text(word,
-                        style: AppTextStyles.bodyXs.copyWith(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w600)),
-                  ),
-                ),
-              if (widget.canDelete) ...[
-                const SizedBox(width: 8),
-                _Press(
-                  scale: 0.95,
-                  onTap: widget.onDelete,
-                  child: _TapTarget(
-                    child: Text(tr('Устгах'),
-                        style: AppTextStyles.bodyXs
-                            .copyWith(color: AppColors.textTertiary)),
-                  ),
-                ),
-              ],
+              SizedBox(height: 44, child: CommentMore(onTap: _more)),
             ]),
           ]),
         ),
@@ -1445,7 +1426,7 @@ class _CommentTileState extends State<_CommentTile> {
           ),
         ),
       ]),
-    );
+    ));
   }
 }
 
@@ -1564,39 +1545,37 @@ class _CommentInput extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Semantics(
-            button: true,
-            enabled: !sending,
-            label: tr('Илгээх'),
-            child: _Press(
-              scale: 0.88,
-              onTap: sending ? null : onSend,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 44, height: 44,
-                // Primary CTA — неон glow сүүдэр
-                decoration: BoxDecoration(
-                  gradient: sending ? null : AppColors.accentGradient,
-                  color: sending ? AppColors.bgSurface : null,
-                  shape: BoxShape.circle,
-                  boxShadow: sending
-                      ? null
-                      : [
-                          BoxShadow(
-                              color:
-                                  AppColors.accentStart.withValues(alpha: 0.35),
-                              blurRadius: 18,
-                              spreadRadius: -2),
-                        ],
+          // Quiet until there is something to send.
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (_, value, __) {
+              final lit = !sending && value.text.trim().isNotEmpty;
+              return Semantics(
+                button: true,
+                enabled: lit,
+                label: tr('Илгээх'),
+                child: _Press(
+                  scale: 0.88,
+                  onTap: lit ? onSend : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                        color: lit ? AppColors.accentStart : AppColors.bgSurface,
+                        shape: BoxShape.circle),
+                    child: sending
+                        ? Padding(
+                            padding: const EdgeInsets.all(13),
+                            child: CircularProgressIndicator(
+                                color: AppColors.accentText, strokeWidth: 2))
+                        : Icon(AppIcons.send,
+                            color: lit ? Colors.white : AppColors.textTertiary,
+                            size: 20),
+                  ),
                 ),
-                child: sending
-                    ? Padding(
-                        padding: const EdgeInsets.all(13),
-                        child: CircularProgressIndicator(
-                            color: AppColors.accentText, strokeWidth: 2))
-                    : const Icon(AppIcons.send, color: Colors.white, size: 20),
-              ),
-            ),
+              );
+            },
           ),
         ]),
       ]),

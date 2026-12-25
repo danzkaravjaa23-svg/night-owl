@@ -943,6 +943,7 @@ void main() {
         await tester.tap(find.byIcon(AppIcons.like));
       } else {
         await tester.enterText(find.byType(TextField), 'First post draft');
+        await tester.pump();
         await tester.tap(find.byIcon(Icons.send_rounded));
       }
       await tester.pump();
@@ -1017,6 +1018,7 @@ void main() {
               home: PostDetailScreen(postId: 'comment-post'))));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Nice place');
+      await tester.pump();
       await tester.tap(find.byIcon(Icons.send_rounded));
       await tester.pumpAndSettle();
       expect(insert, isNotNull);

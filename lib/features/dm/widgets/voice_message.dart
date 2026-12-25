@@ -30,9 +30,8 @@ class VoiceStartButton extends StatelessWidget {
         child: IconButton(
             key: const ValueKey('voice-start'),
             tooltip: tr('Дуут мессеж бичих'),
-            style: IconButton.styleFrom(backgroundColor: AppColors.bgSurface),
             onPressed: onTap,
-            icon: Icon(Icons.mic_rounded,
+            icon: Icon(Icons.mic_none_rounded,
                 size: 22, color: AppColors.textSecondary)),
       );
 }

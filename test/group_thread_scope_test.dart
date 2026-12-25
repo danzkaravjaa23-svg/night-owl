@@ -79,6 +79,11 @@ class _Files extends ChatFiles {
       const ChatFile(path: '/fixture/menu.pdf', name: 'menu.pdf', size: 9);
 }
 
+/// In the bar on top; the name also stands above the first message.
+Finder _inBar(String name) => find.descendant(
+    of: find.byWidgetPredicate((widget) => widget is PreferredSizeWidget),
+    matching: find.text(name));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late String account;
@@ -514,7 +519,7 @@ void main() {
   testWidgets('member modal hides previous-account names on switch',
       (tester) async {
     await mount(tester);
-    await tester.tap(find.text('Group eq.$_group'));
+    await tester.tap(_inBar('Group eq.$_group'));
     await tester.pumpAndSettle();
     expect(find.text('@private_member_$_a'), findsWidgets);
     await signIn(_b);
@@ -529,7 +534,7 @@ void main() {
       (tester) async {
     groupOwner = _b;
     await mount(tester);
-    await tester.tap(find.text('Group eq.$_group'));
+    await tester.tap(_inBar('Group eq.$_group'));
     await tester.pumpAndSettle();
     expect(find.text('Группээс гарах'), findsOneWidget);
     expect(find.text('Гишүүн нэмэх'), findsNothing);
@@ -549,7 +554,7 @@ void main() {
       return null;
     };
     await mount(tester);
-    await tester.tap(find.text('Group eq.$_group'));
+    await tester.tap(_inBar('Group eq.$_group'));
     await tester.pumpAndSettle();
     // The maker sees whom they wait for, below the members.
     expect(find.text('@asked'), findsOneWidget);
@@ -579,7 +584,7 @@ void main() {
       (tester) async {
     groupOwner = _b;
     await mount(tester);
-    await tester.tap(find.text('Group eq.$_group'));
+    await tester.tap(_inBar('Group eq.$_group'));
     await tester.pumpAndSettle();
     expect(find.text('Урилга илгээсэн'), findsNothing);
     expect(requests.where((r) => r.url.path.endsWith('/rpc/group_invited')),
@@ -619,7 +624,7 @@ void main() {
   testWidgets('member picker cannot submit selection after switching accounts',
       (tester) async {
     await mount(tester);
-    await tester.tap(find.text('Group eq.$_group'));
+    await tester.tap(_inBar('Group eq.$_group'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Гишүүн нэмэх'));
     await tester.pumpAndSettle();
@@ -640,7 +645,7 @@ void main() {
   testWidgets('old leave confirmation cannot leave using a new account',
       (tester) async {
     await mount(tester);
-    await tester.tap(find.text('Group eq.$_group'));
+    await tester.tap(_inBar('Group eq.$_group'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Группээс гарах'));
     await tester.pumpAndSettle();
@@ -700,7 +705,7 @@ void main() {
     await mount(tester, size: const Size(320, 640), scale: 1.5);
     expect(find.byType(TextField), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Group eq.$_group'));
+    await tester.tap(_inBar('Group eq.$_group'));
     await tester.pumpAndSettle();
     expect(find.text('Группээс гарах'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -773,7 +778,7 @@ void main() {
       return null;
     };
     await mount(tester);
-    GroupAvatar shown() => tester.widget(find.byType(GroupAvatar));
+    GroupAvatar shown() => tester.widget(find.byType(GroupAvatar).first);
     expect(shown().photo, isNull);
     await tester.tap(find.byTooltip('Гишүүд'));
     await tester.pumpAndSettle();
@@ -949,7 +954,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls.last.$1, 'rename_group');
     expect(calls.last.$2, {'p_group': _group, 'p_name': 'Friday owls'});
-    expect(find.text('Friday owls'), findsOneWidget);
+    expect(_inBar('Friday owls'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

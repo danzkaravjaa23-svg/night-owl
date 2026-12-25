@@ -268,8 +268,25 @@ void main() {
       expect(find.text('Бэхэлсэн'), findsOneWidget);
       expect(top('c2'), lessThan(top('answer')));
       expect(top('answer'), lessThan(top('c1')));
-      // An answer cannot be pinned: only "c1" offers it.
+      // The rest waits behind "···": pinned "c2", its answer, then "c1".
+      Future<void> more(int row) async {
+        await tester.tap(find.byType(CommentMore).at(row));
+        await tester.pumpAndSettle();
+      }
+
+      await more(1);
+      expect(find.text('Мэдээлэх'), findsOneWidget);
+      expect(find.text('Бэхлэх'), findsNothing, reason: 'an answer');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      // A long press opens the same.
+      await tester
+          .longPress(find.textContaining('body of c1', findRichText: true));
+      await tester.pumpAndSettle();
       expect(find.text('Бэхлэх'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await more(0);
       await tester.tap(find.text('Бэхэлснийг болих'));
       await tester.pumpAndSettle();
       expect(saved.single, {'pinned_comment': null});
@@ -307,7 +324,14 @@ void main() {
               _comment('theirs', at: DateTime.now()),
             ]))
       ]);
-      expect(find.text('Засах'), findsOneWidget);
+      for (final (row, offered) in const [(0, false), (2, false), (1, true)]) {
+        await tester.tap(find.byType(CommentMore).at(row));
+        await tester.pumpAndSettle();
+        expect(find.text('Засах'), offered ? findsOneWidget : findsNothing);
+        if (offered) break;
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text('Засах'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -374,7 +398,9 @@ void main() {
       await send();
       expect(onCard(container), 4, reason: 'the server counts no held one');
 
-      await tester.tap(inSheet(find.text('Устгах')));
+      await tester.tap(inSheet(find.byType(CommentMore)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Устгах'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Устгах'));
       await tester.pumpAndSettle();
@@ -395,7 +421,9 @@ void main() {
           return json(r, '20000000-0000-4000-8000-000000000001');
         }))),
       ]);
-      await tester.tap(inSheet(find.text('Мэдээлэх')));
+      await tester.tap(inSheet(find.byType(CommentMore)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Мэдээлэх'));
       await tester.pumpAndSettle();
       final reason = find.byKey(const ValueKey('report-reason-spam'));
       await tester.ensureVisible(reason);
@@ -607,7 +635,10 @@ void main() {
       final container = await openPost(tester,
           comments: commentsProvider('post-1')
               .overrideWith((ref) => Stream.value(rows)));
-      await tester.ensureVisible(find.text('Устгах'));
+      final more = find.byType(CommentMore).first;
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Устгах'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Устгах'));
