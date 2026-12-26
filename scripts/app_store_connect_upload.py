@@ -77,6 +77,7 @@ EXTERNAL_CANDIDATE_36 = ROOT / 'build/ios-signing/c3e6eaadf0626b55a55e632e2f5500
 EXTERNAL_CANDIDATE_37 = ROOT / 'build/ios-signing/83cbfd7492bfdfbd25fd47e5a00e43c9528f1e59-1.0.0-37-staging-external'
 EXTERNAL_CANDIDATE_38 = ROOT / 'build/ios-signing/5ec24d84cf1c1f5e806a539d63d496b0038b9695-1.0.0-38-staging-external'
 EXTERNAL_CANDIDATE_39 = ROOT / 'build/ios-signing/d74ca77e41d85c950b05254b4e7e27fb4a0770ff-1.0.0-39-staging-external'
+EXTERNAL_CANDIDATE_40 = ROOT / 'build/ios-signing/b826589a766b4ce65fab31e83fe51de3fc67ef83-1.0.0-40-staging-external'
 PROFILES = {
     'internal-staging-1': {
         'CANDIDATE': CANDIDATE, 'DEFAULT_IPA': DEFAULT_IPA, 'DEFAULT_STATE': DEFAULT_STATE,
@@ -310,6 +311,12 @@ PROFILES = {
         'DEFAULT_STATE': EXTERNAL_CANDIDATE_39 / 'direct-upload-state.json',
         'BUILD': '39', 'SHA256': 'b4c8ae04f6234439980e97013867b93f0ef90542d22bc4b21225c19753f24bf6',
         'IPA_SIZE': 65627855, 'INTERNAL_ONLY': False, 'EXPECTED_AUDIENCE': 'APP_STORE_ELIGIBLE'},
+    'external-staging-40': {
+        'CANDIDATE': EXTERNAL_CANDIDATE_40,
+        'DEFAULT_IPA': EXTERNAL_CANDIDATE_40 / 'export/night_owl_ub.ipa',
+        'DEFAULT_STATE': EXTERNAL_CANDIDATE_40 / 'direct-upload-state.json',
+        'BUILD': '40', 'SHA256': 'de5529cb60656fff51cd10d7b0ec734ed6b1679537aecf1c684d9f3458596d5a',
+        'IPA_SIZE': 66226111, 'INTERNAL_ONLY': False, 'EXPECTED_AUDIENCE': 'APP_STORE_ELIGIBLE'},
 }
 API_HOST = 'api.appstoreconnect.apple.com'
 API = 'https://' + API_HOST
