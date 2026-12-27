@@ -104,7 +104,8 @@ Future<void> _blockWithConfirmation(BuildContext context,
 /// [authorId] and [authorName] (the person behind the content) let "Надад
 /// зүгээр л таалагдахгүй байна" offer to mute or block them instead.
 /// [note] goes to the moderator before what the person writes, for something
-/// that leaves no trace to look at, such as a live.
+/// that leaves no trace to look at, such as a live. [onBlocked] runs when they
+/// were blocked from here.
 ///
 /// Sheet нь root navigator дээр (showAppSheet, DS-02): sheet-ийг зөвхөн
 /// sheet-ийн context-оор хаана; toast нь [context]-оор, sheet хаагдсаны
@@ -117,6 +118,7 @@ Future<void> showReportSheet(
   String? authorId,
   String? authorName,
   String? note,
+  VoidCallback? onBlocked,
 }) async {
   final sent = await showAppSheet<bool>(
     context: context,
@@ -126,7 +128,8 @@ Future<void> showReportSheet(
         title: title,
         authorId: targetType == 'user' ? targetId : authorId,
         authorName: authorName,
-        note: note),
+        note: note,
+        onBlocked: onBlocked),
   );
   if (sent == true && context.mounted) {
     _toast(context, tr('Мэдээлэл хүлээн авлаа. Модератор шалгана.'));
@@ -136,13 +139,15 @@ Future<void> showReportSheet(
 class _ReportForm extends ConsumerStatefulWidget {
   final String targetType, targetId;
   final String? title, authorId, authorName, note;
+  final VoidCallback? onBlocked;
   const _ReportForm(
       {required this.targetType,
       required this.targetId,
       this.title,
       this.authorId,
       this.authorName,
-      this.note});
+      this.note,
+      this.onBlocked});
   @override
   ConsumerState<_ReportForm> createState() => _ReportFormState();
 }
@@ -267,7 +272,8 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                             _reason == dislikeReason.code)
                           _DislikeChoices(
                               authorId: widget.authorId,
-                              authorName: widget.authorName),
+                              authorName: widget.authorName,
+                              onBlocked: widget.onBlocked),
                       ],
                       if (_reason != dislikeReason.code) ...[
                         TextField(
@@ -308,7 +314,8 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
 /// moderators; it offers to stop seeing the person instead.
 class _DislikeChoices extends StatelessWidget {
   final String? authorId, authorName;
-  const _DislikeChoices({this.authorId, this.authorName});
+  final VoidCallback? onBlocked;
+  const _DislikeChoices({this.authorId, this.authorName, this.onBlocked});
 
   @override
   Widget build(BuildContext context) {
@@ -357,7 +364,8 @@ class _DislikeChoices extends StatelessWidget {
                         service: service,
                         session: session,
                         userId: id,
-                        username: name.isEmpty ? tr('хэрэглэгч') : name)
+                        username: name.isEmpty ? tr('хэрэглэгч') : name,
+                        onBlocked: onBlocked)
                     .whenComplete(session.close);
               },
               icon: const Icon(Icons.block),
@@ -419,7 +427,11 @@ Future<void> showUserOptionsSheet(
                       targetId: userId,
                       authorName: username,
                       note: reportNote,
-                      title: tr('@{0}-г юунд мэдээлэх вэ?', [username]));
+                      title: tr('@{0}-г юунд мэдээлэх вэ?', [username]),
+                      // The page may be gone by the time they are blocked.
+                      onBlocked: () {
+                        if (context.mounted) onBlocked?.call();
+                      });
                 },
               ),
               Consumer(builder: (_, ref, __) {
@@ -620,7 +632,10 @@ Future<void> showPostOptionsSheet(
                         targetType: 'post',
                         targetId: postId,
                         authorId: authorId,
-                        authorName: authorUsername);
+                        authorName: authorUsername,
+                        onBlocked: () {
+                          if (context.mounted) onBlocked?.call();
+                        });
                   },
                 ),
                 ListTile(

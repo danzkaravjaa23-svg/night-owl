@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,18 +93,64 @@ final callLayerProvider =
     StateNotifierProvider<CallLayerController, ActiveCall?>(
         (_) => CallLayerController());
 
+/// On Android LiveKit has one sound session for the whole app and ends it with
+/// every room that closes, whoever is in another one by then: the next live, or
+/// a call, went on almost without sound. The app keeps it itself, from the
+/// first room to the last.
+class RoomSound {
+  final Future<void> Function() start, stop;
+  RoomSound({required this.start, required this.stop});
+  final _rooms = <lk.Room>{};
+
+  Future<void> hold(lk.Room room) {
+    _rooms.add(room);
+    room.onDispose(() async {
+      _rooms.remove(room);
+      if (_rooms.isEmpty) await stop();
+    });
+    return start();
+  }
+}
+
+final _sound = RoomSound(start: () {
+  final phone = lk.AudioManager.instance;
+  // ignore: experimental_member_use
+  return phone.setAudioSessionOptions(phone.options);
+}, stop: () {
+  // ignore: experimental_member_use
+  return lk.AudioManager.instance.deactivateAudioSession();
+});
+
+/// Joins a room. Whoever gets it has to dispose of it.
+Future<lk.Room> openRoom(MediaGrant grant) async {
+  final room = lk.Room(
+      roomOptions: const lk.RoomOptions(adaptiveStream: true, dynacast: true));
+  try {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await _sound.hold(room);
+    }
+    // Longer than anything LiveKit waits for itself; without it a server that
+    // says nothing would keep the room, and the phone's sound, for ever.
+    await room
+        .connect(grant.url, grant.token)
+        .timeout(const Duration(seconds: 60));
+    return room;
+  } catch (_) {
+    unawaited(room.dispose());
+    rethrow;
+  }
+}
+
 /// Connects to a LiveKit room. Replaced in tests, which have no WebRTC.
 typedef RoomConnector = Future<lk.Room> Function(MediaGrant grant,
     {required bool camera, bool microphone});
 
 Future<lk.Room> connectLiveKitRoom(MediaGrant grant,
     {required bool camera, bool microphone = true}) async {
-  final room = lk.Room(
-      roomOptions: const lk.RoomOptions(adaptiveStream: true, dynacast: true));
   // Somebody who only listens hears it loud: LiveKit keeps the last choice for
   // the whole app, and a voice call leaves the earpiece.
   if (!microphone) await lk.Hardware.instance.setSpeakerphoneOn(true);
-  await room.connect(grant.url, grant.token);
+  final room = await openRoom(grant);
   // A call answered on the lock screen cannot use the camera (and may not
   // be allowed the microphone yet): it still connects, and they can be
   // turned on from the call screen.
@@ -400,6 +447,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
       if (!mounted || _stage == _Stage.ended) return;
       final camera = _cameraOn && _appActive;
       if (!camera && _cameraOn) setState(() => _cameraOn = false);
+      // Before the first words are heard: LiveKit begins with the last choice
+      // of the whole app, and with the loudspeaker.
+      await lk.Hardware.instance.setSpeakerphoneOn(_speaker);
       final room = await ref.read(roomConnectorProvider)(grant, camera: camera);
       if (!mounted || _stage == _Stage.ended) {
         await room.disconnect();
@@ -424,15 +474,13 @@ class _CallScreenState extends ConsumerState<CallScreen>
         ..on<lk.RoomDisconnectedEvent>((_) {
           if (_stage != _Stage.ended) _close(tr('Холболт тасарлаа'));
         });
-      await lk.Hardware.instance.setSpeakerphoneOn(_speaker);
-      if (_room != room) return; // The call ended meanwhile.
       // The screen goes dark at the ear while a voice call is on the earpiece.
       if (!_video) _awake.proximity(!_speaker);
       if (!widget.args.outgoing) _markConnected();
       // Already in the room before its events were listened to.
       if (_partner != null) _answered();
-      _readMic(tell: true);
-      // The button was pressed, or the app left, while the room was joined.
+      // The buttons were pressed, or the app left, while the room was joined.
+      _micOffByHand ? unawaited(_setMic(false)) : _readMic(tell: true);
       final wanted = _cameraOn && !_away;
       if (wanted != camera) {
         unawaited(_setCamera(wanted));

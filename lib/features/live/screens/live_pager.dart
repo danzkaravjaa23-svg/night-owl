@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,12 +18,21 @@ class LivePager extends ConsumerStatefulWidget {
 
 class _LivePagerState extends ConsumerState<LivePager> {
   late final _ids = [widget.liveId];
+  late final Timer _again;
   int _page = 0;
 
   @override
   void initState() {
     super.initState();
     _ask();
+    // Others begin and end while this one is watched.
+    _again = Timer.periodic(const Duration(seconds: 30), (_) => _ask());
+  }
+
+  @override
+  void dispose() {
+    _again.cancel();
+    super.dispose();
   }
 
   /// What is on now goes after this one; what ended meanwhile is left out.
@@ -45,6 +56,10 @@ class _LivePagerState extends ConsumerState<LivePager> {
       color: Colors.black,
       child: PageView.builder(
           scrollDirection: Axis.vertical,
+          // A flick would take the comment that is being written along.
+          physics: MediaQuery.viewInsetsOf(context).bottom > 0
+              ? const NeverScrollableScrollPhysics()
+              : null,
           itemCount: _ids.length,
           onPageChanged: (page) {
             setState(() => _page = page);

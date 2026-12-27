@@ -12,7 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/permission_hint.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../calls/screens/call_screen.dart' show callLayerProvider;
+import '../../calls/screens/call_screen.dart' show callLayerProvider, openRoom;
 import '../../calls/services/camera_switch.dart';
 import '../services/media_service.dart';
 import '../widgets/live_comments.dart';
@@ -45,10 +45,8 @@ typedef LiveRoomOpener = Future<lk.Room> Function(
 
 Future<lk.Room> openLiveRoom(
     MediaGrant grant, lk.LocalVideoTrack camera) async {
-  final room = lk.Room(
-      roomOptions: const lk.RoomOptions(adaptiveStream: true, dynacast: true));
+  final room = await openRoom(grant);
   try {
-    await room.connect(grant.url, grant.token);
     await room.localParticipant?.publishVideoTrack(camera);
     await room.localParticipant?.setMicrophoneEnabled(true);
     return room;

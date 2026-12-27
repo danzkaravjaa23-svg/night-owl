@@ -159,8 +159,10 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConstrainedBox(
+          Container(
             constraints: const BoxConstraints(maxHeight: 220),
+            // The words leave a part of the picture free.
+            padding: const EdgeInsets.only(right: 66),
             child: ShaderMask(
               shaderCallback: (rect) => const LinearGradient(
                   begin: Alignment.topCenter,
@@ -169,10 +171,11 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
                   stops: [0, .25]).createShader(rect),
               blendMode: BlendMode.dstIn,
               child: ListView(
+                // While they all fit, a pull is for the next live (LivePager).
+                primary: false,
                 reverse: true,
                 shrinkWrap: true,
-                // The words leave a part of the picture free.
-                padding: const EdgeInsets.only(right: 66),
+                padding: EdgeInsets.zero,
                 children: [
                   for (final row in _rows.reversed)
                     if (!blocked.contains(row['user_id'])) _comment(row),

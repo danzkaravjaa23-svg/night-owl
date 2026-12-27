@@ -532,13 +532,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ctx, s, VenueCodeScreen(venueRef: s.pathParameters['ref']!))),
       GoRoute(
           path: AppRoutes.goLive,
-          pageBuilder: (ctx, s) => _sheetPage(ctx, s, const GoLiveScreen())),
+          pageBuilder: (ctx, s) => _sheetPage(
+              ctx, s, const DarkSystemUi(child: GoLiveScreen()))),
       GoRoute(
           path: AppRoutes.liveView,
           // HTML5 video platform view — transition-гүй нээнэ
           pageBuilder: (ctx, s) => NoTransitionPage(
               key: s.pageKey,
-              child: LivePager(liveId: s.pathParameters['id'] ?? ''))),
+              child: DarkSystemUi(
+                  child: LivePager(liveId: s.pathParameters['id'] ?? '')))),
       GoRoute(
           path: AppRoutes.createStory,
           pageBuilder: (ctx, s) {

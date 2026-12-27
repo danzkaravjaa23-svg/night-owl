@@ -176,9 +176,15 @@ class _Room extends Fake implements lk.Room {
   lk.LocalParticipant? get localParticipant => me;
   @override
   Future<void> disconnect() async => log.add('disconnect');
+  final _ends = <Future<void> Function()>[];
+  @override
+  void onDispose(Future<void> Function() func) => _ends.add(func);
   @override
   Future<bool> dispose() async {
     log.add('dispose');
+    for (final end in _ends) {
+      await end();
+    }
     return true;
   }
 }
@@ -730,6 +736,53 @@ void main() {
     expect(rooms.last.log, ['disconnect', 'dispose']);
   });
 
+  LiveItem on(String id) =>
+      LiveItem(id: id, userId: id, title: '', viewers: 1, username: id);
+
+  Future<void> pullUp(WidgetTester tester) async {
+    await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  test('the sound of the phone ends with the last room, not with the first',
+      () async {
+    final log = <String>[];
+    final sound = RoomSound(
+        start: () async => log.add('start'), stop: () async => log.add('stop'));
+    final before = _Room(), next = _Room();
+    await sound.hold(before);
+    await sound.hold(next);
+    await before.dispose(); // late: the next live, or a call, is on already
+    expect(log, ['start', 'start']);
+    await next.dispose();
+    expect(log, ['start', 'start', 'stop']);
+  });
+
+  testWidgets(
+      'a live that began meanwhile is next, but not while a comment is written',
+      (tester) async {
+    media.lives = [on(_live)];
+    await pump(tester, const LivePager(liveId: _live));
+    await tester.pump(const Duration(milliseconds: 100));
+    media.lives = [on(_live), on('later')];
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump();
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    await pullUp(tester);
+    expect(media.calls, ['grant live_view $_live']);
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    await pullUp(tester);
+    expect(media.calls.last, 'grant live_view later');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a viewer who could not join can try again', (tester) async {
     await pump(tester, const LiveViewerScreen(liveId: _live));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1184,6 +1237,27 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(asked, [false]);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a microphone switched off while joining stays off',
+        (tester) async {
+      _noWebRtc();
+      final me = _Me(); // LiveKit turns it on when it joins
+      final grant = media.grantHold = Completer<MediaGrant>();
+      await pump(tester, CallScreen(args: args(outgoing: true)), overrides: [
+        roomConnectorProvider.overrideWithValue(
+            (_, {required camera, microphone = true}) async => _Room()..me = me)
+      ]);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('call-mic')));
+      await tester.pump();
+      grant.complete(const MediaGrant(url: 'wss://example.test', token: 't'));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump();
+      }
+      expect(me.on, isFalse);
+      expect(find.text('Дуугүй'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

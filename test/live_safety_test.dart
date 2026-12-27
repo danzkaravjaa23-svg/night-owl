@@ -12,6 +12,8 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/calls/screens/call_screen.dart'
     show roomConnectorProvider;
+import 'package:night_owl_ub/features/live/providers/live_provider.dart';
+import 'package:night_owl_ub/features/live/screens/live_pager.dart';
 import 'package:night_owl_ub/features/live/screens/live_viewer_screen.dart';
 import 'package:night_owl_ub/features/live/services/media_service.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
@@ -66,8 +68,16 @@ class _Blocks extends BlockMutationService {
 
 class _Media extends MediaService {
   @override
-  Future<MediaGrant> grant(String kind, String id) async =>
-      const MediaGrant(url: 'wss://example.test', token: 't');
+  Future<MediaGrant> grant(String kind, String id) async {
+    joined.add(id);
+    return const MediaGrant(url: 'wss://example.test', token: 't');
+  }
+
+  final joined = <String>[];
+  @override
+  Future<List<LiveItem>> activeLives({String? userId}) async => const [
+        LiveItem(id: 'next', userId: 'n', title: '', viewers: 1, username: 'n')
+      ];
   final removed = <String>[];
   @override
   Future<void> removeViewer(String liveId, String userId) async =>
@@ -98,12 +108,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _Reports reports;
   late _Blocks blocks;
+  late _Media media;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
     reports = _Reports();
     blocks = _Blocks();
+    media = _Media();
     await Supabase.initialize(
       url: 'https://example.test',
       anonKey: 'test-only-anon-key',
@@ -148,7 +160,8 @@ void main() {
   tearDown(() async => Supabase.instance.dispose());
 
   Future<void> watch(WidgetTester tester,
-      {Set<String> blockedIds = const {}}) async {
+      {Set<String> blockedIds = const {},
+      Widget page = const LiveViewerScreen(liveId: _live)}) async {
     // Tall enough for the whole list of reasons.
     tester.view.physicalSize = const Size(390, 2000);
     tester.view.devicePixelRatio = 1;
@@ -157,14 +170,14 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [
           sessionUserIdProvider.overrideWithValue(_me),
-          mediaServiceProvider.overrideWithValue(_Media()),
+          mediaServiceProvider.overrideWithValue(media),
           roomConnectorProvider.overrideWithValue(
               (grant, {required camera, microphone = true}) async => _Room()),
           reportSubmissionServiceProvider.overrideWithValue(reports),
           blockMutationServiceProvider.overrideWithValue(blocks),
           blockedIdsProvider.overrideWith((_) async => blockedIds),
         ],
-        child: const MaterialApp(home: LiveViewerScreen(liveId: _live))));
+        child: MaterialApp(home: page)));
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -224,14 +237,38 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a pull that starts on the comments brings the next live',
+      (tester) async {
+    await watch(tester, page: const LivePager(liveId: _live));
+    expect(media.joined, [_live]);
+    await tester.fling(
+        find.textContaining('Муухай үг'), const Offset(0, -500), 1500);
+    for (var i = 0; i < 2; i++) {
+      await settleSheet(tester);
+    }
+    expect(media.joined, [_live, 'next']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('who I block in my own live leaves it, in another one stays',
       (tester) async {
-    for (final mine in [true, false]) {
+    // Tall enough for the whole list of reasons.
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final (mine, reported) in [
+      (true, false),
+      (true, true),
+      (false, false),
+      (false, true)
+    ]) {
       final media = _Media();
       await tester.pumpWidget(ProviderScope(
           key: UniqueKey(),
           overrides: [
             sessionUserIdProvider.overrideWithValue(_host),
+            reportSubmissionServiceProvider.overrideWithValue(reports),
             mediaServiceProvider.overrideWithValue(media),
             blockMutationServiceProvider.overrideWithValue(blocks),
             blockedIdsProvider.overrideWith((_) async => <String>{}),
@@ -242,11 +279,18 @@ void main() {
       await settleSheet(tester);
       await tester.longPress(find.textContaining('Муухай үг'));
       await settleSheet(tester);
+      if (reported) {
+        await tester.tap(find.text('Мэдээлэх'));
+        await settleSheet(tester);
+        await tester.tap(find.text('Надад зүгээр л таалагдахгүй байна'));
+        await tester.pump();
+      }
       await tester.tap(find.text('@rude_one-г блоклох'));
       await settleSheet(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Блоклох'));
       await settleSheet(tester);
-      expect(media.removed, mine ? ['$_live $_rude'] : isEmpty);
+      expect(media.removed, mine ? ['$_live $_rude'] : isEmpty,
+          reason: 'by way of the report: $reported');
     }
     await tester.pumpWidget(const SizedBox());
   });
