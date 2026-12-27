@@ -119,6 +119,11 @@ final reelsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   return ReelsRepository(SupabaseService.client).load();
 });
 
+/// Kept like the list, so that only the first opening waits for it.
+final reelTasteProvider = FutureProvider<ReelTaste>((ref) =>
+    ReelsRepository(SupabaseService.client)
+        .taste(ref.watch(sessionUserIdProvider) ?? ''));
+
 DateTime? _loadedAt;
 
 /// Whether others may have posted since [reelsProvider] asked.

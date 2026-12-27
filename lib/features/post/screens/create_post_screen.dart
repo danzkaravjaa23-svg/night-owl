@@ -187,6 +187,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 ],
               ));
       if (!mounted || discard != true) return;
+      if (_pendingRow != null) {
+        // It may be on the server all the same.
+        ref.invalidate(feedProvider);
+        ref.read(postsVersionProvider.notifier).state++;
+      }
     }
     setState(() => _allowExit = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -553,7 +558,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _session.isCurrent) {
           if (widget.videoOnly) {
-            context.go(AppRoutes.reels);
+            context.go('${AppRoutes.reels}?id=${_pendingRow!['id']}');
           } else {
             context.canPop() ? context.pop() : context.go(AppRoutes.feed);
           }

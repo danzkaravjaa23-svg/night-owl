@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,8 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/core/constants/community_rules.dart';
+import 'package:night_owl_ub/core/router/app_router.dart' show authGate;
+import 'package:night_owl_ub/features/feed/providers/feed_provider.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/features/auth/screens/setup_screen.dart';
@@ -77,6 +80,7 @@ void main() {
 
   final inviters = <String>[];
   var inviterReply = 'ok';
+  Completer<void>? inviterHold;
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -115,6 +119,7 @@ void main() {
       }
       if (path == '/rest/v1/rpc/name_my_inviter') {
         inviters.add('${(jsonDecode(request.body) as Map)['p_username']}');
+        await inviterHold?.future;
         return response(request, inviterReply);
       }
       if (path == '/auth/v1/user' && request.method == 'PUT') {
@@ -394,6 +399,85 @@ void main() {
       expect(find.textContaining(says), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('a wrong name for who invited me is said after the page is left',
+      (tester) async {
+    inviterReply = 'not_found';
+    inviterHold = Completer();
+    addTearDown(() => inviterHold = null);
+    setupComplete = false;
+    profile = savedProfile();
+    await signIn();
+    await render(tester, height: 1800);
+    await tester.enterText(find.byKey(const ValueKey('setup-inviter')), 'Болд');
+    await tapKey(tester, 'setup-community-agreement');
+    await tapKey(tester, 'setup-save');
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+    expect(inviterHold!.isCompleted, isFalse);
+    // The router goes on as soon as the account is complete (AuthGate).
+    GoRouter.of(tester.element(find.byType(SetupScreen))).go('/feed');
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(SetupScreen), findsNothing);
+    final container =
+        ProviderScope.containerOf(tester.element(find.text('Feed destination')));
+    final feed = container.read(feedProvider.notifier);
+    inviterHold!.complete();
+    await settle(tester);
+    expect(find.textContaining('дахин бичиж болно'), findsOneWidget);
+    expect(container.read(feedProvider.notifier), same(feed),
+        reason: 'the feed that is read already does not start again');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a saved edit goes back, and the page below hears that it ended',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    setupComplete = communityAccepted = true;
+    addTearDown(() => communityAccepted = false);
+    profile = savedProfile();
+    await signIn();
+    var heard = false;
+    final router = GoRouter(
+        initialLocation: '/profile',
+        refreshListenable: authGate, // as in the app
+        routes: [
+          GoRoute(
+              path: '/profile',
+              builder: (context, _) => Scaffold(
+                  body: TextButton(
+                      onPressed: () async {
+                        await context.push('/edit');
+                        heard = true;
+                      },
+                      child: const Text('Edit')))),
+          GoRoute(
+              path: '/edit',
+              builder: (_, __) => SetupScreen(
+                  forceEdit: true,
+                  metadataService: AccountMetadataService(
+                      client: Supabase.instance.client,
+                      httpClient: transport))),
+        ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+        ProviderScope(child: MaterialApp.router(routerConfig: router)));
+    await tester.tap(find.text('Edit'));
+    await settle(tester);
+    expect(find.byType(SetupScreen), findsOneWidget);
+    await tapKey(tester, 'setup-save');
+    await settle(tester);
+    expect(find.byType(SetupScreen), findsNothing);
+    expect(heard, isTrue);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the names for who invited me stand above the keyboard',

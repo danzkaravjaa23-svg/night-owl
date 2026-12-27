@@ -464,29 +464,32 @@ class _SetupScreenState extends State<SetupScreen> {
       }
       if (!mounted || !_isSetupUser(savedUser)) return;
       final container = ProviderScope.containerOf(context, listen: false);
-      final inviter = _inviterCtrl.text.replaceAll('@', '').trim();
-      InviterAnswer? invited;
-      if (!_isEditMode && inviter.isNotEmpty) {
-        // Never in the way of joining: a wrong name can be put right later.
-        invited =
-            await container.read(featherServiceProvider).nameInviter(inviter);
-        if (!mounted || !_isSetupUser(savedUser)) return;
-      }
       container.invalidate(currentProfileProvider);
       container.invalidate(feedProvider);
       container.invalidate(reelsProvider);
       container.invalidate(storiesProvider);
-      authGate.refresh();
-      if (!mounted || !_isSetupUser(savedUser)) return;
-      if (invited != null) {
+      // The router leaves this page as soon as the account is complete. The
+      // answer about the inviter comes later, over the page that is there then.
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final inviter = _inviterCtrl.text.replaceAll('@', '').trim();
+      if (!_isEditMode && inviter.isNotEmpty) {
+        // Never in the way of joining: a wrong name can be put right later.
+        final invited =
+            await container.read(featherServiceProvider).nameInviter(inviter);
+        if (!_isSetupUser(savedUser)) return;
         final again = invited == InviterAnswer.notFound ||
             invited == InviterAnswer.self ||
             invited == InviterAnswer.unavailable;
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        messenger?.showSnackBar(SnackBar(
             content: Text(again
                 ? tr('{0} Профайлынхаа "Өд" хэсгээс дахин бичиж болно.', [invited.message])
                 : invited.message)));
       }
+      if (!mounted) return;
+      // An edit changes nothing the router asks. Asked all the same, it would
+      // bring this page back and leave the ones below waiting for its end.
+      if (!widget.forceEdit) authGate.refresh();
+      if (!mounted || !_isSetupUser(savedUser)) return;
       if (widget.forceEdit) {
         // Засах горим — ирсэн газраа буцна (профайл/тохиргоо)
         showPublicationFeedback(context, SavedContentKind.profile, savedStatus);

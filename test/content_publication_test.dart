@@ -13,6 +13,7 @@ import 'package:http/testing.dart';
 import 'package:image/image.dart' as image;
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
+import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/create_reel_screen.dart';
 import 'package:night_owl_ub/core/constants/stickers.dart';
 import 'package:night_owl_ub/core/theme/app_icons.dart';
@@ -1030,6 +1031,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('left without an answer, the lists of posts are asked again',
+        (tester) async {
+      publisher.failure =
+          const PublicationFailure('Нийтлэгдсэн байж болно. Дахин шалгана уу.');
+      await pumpRouted(tester);
+      await pickPost(tester);
+      await tapPublish(tester, 'Хуваалцах');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Хаах'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Гарах'));
+      await tester.pumpAndSettle();
+      final feed = tester.element(find.text('Feed fixture'));
+      expect(ProviderScope.containerOf(feed).read(postsVersionProvider), 1);
+    });
+
     testWidgets(
         'post draft cancel preserves caption and pending insert retries frozen row once',
         (tester) async {
@@ -1395,7 +1412,9 @@ void main() {
                 venueLoader: storyVenueLoader)),
         GoRoute(
             path: '/reels',
-            builder: (_, __) => const Scaffold(body: Text('Reels fixture'))),
+            builder: (_, state) => Scaffold(
+                body: Text(
+                    'Reels fixture ${state.uri.queryParameters['id']}'))),
       ]);
       addTearDown(router.dispose);
       await tester.pumpWidget(
@@ -1430,7 +1449,8 @@ void main() {
       expect(publisher.uploads, 1);
       expect(publisher.rows, hasLength(2));
       expect(publisher.rows.first, publisher.rows.last);
-      expect(find.text('Reels fixture'), findsOneWidget);
+      expect(find.text('Reels fixture ${publisher.rows.last['id']}'),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
     });
     // Large text is applied after picking: the empty picker placeholder has

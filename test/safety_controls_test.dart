@@ -57,10 +57,13 @@ class _Controls extends SafetyControls {
   Completer<void>? hold;
 
   @override
-  Future<List<SafetyAccount>> muted() async => [
-        for (final e in mutes.entries)
-          SafetyAccount(id: e.key, username: 'night_owl', mute: e.value)
-      ];
+  Future<List<SafetyAccount>> muted() async {
+    if (fail) throw StateError('offline');
+    return [
+      for (final e in mutes.entries)
+        SafetyAccount(id: e.key, username: 'night_owl', mute: e.value)
+    ];
+  }
 
   @override
   Future<List<SafetyAccount>> storyHidden() async =>
@@ -158,6 +161,19 @@ void main() {
       expect(reportReasonCodes, contains(code));
       expect(adminReportReason(code), isNotNull, reason: code);
     }
+  });
+
+  test('who is muted stays known when the server does not answer', () async {
+    controls.mutes[_other] = const MuteState(posts: true);
+    final container = ProviderContainer(overrides: [
+      sessionUserIdProvider.overrideWithValue(_me),
+      safetyControlsProvider.overrideWithValue(controls),
+    ]);
+    addTearDown(container.dispose);
+    expect((await container.read(mutesProvider.future)).keys, [_other]);
+    controls.fail = true;
+    container.invalidate(mutesProvider);
+    expect((await container.read(mutesProvider.future)).keys, [_other]);
   });
 
   testWidgets('"Надад таалагдахгүй байна" sends nothing and offers mute',

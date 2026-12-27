@@ -53,6 +53,7 @@ import '../../../models/post.dart';
 import '../../post/widgets/post_music.dart';
 import '../services/post_story_card.dart' show sharePostToStory;
 import '../../live/providers/live_provider.dart' show activeLivesProvider;
+import '../../profile/services/safety_controls.dart' show mutesProvider;
 import '../../../core/constants/story_music.dart' show StorySong;
 import '../../../models/user_profile.dart';
 import '../../../core/l10n/tr.dart';
@@ -144,6 +145,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         .read((_followingOnly ? followingFeedProvider : feedProvider).notifier)
         .loadFeed(refresh: true);
     if (!mounted) return;
+    ref.invalidate(mutesProvider);
     ref.invalidate(storiesProvider);
     ref.invalidate(activeLivesProvider);
     ref.invalidate(feedFollowingIdsProvider);
@@ -958,16 +960,18 @@ class _PostCardState extends ConsumerState<_PostCard>
                         if (ref.exists(feed))
                           ref.read(feed.notifier).hide(widget.post.id)
                     ];
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(tr('Постыг нуулаа')),
-                        persist: false,
-                        action: SnackBarAction(
-                            label: tr('Буцаах'),
-                            onPressed: () {
-                              for (final back in undo) {
-                                back();
-                              }
-                            })));
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar() // its button is for the one before
+                      ..showSnackBar(SnackBar(
+                          content: Text(tr('Постыг нуулаа')),
+                          persist: MediaQuery.accessibleNavigationOf(context),
+                          action: SnackBarAction(
+                              label: tr('Буцаах'),
+                              onPressed: () {
+                                for (final back in undo) {
+                                  back();
+                                }
+                              })));
                   },
                   onBlocked: () {
                     if (!mounted) return;

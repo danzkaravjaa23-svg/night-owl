@@ -113,14 +113,21 @@ class SafetyControls {
 final safetyControlsProvider =
     Provider<SafetyControls>((_) => SafetyControls());
 
-/// My mutes by person. Empty when signed out or the server is older.
+/// The last answer about each account. An empty one instead would show everybody
+/// again, and the next change would save a mute away.
+final _knownMutes = Provider((_) => <String, Map<String, MuteState>>{});
+
+/// My mutes by person. Empty when signed out or the server is older; as they
+/// were when it does not answer.
 final mutesProvider = FutureProvider<Map<String, MuteState>>((ref) async {
-  if (ref.watch(sessionUserIdProvider) == null) return const {};
+  final me = ref.watch(sessionUserIdProvider);
+  if (me == null) return const {};
+  final known = ref.read(_knownMutes);
   try {
     final list = await ref.read(safetyControlsProvider).muted();
-    return {for (final a in list) a.id: a.mute};
+    return known[me] = {for (final a in list) a.id: a.mute};
   } catch (_) {
-    return const {};
+    return known[me] ?? const {};
   }
 });
 

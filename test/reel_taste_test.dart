@@ -95,16 +95,10 @@ void main() {
         ['a1', 'b1', 'a2', 'a3']);
   });
 
-  test('my own is last unless it was just posted; muted people are not shown',
-      () {
-    final reels = [
-      reel('mine', 'me', likes: 99),
-      reel('muted', 'm', likes: 99),
-      reel('other', 'a'),
-    ];
-    const taste = ReelTaste(muted: {'m'});
-    expect(order(reels, taste: taste), ['other', 'mine']);
-    expect(order([reel('posted', 'me', days: 0), ...reels], taste: taste),
+  test('my own is last unless it was just posted', () {
+    final reels = [reel('mine', 'me', likes: 99), reel('other', 'a')];
+    expect(order(reels), ['other', 'mine']);
+    expect(order([reel('posted', 'me', days: 0), ...reels]),
         ['posted', 'other', 'mine']);
   });
 
@@ -130,15 +124,10 @@ void main() {
       'follows': [
         {'following_id': 'c'}
       ],
-      'user_mutes': [
-        {'muted_id': 'd', 'mute_posts': true},
-        {'muted_id': 'e', 'mute_posts': false},
-      ],
     });
     expect(taste.authors, {'a': 3, 'b': 2});
     expect(taste.places, {'club': 3});
     expect(taste.following, {'c'});
-    expect(taste.muted, {'d'});
     expect(taste.interests, {'techno'});
     expect(ReelTaste.fromJson({}).authors, isEmpty);
   });

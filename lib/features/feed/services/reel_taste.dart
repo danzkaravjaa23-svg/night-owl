@@ -72,12 +72,11 @@ abstract final class ReelHistory {
 /// What a person's own likes, saves, comments, follows and interests say.
 class ReelTaste {
   final Map<String, double> authors, places;
-  final Set<String> following, muted, interests;
+  final Set<String> following, interests;
   const ReelTaste(
       {this.authors = const {},
       this.places = const {},
       this.following = const {},
-      this.muted = const {},
       this.interests = const {}});
 
   /// One row of `profiles` with everything of [columns] in it.
@@ -102,9 +101,6 @@ class ReelTaste {
     return ReelTaste(authors: authors, places: places, following: {
       for (final f in row['follows'] as List? ?? const [])
         f['following_id'] as String
-    }, muted: {
-      for (final m in row['user_mutes'] as List? ?? const [])
-        if (m['mute_posts'] == true) m['muted_id'] as String
     }, interests: {
       ...?(row['interests'] as List?)?.whereType<String>()
     });
@@ -113,8 +109,7 @@ class ReelTaste {
   static const columns = 'interests, likes(posts(user_id, venue_ref)), '
       'comments!user_id(posts(user_id, venue_ref)), '
       'saved_posts(posts(user_id, venue_ref)), '
-      'follows!follower_id(following_id), '
-      'user_mutes!user_id(muted_id, mute_posts)';
+      'follows!follower_id(following_id)';
 }
 
 /// The order of "Танд", after what Instagram says of its own
@@ -165,8 +160,6 @@ List<Map<String, dynamic>> rankReels(List<Map<String, dynamic>> reels,
       at != null && now.difference(at).inMinutes < 60
           ? posts.add(r)
           : mine.add(r);
-    } else if (taste.muted.contains(r['user_id'])) {
-      continue;
     } else if (watched[r['id']] case final w?) {
       seen.add((w.at, r));
     } else {

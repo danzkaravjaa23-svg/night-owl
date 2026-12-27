@@ -37,6 +37,7 @@ import '../../../core/share/share_sheet.dart';
 import '../services/hidden_posts.dart';
 import '../services/reel_taste.dart';
 import '../services/saved_collections_service.dart';
+import '../../profile/services/safety_controls.dart' show mutesProvider;
 import '../widgets/saved_collections_widgets.dart';
 import '../../profile/widgets/block_report_sheet.dart';
 import '../../../models/post.dart';
@@ -63,6 +64,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   final Set<String> _saving = {};
   final Set<String> _followingIds = {};
   bool _forYou = true; // Танд / Дагадаг таб
+
+  /// The video that was tapped has been on the screen. From then on it can be
+  /// refused, deleted or blocked like any other.
+  bool _opened = false;
   final PageController _pageCtrl = PageController();
   int _page = 0; // идэвхтэй (харагдаж буй) reel — зөвхөн энэ дуутай тоглоно
   bool _covered = false; // дээр нь өөр дэлгэц нээгдсэн үед видео зогсоно
@@ -111,6 +116,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   void didUpdateWidget(covariant ReelsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialReelId != widget.initialReelId) {
+      _covered = false; // one was posted: the composer does not come back
       _forYou = true;
       _loading = true;
       _load();
@@ -135,29 +141,35 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     } catch (_) {}
   }
 
-  Future<void> _load({bool openNewest = false}) async {
+  Future<void> _load() async {
     final generation = ++_loadGeneration;
     _liking.clear();
-    if (openNewest) _forYou = true;
     final forYou = _forYou;
     final account = _myId;
-    final session = SupabaseService.client.auth.currentSession;
     try {
       final hidden = await HiddenPosts.of(account);
       final watched = await ReelHistory.of(account);
       if (!mounted || generation != _loadGeneration) return;
-      if (forYou && reelsAreOld) ref.invalidate(reelsProvider);
-      final taste = forYou
-          ? ReelsRepository(SupabaseService.client).taste(account)
-          : null;
+      final tapped = widget.initialReelId;
+      final selectedId =
+          !forYou || (_opened && hidden.contains(tapped)) ? null : tapped;
+      final list = ref.read(reelsProvider);
+      final old =
+          forYou && (reelsAreOld || list.hasError && !list.isLoading);
+      if (old && selectedId == null) _renew();
+      final taste = forYou ? ref.read(reelTasteProvider.future) : null;
+      final mutes = ref
+          .read(mutesProvider.future)
+          .timeout(const Duration(seconds: 3), onTimeout: () => const {});
       final provider = forYou ? reelsProvider : followingReelsProvider;
       var reels =
           (await ref.read(provider.future).timeout(const Duration(seconds: 15)))
               .map((row) => Map<String, dynamic>.from(row))
               .toList();
-      final selectedId = openNewest || !forYou ? null : widget.initialReelId;
       final opened = reels.where((r) => r['id'] == selectedId).toList();
-      reels.removeWhere((r) => hidden.contains(r['id']));
+      final muted = await mutes;
+      reels.removeWhere((r) =>
+          hidden.contains(r['id']) || muted[r['user_id']]?.posts == true);
       if (taste != null) {
         reels = rankReels(reels,
             me: account,
@@ -174,7 +186,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       } else if (selectedId != null) {
         final selected =
             await ReelsRepository(SupabaseService.client).find(selectedId);
-        if (selected == null) {
+        // Gone since it was on the screen: the others go on without it.
+        if (selected == null && (!_opened || reels.isEmpty)) {
           if (mounted && generation == _loadGeneration) {
             setState(() {
               _loading = false;
@@ -183,18 +196,26 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           }
           return;
         }
-        reels.insert(0, selected);
+        if (selected != null) reels.insert(0, selected);
       }
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _reels = reels;
         _page = 0;
+        _opened |= forYou;
         _loading = false;
         _error = null;
         _metadataFailed = false;
         _changedLikes.clear();
       });
-      unawaited(_hydrateMetadata(generation, account, session));
+      // A tapped one started at once, from the list it was tapped in. The next
+      // time there are newer ones.
+      if (old && selectedId != null) {
+        _renew();
+        // Asked for now, so that the next opening does not wait for it.
+        unawaited(ref.read(reelTasteProvider.future));
+      }
+      unawaited(_hydrateMetadata(generation, account));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && generation == _loadGeneration && _pageCtrl.hasClients) {
           _pageCtrl.jumpToPage(_page);
@@ -211,16 +232,21 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
-  Future<void> _hydrateMetadata(
-      int generation, String account, Object? session) async {
+  void _renew() {
+    ref.invalidate(reelsProvider);
+    ref.invalidate(reelTasteProvider);
+    ref.invalidate(mutesProvider); // empty while no request has worked
+  }
+
+  Future<void> _hydrateMetadata(int generation, String account) async {
     if (account.isEmpty) return;
     bool current() =>
         mounted &&
         generation == _loadGeneration &&
         account == _myId &&
-        ref.read(sessionUserIdProvider) == account &&
-        identical(session, SupabaseService.client.auth.currentSession);
+        ref.read(sessionUserIdProvider) == account;
     Future<void> hydrate(bool likes) async {
+      final before = {..._followingIds};
       try {
         final rows = likes
             ? await SupabaseService.client
@@ -248,9 +274,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               entry.value ? _liked.add(entry.key) : _liked.remove(entry.key);
             }
           } else {
+            final tapped = _followingIds.difference(before); // meanwhile
             _followingIds
               ..clear()
-              ..addAll(rows.map((r) => r['following_id'] as String));
+              ..addAll(rows.map((r) => r['following_id'] as String))
+              ..addAll(tapped);
           }
         });
       } catch (_) {
@@ -263,8 +291,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   void _retryMetadata() {
     setState(() => _metadataFailed = false);
-    unawaited(_hydrateMetadata(
-        _loadGeneration, _myId, SupabaseService.client.auth.currentSession));
+    unawaited(_hydrateMetadata(_loadGeneration, _myId));
   }
 
   void _retry() {
@@ -272,7 +299,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       _loading = true;
       _error = null;
     });
-    ref.invalidate(_forYou ? reelsProvider : followingReelsProvider);
+    _forYou ? _renew() : ref.invalidate(followingReelsProvider);
     _load();
   }
 
@@ -291,26 +318,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   // Дээр нь дэлгэц нээхдээ идэвхтэй видеог зогсооно (дуу нь цааш явахгүй)
   Future<void> _pushCovered(String route) async {
-    final socialVersion = ref.read(socialVersionProvider);
+    final posts = ref.read(postsVersionProvider);
     setState(() => _covered = true);
     try {
       await context.push(route);
-      if (mounted && route == '/reels/create') {
-        ref.invalidate(reelsProvider);
-        ref.invalidate(followingReelsProvider);
-        await _load(openNewest: true);
-      } else if (mounted && socialVersion != ref.read(socialVersionProvider)) {
-        setState(() {
-          _loading = true;
-          _error = null;
-        });
-        ref.invalidate(reelsProvider);
-        ref.invalidate(followingReelsProvider);
-        await _load();
-      } else if (mounted) {
-        // Perhaps followed there: the button on the reel has to know.
-        _retryMetadata();
-      }
+      if (!mounted) return;
+      // A video was deleted or posted there; or perhaps somebody was followed,
+      // and the button on the reel has to know.
+      posts == ref.read(postsVersionProvider) ? _retryMetadata() : _retry();
     } finally {
       if (mounted) setState(() => _covered = false);
     }
@@ -319,7 +334,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   Future<void> _toggleLike(Map<String, dynamic> reel) async {
     final id = reel['id'] as String;
     final user = _myId;
-    final session = SupabaseService.client.auth.currentSession;
     final accountGeneration = _accountGeneration;
     final generation = _loadGeneration;
     bool current() =>
@@ -327,8 +341,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         accountGeneration == _accountGeneration &&
         generation == _loadGeneration &&
         user == _myId &&
-        ref.read(sessionUserIdProvider) == user &&
-        identical(session, SupabaseService.client.auth.currentSession);
+        ref.read(sessionUserIdProvider) == user;
     if (user.isEmpty || !current() || !_liking.add(id)) return;
     // The same tick as a like in the feed.
     HapticFeedback.lightImpact();
@@ -494,7 +507,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               SnackBar(content: Text(tr('Дагах хүсэлт илгээлээ'))));
         }
       }
-      if (mounted) refreshAfterFollow(ref.invalidate);
+      if (mounted) {
+        refreshAfterFollow(ref.invalidate);
+        // It threw away the list of "Дагадаг" that was on its way.
+        if (!_forYou && _loading) _load();
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _followingIds.remove(userId));
@@ -522,19 +539,23 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     unawaited(HiddenPosts.set(me, id, hidden: true));
     _mark(me, reel, ReelMark.refused);
     _show([..._reels]..removeAt(at), at);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(tr('Бичлэгийг нуулаа')),
-        persist: false,
-        action: SnackBarAction(
-            label: tr('Буцаах'),
-            onPressed: () {
-              unawaited(HiddenPosts.set(me, id, hidden: false));
-              unawaited(ReelHistory.remove(me, id));
-              if (mounted && me == _myId && !_reels.any((r) => r['id'] == id)) {
-                final back = math.min(at, _reels.length);
-                _show([..._reels]..insert(back, reel), back);
-              }
-            })));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar() // its button is for the one before
+      ..showSnackBar(SnackBar(
+          content: Text(tr('Бичлэгийг нуулаа')),
+          persist: MediaQuery.accessibleNavigationOf(context),
+          action: SnackBarAction(
+              label: tr('Буцаах'),
+              onPressed: () {
+                unawaited(HiddenPosts.set(me, id, hidden: false));
+                unawaited(ReelHistory.remove(me, id));
+                if (mounted &&
+                    me == _myId &&
+                    !_reels.any((r) => r['id'] == id)) {
+                  final back = math.min(at, _reels.length);
+                  _show([..._reels]..insert(back, reel), back);
+                }
+              })));
   }
 
   void _show(List<Map<String, dynamic>> reels, int page) {
@@ -808,6 +829,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       _load();
       _loadSaves();
     });
+    // Somebody was blocked, from the report window or on a page on top.
+    ref.listen(socialVersionProvider, (_, __) => _retry());
     final visible = _visible;
     final me = _myId;
     final canPlay = _foreground &&

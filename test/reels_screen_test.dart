@@ -1,4 +1,5 @@
 import 'package:night_owl_ub/features/profile/services/report_submission_service.dart';
+import 'package:night_owl_ub/features/profile/services/safety_controls.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -86,6 +87,7 @@ void main() {
       Future<List<Map<String, dynamic>>> Function()? following,
       Future<List<Map<String, dynamic>>> Function()? all,
       Set<String> saved = const {},
+      Set<String> muted = const {},
       Size size = const Size(390, 900),
       double textScale = 1,
       Brightness brightness = Brightness.dark,
@@ -136,6 +138,8 @@ void main() {
           followingReelsProvider.overrideWith((_) =>
               following?.call() ?? Future.value([_reel('followed-old')])),
           savedPostIdsProvider.overrideWith((_) async => saved),
+          mutesProvider.overrideWith((_) async =>
+              {for (final id in muted) id: const MuteState(posts: true)}),
           if (storyShare != null)
             postStoryShareProvider.overrideWithValue(storyShare),
         ],
@@ -784,6 +788,276 @@ void main() {
     await tester.pump();
   });
 
+  Future<void> frames(WidgetTester tester) async {
+    for (var frame = 0; frame < 6; frame++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+  }
+
+  String playing(WidgetTester tester) =>
+      players(tester).where((video) => video.active).single.url;
+
+  /// [held] answers one kind of question later.
+  Future<void> signIn({Future<String>? Function(String path)? held}) {
+    reply = (request) async => http.Response(
+        await held?.call(request.url.path) ??
+            (request.url.path == '/auth/v1/token'
+                ? jsonEncode(_authSession('viewer'))
+                : '[]'),
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request);
+    return Supabase.instance.client.auth
+        .signInWithPassword(email: 'fixture@example.test', password: 'fixture');
+  }
+
+  testWidgets('only the first opening waits for what I like', (tester) async {
+    final answer = Completer<String>();
+    var asked = 0;
+    await signIn(held: (path) {
+      if (path != '/rest/v1/profiles') return null;
+      asked++;
+      return answer.future;
+    });
+    final router = await render(tester, fromHome: true);
+    expect(players(tester), isEmpty);
+    answer.complete('[]');
+    await frames(tester);
+    expect(playing(tester), 'https://media.test/clip-2.mp4');
+    router.pop();
+    await frames(tester);
+    unawaited(router.push('/reels?id=clip-1'));
+    await frames(tester);
+    expect(playing(tester), 'https://media.test/clip-1.mp4');
+    expect(asked, 1);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('a tapped video that was refused does not come back with the tab',
+      (tester) async {
+    await signIn();
+    await render(tester);
+    expect(playing(tester), 'https://media.test/clip-2.mp4');
+    await tester.tap(find.byIcon(AppIcons.more).hitTestable());
+    await frames(tester);
+    await tester.tap(find.byKey(const ValueKey('reel-refuse')));
+    await frames(tester);
+    await tester.tap(find.text('Дагадаг'));
+    await frames(tester);
+    await tester.tap(find.text('Танд'));
+    await frames(tester);
+    expect(playing(tester), isNot(contains('clip-2')));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets(
+      'blocked from the report window, the author of the tapped video is gone '
+      'and the others go on', (tester) async {
+    await signIn();
+    var blocked = false;
+    var loads = 0;
+    await render(tester, all: () async {
+      loads++;
+      return [_reel('clip-0'), if (!blocked) _reel('clip-2')];
+    });
+    expect(playing(tester), 'https://media.test/clip-2.mp4');
+    // The answer may come while the menu is open again.
+    await tester.tap(find.byIcon(AppIcons.more).hitTestable());
+    await frames(tester);
+    blocked = true;
+    ProviderScope.containerOf(tester.element(find.byType(ReelsScreen)))
+        .read(socialVersionProvider.notifier)
+        .state++;
+    await frames(tester);
+    await tester.tapAt(const Offset(200, 80));
+    await frames(tester);
+    expect(loads, 2);
+    expect(playing(tester), 'https://media.test/clip-0.mp4');
+    expect(find.text('Ачаалж чадсангүй'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('a video posted from Reels is what Reels goes on with',
+      (tester) async {
+    await signIn();
+    final router = await render(tester,
+        selected: '', all: () async => [_reel('clip-0'), _reel('new')]);
+    await tester.tap(find.byIcon(AppIcons.add));
+    await frames(tester);
+    expect(find.text('Create screen'), findsOneWidget);
+    router.go('/reels?id=new'); // as the composer leaves
+    await frames(tester);
+    expect(playing(tester), 'https://media.test/new.mp4');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('leaving the composer without a video keeps the place',
+      (tester) async {
+    await signIn();
+    var loads = 0;
+    final router = await render(tester, selected: '', all: () async {
+      loads++;
+      return List.generate(3, (i) => _reel('clip-$i'));
+    });
+    tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(1);
+    await tester.pump();
+    await tester.tap(find.byIcon(AppIcons.add));
+    await frames(tester);
+    router.pop();
+    await frames(tester);
+    expect(playing(tester), 'https://media.test/clip-1.mp4');
+    expect(loads, 1);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('"Дагах" and "Дагадаг" right after it bring the list',
+      (tester) async {
+    final followed = Completer<String>();
+    final lists = <Completer<List<Map<String, dynamic>>>>[];
+    await signIn(
+        held: (path) =>
+            path == '/rest/v1/rpc/set_follow' ? followed.future : null);
+    await render(tester, following: () {
+      lists.add(Completer());
+      return lists.last.future;
+    });
+    await tester.tap(find.text('Дагах').hitTestable());
+    await tester.pump();
+    await tester.tap(find.text('Дагадаг'));
+    await frames(tester);
+    expect(lists, hasLength(1));
+    followed.complete('"following"');
+    await frames(tester);
+    expect(lists, hasLength(2), reason: 'the first one was thrown away');
+    lists.last.complete([_reel('followed')]);
+    await frames(tester);
+    expect(playing(tester), 'https://media.test/followed.mp4');
+    lists.first.complete([]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('"Дагах" stays when whom I follow is answered after it',
+      (tester) async {
+    final before = Completer<String>();
+    await signIn(
+        held: (path) => switch (path) {
+              '/rest/v1/follows' => before.future,
+              '/rest/v1/rpc/set_follow' => Future.value('"following"'),
+              _ => null,
+            });
+    await render(tester);
+    await tester.tap(find.text('Дагах').hitTestable());
+    await frames(tester);
+    before.complete('[{"following_id":"somebody"}]');
+    await frames(tester);
+    expect(find.text('Дагах').hitTestable(), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('an opening after one that failed asks again', (tester) async {
+    var fail = true, loads = 0;
+    final router = await render(tester, fromHome: true, selected: '',
+        all: () async {
+      loads++;
+      if (fail) throw StateError('offline');
+      return [_reel('clip-0')];
+    });
+    expect(find.text('Ачаалж чадсангүй'), findsOneWidget);
+    router.pop();
+    await frames(tester);
+    fail = false;
+    unawaited(router.push('/reels'));
+    await frames(tester);
+    expect(playing(tester), 'https://media.test/clip-0.mp4');
+    expect(loads, 2);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('a video that was deleted on its own page is gone here too',
+      (tester) async {
+    var deleted = false;
+    await render(tester,
+        all: () async => [_reel('clip-0'), if (!deleted) _reel('clip-2')],
+        coveredPage: Consumer(
+            builder: (context, ref, _) => Scaffold(
+                    body: TextButton(
+                  onPressed: () {
+                    deleted = true;
+                    ref.read(postsVersionProvider.notifier).state++;
+                    context.pop();
+                  },
+                  child: const Text('Fixture delete'),
+                ))));
+    expect(playing(tester), 'https://media.test/clip-2.mp4');
+    await tester.tap(find.byIcon(AppIcons.search));
+    await frames(tester);
+    await tester.tap(find.text('Fixture delete'));
+    await frames(tester);
+    expect(playing(tester), 'https://media.test/clip-0.mp4');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('muted people are in neither tab', (tester) async {
+    await signIn();
+    await render(tester,
+        selected: '',
+        muted: {'author-clip-0', 'author-muted'},
+        following: () async => [_reel('muted'), _reel('followed')]);
+    expect(playing(tester), 'https://media.test/clip-1.mp4');
+    await tester.tap(find.text('Дагадаг'));
+    await frames(tester);
+    expect(playing(tester), 'https://media.test/followed.mp4');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('"Буцаах" takes back the one that was hidden last',
+      (tester) async {
+    await signIn();
+    await render(tester);
+    for (final id in ['clip-2', 'clip-0']) {
+      // Without the dock the first notice lies over the second one's button.
+      tester
+          .widget<TextButton>(find.descendant(
+              of: find.byKey(ValueKey('reel-$id')),
+              matching: find.widgetWithIcon(TextButton, AppIcons.more)))
+          .onPressed!();
+      await frames(tester);
+      await tester.tap(find.byKey(const ValueKey('reel-refuse')));
+      await frames(tester);
+    }
+    expect(await HiddenPosts.of('viewer'), {'clip-2', 'clip-0'});
+    await tester.tap(find.text('Буцаах'));
+    await frames(tester);
+    expect(await HiddenPosts.of('viewer'), {'clip-2'});
+    expect(playing(tester), 'https://media.test/clip-0.mp4');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('a sign-in that renews itself does not lose what I like',
+      (tester) async {
+    final likes = Completer<String>();
+    await signIn(
+        held: (path) => path == '/rest/v1/likes' ? likes.future : null);
+    await render(tester);
+    await Supabase.instance.client.auth.refreshSession();
+    likes.complete('[{"post_id":"clip-2"}]');
+    await frames(tester);
+    expect(find.byIcon(AppIcons.likeActive).hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('a follow request to a private account says it was sent',
       (tester) async {
     final asked = <String>[];
@@ -1026,14 +1300,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(heldRequest, isNotNull,
-        reason: 'Create return reload is waiting with a stale snapshot.');
+        reason: 'What is known of the videos is asked for again.');
     expect(players(tester).where((video) => video.active), hasLength(1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Create screen'), findsNothing);
-    // Returning from creation opens the newest clip; return to our owned clip.
-    final pageView = tester.widget<PageView>(find.byType(PageView));
-    pageView.controller!.jumpToPage(2);
-    await tester.pump();
     // Deleting stands in the menu, not on the video.
     expect(find.byIcon(Icons.delete_outline), findsNothing);
     await tester.tap(find.byIcon(AppIcons.more).hitTestable());
@@ -1050,7 +1320,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(deleted, isTrue);
-    expect(tester.widget<PageView>(find.byType(PageView)).controller?.page, 1);
+    expect(tester.widget<PageView>(find.byType(PageView)).controller?.page, 0);
     pendingFollows.complete(http.Response('[]', 200,
         headers: {'content-type': 'application/json'}, request: heldRequest));
     for (var frame = 0; frame < 3; frame++) {
@@ -1059,7 +1329,7 @@ void main() {
     expect(players(tester).any((video) => video.url.endsWith('/clip-2.mp4')),
         isFalse);
     expect(players(tester).where((video) => video.active).single.url,
-        'https://media.test/clip-1.mp4',
+        'https://media.test/clip-0.mp4',
         reason:
             'Invalidating a refresh must also release covered/loading state.');
     expect(tester.takeException(), isNull);
