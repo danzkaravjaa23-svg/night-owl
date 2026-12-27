@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/authorized_media.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -1346,9 +1347,11 @@ class _FeedImage extends StatefulWidget {
 }
 
 class _FeedImageState extends State<_FeedImage> {
+  double? _shape; // as it is drawn
+
   @override
   Widget build(BuildContext context) {
-    final ratio = _clampFeedRatio(photoShapes[widget.url] ?? 0.8);
+    final ratio = _clampFeedRatio((_shape = photoShapes[widget.url]) ?? 0.8);
     return AspectRatio(
       aspectRatio: ratio,
       // Two fingers pull the photo larger, above the page.
@@ -1360,7 +1363,8 @@ class _FeedImageState extends State<_FeedImage> {
         memCacheWidth: 1080,
         fadeInDuration: const Duration(milliseconds: 180),
         onSize: (size) {
-          if (learnShape(widget.url, size) && mounted) setState(() {});
+          learnShape(widget.url, size);
+          if (mounted && photoShapes[widget.url] != _shape) setState(() {});
         },
         placeholder: (_, __) => Container(color: AppColors.bgSurface),
         // The same mark a picture of a carousel gets when it does not load.
@@ -1389,6 +1393,15 @@ class _FeedVideo extends StatefulWidget {
 class _FeedVideoState extends State<_FeedVideo> {
   ScrollPosition? _position;
   bool _visible = false;
+  double? _shape; // as it is drawn
+
+  void _learn(Size size) {
+    learnShape(widget.url, size);
+    if (!mounted || photoShapes[widget.url] == _shape) return;
+    setState(() {});
+    // A smaller frame may stand on the screen as a whole now.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
 
   @override
   void didChangeDependencies() {
@@ -1424,15 +1437,20 @@ class _FeedVideoState extends State<_FeedVideo> {
 
   @override
   Widget build(BuildContext context) => AspectRatio(
-        aspectRatio: math.max(4 / 5, photoShapes[widget.url] ?? 0),
+        aspectRatio:
+            math.max(4 / 5, (_shape = photoShapes[widget.url]) ?? 0),
         // The video keeps playing while two fingers hold it larger.
         child: PinchZoom(
             child: NetworkVideo(
           url: widget.url,
           cover: true,
-          onSize: (size) {
-            if (learnShape(widget.url, size) && mounted) setState(() {});
-          },
+          onSize: _learn,
+          // Its still picture comes long before it and has the same shape: the
+          // posts below do not move when the video starts.
+          placeholder: PostGridThumbnail(
+              url: widget.url,
+              onSize: _learn,
+              fallback: Container(color: AppColors.bgSurface)),
           autoplay: true,
           active: _visible,
           muted: widget.muted,

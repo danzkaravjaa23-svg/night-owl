@@ -35,6 +35,9 @@ class VideoView extends StatefulWidget {
   /// Reports the picture's size once it is known.
   final ValueChanged<Size>? onSize;
 
+  /// Drawn until the video itself can be (the browser draws its own).
+  final Widget? placeholder;
+
   /// Playback speed (1 = normal); a press held on a video sets it to 2.
   final ValueListenable<double>? speed;
   const VideoView({
@@ -51,6 +54,7 @@ class VideoView extends StatefulWidget {
     this.muted = false,
     this.showPlayBadge = true,
     this.onSize,
+    this.placeholder,
     this.speed,
   });
 
@@ -443,7 +447,8 @@ class _VideoViewState extends State<VideoView> {
     if (_failed) return const _Backdrop(icon: Icons.videocam_off_rounded);
     final c = _ctrl;
     if (c == null || !_ready || !c.value.isInitialized) {
-      return const _Backdrop();
+      return widget.placeholder ??
+          (widget.cover ? const _Backdrop() : const SizedBox.shrink());
     }
     final v = c.value;
     if (widget.cover) {

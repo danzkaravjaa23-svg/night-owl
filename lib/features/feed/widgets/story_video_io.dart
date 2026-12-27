@@ -410,10 +410,11 @@ class _StoryVideoViewState extends State<StoryVideoView> {
                   width: s.width, height: s.height, child: VideoPlayer(c)))
           : VideoPlayer(c);
     }
-    return Container(
+    return SizedBox(
       height: widget.height,
       width: double.infinity,
-      color: Colors.black,
+      // No ground of its own: the page is black, and a filter in the editor
+      // would colour it.
       child: SizedBox.expand(
           child: _failed || !_ready
               ? StoryVideoStatus(

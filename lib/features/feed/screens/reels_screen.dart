@@ -16,7 +16,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/speed_pill.dart';
 import '../../../core/widgets/authorized_media.dart';
-import '../../../core/services/media_access.dart' show postThumbnailUrl;
+import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
@@ -1094,6 +1094,14 @@ class _ReelPageState extends State<_ReelPage>
   final ValueNotifier<double> _playSpeed = ValueNotifier<double>(1);
   bool _holding = false;
 
+  double? _shape; // of the video, as it is drawn
+
+  void _learn(Size size) {
+    final url = widget.reel['media_url'] as String;
+    learnShape(url, size);
+    if (mounted && photoShapes[url] != _shape) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1202,6 +1210,7 @@ class _ReelPageState extends State<_ReelPage>
     // Words and buttons stay above the dock. The shell gives its height as the
     // bottom padding.
     final dock = MediaQuery.of(context).padding.bottom;
+    _shape = photoShapes[reel['media_url']];
 
     return Stack(fit: StackFit.expand, children: [
       // Видео (autoplay loop) — идэвхтэй reel л тоглоно, явцыг _progress руу
@@ -1211,16 +1220,18 @@ class _ReelPageState extends State<_ReelPage>
           onLongPressStart: (_) => _hold(true),
           onLongPressEnd: (_) => _hold(false),
           onLongPressCancel: () => _hold(false),
-          // Every video is shown whole, whatever its shape. It stands above the
-          // dock when a 9:16 one fits there as wide as the screen; on a shorter
-          // phone it goes on under the dock rather than get smaller.
+          // Every video is shown whole, whatever its shape: above the dock when
+          // it fits there as wide as the screen; a tall one on a short phone
+          // goes on under the dock rather than get smaller.
           child: LayoutBuilder(
               builder: (_, page) => Align(
                   alignment: Alignment.topCenter,
                   child: StoryVideoView(
                       url: reel['media_url'] as String,
-                      height: math.max(page.maxHeight - dock,
-                          math.min(page.maxHeight, page.maxWidth * 16 / 9)),
+                      height: math.max(
+                          page.maxHeight - dock,
+                          math.min(page.maxHeight,
+                              page.maxWidth / (_shape ?? 9 / 16))),
                       loop: true,
                       active: widget.active,
                       paused: _paused,
@@ -1230,8 +1241,11 @@ class _ReelPageState extends State<_ReelPage>
                       speed: _playSpeed,
                       // The still picture made when the reel was posted, until
                       // the video itself can play: not a black screen.
-                      placeholder: _ReelPoster(
-                          url: reel['media_url'] as String?))))),
+                      placeholder: PostGridThumbnail(
+                          url: reel['media_url'] as String,
+                          fit: BoxFit.contain,
+                          onSize: _learn,
+                          fallback: const SizedBox.shrink()))))),
 
       // Дээд + доод скрим — олон зогсоолтой зөөлөн шилжилт (уншигдах байдал)
       const IgnorePointer(
@@ -1589,34 +1603,6 @@ class _ReelPageState extends State<_ReelPage>
 }
 
 /// Рейлийн нэг товч — TikTok хэмжээс (30) + neon drop-shadow + label + feedback
-/// A reel's small still picture (`<media>.thumb.jpg`, the one the profile
-/// grid shows). Reels posted before these existed simply have none.
-class _ReelPoster extends StatelessWidget {
-  final String? url;
-  const _ReelPoster({required this.url});
-
-  /// Pictures that could not be loaded in this session: not asked for again.
-  static final _missing = <String>{};
-
-  @override
-  Widget build(BuildContext context) {
-    final thumb = postThumbnailUrl(url);
-    if (thumb == null || _missing.contains(thumb)) {
-      return const SizedBox.shrink();
-    }
-    return AuthorizedImage(
-        imageUrl: thumb,
-        fit: BoxFit.contain, // as the video that takes its place
-        // The size the grid decodes, so a reel opened from a grid has it.
-        memCacheWidth: 400,
-        placeholder: (_, __) => const SizedBox.shrink(),
-        errorWidget: (_, __, ___) {
-          _missing.add(thumb);
-          return const SizedBox.shrink();
-        });
-  }
-}
-
 class _RailButton extends StatelessWidget {
   final IconData icon;
   final Color iconColor;

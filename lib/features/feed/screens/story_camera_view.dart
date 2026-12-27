@@ -413,9 +413,9 @@ class _StoryCameraViewState extends State<StoryCameraView>
               if (pinch.pointerCount > 1) _pinched(pinch.scale);
             },
             onDoubleTap: _flip,
+            // All that is recorded, as the story will show it.
             child: ClipRect(
               child: FittedBox(
-                fit: BoxFit.cover,
                 child: SizedBox(
                     // The sensor is measured lying down.
                     width: size.shortestSide,

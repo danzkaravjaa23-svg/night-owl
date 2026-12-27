@@ -30,17 +30,23 @@ import 'package:night_owl_ub/models/post.dart';
 /// Every video is as large as its address says: ".../1080x1350.mp4".
 class _Player extends VideoPlayerPlatform {
   final _events = <int, StreamController<VideoEvent>>{};
+
+  /// The videos wait for this before they can be shown.
+  Completer<void>? held;
   @override
   Future<void> init() async {}
   @override
   Future<int?> create(DataSource dataSource) async {
     final id = _events.length + 1;
     final size = RegExp(r'(\d+)x(\d+)').firstMatch(dataSource.uri!)!;
-    _events[id] = StreamController<VideoEvent>()
-      ..add(VideoEvent(
-          eventType: VideoEventType.initialized,
-          duration: const Duration(seconds: 15),
-          size: Size(double.parse(size[1]!), double.parse(size[2]!))));
+    final events = _events[id] = StreamController<VideoEvent>();
+    final ready = VideoEvent(
+        eventType: VideoEventType.initialized,
+        duration: const Duration(seconds: 15),
+        size: Size(double.parse(size[1]!), double.parse(size[2]!)));
+    held == null
+        ? events.add(ready)
+        : unawaited(held!.future.then((_) => events.add(ready)));
     return id;
   }
 
@@ -88,10 +94,11 @@ void main() {
   String url(Size size) =>
       'https://media.test/${size.width.toInt()}x${size.height.toInt()}.mp4';
   late List<Map<String, dynamic>> posts;
+  late _Player player;
 
   setUp(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
-    VideoPlayerPlatform.instance = _Player();
+    VideoPlayerPlatform.instance = player = _Player();
     native.videoFileCache = null;
     photoShapes.clear();
     SharedPreferences.setMockInitialValues({});
@@ -188,6 +195,8 @@ void main() {
     testWidgets('$phone: a short video is whole, clear of the dock',
         (tester) async {
       for (final MapEntry(key: name, value: size) in shapes.entries) {
+        // Its still picture came first and told the shape.
+        photoShapes[url(size)] = size.aspectRatio;
         await show(tester, const ReelsScreen(), screen, dock: dock, overrides: [
           followingReelsProvider.overrideWith((_) async => []),
           reelsProvider.overrideWith((_) async => [
@@ -201,8 +210,8 @@ void main() {
               ]),
         ]);
         final shown = picture(tester);
-        final tall = screen.width * 16 / 9;
-        // Too short for 9:16 above the dock: then it goes on under it.
+        final tall = screen.width / size.aspectRatio;
+        // Too tall to stand above the dock: then it goes on under it.
         final fits = tall <= screen.height - dock;
         whole(
             shown,
@@ -246,6 +255,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the posts keep their place from the still picture on',
+      (tester) async {
+    player.held = Completer<void>();
+    posts = [
+      {
+        'id': 'post',
+        'user_id': 'u',
+        'media_url': url(const Size(1080, 1080)),
+        'media_type': 'video',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'profiles': {'id': 'u', 'username': 'owl'},
+      }
+    ];
+    Rect frame() => tester.getRect(find
+        .ancestor(
+            of: find.byType(native.VideoView),
+            matching: find.byType(AspectRatio))
+        .first);
+    await show(tester, const FeedScreen(), const Size(384, 832));
+    expect(frame().height, 480, reason: 'nothing is known yet');
+    // Another page learned the shape: this card hears of it from its own
+    // video, though the shape itself is no news then.
+    photoShapes[url(const Size(1080, 1080))] = 1;
+    player.held!.complete();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(frame().height, 384);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('on the page of a post every video is whole', (tester) async {
     for (final MapEntry(key: name, value: size) in shapes.entries) {
       posts = [
@@ -262,6 +302,9 @@ void main() {
           const Size(384, 832));
       final shown = picture(tester);
       whole(shown, size, frameOf(tester), '$name on its page');
+      expect(frameOf(tester).size.aspectRatio,
+          closeTo(size.aspectRatio.clamp(.75, 2), .01),
+          reason: 'black only at the sides of a tall one');
     }
     await tester.pumpWidget(const SizedBox());
   });

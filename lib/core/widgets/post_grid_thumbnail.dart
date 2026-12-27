@@ -44,11 +44,19 @@ class PostGridThumbnail extends StatefulWidget {
 
   /// Draws a small play mark, for grids that do not add their own badge.
   final bool playIcon;
+
+  /// [BoxFit.contain] where it stands in for a video that is shown whole.
+  final BoxFit fit;
+
+  /// Reports its size once it is known: the shape of the photo or video.
+  final ValueChanged<Size>? onSize;
   const PostGridThumbnail(
       {super.key,
       required this.url,
       required this.fallback,
-      this.playIcon = false});
+      this.playIcon = false,
+      this.fit = BoxFit.cover,
+      this.onSize});
 
   /// Thumbnails that failed in this session; their tiles use the fallback.
   @visibleForTesting
@@ -72,14 +80,18 @@ class _PostGridThumbnailState extends State<PostGridThumbnail> {
     if (thumb == null || PostGridThumbnail.missing.contains(thumb)) {
       return widget.fallback;
     }
+    Widget ground() => widget.fit == BoxFit.cover
+        ? Container(color: AppColors.bgSurface)
+        : const SizedBox.shrink();
     final image = AuthorizedImage(
         imageUrl: thumb,
-        fit: BoxFit.cover,
+        fit: widget.fit,
         memCacheWidth: 400,
-        placeholder: (_, __) => Container(color: AppColors.bgSurface),
+        onSize: widget.onSize,
+        placeholder: (_, __) => ground(),
         errorWidget: (_, __, ___) {
           _markMissing(thumb);
-          return Container(color: AppColors.bgSurface);
+          return ground();
         });
     if (!widget.playIcon) return image;
     return Stack(fit: StackFit.expand, children: [

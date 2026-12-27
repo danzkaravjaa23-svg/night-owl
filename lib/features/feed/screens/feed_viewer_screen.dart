@@ -7,6 +7,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/pinch_zoom.dart';
 import '../../../core/widgets/swipe_back.dart';
@@ -270,6 +271,10 @@ class _ViewerPageState extends State<_ViewerPage> {
             muted: widget.muted,
             showControls: false,
             showPlayBadge: false,
+            placeholder: PostGridThumbnail(
+                url: url,
+                fit: BoxFit.contain,
+                fallback: const SizedBox.shrink()),
           ))
         : InteractiveViewer(
             minScale: 1,

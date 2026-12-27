@@ -49,6 +49,9 @@ class NetworkVideo extends StatefulWidget {
 
   /// Reports the picture's size once it is known (see [learnShape]).
   final ValueChanged<Size>? onSize;
+
+  /// Drawn until the video itself can be.
+  final Widget? placeholder;
   const NetworkVideo({
     super.key,
     required this.url,
@@ -63,6 +66,7 @@ class NetworkVideo extends StatefulWidget {
     this.muted = false,
     this.showPlayBadge = true,
     this.onSize,
+    this.placeholder,
   });
 
   @override
@@ -103,6 +107,7 @@ class _NetworkVideoState extends State<NetworkVideo> {
             muted: widget.muted,
             showPlayBadge: widget.showPlayBadge,
             onSize: widget.onSize,
+            placeholder: widget.placeholder,
             speed: _speed));
     if (widget.posterOnly) return video;
     // A tap still goes to the post (open, like); only a held press is ours.

@@ -792,18 +792,24 @@ class _DetailPhoto extends StatefulWidget {
 }
 
 class _DetailPhotoState extends State<_DetailPhoto> {
+  double? _shape; // as it is drawn
+
   @override
-  Widget build(BuildContext context) => AnimatedSize(
+  Widget build(BuildContext context) {
+    _shape = photoShapes[widget.url];
+    return AnimatedSize(
         duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
         curve: Curves.easeOutCubic,
         alignment: Alignment.topCenter,
         child: AspectRatio(
           aspectRatio: _DetailPhoto.shapeOf(widget.url),
           child: _photo(widget.url, small: widget.small, onSize: (size) {
-            if (learnShape(widget.url, size) && mounted) setState(() {});
+            learnShape(widget.url, size);
+            if (mounted && photoShapes[widget.url] != _shape) setState(() {});
           }),
         ),
       );
+  }
 }
 
 // ─── Пост татахад алдаа гарсан (олдсонгүйгээс тусдаа) ─────────────────────────
@@ -858,6 +864,7 @@ class _PostHeader extends ConsumerStatefulWidget {
 }
 
 class _PostHeaderState extends ConsumerState<_PostHeader> {
+  double? _shape; // of its video, as it is drawn
   bool? _savedOverride;
   bool _saving = false;
 
@@ -976,16 +983,25 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     // Two fingers pull the photo or the video larger, as in the feed.
     if (isVideoUrl(post.mediaUrl?.split('?').first)) {
       final url = post.mediaUrl!;
-      // Whole, in its own shape; a taller one has black at its sides.
+      _shape = photoShapes[url];
+      void learn(Size size) {
+        learnShape(url, size);
+        if (mounted && photoShapes[url] != _shape) setState(() {});
+      }
+
+      // Whole, in its own shape; a taller one has black at its sides. As tall
+      // as the page's skeleton until the shape is known.
       return PinchZoom(
           child: AspectRatio(
-              aspectRatio:
-                  math.max(_DetailPhoto.tallest, photoShapes[url] ?? 1),
+              aspectRatio: math.max(_DetailPhoto.tallest, _shape ?? 0),
               child: NetworkVideo(
                   url: url,
-                  onSize: (size) {
-                    if (learnShape(url, size) && mounted) setState(() {});
-                  })));
+                  onSize: learn,
+                  placeholder: PostGridThumbnail(
+                      url: url,
+                      fit: BoxFit.contain,
+                      onSize: learn,
+                      fallback: const SizedBox.shrink()))));
     }
     return _openable(
         context,
