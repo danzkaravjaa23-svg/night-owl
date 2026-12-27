@@ -18,6 +18,7 @@ import '../../../models/venue.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../events/providers/event_provider.dart';
 import '../../events/providers/featured_events_provider.dart';
+import '../widgets/place_request_note.dart';
 import '../../../core/l10n/tr.dart';
 
 class _BusinessData {
@@ -165,9 +166,12 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                   if (mounted) ref.invalidate(_businessDataProvider);
                 }),
               const SizedBox(height: 12),
-              OutlineButton(label: data.venues.isEmpty ? tr('Газраа бүртгэх') : tr('Газрын мэдээлэл засах'),
-                icon: const Icon(Icons.storefront_outlined),
-                onPressed: () => _editVenue()),
+              if (data.venues.isEmpty && !ref.watch(canAddPlacesProvider))
+                const PlaceRequestNote()
+              else
+                OutlineButton(label: data.venues.isEmpty ? tr('Газраа бүртгэх') : tr('Газрын мэдээлэл засах'),
+                  icon: const Icon(Icons.storefront_outlined),
+                  onPressed: () => _editVenue()),
               const SizedBox(height: 24),
               for (final venue in data.venues) _mine(data.review[venue.id], ListTile(
                 // Газрын төрөл — emoji биш icon (DS-09)

@@ -25,6 +25,7 @@ import '../notifications/activity_chime.dart';
 import '../notifications/push_listener.dart';
 import '../../core/widgets/update_notice.dart';
 import '../../core/l10n/tr.dart';
+import '../profile/widgets/place_request_note.dart';
 
 /// Bottom nav shell — center-FAB template (Instagram/TikTok маягийн док)
 class MainShell extends ConsumerStatefulWidget {
@@ -381,18 +382,24 @@ class _BottomNav extends ConsumerWidget {
                 context.push(AppRoutes.createEvent);
               },
             ),
-            const SizedBox(height: 8),
 
-            // Газар
-            _CreateOption(
-              icon: Icons.add_location_alt_rounded,
-              label: tr('Газар'),
-              subtitle: tr('Газрын зураг дээр шинэ газар нэмэх'),
-              gradient: AppColors.accentGradient,
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                context.push('${AppRoutes.venueEdit}?new=1');
-              },
+            // A new place: admins only.
+            Consumer(
+              builder: (_, ref, __) => !ref.watch(canAddPlacesProvider)
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _CreateOption(
+                        icon: Icons.add_location_alt_rounded,
+                        label: tr('Газар'),
+                        subtitle: tr('Газрын зураг дээр шинэ газар нэмэх'),
+                        gradient: AppColors.accentGradient,
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          context.push('${AppRoutes.venueEdit}?new=1');
+                        },
+                      ),
+                    ),
             ),
           ]),
         )),

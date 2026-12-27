@@ -442,6 +442,7 @@ const en = <String, String>{
       'I\'m 18 or older and agree to the terms, the privacy policy and these rules.',
   'Би 18 нас хүрсэн бөгөөд үйлчилгээний нөхцөл, нууцлалын бодлогыг зөвшөөрч байна.':
       'I\'m 18 or older and agree to the terms of service and privacy policy.',
+  'Бидэнд бичих': 'Write to us',
   'Бие биеэ дагадаг найз одоогоор алга тул зураг хэнд ч очихгүй. Эхлээд найзуудаа дагаарай.':
       'No friends follow you back yet, so no one would get your photo. Follow your friends first.',
   'Бизнес самбар': 'Business dashboard',
@@ -651,6 +652,8 @@ const en = <String, String>{
       'Short videos posted by places show up here.',
   'Газруудын уур амьсгалыг ойроос мэдрээрэй.':
       'Feel the atmosphere of each place up close.',
+  'Газрыг Night Owl-ийн баг нэмдэг. Газраа газрын зураг дээр оруулах бол бидэнд бичээрэй.':
+      'Places are added by the Night Owl team. Write to us to put yours on the map.',
   'Газрыг арилгах': 'Remove place',
   'Газрын бүртгэлийн цаг': 'Hours from the place\'s listing',
   'Газрын дэлгэрэнгүй': 'Place details',
@@ -1768,8 +1771,8 @@ const en = <String, String>{
   'Танд таалагдсан газраа хадгалаад, мэдээллийг нь нээгээрэй.':
       'Save the places you like and open them for details.',
   'Танд тохирох газруудыг хайж байна…': 'Finding places for you…',
-  'Танд эзэмшдэг газар алга.\nЭхлээд "Бизнес самбар"-аас газраа нэмнэ үү.':
-      'You don\'t own any places yet.\nAdd one in the Business dashboard first.',
+  'Танд эзэмшдэг газар алга. Эвентийг газрын эзэн зарлана.\nГазраа нэмүүлэх талаар "Бизнес самбар"-аас үзнэ үү.':
+      'You have no place of your own. Events are announced by the owner of a place.\nSee "Business dashboard" about adding yours.',
   'Танилцуулга': 'Bio',
   'Танилцуулга##About': 'About',
   'Танилцуулга, {0}-ын {1}': 'Introduction, page {1} of {0}',

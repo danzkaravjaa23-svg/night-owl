@@ -18,6 +18,7 @@ import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
 import 'package:night_owl_ub/features/profile/screens/business_screen.dart';
 import 'package:night_owl_ub/features/profile/screens/venue_edit_screen.dart';
 import 'package:night_owl_ub/features/profile/services/venue_editor_service.dart';
+import 'package:night_owl_ub/models/user_profile.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -87,6 +88,7 @@ void main() {
 
   Future<void> renderVenue(WidgetTester tester,
       {bool existing = true,
+      bool admin = true,
       bool settle = true,
       Future<Uint8List?> Function()? picker}) async {
     tester.view.physicalSize = const Size(500, 1600);
@@ -111,6 +113,9 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [
           refreshVenueCatalogProvider.overrideWith((_) => () {}),
+          // Only an admin adds places.
+          currentProfileProvider.overrideWith(
+              (_) async => UserProfile(id: first, isAdmin: admin)),
         ],
         child: MaterialApp.router(
             routerConfig: router,
@@ -184,6 +189,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('who is no admin edits their own place, and adds none',
+      (tester) async {
+    respond = (r) async => json(r, null);
+    await renderVenue(tester, existing: false, admin: false);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Хадгалах'), findsNothing);
+    expect(find.byKey(const ValueKey('place-request')), findsOneWidget);
+
+    respond = (r) async =>
+        json(r, r.method == 'GET' ? venueRow() : [{'id': venue}]);
+    await tester.pumpWidget(const SizedBox());
+    await renderVenue(tester, admin: false);
+    expect(find.byKey(const ValueKey('place-request')), findsNothing);
+    await save(tester);
+    await tester.pumpAndSettle();
+    expect(venueWrites().single.method, 'PATCH');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a place held for a check is not called saved', (tester) async {
     respond = (r) async => r.method == 'GET'

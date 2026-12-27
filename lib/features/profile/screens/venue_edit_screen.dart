@@ -13,12 +13,14 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/router/app_router.dart';
 import 'package:latlong2/latlong.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../map/providers/venue_provider.dart';
 import '../../map/widgets/location_picker.dart';
 import '../../../models/venue.dart';
 import '../../post/services/content_publication.dart';
 import '../services/venue_editor_service.dart';
 import '../../../core/l10n/tr.dart';
+import '../widgets/place_request_note.dart';
 
 /// Газрын төрөл — түлхүүр нь өгөгдлийн санд (venue_type) хэвээр англиар
 /// хадгалагдана, харин дэлгэц дээр монголоор харагдана.
@@ -306,6 +308,14 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                       color: AppColors.accentText, strokeWidth: 2))
               : _loadFailed
                   ? _loadError()
+                  // Not while the profile is still on its way to an admin.
+                  : _venueId == null &&
+                          !ref.watch(canAddPlacesProvider) &&
+                          !ref.watch(currentProfileProvider).isLoading
+                      ? const Center(
+                          child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: PlaceRequestNote()))
                   : ListView(
                       padding: EdgeInsets.fromLTRB(20, 20, 20,
                           20 + MediaQuery.paddingOf(context).bottom),

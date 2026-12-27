@@ -683,7 +683,7 @@ class _VenuePickState extends State<_VenuePick> {
                                                   _lastQ.trim().isNotEmpty &&
                                                           !_ownsNone
                                                       ? tr('Таны газруудаас тохирох газар олдсонгүй.')
-                                                      : tr('Танд эзэмшдэг газар алга.\nЭхлээд "Бизнес самбар"-аас газраа нэмнэ үү.'),
+                                                      : tr('Танд эзэмшдэг газар алга. Эвентийг газрын эзэн зарлана.\nГазраа нэмүүлэх талаар "Бизнес самбар"-аас үзнэ үү.'),
                                                   textAlign: TextAlign.center,
                                                   style: AppTextStyles.bodyMd
                                                       .copyWith(
