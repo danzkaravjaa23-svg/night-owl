@@ -34,6 +34,8 @@ import '../widgets/tagged_text.dart';
 import '../../profile/utils/app_links.dart'
     show postChatMessage, postLink, postShareTitle;
 import '../../../core/share/share_sheet.dart';
+import '../services/hidden_posts.dart';
+import '../services/reel_taste.dart';
 import '../services/saved_collections_service.dart';
 import '../widgets/saved_collections_widgets.dart';
 import '../../profile/widgets/block_report_sheet.dart';
@@ -141,14 +143,35 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final account = _myId;
     final session = SupabaseService.client.auth.currentSession;
     try {
+      final hidden = await HiddenPosts.of(account);
+      final watched = await ReelHistory.of(account);
+      if (!mounted || generation != _loadGeneration) return;
+      if (forYou && reelsAreOld) ref.invalidate(reelsProvider);
+      final taste = forYou
+          ? ReelsRepository(SupabaseService.client).taste(account)
+          : null;
       final provider = forYou ? reelsProvider : followingReelsProvider;
-      final reels =
+      var reels =
           (await ref.read(provider.future).timeout(const Duration(seconds: 15)))
               .map((row) => Map<String, dynamic>.from(row))
               .toList();
-      if (!mounted || generation != _loadGeneration) return;
       final selectedId = openNewest || !forYou ? null : widget.initialReelId;
-      if (selectedId != null && !reels.any((r) => r['id'] == selectedId)) {
+      final opened = reels.where((r) => r['id'] == selectedId).toList();
+      reels.removeWhere((r) => hidden.contains(r['id']));
+      if (taste != null) {
+        reels = rankReels(reels,
+            me: account,
+            taste: await taste,
+            watched: watched,
+            now: DateTime.now());
+      }
+      if (!mounted || generation != _loadGeneration) return;
+      // The one that was tapped comes first; what is recommended follows it.
+      if (opened.isNotEmpty) {
+        reels
+          ..removeWhere((r) => r['id'] == selectedId)
+          ..insert(0, opened.first);
+      } else if (selectedId != null) {
         final selected =
             await ReelsRepository(SupabaseService.client).find(selectedId);
         if (selected == null) {
@@ -163,10 +186,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         reels.insert(0, selected);
       }
       if (!mounted || generation != _loadGeneration) return;
-      final selectedIndex = reels.indexWhere((r) => r['id'] == selectedId);
       setState(() {
         _reels = reels;
-        _page = selectedIndex < 0 ? 0 : selectedIndex;
+        _page = 0;
         _loading = false;
         _error = null;
         _metadataFailed = false;
@@ -484,6 +506,49 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
+  void _mark(String me, Map<String, dynamic> reel, ReelMark mark) {
+    if (me.isEmpty || reel['user_id'] == me) return;
+    unawaited(ReelHistory.add(
+        me, reel['id'] as String, reel['user_id'] as String, mark));
+  }
+
+  /// "Сонирхолгүй": the video goes at once, and its author's others come
+  /// later than the rest.
+  void _refuse(Map<String, dynamic> reel) {
+    final me = _myId;
+    final id = reel['id'] as String;
+    final at = _reels.indexWhere((r) => r['id'] == id);
+    if (me.isEmpty || at < 0) return;
+    unawaited(HiddenPosts.set(me, id, hidden: true));
+    _mark(me, reel, ReelMark.refused);
+    _show([..._reels]..removeAt(at), at);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('Бичлэгийг нуулаа')),
+        persist: false,
+        action: SnackBarAction(
+            label: tr('Буцаах'),
+            onPressed: () {
+              unawaited(HiddenPosts.set(me, id, hidden: false));
+              unawaited(ReelHistory.remove(me, id));
+              if (mounted && me == _myId && !_reels.any((r) => r['id'] == id)) {
+                final back = math.min(at, _reels.length);
+                _show([..._reels]..insert(back, reel), back);
+              }
+            })));
+  }
+
+  void _show(List<Map<String, dynamic>> reels, int page) {
+    setState(() {
+      _reels = reels;
+      _page = reels.isEmpty ? 0 : page.clamp(0, reels.length - 1);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pageCtrl.hasClients && _reels.isNotEmpty) {
+        _pageCtrl.jumpToPage(_page);
+      }
+    });
+  }
+
   // Хуваалцах цонх: Messenger, Facebook, Instagram, Telegram г.м. руу шууд.
   // Цонх нээлттэй үед бичлэг зогсоно (_covered), _moreSheet-ийн адил.
   Future<void> _shareReel(Map<String, dynamic> reel) async {
@@ -496,6 +561,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               url: postLink('${reel['id']}'),
               title: postShareTitle(prof?['username'] as String?, video: true)),
           chatMessage: postChatMessage('${reel['id']}'));
+      _mark(_myId, reel, ReelMark.shared);
     } finally {
       if (mounted) setState(() => _covered = false);
     }
@@ -592,17 +658,30 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.danger)),
                     onTap: () => Navigator.of(s).pop('delete'))
-              else
+              else ...[
+                ListTile(
+                    key: const ValueKey('reel-refuse'),
+                    leading: Icon(Icons.not_interested_rounded,
+                        color: AppColors.textSecondary),
+                    title: Text(tr('Сонирхолгүй'),
+                        style: AppTextStyles.bodyMd
+                            .copyWith(color: AppColors.textPrimary)),
+                    subtitle: Text(tr('Ийм бичлэгийг цөөн санал болгоно'),
+                        style: AppTextStyles.bodyXs
+                            .copyWith(color: AppColors.textSecondary)),
+                    onTap: () => Navigator.of(s).pop('refuse')),
                 ListTile(
                     leading: Icon(Icons.flag_outlined, color: AppColors.danger),
                     title: Text(tr('Мэдэгдэх'),
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.danger)),
                     onTap: () => Navigator.of(s).pop('report')),
+              ],
               const SizedBox(height: 8),
             ])),
       );
       if (action == 'delete' && mounted) await _deleteReel(reel);
+      if (action == 'refuse' && mounted) _refuse(reel);
       if (action == 'report' && mounted) {
         final profile = reel['profiles'];
         await showReportSheet(context,
@@ -677,14 +756,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         setState(() {
           _loading = false;
           _error = null;
-          _reels.removeWhere((r) => r['id'] == id);
-          _page = _visible.isEmpty ? 0 : _page.clamp(0, _visible.length - 1);
         });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _pageCtrl.hasClients && _visible.isNotEmpty) {
-            _pageCtrl.jumpToPage(_page);
-          }
-        });
+        _show([..._reels]..removeWhere((r) => r['id'] == id), _page);
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(tr('Бичлэг устгагдлаа'))));
       }
@@ -736,6 +809,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       _loadSaves();
     });
     final visible = _visible;
+    final me = _myId;
     final canPlay = _foreground &&
         !_covered &&
         TickerMode.of(context) &&
@@ -771,6 +845,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                       saved: _savedIds.contains(id),
                       following: uid == _myId || _followingIds.contains(uid),
                       isOwn: uid == _myId,
+                      onWatched: (mark) => _mark(me, reel, mark),
                       onLike: () => _toggleLike(reel),
                       onLikers: () => _openLikers(id),
                       onSave: () => _toggleSave(id),
@@ -1054,6 +1129,9 @@ class _ReelPage extends StatefulWidget {
   final VoidCallback onMore;
   final VoidCallback onFollow;
   final Future<void> Function(String route) onNavigate;
+
+  /// How it was watched, once it is left.
+  final ValueChanged<ReelMark> onWatched;
   const _ReelPage({
     super.key,
     required this.reel,
@@ -1071,6 +1149,7 @@ class _ReelPage extends StatefulWidget {
     required this.onMore,
     required this.onFollow,
     required this.onNavigate,
+    required this.onWatched,
     this.isOwn = false,
   });
 
@@ -1096,6 +1175,25 @@ class _ReelPageState extends State<_ReelPage>
 
   double? _shape; // of the video, as it is drawn
 
+  // How it is watched: since it began to play, and as far as it came.
+  final _since = Stopwatch();
+  double _furthest = 0;
+
+  void _measure() {
+    if (!widget.active || _progress.value <= 0) return;
+    _since.start();
+    _furthest = math.max(_furthest, _progress.value);
+  }
+
+  void _left() {
+    if (!_since.isRunning) return; // it never began to play
+    widget.onWatched(_furthest >= .9
+        ? ReelMark.through
+        : _since.elapsed.inSeconds < 3
+            ? ReelMark.skipped
+            : ReelMark.part);
+  }
+
   void _learn(Size size) {
     final url = widget.reel['media_url'] as String;
     learnShape(url, size);
@@ -1110,6 +1208,7 @@ class _ReelPageState extends State<_ReelPage>
       duration: const Duration(seconds: 7),
     );
     _paused.addListener(_syncSpin);
+    _progress.addListener(_measure);
     widget.speed?.addListener(_syncSpeed);
     _syncSpeed();
   }
@@ -1159,11 +1258,13 @@ class _ReelPageState extends State<_ReelPage>
     }
     // Дахин идэвхжихэд pause төлөвийг цэвэрлэнэ
     if (widget.active && !old.active) _paused.value = false;
+    if (!widget.active && old.active) _left();
     _syncSpin();
   }
 
   @override
   void dispose() {
+    if (widget.active) _left();
     _paused.removeListener(_syncSpin);
     widget.speed?.removeListener(_syncSpeed);
     _playSpeed.dispose();

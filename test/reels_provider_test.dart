@@ -32,7 +32,7 @@ void main() {
         headers: {'content-type': 'application/json'}));
   });
 
-  test('video filter reaches the server before its 50-video limit', () async {
+  test('video filter reaches the server before its 100-video limit', () async {
     late Uri requested;
     final client = SupabaseClient('https://example.test', 'test-key',
         authOptions: const AuthClientOptions(autoRefreshToken: false),
@@ -53,7 +53,7 @@ void main() {
     final rows = await ReelsRepository(client).load();
     expect(requested.queryParameters['or'], contains('media_type.eq.video'));
     expect(requested.queryParameters['or'], contains('media_url.ilike.%.mp4*'));
-    expect(requested.queryParameters['limit'], '50');
+    expect(requested.queryParameters['limit'], '100');
     expect(requested.queryParameters['order'],
         'created_at.desc.nullslast,id.desc.nullslast');
     expect(rows.map((row) => row['id']), ['older-video', 'typed-video']);

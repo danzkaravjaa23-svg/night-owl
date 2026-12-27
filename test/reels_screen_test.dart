@@ -16,7 +16,9 @@ import 'package:night_owl_ub/core/theme/app_icons.dart';
 import 'package:night_owl_ub/features/feed/providers/reels_provider.dart';
 import 'package:night_owl_ub/features/feed/providers/saved_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/reels_screen.dart';
+import 'package:night_owl_ub/features/feed/services/hidden_posts.dart';
 import 'package:night_owl_ub/features/feed/services/post_story_card.dart';
+import 'package:night_owl_ub/features/feed/services/reel_taste.dart';
 import 'package:night_owl_ub/models/post.dart';
 import 'package:night_owl_ub/features/feed/widgets/story_video.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
@@ -603,7 +605,8 @@ void main() {
       (tester) async {
     await render(tester);
     expect(tester.takeException(), isNull);
-    expect(tester.widget<PageView>(find.byType(PageView)).controller?.page, 2);
+    // The tapped one is on top; what is recommended follows it.
+    expect(tester.widget<PageView>(find.byType(PageView)).controller?.page, 0);
     expect(
         players(tester)
             .where((video) => video.active)
@@ -682,6 +685,100 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(active().speed?.value, 1.5);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('"Танд" puts watched videos last and remembers how one was left',
+      (tester) async {
+    reply = (request) async => http.Response(
+        request.url.path == '/auth/v1/token'
+            ? jsonEncode(_authSession('viewer'))
+            : request.url.path == '/rest/v1/profiles'
+                ? jsonEncode([
+                    {
+                      'likes': [
+                        {
+                          'posts': {'user_id': 'author-clip-2'}
+                        }
+                      ]
+                    }
+                  ])
+                : '[]',
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request);
+    await Supabase.instance.client.auth
+        .signInWithPassword(email: 'fixture@example.test', password: 'fixture');
+    await ReelHistory.add('viewer', 'clip-0', 'author-clip-0', ReelMark.part);
+    await render(tester, selected: '');
+    // clip-2 is by somebody whose post was liked; clip-0 was watched before.
+    List<String> order() => [
+          for (final i in [0, 1, 2])
+            ((tester.widget<PageView>(find.byType(PageView)).childrenDelegate
+                            as SliverChildBuilderDelegate)
+                        .builder(tester.element(find.byType(PageView)), i)!
+                    .key as ValueKey<String>)
+                .value
+        ];
+    expect(order(), ['reel-clip-2', 'reel-clip-1', 'reel-clip-0']);
+
+    players(tester).firstWhere((video) => video.active).progress!.value = .95;
+    tester
+        .widget<PageView>(find.byType(PageView))
+        .controller!
+        .jumpToPage(1);
+    await tester.pump();
+    players(tester).firstWhere((video) => video.active).progress!.value = .1;
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    final marks = (await ReelHistory.of('viewer'))
+        .map((id, watch) => MapEntry(id, watch.mark));
+    expect(marks, {
+      'clip-0': ReelMark.part,
+      'clip-2': ReelMark.through,
+      'clip-1': ReelMark.skipped,
+    });
+  });
+
+  testWidgets('"Сонирхолгүй" takes the video away and can be taken back',
+      (tester) async {
+    reply = (request) async => http.Response(
+        request.url.path == '/auth/v1/token'
+            ? jsonEncode(_authSession('viewer'))
+            : '[]',
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request);
+    await Supabase.instance.client.auth
+        .signInWithPassword(email: 'fixture@example.test', password: 'fixture');
+    await render(tester);
+    Future<void> frames() async {
+      for (var frame = 0; frame < 6; frame++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    }
+
+    String playing() =>
+        players(tester).where((video) => video.active).single.url;
+    expect(playing(), 'https://media.test/clip-2.mp4');
+    await tester.tap(find.byIcon(AppIcons.more).hitTestable());
+    await frames();
+    await tester.tap(find.byKey(const ValueKey('reel-refuse')));
+    await frames();
+    expect(playing(), 'https://media.test/clip-0.mp4');
+    expect(await HiddenPosts.of('viewer'), {'clip-2'});
+    expect((await ReelHistory.of('viewer'))['clip-2']!.mark, ReelMark.refused);
+    // The notice goes by itself although it has a button.
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
+
+    await tester.tap(find.text('Буцаах'));
+    await frames();
+    expect(playing(), 'https://media.test/clip-2.mp4');
+    expect(await HiddenPosts.of('viewer'), isEmpty);
+    expect(await ReelHistory.of('viewer'), isEmpty);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

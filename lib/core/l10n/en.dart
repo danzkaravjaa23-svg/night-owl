@@ -473,6 +473,7 @@ const en = <String, String>{
   'Бичлэг эхэлсэнгүй. Дахин оролдоно уу.':
       'Couldn\'t start recording. Try again.',
   'Бичлэг##Video': 'Video',
+  'Бичлэгийг нуулаа': 'Video hidden',
   'Бичлэгүүдийг ачаалж байна': 'Loading videos',
   'Бичлэгүүдийг ачаалж чадсангүй': 'Couldn\'t load videos',
   'Блок цуцалж чадсангүй': 'Couldn\'t unblock them',
@@ -1028,6 +1029,8 @@ const en = <String, String>{
       'Active status is off: others can\'t see when you\'re online',
   'Идэвхтэй##Lively': 'Lively',
   'Ижил хариулт байна.': 'Two answers are the same.',
+  'Ийм бичлэгийг цөөн санал болгоно':
+      'We\'ll suggest fewer videos like this',
   'Ийм нэртэй хүн олдсонгүй. Нэрийг нь шалгана уу.':
       'No one has that username. Check the spelling.',
   'Ийм нэртэй цуглуулга аль хэдийн байна':

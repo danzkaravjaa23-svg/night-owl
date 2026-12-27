@@ -960,6 +960,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                     ];
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                         content: Text(tr('Постыг нуулаа')),
+                        persist: false,
                         action: SnackBarAction(
                             label: tr('Буцаах'),
                             onPressed: () {

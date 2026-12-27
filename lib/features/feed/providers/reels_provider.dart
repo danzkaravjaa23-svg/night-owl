@@ -4,6 +4,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/widgets/network_video.dart' show isVideoUrl;
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
+import '../services/reel_taste.dart';
 
 /// Filter before the limit, so a run of recent photo posts cannot hide videos.
 /// Legacy live recordings sometimes have media_type=image; their URL still
@@ -18,7 +19,7 @@ class ReelsRepository {
       'id, user_id, caption, media_url, media_urls, media_type, '
       'likes_count, comments_count, created_at, venue_ref, moderation_status, '
       'venue_catalog!venue_ref (name), '
-      'profiles!user_id (username, full_name, avatar_url)';
+      'profiles!user_id (username, full_name, avatar_url, interests)';
   static const _videoFilter = 'media_type.eq.video,'
       'media_url.ilike.%.mp4*,media_url.ilike.%.webm*,'
       'media_url.ilike.%.mov*,media_url.ilike.%.m4v*,'
@@ -65,7 +66,7 @@ class ReelsRepository {
         .or(_videoFilter)
         .order('created_at', ascending: false)
         .order('id', ascending: false)
-        .limit(50)
+        .limit(100)
         .timeout(requestTimeout);
     return rows.map(normalize).whereType<Map<String, dynamic>>().toList();
   }
@@ -77,6 +78,26 @@ class ReelsRepository {
         .map((row) => normalize(Map<String, dynamic>.from(row as Map)))
         .whereType<Map<String, dynamic>>()
         .toList();
+  }
+
+  /// What [me] likes, for the order of "Танд". Without an answer in time the
+  /// videos come in an order that knows less, not later.
+  Future<ReelTaste> taste(String me) async {
+    if (me.isEmpty) return const ReelTaste();
+    try {
+      var question =
+          client.from('profiles').select(ReelTaste.columns).eq('id', me);
+      PostgrestTransformBuilder<PostgrestList> newest = question;
+      for (final table in ['likes', 'comments', 'saved_posts']) {
+        newest = newest
+            .order('created_at', ascending: false, referencedTable: table)
+            .limit(200, referencedTable: table);
+      }
+      final rows = await newest.timeout(const Duration(seconds: 3));
+      return rows.isEmpty ? const ReelTaste() : ReelTaste.fromJson(rows.first);
+    } catch (_) {
+      return const ReelTaste();
+    }
   }
 
   Future<Map<String, dynamic>?> find(String id) async {
@@ -94,8 +115,16 @@ final reelsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   ref.watch(sessionUserIdProvider);
   ref.watch(postsVersionProvider);
   ref.watch(socialVersionProvider);
+  _loadedAt = DateTime.now();
   return ReelsRepository(SupabaseService.client).load();
 });
+
+DateTime? _loadedAt;
+
+/// Whether others may have posted since [reelsProvider] asked.
+bool get reelsAreOld =>
+    _loadedAt != null &&
+    DateTime.now().difference(_loadedAt!) > const Duration(minutes: 5);
 
 final followingReelsProvider =
     FutureProvider<List<Map<String, dynamic>>>((ref) async {
