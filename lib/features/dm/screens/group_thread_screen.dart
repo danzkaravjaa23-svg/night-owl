@@ -1425,6 +1425,11 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                       onLongPress: () =>
                                                           _messageMenu(m),
                                                       child: _GroupBubble(
+                                                        id: id,
+                                                        reactions: given.values
+                                                            .whereType<String>(),
+                                                        onReactions: () =>
+                                                            _showReactions(m),
                                                         text: text,
                                                         unsent:
                                                             m['unsent_at'] !=
@@ -1469,14 +1474,6 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                             !nextSame,
                                                         time: _timeStr(time),
                                                       )))))),
-                                          if (given.isNotEmpty)
-                                            ReactionPill(
-                                                key: ValueKey('reactions-$id'),
-                                                given: given.values
-                                                    .whereType<String>(),
-                                                isMe: isMe,
-                                                onTap: () =>
-                                                    _showReactions(m)),
                                           if (seenBy.isNotEmpty)
                                             Align(
                                                 alignment:
@@ -1742,7 +1739,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
 }
 
 class _GroupBubble extends StatelessWidget {
-  final String text;
+  final String id, text;
+  final Iterable<String> reactions;
+  final VoidCallback? onReactions;
   final bool isMe;
   final String? senderName; // зөвхөн бүлгийн эхний мессежид
   final String senderInitial;
@@ -1760,6 +1759,9 @@ class _GroupBubble extends StatelessWidget {
   final VoidCallback? onReplyTap;
   final bool unsent; // taken back: [text] says so
   const _GroupBubble({
+    required this.id,
+    this.reactions = const [],
+    this.onReactions,
     required this.text,
     this.replyText,
     this.onReplyTap,
@@ -1939,7 +1941,12 @@ class _GroupBubble extends StatelessWidget {
                       style: AppTextStyles.bodyXs.copyWith(
                           color: AppColors.neonCyan,
                           fontWeight: FontWeight.w700))),
-            row,
+            ReactedMessage(
+                message: row,
+                given: reactions,
+                isMe: isMe,
+                id: id,
+                onTap: onReactions),
             // Цаг (micro) — зөвхөн группийн сүүлийн bubble дор
             if (isLastInGroup)
               Padding(

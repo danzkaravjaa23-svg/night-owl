@@ -2135,6 +2135,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                         as String,
                                                                     isMe),
                                                             child: _Bubble(
+                                                                id: messageId,
+                                                                reactions: _reactions[messageId]?.values ?? const [],
                                                                 text:
                                                                     mediaUrl != null && (text == chatPhotoLabel || text == chatVideoLabel)
                                                                         ? ''
@@ -2160,14 +2162,6 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                 avatarUrl: avatarUrl,
                                                                 onAvatarTap: () => context.push('/creator/${widget.threadId}'),
                                                                 senderInitial: initial))))),
-                                                if (_reactions[m['id']]
-                                                    case final given?
-                                                    when given.isNotEmpty)
-                                                  ReactionPill(
-                                                      key: ValueKey(
-                                                          'reactions-${m['id']}'),
-                                                      given: given.values,
-                                                      isMe: isMe),
                                                 // "Үзсэн" — зөвхөн өөрийн сүүлийн мессеж уншигдсан үед
                                                 if (isMe &&
                                                     i == lastMineIdx &&
@@ -2928,6 +2922,8 @@ class _Bubble extends StatelessWidget {
   final VoidCallback? onReplyTap;
   final String text, time;
   final bool isMe;
+  final String id;
+  final Iterable<String> reactions;
   final String? storyMediaUrl;
   final String? noteText;
   // Bubble GROUP байрлал — radius, зай, avatar, цаг эндээс шалтгаална
@@ -2937,7 +2933,9 @@ class _Bubble extends StatelessWidget {
   final VoidCallback? onAvatarTap; // opens their profile
   final String senderInitial;
   const _Bubble(
-      {this.photoUrl,
+      {required this.id,
+      this.reactions = const [],
+      this.photoUrl,
       this.filePath,
       this.videoUrl,
       this.edited = false,
@@ -3015,7 +3013,8 @@ class _Bubble extends StatelessWidget {
           crossAxisAlignment:
               isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            row,
+            ReactedMessage(
+                message: row, given: reactions, isMe: isMe, id: id),
             // Цаг (micro) — зөвхөн группийн сүүлийн bubble дор; an edited
             // message always says so.
             if (isLastInGroup || edited)

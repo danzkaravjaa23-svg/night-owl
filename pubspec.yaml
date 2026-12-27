@@ -70,6 +70,11 @@ dependencies:
   camera: ^0.12.2
   path_provider: ^2.1.5
 
+dependency_overrides:
+  # 0.11.0+2 to 0.11.1 turn and stretch the selfie camera of an iPhone 17
+  # (flutter/flutter#196204). Leave it out once flutter/packages#13858 is out.
+  camera_avfoundation: 0.11.0+1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

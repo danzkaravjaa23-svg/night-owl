@@ -21,6 +21,7 @@ import 'package:night_owl_ub/core/constants/stickers.dart';
 import 'package:night_owl_ub/core/utils/chat_links.dart';
 import 'package:night_owl_ub/core/widgets/owl_sticker.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_thread_screen.dart';
+import 'package:night_owl_ub/features/dm/widgets/message_text.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_media_preview.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_shared.dart';
@@ -662,6 +663,10 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(heart, findsOneWidget);
+    // On the edge of its message, over the time.
+    final message = tester.getRect(find.ancestor(
+        of: find.text('fresh one'), matching: find.byType(MessageText)));
+    expect(tester.getRect(heart).top - message.bottom, lessThan(10));
     await tester.pumpWidget(const SizedBox());
   });
 

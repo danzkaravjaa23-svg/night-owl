@@ -48,24 +48,34 @@ class ReactionChoices extends StatelessWidget {
       );
 }
 
-/// The reactions under a message, with how many when there are more people
-/// than emoji.
-class ReactionPill extends StatelessWidget {
+/// [message] with the reactions it was [given] on its lower edge, as on
+/// Instagram: under the time they looked like the next message's.
+class ReactedMessage extends StatelessWidget {
+  final Widget message;
   final Iterable<String> given;
   final bool isMe;
+  final String id;
   final VoidCallback? onTap;
-  const ReactionPill(
-      {super.key, required this.given, required this.isMe, this.onTap});
+  const ReactedMessage(
+      {super.key,
+      required this.message,
+      required this.given,
+      required this.isMe,
+      required this.id,
+      this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    if (given.isEmpty) return message;
     final kinds = given.toSet();
-    return Align(
-      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Padding(
-        padding: EdgeInsets.only(
-            left: isMe ? 0 : 44, right: isMe ? 8 : 0, bottom: 6),
+    return Stack(children: [
+      Padding(padding: const EdgeInsets.only(bottom: 14), child: message),
+      Positioned(
+        bottom: 0,
+        left: isMe ? null : 46,
+        right: isMe ? 10 : null,
         child: GestureDetector(
+          key: ValueKey('reactions-$id'),
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -81,7 +91,7 @@ class ReactionPill extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ]);
   }
 }
 
