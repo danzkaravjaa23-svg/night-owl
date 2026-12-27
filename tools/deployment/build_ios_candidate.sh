@@ -23,7 +23,7 @@ test -f "$CONFIG" || { echo "MISSING backend defines: $CONFIG"; exit 2; }
 test -f "$PROFILE" || { echo "MISSING provisioning profile"; exit 2; }
 DD=$(mktemp -d /private/tmp/nightowl-ios-derived-data.XXXXXX)
 echo "STEP preflight"; python3 tools/deployment/ios_preflight.py
-test -z "$(git status --porcelain --untracked-files=normal -- ios lib assets pubspec.yaml pubspec.lock tools/deployment/ios_preflight.py tools/deployment/ios_signing.py tools/deployment/build_admin_clients.py)" || { echo "DIRTY TREE"; exit 3; }
+test -z "$(git status --porcelain --untracked-files=normal -- ios lib assets web pubspec.yaml pubspec.lock tools/deployment/ios_preflight.py tools/deployment/ios_signing.py tools/deployment/build_admin_clients.py)" || { echo "DIRTY TREE"; exit 3; }
 COMMIT=$(git rev-parse HEAD)
 BUNDLE="$(pwd)/build/ios-signing/${COMMIT}-1.0.0-${BN}-staging-external"
 test ! -e "$BUNDLE" || { echo "BUNDLE EXISTS: $BUNDLE"; exit 3; }

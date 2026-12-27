@@ -27,7 +27,7 @@ $play = $App -eq 'play'
 
 # ── What is built, and for which server ──
 $commit = (& git -C $project rev-parse --short HEAD).Trim()
-$changed = & git -C $project status --porcelain -- lib assets android pubspec.yaml pubspec.lock
+$changed = & git -C $project status --porcelain -- lib assets web android pubspec.yaml pubspec.lock
 if ($changed) {
     if ($play) { throw "Commit these first, so the build can be found again:`n$($changed -join "`n")" }
     $commit += '-changed'
@@ -54,7 +54,8 @@ if ($play) {
 
 # ── The copy ──
 New-Item -ItemType Directory -Force $Copy, $Out | Out-Null
-foreach ($folder in 'lib', 'assets') {
+# web: the app shows some pages of the site itself (PolicyScreen).
+foreach ($folder in 'lib', 'assets', 'web') {
     & robocopy "$project\$folder" "$Copy\$folder" /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying $folder failed ($LASTEXITCODE)" }
 }
