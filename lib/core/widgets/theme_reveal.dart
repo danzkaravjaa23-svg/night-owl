@@ -42,13 +42,26 @@ class ThemeRevealState extends State<ThemeReveal>
   Offset _origin = Offset.zero;
   bool _busy = false;
 
+  /// The choice not made yet: a tap while the picture of the screen is being
+  /// taken takes the place of the one before it. Null once it is made.
+  Future<void> Function()? _next;
+
   /// [origin] — дэлгэцийн (global) координат, ихэвчлэн toggle-ийн төв.
   /// [apply] — жинхэнэ горим солих үйлдэл.
   Future<void> run({
     required Offset? origin,
     required Future<void> Function() apply,
   }) async {
-    if (_busy) return;
+    if (_busy) {
+      // Never dropped: the switch has moved already and the theme would stay
+      // behind it. The circle that is spreading goes on over the new colours.
+      if (_next != null) {
+        _next = apply;
+      } else {
+        await apply();
+      }
+      return;
+    }
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final boundary = _boundaryKey.currentContext?.findRenderObject()
         as RenderRepaintBoundary?;
@@ -58,7 +71,14 @@ class ThemeRevealState extends State<ThemeReveal>
     }
 
     _busy = true;
-    var applied = false;
+    _next = apply;
+    Future<void> make() {
+      final choice = _next!;
+      _next = null;
+      return choice();
+    }
+
+    var made = false;
     try {
       final dpr = MediaQuery.of(context).devicePixelRatio;
       final image = await boundary.toImage(pixelRatio: dpr);
@@ -72,16 +92,19 @@ class ThemeRevealState extends State<ThemeReveal>
         _origin = box.globalToLocal(origin);
       });
 
-      await apply();
-      applied = true;
+      await make();
+      made = true;
       // 1) горимын rebuild, 2) бүх элементийг дахин зурах pass
       await WidgetsBinding.instance.endOfFrame;
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       await _c.forward(from: 0);
     } catch (_) {
-      if (!applied) await apply();
+      if (made) return;
+      if (_next == null) rethrow; // the choice itself could not be kept
+      await make(); // no picture of the screen: without the circle
     } finally {
+      _next = null;
       final old = _snapshot;
       if (mounted) {
         setState(() => _snapshot = null);
