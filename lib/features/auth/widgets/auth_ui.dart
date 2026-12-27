@@ -16,6 +16,7 @@ import '../../../core/utils/auth_callback.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/owl_loading.dart';
+import '../services/account_credentials_service.dart';
 import '../services/apple_auth_service.dart';
 import '../services/auth_provider_settings.dart';
 import '../services/google_native_sign_in.dart';
@@ -95,10 +96,25 @@ Future<AuthResponse> signUpWithEmail(String email, String password,
   return Supabase.instance.client.auth.signUp(
     email: email.trim(),
     password: password,
-    // The confirmation link opens the app, which finishes sign-in.
+    // The mail holds a code (EmailCodeScreen). Its link, for the builds before
+    // that page, opens the app, which finishes sign-in.
     emailRedirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
     data: data,
   );
+}
+
+/// Confirms a new account with the code of its mail, which signs in as well.
+Future<void> confirmEmail(String email, String code, String password) async {
+  final confirmed = await Supabase.instance.client.auth
+      .verifyOTP(email: email.trim(), token: code, type: OtpType.signup);
+  // Who signs up twice keeps the first password on the server, even when it
+  // was somebody else who chose it. The mail proves whose address it is.
+  try {
+    await AccountCredentialsService()
+        .updatePassword(password, ownerId: confirmed.user!.id);
+  } on AccountCredentialsFailure {
+    // Nearly always "same password": there is nothing to change.
+  }
 }
 
 /// Талбарт бичигдэх текстийн нэгдсэн хэв маяг — бүх auth талбар үүнийг

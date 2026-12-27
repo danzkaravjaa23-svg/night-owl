@@ -22,7 +22,7 @@ Package `com.nightowl.ub.night_owl_ub` (permanent after the first upload). Categ
 
 Text for **App access** (with the address and password in their own fields):
 
-> The app is in Mongolian. Choose "Имэйлээр нэвтрэх" (sign in with email) and use this account. On the first sign-in, confirm a username, tick the 18+ and community rules box and save. The map and the places can also be seen without an account. Account deletion: Профайл > Тохиргоо > Бүртгэл устгах.
+> The app is in Mongolian. Choose "Имэйлээр нэвтрэх" (sign in with email) and use this account. On the first sign-in, tap through three introduction pages ("EN" at the top switches to English), confirm a username, tick the 18+ and community rules box and save. The map and the places can also be seen without an account. Account deletion: Профайл > Тохиргоо > Бүртгэл устгах.
 
 ## Content rating
 

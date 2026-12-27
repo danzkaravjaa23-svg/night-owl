@@ -14,6 +14,7 @@ import '../../features/discovery/screens/pilot_screen.dart';
 import '../../features/discovery/screens/review_place_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/onboarding/screens/splash_screen.dart';
@@ -152,7 +153,6 @@ abstract class AppRoutes {
   // Нэвтрэлт шаардахгүй routes
   static const _publicRoutes = {
     splash,
-    onboarding,
     authLanding,
     login,
     register,
@@ -232,8 +232,33 @@ CustomTransitionPage<void> _sheetPage(
           animation: anim, style: AppTransitionStyle.sheet, child: child),
     );
 
+/// Pages with nothing for somebody who is signed in.
+const _signedOutPages = {
+  AppRoutes.splash,
+  AppRoutes.onboarding,
+  AppRoutes.authLanding,
+  AppRoutes.login,
+  AppRoutes.register,
+  AppRoutes.forgotPassword,
+};
+
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  late final GoRouter router;
+  // A guest opens the sign-in page on top of a place or a post, and after a
+  // sign-in go_router asks the redirect only about the page underneath.
+  void leaveSignIn() {
+    final pages = router.routerDelegate.currentConfiguration;
+    if (SupabaseService.currentUser != null &&
+        pages.isNotEmpty &&
+        !_signedOutPages.contains(pages.uri.path) &&
+        _signedOutPages.contains(pages.last.matchedLocation)) {
+      router.go(AuthReturn.destination);
+    }
+  }
+
+  authGate.addListener(leaveSignIn);
+  ref.onDispose(() => authGate.removeListener(leaveSignIn));
+  return router = GoRouter(
     observers: [adminRouteObserver, KeyboardDismissObserver()],
     navigatorKey: _rootKey,
     initialLocation: AppRoutes.splash,
@@ -241,7 +266,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
     // ─── Auth redirect — бусад social апп шиг ───
     //  • нэвтрээгүй + хамгаалагдсан зам → authLanding
-    //  • нэвтэрсэн + setup дуусгаагүй (шинэ Google хэрэглэгч) → setup
+    //  • шинэ бүртгэл (имэйл, Google, Apple) → танилцуулга → setup
     //  • нэвтэрсэн + бүрэн → auth/splash дэлгэц дээр саатуулахгүй, feed рүү
     redirect: (context, state) {
       final loggedIn = Supabase.instance.client.auth.currentUser != null;
@@ -249,14 +274,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (loc.startsWith('/auth')) {
         AuthReturn.remember(state.uri.queryParameters['next']);
       }
-      const authPages = {
-        AppRoutes.splash,
-        AppRoutes.authLanding,
-        AppRoutes.login,
-        AppRoutes.register,
-        AppRoutes.forgotPassword,
-      };
-
       if (!loggedIn) {
         return AppRoutes.guestRedirect(state.uri);
       }
@@ -264,14 +281,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (authGate.recovery) {
         return loc == AppRoutes.resetPassword ? null : AppRoutes.resetPassword;
       }
-      // Нэвтэрсэн — профайлаа дуусгаагүй бол заавал setup
+      // Нэвтэрсэн — профайлаа дуусгаагүй бол заавал танилцуулга, setup
       if (authGate.needsSetup) {
-        return loc == AppRoutes.setup || loc == AppRoutes.deleteAccount
-            ? null
-            : AppRoutes.setup;
+        final next =
+            authGate.needsIntro ? AppRoutes.onboarding : AppRoutes.setup;
+        return loc == next || loc == AppRoutes.deleteAccount ? null : next;
       }
       // Бүрэн — нэвтрэлт/splash/setup дээр байвал апп руу
-      if (authPages.contains(loc) || loc == AppRoutes.setup) {
+      if (_signedOutPages.contains(loc) || loc == AppRoutes.setup) {
         return AuthReturn.destination;
       }
       if (AuthReturn.hasDestination &&
@@ -631,7 +648,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 /// Supabase auth state → GoRouter refresh
 /// Нэвтрэлтийн төлөв + "профайлаа дуусгасан эсэх"-ийг router-т дамжуулна.
 /// Global singleton — signIn болмогц GoRouter redirect дахин ажиллаж,
-/// шинэ хэрэглэгчийг setup руу, бүртгэлтэйг feed рүү автоматаар аваачна.
+/// шинэ хэрэглэгчийг танилцуулга, setup руу, бүртгэлтэйг feed рүү аваачна.
 final authGate = AuthGate();
 
 class AuthGate extends ChangeNotifier {
@@ -681,6 +698,35 @@ class AuthGate extends ChangeNotifier {
     if (user == null) return false;
     return user.userMetadata?['setup_complete'] != true ||
         !CommunityRules.isAccepted(user.userMetadata);
+  }
+
+  /// The account that went through the intro on this phone.
+  static String? _introSeenBy;
+  static const _introKey = 'intro_seen_by';
+
+  /// Before the first page: the redirect cannot wait for the storage.
+  static Future<void> restore() async {
+    try {
+      _introSeenBy = (await SharedPreferences.getInstance()).getString(_introKey);
+    } catch (_) {}
+  }
+
+  /// Only a new account sees the intro, once, before it makes its profile.
+  bool get needsIntro {
+    final user = SupabaseService.currentUser;
+    return user != null &&
+        user.userMetadata?['setup_complete'] != true &&
+        user.id != _introSeenBy;
+  }
+
+  static Future<void> finishIntro() async {
+    final id = _introSeenBy = SupabaseService.currentUser?.id;
+    if (id == null) return;
+    try {
+      await (await SharedPreferences.getInstance()).setString(_introKey, id);
+    } catch (_) {
+      // It shows once more after the app was closed.
+    }
   }
 
   /// setup._save дараа шууд redirect-ийг сэргээхэд (metadata аль хэдийн шинэчлэгдсэн)

@@ -256,8 +256,8 @@ const en = <String, String>{
   '{0} хасах уу?': 'Remove {0}?',
   '{0} хаяг бүртгэлтэй бол сэргээх холбоос очно. Ирсэн имэйл болон спам хавтсаа шалгана уу.':
       'If {0} has an account, a reset link is on its way. Check your inbox and spam folder.',
-  '{0} хаяг руу баталгаажуулах холбоос илгээлээ. Холбоос дээр дараад бүртгэлээ баталгаажуулна уу. Захидал ирэхгүй бол спам хавтсаа шалгаарай.':
-      'We sent a confirmation link to {0}. Tap it to confirm your account. If the email doesn\'t arrive, check your spam folder.',
+  '{0} хаяг руу илгээсэн кодыг бичнэ үү. Захидал харагдахгүй бол спам хавтсаа шалгаарай.':
+      'Enter the code we sent to {0}. If you don\'t see the email, check your spam folder.',
   '{0} хурдтай тоглуулж байна': 'Playing at {0} speed',
   '{0} хүн': '{0} person|{0} people',
   '{0} хүн санал өгсөн': '{0} person voted|{0} people voted',
@@ -346,7 +346,6 @@ const en = <String, String>{
       'The official site has service and booking details. Nothing dated was found that confirms today\'s events or hours.',
   'Албан ёсны эх сурвалжаас 2026-10-16–29-ний арга хэмжээний мэдээлэл олдсон. Өнөөдрийн хөтөлбөрийг очихын өмнө шалгаарай.':
       'An official source lists events for October 16–29, 2026. Check today\'s program before you go.',
-  'Алгасах': 'Skip',
   'Алдаа гарлаа': 'Something went wrong',
   'Алдаа гарлаа — дахин оролдоно уу': 'Something went wrong. Try again.',
   'Амжилтгүй боллоо. Дахин оролдоно уу.': 'Something went wrong. Try again.',
@@ -431,8 +430,10 @@ const en = <String, String>{
   'Баталгаажсан##Confirmed': 'Confirmed',
   'Баталгаажуулалтыг цуцлах': 'Remove verification',
   'Баталгаажуулах': 'Confirm',
-  'Баталгаажуулах захидлыг дахин авах': 'Resend confirmation email',
+  'Баталгаажуулах код': 'Confirmation code',
   'Баталгаажуулах##Verify user': 'Verify user',
+  'Баталгаажуулж чадсангүй. Сүлжээгээ шалгаад дахин оролдоно уу.':
+      'Couldn\'t confirm your email. Check your connection and try again.',
   'Баталсан': 'Approved',
   'Баярлалаа! Найз тань танаас болж өд авна.':
       'Thanks! Your friend will get feathers for inviting you.',
@@ -884,10 +885,8 @@ const en = <String, String>{
       'Couldn\'t prepare the edited photo. Your draft is still here.',
   'Захиалах': 'Book',
   'Захиалга: {0}': 'Bookings: {0}',
-  'Захидлыг дахин илгээлээ.': 'Email sent again.',
-  'Захидлыг дахин илгээлээ. Спам хавтсаа ч шалгаарай.':
-      'Email sent again. Check your spam folder too.',
-  'Захидлыг дахин илгээх': 'Resend email',
+  'Захидалд ирсэн кодыг бүтнээр нь бичнэ үү.':
+      'Enter the full code from the email.',
   'Зогсоох': 'Pause',
   'Зохиогчийн эрх, барааны тэмдэг': 'Copyright, trademark',
   'Зочдод код үзүүлэх': 'Show guests the code',
@@ -1069,11 +1068,10 @@ const en = <String, String>{
   'Илүү олон газар': 'More places',
   'Имэйл': 'Email',
   'Имэйл хаяг буруу байна': 'Enter a valid email',
-  'Имэйл хаягаа баталгаажуулаагүй байна.':
-      'You haven\'t confirmed your email yet.',
   'Имэйл хаягаа өөрчлөх': 'Change email',
   'Имэйл шаардлагатай': 'Enter your email',
   'Имэйл эсвэл нууц үг буруу байна.': 'Wrong email or password.',
+  'Имэйлээ баталгаажуулах': 'Confirm your email',
   'Имэйлээ шалгаарай': 'Check your email',
   'Имэйлээр нэвтрэх': 'Sign in with email',
   'Интернэт холболтоо шалгаад дахин оролдоно уу':
@@ -1110,6 +1108,9 @@ const en = <String, String>{
   'Код 6 оронтой тоо байна.': 'The code has 6 digits.',
   'Код буруу эсвэл хугацаа нь дууссан байна. Ажилтнаас шинэ кодыг нь аваарай.':
       'The code is wrong or has expired. Ask the staff for a new one.',
+  'Код буруу эсвэл хугацаа нь дууссан байна. Шалгаад дахин бичих эсвэл шинэ код аваарай.':
+      'The code is wrong or has expired. Check it and try again, or get a new one.',
+  'Код дахин авах': 'Send a new code',
   'Код үзүүлэх ажилтан': 'Shows guests the code',
   'Код үзүүлэх ажилтан нэмэх': 'Add staff who show the code',
   'Код үзүүлэх ажилтныг хасах': 'Remove staff who show the code',
@@ -1413,7 +1414,6 @@ const en = <String, String>{
   'Нэвтрэх нэр эсвэл нууц үг буруу байна.': 'Wrong login name or password.',
   'Нэвтрэх нэр, нууц үгээ бичээрэй.': 'Enter the login name and password.',
   'Нэвтрэх рүү буцах': 'Back to sign in',
-  'Нэвтрэх рүү очих': 'Go to sign in',
   'Нэвтрэх төлөв өөрчлөгдсөн эсвэл баталгаажуулж чадсангүй. Нэвтрэх хэсэг рүү буцаж, зөв бүртгэлээрээ сэргээх холбоосоо дахин нээнэ үү.':
       'Your sign-in changed or couldn\'t be confirmed. Go back to sign in, then open the reset link for the right account again.',
   'Нэвтрэх төлөв өөрчлөгдсөн эсвэл баталгаажуулж чадсангүй. Энэ дэлгэцийг хааж, өөрийн бүртгэлийн тохиргооноос дахин нээнэ үү.':
@@ -2272,6 +2272,8 @@ const en = <String, String>{
   'Шинэ газар. Шинэ танил. Шинэ дурсамж.':
       'New places. New friends. New memories.',
   'Шинэ дагагч': 'New followers',
+  'Шинэ код илгээлээ. Өмнөх код хүчингүй боллоо.':
+      'New code sent. The old one no longer works.',
   'Шинэ лайк, дагагч, сэтгэгдэл энд харагдана.':
       'New likes, followers and comments show up here.',
   'Шинэ мессеж, мэдэгдэлд зөөлөн дуу. Утасны чимээгүй горимыг дагана.':

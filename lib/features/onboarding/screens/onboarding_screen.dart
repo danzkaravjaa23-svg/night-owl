@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/avatar_presets.dart';
 import '../../../core/router/app_router.dart';
@@ -18,8 +17,9 @@ import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/widgets/language_button.dart';
 
-/// The three pages a new person sees first: the places, the people, and what
-/// the app asks for. One night city lies behind all of them.
+/// The three pages every new account goes through before it makes its profile
+/// (AuthGate.needsIntro): the places, the people, and what the app asks for.
+/// One night city lies behind all of them.
 class OnboardingScreen extends StatefulWidget {
   final int slide;
   const OnboardingScreen({super.key, required this.slide});
@@ -77,11 +77,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _finish() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('onboarded', true);
+    await AuthGate.finishIntro();
     // Location, camera and microphone are asked for where they are used, push
-    // after signing in (PushNotificationsListener).
-    if (mounted) context.go(AppRoutes.authLanding);
+    // in the app itself (PushNotificationsListener).
+    if (mounted) context.go(AppRoutes.setup);
   }
 
   @override
@@ -124,8 +123,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   SafeArea(
                     child: Column(children: [
-                      _TopBar(
-                          page: page, count: _titles.length, onSkip: _finish),
+                      _TopBar(page: page, count: _titles.length),
                       Expanded(child: foreground!),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(AppSpacing.page,
@@ -165,13 +163,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// Progress like the bars of a story, the brand, and the way out.
+/// Progress like the bars of a story, the brand and the language.
 class _TopBar extends StatelessWidget {
   final double page;
   final int count;
-  final VoidCallback onSkip;
-  const _TopBar(
-      {required this.page, required this.count, required this.onSkip});
+  const _TopBar({required this.page, required this.count});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -202,26 +198,13 @@ class _TopBar extends StatelessWidget {
               ]),
             ),
           ),
-          Row(children: [
-            const Expanded(
+          const Row(children: [
+            Expanded(
                 child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: NightOwlBrand(size: 28, onDark: true))),
-            // Nothing is left to skip on the last page.
-            Opacity(
-              opacity: (count - 1 - page).clamp(0.0, 1.0),
-              child: IgnorePointer(
-                ignoring: page > count - 1.5,
-                child: TextButton(
-                  onPressed: onSkip,
-                  style: TextButton.styleFrom(
-                      foregroundColor: AppColors.textPrimaryDark),
-                  child: Text(tr('Алгасах')),
-                ),
-              ),
-            ),
-            const LanguageButton(),
+            LanguageButton(),
           ]),
         ]),
       );

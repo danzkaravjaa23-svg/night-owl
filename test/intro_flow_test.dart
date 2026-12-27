@@ -81,7 +81,7 @@ void main() {
     setUp(() async {
       GoogleFonts.config.allowRuntimeFetching = false;
       // Supabase.initialize нь PKCE-д SharedPreferences ашигладаг; mock-ийг
-      // эхлээд тавина (тест бүр өөрийн утгаар дахин тавина).
+      // эхлээд тавина.
       SharedPreferences.setMockInitialValues({});
       // Session байхгүй — splash ямар ч сүлжээний хүсэлт илгээх ёсгүй.
       transport = MockClient((r) async =>
@@ -109,31 +109,13 @@ void main() {
               path: AppRoutes.splash,
               builder: (_, __) => const SplashScreen()),
           GoRoute(
-              path: AppRoutes.onboarding,
-              builder: (_, state) => Scaffold(
-                  body: Text(
-                      'Onboarding ${state.uri.queryParameters['slide']}'))),
-          GoRoute(
               path: AppRoutes.authLanding,
               builder: (_, __) =>
                   const Scaffold(body: Text('Auth destination'))),
         ]);
 
-    testWidgets('a new visitor sees the intro',
+    testWidgets('who has no account starts at the sign-in page',
         (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      await pumpIntro(tester, splashRouter(), Brightness.dark);
-      await tester.pump(const Duration(milliseconds: 1800));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      expect(find.text('Onboarding 1'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('a returning visitor goes on to sign in',
-        (tester) async {
-      SharedPreferences.setMockInitialValues({'onboarded': true});
       await pumpIntro(tester, splashRouter(), Brightness.light);
       await tester.pump(const Duration(milliseconds: 1800));
       await tester.pump();
@@ -194,17 +176,14 @@ void main() {
                     slide: int.tryParse(
                             state.uri.queryParameters['slide'] ?? '') ??
                         1)),
-            GoRoute(
-                path: AppRoutes.authLanding,
-                builder: (_, __) =>
-                    const Scaffold(body: Text('Auth destination'))),
           ]);
 
   const places = 'Оройн\nгазраа ол';
   const people = 'Мөчөө\nхуваалц';
   const choice = 'Сонголт\nтаных';
 
-  testWidgets('intro explains actual features, the permissions and finishes',
+  // The end of the intro is in new_account_test.dart: it needs an account.
+  testWidgets('intro explains actual features and the permissions',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await pumpIntro(tester, onboardingRouter(1), Brightness.dark);
@@ -220,24 +199,7 @@ void main() {
       expect(find.text(permission), findsOneWidget);
     }
     expect(find.textContaining('Үгүй гэсэн ч'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Эхлэх'));
-    await tester.pumpAndSettle();
-    expect(
-        (await SharedPreferences.getInstance()).getBool('onboarded'), isTrue);
-    expect(find.text('Auth destination'), findsOneWidget);
-  });
-
-  testWidgets('intro skip remains optional and records completion',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await pumpIntro(tester, onboardingRouter(2), Brightness.light);
-    expect(find.text(people), findsOneWidget);
-    await tester.tap(find.text('Алгасах'));
-    await tester.pumpAndSettle();
-    expect(find.text('Auth destination'), findsOneWidget);
-    expect(
-        (await SharedPreferences.getInstance()).getBool('onboarded'), isTrue);
+    expect(find.text('Эхлэх'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -17,6 +17,7 @@ import 'package:night_owl_ub/core/theme/app_radii.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/core/widgets/policy_links.dart';
 import 'package:night_owl_ub/features/auth/screens/auth_landing_screen.dart';
+import 'package:night_owl_ub/features/auth/screens/email_code_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/login_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/register_screen.dart';
 import 'package:night_owl_ub/features/auth/widgets/auth_ui.dart';
@@ -250,7 +251,7 @@ void main() {
         expect(tester.widget<GradientButton>(submit()).onPressed, isNull);
         pending.complete(response(held!, registeredUser()));
         await tester.pumpAndSettle();
-        expect(find.text('Имэйлээ шалгаарай'), findsOneWidget);
+        expect(find.byType(EmailCodeScreen), findsOneWidget);
         expect(find.text('Setup destination'), findsNothing);
         expect(tester.takeException(), isNull);
       });
@@ -275,45 +276,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the confirmation mail can be sent again from both pages',
-      (tester) async {
-    final again = find.byKey(const ValueKey('resend-confirmation'));
-    await render(tester, '/auth/register');
-    await fill(tester);
-    await tap(tester, agreement());
-    reply = (request) async => response(request, registeredUser());
-    await tap(tester, submit());
-    await waitForRequest(tester);
-    await tester.pumpAndSettle();
-    requests.clear();
-    await tap(tester, again);
-    await waitForRequest(tester);
-    await tester.pumpAndSettle();
-    expect(requests.single.url.path, '/auth/v1/signup');
-    expect((jsonDecode(requests.single.body) as Map)['email'],
-        'fixture@example.test');
-    expect(find.text('Захидлыг дахин илгээлээ.'), findsOneWidget);
-
-    await render(tester, '/auth/login');
-    expect(again, findsNothing);
-    await fill(tester, register: false);
-    reply = (request) async => request.url.path.endsWith('/token')
-        ? response(request,
-            {'error_code': 'email_not_confirmed', 'msg': 'Email not confirmed'},
-            400)
-        : response(request, registeredUser());
-    requests.clear();
-    await tap(tester, submit());
-    await waitForRequest(tester);
-    await tester.pumpAndSettle();
-    requests.clear();
-    await tap(tester, again);
-    await waitForRequest(tester);
-    await tester.pumpAndSettle();
-    expect(requests.single.url.path, '/auth/v1/signup');
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('an address that has an account is not promised a mail',
       (tester) async {
     await render(tester, '/auth/register');
@@ -325,7 +287,7 @@ void main() {
     await tap(tester, submit());
     await waitForRequest(tester);
     await tester.pumpAndSettle();
-    expect(find.text('Имэйлээ шалгаарай'), findsNothing);
+    expect(find.byType(EmailCodeScreen), findsNothing);
     expect(find.textContaining('бүртгэлтэй байж магадгүй'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

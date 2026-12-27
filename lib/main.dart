@@ -50,6 +50,7 @@ Future<void> main() async {
   await SupabaseService.initialize();
   await AuthReturn.restore();
   await LanguageNotifier.restore();
+  await AuthGate.restore();
 
   // Push clean-up that must also run with no shell on screen: finish an
   // unregister that was offline earlier, and stop this phone receiving an

@@ -3,13 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/policy_links.dart';
 import '../../../core/constants/community_rules.dart';
+import 'email_code_screen.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
 import '../services/auth_provider_settings.dart';
@@ -36,7 +36,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _gLoading = false;
   bool _aLoading = false;
   bool get _authBusy => _loading || _gLoading || _aLoading;
-  bool _sent = false; // имэйл баталгаажуулалт илгээгдсэн эсэх
   String? _error;
 
   @override
@@ -66,8 +65,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _register() async {
     // Enter дарж давхар илгээхээс сэргийлнэ
     if (_authBusy) return;
-    final again = _sent; // the form is not on the page any more
-    if (!again && !_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) return;
     if (!_agreedTos) {
       setState(() =>
           _error =
@@ -93,18 +91,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
         setState(() => _error =
             tr('Энэ имэйл бүртгэлтэй байж магадгүй. Нэвтрэх эсвэл нууц үгээ сэргээнэ үү.'));
       } else if (res.session == null) {
-        // Имэйл баталгаажуулалт идэвхтэй — нэвтрээгүй тул setup руу оруулахгүй
-        setState(() => _sent = true);
-        if (again) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(tr('Захидлыг дахин илгээлээ.'))));
-        }
+        // Имэйлээр ирсэн кодоо бичтэл нэвтрээгүй
+        EmailCodeScreen.open(context,
+            email: _emailCtrl.text.trim(), password: _pwCtrl.text);
       } else {
         context.go(AppRoutes.setup);
       }
     } on AuthException catch (e) {
       if (!mounted) return;
       final m = e.message.toLowerCase();
+      if (m.contains('you can only request this')) {
+        // Нэг минутын дотор захидал явсан: түүний код хүчинтэй хэвээр
+        EmailCodeScreen.open(context,
+            email: _emailCtrl.text.trim(), password: _pwCtrl.text);
+        return;
+      }
       setState(() {
         if (m.contains('already registered') || m.contains('already exists')) {
           _error = tr('Энэ имэйл хаяг аль хэдийн бүртгэлтэй байна.');
@@ -197,20 +198,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 18),
 
-                // ── Доод (~70%) — шилэн bottom-sheet: форм / sent + footer ──
+                // ── Доод (~70%) — шилэн bottom-sheet: форм + footer ──
                 Expanded(
                   child: AuthEntrance(
                     index: 2,
                     child: _GlassSheet(
                       child: Column(
                         children: [
-                          Expanded(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 250),
-                              switchInCurve: Curves.easeOut,
-                              child: _sent ? _sentView() : _formView(),
-                            ),
-                          ),
+                          Expanded(child: _formView()),
                           // Footer — sheet-ийн доод захад бэхлэгдсэн
                           Padding(
                             padding: EdgeInsets.fromLTRB(20, 6, 20,
@@ -244,65 +239,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // ── Имэйл баталгаажуулах хүсэлт илгээгдсэн үеийн дэлгэц (sheet дотор) ──
-  Widget _sentView() => Center(
-        key: const ValueKey('sent'),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.success.withValues(alpha: 0.14),
-                  boxShadow: [
-                    BoxShadow(
-                        color: AppColors.success.withValues(alpha: 0.25),
-                        blurRadius: 36,
-                        spreadRadius: -6)
-                  ],
-                ),
-                child: Icon(Icons.mark_email_read_outlined,
-                    color: AppColors.success, size: 40),
-              ),
-              const SizedBox(height: 24),
-              Text(tr('Имэйлээ шалгаарай'),
-                  style: AppTextStyles.h1, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              Text(
-                  tr('{0} хаяг руу баталгаажуулах холбоос илгээлээ. '
-                  'Холбоос дээр дараад бүртгэлээ баталгаажуулна уу. '
-                  'Захидал ирэхгүй бол спам хавтсаа шалгаарай.', [_emailCtrl.text.trim()]),
-                  style: AppTextStyles.bodyMd
-                      .copyWith(color: AppColors.textSecondary, height: 1.5),
-                  textAlign: TextAlign.center),
-              if (_error != null) ...[
-                const SizedBox(height: AppSpacing.x4),
-                AuthErrorBox(_error!),
-              ],
-              const SizedBox(height: 36),
-              GradientButton(
-                label: tr('Нэвтрэх рүү очих'),
-                onPressed: _toLogin,
-              ),
-              const SizedBox(height: AppSpacing.x2),
-              TextButton(
-                key: const ValueKey('resend-confirmation'),
-                onPressed: _authBusy ? null : _register,
-                child: Text(
-                    _loading ? tr('Илгээж байна…') : tr('Захидлыг дахин илгээх')),
-              ),
-            ],
-          ),
-        ),
-      );
-
   // ── Бүртгэлийн үндсэн форм — sheet дотор гүйлгэгдэнэ ──
   Widget _formView() => SingleChildScrollView(
-        key: const ValueKey('form'),
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
         child: Form(
           key: _formKey,

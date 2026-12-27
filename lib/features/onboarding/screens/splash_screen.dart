@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/owl_loading.dart';
@@ -35,7 +34,7 @@ class _SplashScreenState extends State<SplashScreen> {
       }
     });
     // Google/OAuth-оос буцаж ирсэн бол (URL-д code/token) — шууд authLanding руу
-    // үсрэхгүй хүлээнэ. Session тогтмогц router-ийн AuthGate feed/setup рүү аваачна.
+    // үсрэхгүй хүлээнэ. Session тогтмогц router-ийн AuthGate цааш нь аваачна.
     final hasOAuth = _hasAuthCallback();
     Future.delayed(Duration(milliseconds: hasOAuth ? 4000 : 1800), () {
       if (!mounted) return;
@@ -93,15 +92,8 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
 
-    // 3) Анхны орох урсгал
-    final prefs = await SharedPreferences.getInstance();
-    final hasOnboarded = prefs.getBool('onboarded') ?? false;
-    if (!mounted) return;
-    if (!hasOnboarded) {
-      context.go('${AppRoutes.onboarding}?slide=1');
-    } else {
-      context.go(AppRoutes.authLanding);
-    }
+    // 3) Нэвтрээгүй. Танилцуулга бүртгүүлсний дараа гарна (AuthGate.needsIntro)
+    context.go(AppRoutes.authLanding);
   }
 
   @override

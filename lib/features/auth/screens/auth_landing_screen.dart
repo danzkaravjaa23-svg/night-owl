@@ -70,7 +70,7 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
 
   @override
   Widget build(BuildContext context) => DarkSystemUi(
-        // Night in both themes, like the intro that leads here.
+        // Night in both themes, like the intro.
         child: Theme(
           data: AppTheme.dark,
           child: Scaffold(
