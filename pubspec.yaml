@@ -91,6 +91,12 @@ flutter:
     - assets/stickers/
     - assets/stickers/animated/
     - assets/music/
+    # The pages of the site that the app shows itself (PolicyScreen).
+    - web/terms.html
+    - web/privacy.html
+    - web/support.html
+    - web/child-safety.html
+    - web/delete-account.html
 
   # Montserrat нь 5 жинтэй НЭГ family: w500-w800 бүр өөрийн файлаар (жинхэнэ тод)
   # зурагдана. Файлууд assets/fonts/manifest.json-той яг ижил байна.

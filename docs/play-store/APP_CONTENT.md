@@ -78,7 +78,7 @@ Account creation: e-mail with password, and Google or Apple. Deletion: in the ap
 
 ## Before anybody outside the test can install it
 
-1. The pages `child-safety.html`, `delete-account.html`, `privacy.html`, `terms.html` and `support.html` of this branch are public.
+1. The pages `child-safety.html`, `delete-account.html`, `privacy.html`, `terms.html` and `support.html` of this branch are public. The app shows the same files itself (`PolicyScreen`): publish a changed text together with a build.
 2. The function `delete-account` with the fix of 2026-12-18 is on the server the build uses; without it an account that sent a picture or voice message in a chat cannot be deleted.
 3. The SHA-1 of the key that Google signs with (Play Console > App integrity) is added in Google Cloud beside the present one. Until then "sign in with Google" opens the browser instead of the list of accounts.
 4. The public release needs the production server brought up to date and account deletion switched on there.

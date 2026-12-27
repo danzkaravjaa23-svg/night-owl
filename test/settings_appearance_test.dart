@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,11 +7,11 @@ import 'package:night_owl_ub/core/l10n/language_provider.dart';
 import 'package:night_owl_ub/core/l10n/tr.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/theme_provider.dart';
+import 'package:night_owl_ub/core/widgets/policy_screen.dart';
 import 'package:night_owl_ub/core/widgets/update_notice.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/profile/screens/settings_screen.dart';
 import 'package:night_owl_ub/models/user_profile.dart';
-import 'package:night_owl_ub/core/constants/app_constants.dart';
 
 class _SettingsFixture extends ConsumerWidget {
   const _SettingsFixture();
@@ -32,43 +31,28 @@ class _SettingsFixture extends ConsumerWidget {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => GoogleFonts.config.allowRuntimeFetching = false);
-  for (final outcome in ['opened', 'refused', 'error']) {
-    testWidgets(
-        'Settings support link handles $outcome without a network request',
-        (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      const channel = MethodChannel('plugins.flutter.io/url_launcher');
-      final requests = <String>[];
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        expect(call.method, 'launch');
-        requests.add((call.arguments as Map)['url'] as String);
-        if (outcome == 'error') throw PlatformException(code: 'unavailable');
-        return outcome == 'opened';
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      await tester.pumpWidget(ProviderScope(overrides: [
-        sessionUserIdProvider.overrideWithValue(null),
-        currentProfileProvider.overrideWith((_) async => null),
-      ], child: const _SettingsFixture()));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Тусламж'), 180,
-          scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(find.text('Тусламж'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Тусламж'));
-      await tester.pumpAndSettle();
-      expect(requests, ['${AppConstants.publicAppUrl}/support.html']);
-      final fallback = find.byWidgetPredicate((widget) =>
-          widget is SelectableText &&
-          widget.data!.contains('${AppConstants.publicAppUrl}/support.html') &&
-          widget.data!.contains('Тусламж: osokhe@gmail.com'));
-      expect(fallback, outcome == 'opened' ? findsNothing : findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-    });
-  }
+  testWidgets('help opens inside the app and leads back to the settings',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(ProviderScope(overrides: [
+      sessionUserIdProvider.overrideWithValue(null),
+      currentProfileProvider.overrideWith((_) async => null),
+    ], child: const _SettingsFixture()));
+    await tester.pumpAndSettle();
+    final help = find.text('Тусламж');
+    await tester.scrollUntilVisible(help, 180,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(help);
+    await tester.pumpAndSettle();
+    await tester.tap(help);
+    await tester.pumpAndSettle();
+    expect(find.byType(PolicyScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(PolicyScreen), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('one tap turns the app into English, and one back',
       (tester) async {
     addTearDown(() => appLanguage = 'mn');

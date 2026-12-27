@@ -16,6 +16,7 @@ import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_radii.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/core/widgets/policy_links.dart';
+import 'package:night_owl_ub/core/widgets/policy_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/auth_landing_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/email_code_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/login_screen.dart';
@@ -543,7 +544,10 @@ void main() {
               for (final policy in [AppPolicy.terms, AppPolicy.privacy]) {
                 await tap(tester, find.text(policy.title));
                 await tester.pumpAndSettle();
-                expect(opened.last, policy.uri.toString());
+                expect(find.byType(PolicyScreen), findsOneWidget);
+                await tester.binding.handlePopRoute();
+                await tester.pumpAndSettle();
+                expect(find.byType(PolicyScreen), findsNothing);
               }
               final checkbox = find.descendant(
                   of: agreement(), matching: find.byType(Checkbox));

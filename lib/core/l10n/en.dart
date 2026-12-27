@@ -2106,8 +2106,6 @@ const en = <String, String>{
   'Хураах##Collapse': 'Collapse',
   'Хурд': 'Speed',
   'Хуудас олдсонгүй': 'Page not found',
-  'Хуудсыг нээж чадсангүй. Доорх холбоосыг хуулж хөтөчдөө нээгээрэй.\n\n{0}\n\nТусламж: osokhe@gmail.com':
-      'Couldn\'t open the page. Copy the link below and open it in your browser.\n\n{0}\n\nHelp: osokhe@gmail.com',
   'Хуулагдлаа': 'Copied',
   'Хуулах': 'Copy',
   'Хуулж чадсангүй — {0}': 'Couldn\'t copy the link: {0}',
