@@ -23,6 +23,7 @@ class VideoView extends StatefulWidget {
   final bool showControls;
 
   /// Хүрээг дүүргэж тайрах (cover); false бол бүтэн видео (contain).
+  /// Nothing else cuts a video, playing by itself least of all.
   final bool cover;
 
   /// Active but silent (feed autoplay).
@@ -31,9 +32,8 @@ class VideoView extends StatefulWidget {
   /// Round play badge while paused (off in the feed).
   final bool showPlayBadge;
 
-  /// Autoplay without cropping: the whole frame stays visible (a full-screen
-  /// viewer), instead of the reel-style fill that [autoplay] alone gives.
-  final bool contain;
+  /// Reports the picture's size once it is known.
+  final ValueChanged<Size>? onSize;
 
   /// Playback speed (1 = normal); a press held on a video sets it to 2.
   final ValueListenable<double>? speed;
@@ -50,7 +50,7 @@ class VideoView extends StatefulWidget {
     this.cover = false,
     this.muted = false,
     this.showPlayBadge = true,
-    this.contain = false,
+    this.onSize,
     this.speed,
   });
 
@@ -311,6 +311,7 @@ class _VideoViewState extends State<VideoView> {
     if (!mounted || gen != _gen) return;
     _restoringPosition = false;
     setState(() => _ready = true);
+    if (!c.value.size.isEmpty) widget.onSize?.call(c.value.size);
     _applySpeed();
     if ((resumePlaying ?? widget.autoplay) && widget.active && _onstage) {
       _run(() async {
@@ -445,7 +446,7 @@ class _VideoViewState extends State<VideoView> {
       return const _Backdrop();
     }
     final v = c.value;
-    if (widget.cover || (widget.autoplay && !widget.contain)) {
+    if (widget.cover) {
       final w = v.size.width > 0 ? v.size.width : 1.0;
       final h = v.size.height > 0 ? v.size.height : 1.0;
       return ClipRect(

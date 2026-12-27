@@ -144,7 +144,6 @@ class _ChatVideoViewer extends StatelessWidget {
                     key: const ValueKey('chat-video-player'),
                     url: url,
                     autoplay: true,
-                    contain: true,
                     showControls: true),
               ),
             ),

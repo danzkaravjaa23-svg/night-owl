@@ -176,7 +176,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     v.style
       ..width = '100%'
       ..height = '100%'
-      ..objectFit = 'cover'
+      ..objectFit = 'contain'
       ..backgroundColor = 'black'
       ..border = 'none'
       ..pointerEvents = 'none';

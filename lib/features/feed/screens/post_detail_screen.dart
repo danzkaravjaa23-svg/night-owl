@@ -1,4 +1,5 @@
 import '../../../core/widgets/content_review_notice.dart';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -799,10 +800,7 @@ class _DetailPhotoState extends State<_DetailPhoto> {
         child: AspectRatio(
           aspectRatio: _DetailPhoto.shapeOf(widget.url),
           child: _photo(widget.url, small: widget.small, onSize: (size) {
-            final shape = size.width / size.height;
-            if (photoShapes[widget.url] == shape) return;
-            photoShapes[widget.url] = shape;
-            if (mounted) setState(() {});
+            if (learnShape(widget.url, size) && mounted) setState(() {});
           }),
         ),
       );
@@ -977,7 +975,17 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     }
     // Two fingers pull the photo or the video larger, as in the feed.
     if (isVideoUrl(post.mediaUrl?.split('?').first)) {
-      return PinchZoom(child: NetworkVideo(url: post.mediaUrl!));
+      final url = post.mediaUrl!;
+      // Whole, in its own shape; a taller one has black at its sides.
+      return PinchZoom(
+          child: AspectRatio(
+              aspectRatio:
+                  math.max(_DetailPhoto.tallest, photoShapes[url] ?? 1),
+              child: NetworkVideo(
+                  url: url,
+                  onSize: (size) {
+                    if (learnShape(url, size) && mounted) setState(() {});
+                  })));
     }
     return _openable(
         context,

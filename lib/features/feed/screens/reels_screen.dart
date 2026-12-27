@@ -1,5 +1,6 @@
 import '../../../core/widgets/content_review_notice.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../discovery/services/discovery_service.dart';
@@ -1198,8 +1199,8 @@ class _ReelPageState extends State<_ReelPage>
     final comments = reel['comments_count'] as int? ?? 0;
     final initial = username.isNotEmpty ? username[0].toUpperCase() : '?';
     final userId = reel['user_id'];
-    // The video goes on under the dock; words and buttons stay above it. The
-    // shell gives the dock's height as the bottom padding.
+    // Words and buttons stay above the dock. The shell gives its height as the
+    // bottom padding.
     final dock = MediaQuery.of(context).padding.bottom;
 
     return Stack(fit: StackFit.expand, children: [
@@ -1210,22 +1211,27 @@ class _ReelPageState extends State<_ReelPage>
           onLongPressStart: (_) => _hold(true),
           onLongPressEnd: (_) => _hold(false),
           onLongPressCancel: () => _hold(false),
-          child: StoryVideoView(
-              url: reel['media_url'] as String,
-              // Өндрийг MediaQuery-ээс таамаглахгүй — Stack(fit: expand) хуудасны
-              // БОДИТ өндрийг өгнө. Таамаглал нь PageView-ийн жинхэнэ өндрөөс
-              // зөрөхөд доод талд хар зурвас үлдээж байсан.
-              height: null,
-              loop: true,
-              active: widget.active,
-              paused: _paused,
-              muted: widget.muted,
-              progress: _progress,
-              seek: _seek,
-              speed: _playSpeed,
-              // The still picture made when the reel was posted, until the
-              // video itself can play: not a black screen.
-              placeholder: _ReelPoster(url: reel['media_url'] as String?))),
+          // Every video is shown whole, whatever its shape. It stands above the
+          // dock when a 9:16 one fits there as wide as the screen; on a shorter
+          // phone it goes on under the dock rather than get smaller.
+          child: LayoutBuilder(
+              builder: (_, page) => Align(
+                  alignment: Alignment.topCenter,
+                  child: StoryVideoView(
+                      url: reel['media_url'] as String,
+                      height: math.max(page.maxHeight - dock,
+                          math.min(page.maxHeight, page.maxWidth * 16 / 9)),
+                      loop: true,
+                      active: widget.active,
+                      paused: _paused,
+                      muted: widget.muted,
+                      progress: _progress,
+                      seek: _seek,
+                      speed: _playSpeed,
+                      // The still picture made when the reel was posted, until
+                      // the video itself can play: not a black screen.
+                      placeholder: _ReelPoster(
+                          url: reel['media_url'] as String?))))),
 
       // Дээд + доод скрим — олон зогсоолтой зөөлөн шилжилт (уншигдах байдал)
       const IgnorePointer(
@@ -1600,7 +1606,7 @@ class _ReelPoster extends StatelessWidget {
     }
     return AuthorizedImage(
         imageUrl: thumb,
-        fit: BoxFit.cover,
+        fit: BoxFit.contain, // as the video that takes its place
         // The size the grid decodes, so a reel opened from a grid has it.
         memCacheWidth: 400,
         placeholder: (_, __) => const SizedBox.shrink(),

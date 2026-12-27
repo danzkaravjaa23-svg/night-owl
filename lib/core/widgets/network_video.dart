@@ -34,7 +34,8 @@ class NetworkVideo extends StatefulWidget {
   /// Тоглуулах явц (0..1) — autoplay reel дээр доод progress bar-т хэрэглэнэ.
   final ValueNotifier<double>? progress;
 
-  /// 4:5 feed хайрцгийг дүүргэж тайрна (хар зурвасгүй).
+  /// 4:5 feed хайрцгийг дүүргэж тайрна (хар зурвасгүй). Without it the whole
+  /// video is shown, whatever its frame.
   final bool cover;
 
   /// Keep a keyboard-accessible play/pause control visible during playback.
@@ -46,8 +47,8 @@ class NetworkVideo extends StatefulWidget {
   /// Draw the round play badge while paused. Off in the feed (Instagram).
   final bool showPlayBadge;
 
-  /// Autoplay without cropping (see [VideoView.contain]).
-  final bool contain;
+  /// Reports the picture's size once it is known (see [learnShape]).
+  final ValueChanged<Size>? onSize;
   const NetworkVideo({
     super.key,
     required this.url,
@@ -61,7 +62,7 @@ class NetworkVideo extends StatefulWidget {
     this.showControls = true,
     this.muted = false,
     this.showPlayBadge = true,
-    this.contain = false,
+    this.onSize,
   });
 
   @override
@@ -101,7 +102,7 @@ class _NetworkVideoState extends State<NetworkVideo> {
             showControls: widget.showControls,
             muted: widget.muted,
             showPlayBadge: widget.showPlayBadge,
-            contain: widget.contain,
+            onSize: widget.onSize,
             speed: _speed));
     if (widget.posterOnly) return video;
     // A tap still goes to the post (open, like); only a held press is ours.

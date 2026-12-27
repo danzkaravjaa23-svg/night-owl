@@ -1066,9 +1066,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       });
                     },
                     child: Stack(children: [
-                      SizedBox.expand(
+                      // All of it, as it will be posted.
+                      Container(
+                          width: double.infinity,
+                          height: double.infinity,
+                          color: Colors.black,
                           child: FittedBox(
-                        fit: BoxFit.cover,
                         child: SizedBox(
                           width: _videoCtrl!.value.size.width,
                           height: _videoCtrl!.value.size.height,

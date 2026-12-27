@@ -403,11 +403,9 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     Widget? video;
     if (c != null && _ready) {
       final s = c.value.size;
-      // Веб дээрх object-fit: cover
+      // All of it, never cut: black where its shape is not the screen's.
       video = (s.width > 0 && s.height > 0)
           ? FittedBox(
-              fit: BoxFit.cover,
-              clipBehavior: Clip.hardEdge,
               child: SizedBox(
                   width: s.width, height: s.height, child: VideoPlayer(c)))
           : VideoPlayer(c);

@@ -312,9 +312,17 @@ class AuthorizedImage extends StatelessWidget {
   }
 }
 
-/// Width over height of the photos seen, by address: one shown again, in the
-/// feed or on its own page, has its height at once.
+/// Width over height of the photos and videos seen, by address: one shown
+/// again, in the feed or on its own page, has its height at once.
 final photoShapes = <String, double>{};
+
+/// Keeps the shape of [url]; whether it is news.
+bool learnShape(String url, Size size) {
+  final shape = size.width / size.height;
+  if (photoShapes[url] == shape) return false;
+  photoShapes[url] = shape;
+  return true;
+}
 
 /// Draws [provider] and reports its decoded size once per provider.
 @visibleForTesting

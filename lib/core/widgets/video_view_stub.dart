@@ -30,9 +30,8 @@ class VideoView extends StatelessWidget {
   /// Round play badge while paused (off in the feed).
   final bool showPlayBadge;
 
-  /// Autoplay without cropping: the whole frame stays visible (a full-screen
-  /// viewer), instead of the reel-style fill that [autoplay] alone gives.
-  final bool contain;
+  /// Reports the picture's size once it is known.
+  final ValueChanged<Size>? onSize;
 
   /// Playback speed (1 = normal); a press held on a video sets it to 2.
   final ValueListenable<double>? speed;
@@ -50,7 +49,7 @@ class VideoView extends StatelessWidget {
     this.cover = false,
     this.muted = false,
     this.showPlayBadge = true,
-    this.contain = false,
+    this.onSize,
     this.speed,
   });
 

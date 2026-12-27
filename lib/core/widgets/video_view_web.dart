@@ -45,9 +45,8 @@ class VideoView extends StatefulWidget {
   /// Round play badge while paused (off in the feed).
   final bool showPlayBadge;
 
-  /// Autoplay without cropping: the whole frame stays visible (a full-screen
-  /// viewer), instead of the reel-style fill that [autoplay] alone gives.
-  final bool contain;
+  /// Reports the picture's size once it is known.
+  final ValueChanged<Size>? onSize;
 
   /// Playback speed (1 = normal); a press held on a video sets it to 2.
   final ValueListenable<double>? speed;
@@ -64,7 +63,7 @@ class VideoView extends StatefulWidget {
     this.cover = false,
     this.muted = false,
     this.showPlayBadge = true,
-    this.contain = false,
+    this.onSize,
     this.speed,
   });
 
@@ -73,9 +72,7 @@ class VideoView extends StatefulWidget {
 }
 
 class _VideoViewState extends State<VideoView> {
-  /// Reels and grid posters fill their frame; a viewer shows the whole video.
-  bool get _fills =>
-      widget.posterOnly || widget.cover || (widget.autoplay && !widget.contain);
+  bool get _fills => widget.posterOnly || widget.cover;
   late final String _instanceKey;
   html.VideoElement? _video; // дуу/тоглуулалт удирдахад
   StreamSubscription? _gestureSub;
@@ -83,6 +80,7 @@ class _VideoViewState extends State<VideoView> {
   StreamSubscription? _playSub;
   StreamSubscription? _pauseSub;
   StreamSubscription? _renewalSub;
+  StreamSubscription? _sizeSub;
   int _sourceGeneration = 0;
   bool _restoringPosition = false;
   bool _playing = false; // товшилтын overlay (play badge) харуулах эсэх
@@ -195,6 +193,11 @@ class _VideoViewState extends State<VideoView> {
       ..setAttribute('playsinline', '')
       ..setAttribute('preload', 'metadata');
     _video = v;
+    _sizeSub?.cancel();
+    _sizeSub = v.onLoadedMetadata.listen((_) {
+      final size = Size(v.videoWidth.toDouble(), v.videoHeight.toDouble());
+      if (mounted && !size.isEmpty) widget.onSize?.call(size);
+    });
     v.playbackRate = (widget.speed?.value ?? 1.0).toDouble();
     v.style
       ..width = '100%'
@@ -250,6 +253,7 @@ class _VideoViewState extends State<VideoView> {
     _playSub?.cancel();
     _pauseSub?.cancel();
     _renewalSub?.cancel();
+    _sizeSub?.cancel();
     _sourceGeneration++;
     _liveStates.remove(_instanceKey);
     // DOM элементийг идэвхгүйжүүлж сүлжээ/дуу суллана

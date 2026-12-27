@@ -208,7 +208,6 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
                                   key: const ValueKey('chat-preview-video'),
                                   url: video!.path,
                                   autoplay: true,
-                                  contain: true,
                                   showControls: true))),
                 ),
               ),

@@ -1,5 +1,6 @@
 import '../../../core/widgets/content_review_notice.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent, ScrollDirection;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -1359,10 +1360,7 @@ class _FeedImageState extends State<_FeedImage> {
         memCacheWidth: 1080,
         fadeInDuration: const Duration(milliseconds: 180),
         onSize: (size) {
-          final shape = size.width / size.height;
-          if (photoShapes[widget.url] == shape) return;
-          photoShapes[widget.url] = shape;
-          if (mounted) setState(() {});
+          if (learnShape(widget.url, size) && mounted) setState(() {});
         },
         placeholder: (_, __) => Container(color: AppColors.bgSurface),
         // The same mark a picture of a carousel gets when it does not load.
@@ -1377,7 +1375,9 @@ class _FeedImageState extends State<_FeedImage> {
   }
 }
 
-/// Feed video: 4:5 frame, plays silently while mostly on screen (Instagram).
+/// Feed video: whole, in its own shape; only one taller than 4:5 is cut there,
+/// as a tall photo is, and a tap shows all of it. Plays silently while mostly
+/// on screen (Instagram).
 class _FeedVideo extends StatefulWidget {
   final String url;
   final bool muted;
@@ -1424,12 +1424,15 @@ class _FeedVideoState extends State<_FeedVideo> {
 
   @override
   Widget build(BuildContext context) => AspectRatio(
-        aspectRatio: 4 / 5,
+        aspectRatio: math.max(4 / 5, photoShapes[widget.url] ?? 0),
         // The video keeps playing while two fingers hold it larger.
         child: PinchZoom(
             child: NetworkVideo(
           url: widget.url,
           cover: true,
+          onSize: (size) {
+            if (learnShape(widget.url, size) && mounted) setState(() {});
+          },
           autoplay: true,
           active: _visible,
           muted: widget.muted,
@@ -1479,7 +1482,7 @@ class _PostCarouselState extends State<_PostCarousel> {
             itemBuilder: (_, i) {
               final url = widget.urls[i];
               if (_isVideoUrl(url)) {
-                return PinchZoom(child: NetworkVideo(url: url, cover: true));
+                return PinchZoom(child: NetworkVideo(url: url));
               }
               return PinchZoom(
                   child: AuthorizedImage(
