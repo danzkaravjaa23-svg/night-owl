@@ -1132,6 +1132,13 @@ class _SetupScreenState extends State<SetupScreen> {
               if (!_isEditMode) ...[
                 const SizedBox(height: AppSpacing.x6),
                 FieldLabel(tr('Хэн таныг урьсан бэ?')),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, AppSpacing.x1, 0, 0),
+                  child: Text(
+                      tr('Нэрийг нь бичвэл таныг нэгдсэнийг найзад тань мэдэгдэж, өд өгнө.'),
+                      style: AppTextStyles.bodyXs
+                          .copyWith(color: AppColors.textSecondary)),
+                ),
                 const SizedBox(height: AppSpacing.x2),
                 TextField(
                   key: const ValueKey('setup-inviter'),

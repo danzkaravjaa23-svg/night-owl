@@ -25,6 +25,7 @@ import 'package:night_owl_ub/features/calls/widgets/incoming_call_watcher.dart';
 import 'package:night_owl_ub/features/feed/widgets/live_story_bar.dart';
 import 'package:night_owl_ub/features/live/providers/live_provider.dart';
 import 'package:night_owl_ub/features/live/screens/live_host_screen.dart';
+import 'package:night_owl_ub/features/live/screens/live_pager.dart';
 import 'package:night_owl_ub/features/live/screens/live_viewer_screen.dart';
 import 'package:night_owl_ub/features/live/services/media_service.dart';
 import 'package:night_owl_ub/features/live/widgets/live_comments.dart';
@@ -46,6 +47,9 @@ class _Media extends MediaService {
   final status = StreamController<CallInfo>.broadcast();
   Object? startCallError;
   Completer<String>? startCallHold;
+  List<LiveItem> lives = const [];
+  @override
+  Future<List<LiveItem>> activeLives({String? userId}) async => lives;
 
   // Going live.
   Completer<String>? liveHold;
@@ -682,6 +686,48 @@ void main() {
     expect(media.calls, ['grant live_view $_live']);
     expect(find.text('Live болон дуудлага серверт хараахан идэвхжээгүй байна.'),
         findsOneWidget);
+  });
+
+  testWidgets('pulled up, the next live comes and the one before is left',
+      (tester) async {
+    LiveItem live(String id, String user) =>
+        LiveItem(id: id, userId: user, title: '', viewers: 1, username: user);
+    media
+      ..grantHold = (Completer()
+        ..complete(const MediaGrant(url: 'wss://example.test', token: 't')))
+      ..lives = [live('mine', _me), live(_live, 'a'), live('second', 'b')];
+    final rooms = <_Room>[];
+    await pump(tester, const LivePager(liveId: _live), overrides: [
+      roomConnectorProvider.overrideWithValue(
+          (grant, {required camera, microphone = true}) async {
+        rooms.add(_Room());
+        return rooms.last;
+      }),
+    ]);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(media.calls, ['grant live_view $_live']);
+
+    media.lives = [live('second', 'b'), live('third', 'c')];
+    await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(media.calls, ['grant live_view $_live', 'grant live_view second']);
+    expect(rooms.first.log, ['disconnect', 'dispose']);
+    expect(rooms.last.log, isEmpty);
+
+    // One that has begun meanwhile is after it; then there is no more.
+    for (var pull = 0; pull < 2; pull++) {
+      await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+    expect(media.calls.last, 'grant live_view third');
+    expect(media.calls, hasLength(3));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    expect(rooms.last.log, ['disconnect', 'dispose']);
   });
 
   testWidgets('a viewer who could not join can try again', (tester) async {

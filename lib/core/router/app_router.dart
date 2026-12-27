@@ -69,7 +69,7 @@ import '../../features/live/screens/go_live_entry.dart';
 import '../widgets/dark_system_ui.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/tab_stack.dart';
-import '../../features/live/screens/live_viewer_screen.dart';
+import '../../features/live/screens/live_pager.dart';
 import '../../features/feed/screens/create_story_screen.dart';
 import '../../features/feed/screens/reels_screen.dart';
 import '../../features/feed/screens/create_reel_screen.dart';
@@ -538,7 +538,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           // HTML5 video platform view — transition-гүй нээнэ
           pageBuilder: (ctx, s) => NoTransitionPage(
               key: s.pageKey,
-              child: LiveViewerScreen(liveId: s.pathParameters['id'] ?? ''))),
+              child: LivePager(liveId: s.pathParameters['id'] ?? ''))),
       GoRoute(
           path: AppRoutes.createStory,
           pageBuilder: (ctx, s) {

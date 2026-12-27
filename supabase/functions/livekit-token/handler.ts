@@ -3,7 +3,7 @@
 // The app sends {kind, id} with the user's Supabase session. Whether that
 // person may join is decided by public.livekit_grant(kind, id), called here
 // AS THE USER (their JWT), so the database rules for lives and calls apply:
-//   live_host  - their own live, while they have 100+ followers;
+//   live_host  - their own live, while can_go_live() says so;
 //   live_view  - a live they may see (privacy, hidden story/live, blocks);
 //   call       - the caller from the start, the callee once they answered.
 // {kind: "live_remove", id, user} takes somebody the host has blocked out of

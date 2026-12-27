@@ -73,7 +73,7 @@ final cameraViewProvider = Provider<CameraView>((_) =>
 
 enum _Stage { checking, notAllowed, preview, starting, live, ended }
 
-/// Going live (accounts with 100+ followers; the server checks too).
+/// Going live; the server says who may.
 class GoLiveScreen extends ConsumerStatefulWidget {
   const GoLiveScreen({super.key});
 
@@ -336,7 +336,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
     final id = _liveId;
     if (id == null) return;
     try {
-      // false: the live was ended elsewhere (or the 100 followers rule).
+      // false: the live was ended elsewhere.
       if (!await _media.heartbeat(id, _viewers)) _end();
     } catch (_) {}
   }

@@ -1486,6 +1486,8 @@ const en = <String, String>{
   'Нэр эсвэл мессежээр хайх': 'Search names or messages',
   'Нэр, зураг, танилцуулга': 'Name, photo, bio',
   'Нэргүй газар': 'Unnamed place',
+  'Нэрийг нь бичвэл таныг нэгдсэнийг найзад тань мэдэгдэж, өд өгнө.':
+      'Write their name: we\'ll tell your friend that you joined, and they get feathers.',
   'Нэрээ шалгах эсвэл илүү богино үгээр хайж үзээрэй.':
       'Check the spelling or try a shorter word.',
   'Нэрээр нь хайж нэмээрэй.': 'Search by name to add people.',
