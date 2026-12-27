@@ -7,6 +7,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -293,8 +294,12 @@ class _ProfileScrollState extends State<ProfileScroll> {
 
   @override
   Widget build(BuildContext context) => Stack(children: [
-        NotificationListener<ScrollNotification>(
-            onNotification: _scrolled, child: widget.child),
+        // A tab with less in it takes the page back up without a scroll: only
+        // its measures say so.
+        NotificationListener<ScrollMetricsNotification>(
+            onNotification: (changed) => _scrolled(changed.asScrollUpdate()),
+            child: NotificationListener<ScrollNotification>(
+                onNotification: _scrolled, child: widget.child)),
         Positioned(
             top: 0,
             left: 0,
@@ -343,7 +348,8 @@ class ProfileSkeleton extends StatelessWidget {
                     left: 0,
                     right: 0,
                     height: coverHeight,
-                    child: const _ProfileCover(blank: true)),
+                    child: const DarkSystemUi(
+                        child: _ProfileCover(blank: true))),
                 if (onBack != null)
                   Positioned(
                       top: 0,

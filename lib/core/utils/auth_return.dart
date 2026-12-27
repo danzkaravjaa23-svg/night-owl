@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'chat_links.dart' show readablePath;
 
 class AuthReturn {
   static String? _destination;
@@ -25,7 +26,7 @@ class AuthReturn {
             .contains(uri.path)) {
       return null;
     }
-    if (uri.path == '/post/create') return null;
+    if (uri.path == '/post/create' || !readablePath(uri.path)) return null;
     return uri.toString();
   }
 

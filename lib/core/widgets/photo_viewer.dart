@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'authorized_media.dart';
+import 'dark_system_ui.dart';
 import '../l10n/tr.dart';
 
 /// Full-screen photo with pinch-zoom; an optional action under it
@@ -10,12 +11,12 @@ Future<void> showPhotoViewer(BuildContext context, String url,
     Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
       opaque: false,
       barrierColor: Colors.black,
-      pageBuilder: (_, __, ___) =>
-          _PhotoViewer(
+      pageBuilder: (_, __, ___) => DarkSystemUi(
+          child: _PhotoViewer(
               url: url,
               actionLabel: actionLabel,
               onAction: onAction,
-              onSave: onSave),
+              onSave: onSave)),
       transitionsBuilder: (_, a, __, child) =>
           FadeTransition(opacity: a, child: child),
     ));

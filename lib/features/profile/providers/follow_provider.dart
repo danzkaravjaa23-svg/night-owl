@@ -1,15 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../discovery/services/discovery_service.dart'
+    show socialVersionProvider;
 
 /// Whom I follow ('following') and whom I asked to ('requested'), by id.
 final followStatesProvider =
     FutureProvider.autoDispose<Map<String, String>>((ref) async {
   final me = ref.watch(sessionUserIdProvider);
+  ref.watch(socialVersionProvider); // left a private account, blocked somebody
   if (me == null) return const {};
   final client = SupabaseService.client;
   final (follows, requests) = await (
-    client.from('follows').select('following_id').eq('follower_id', me),
+    // The newest first: the server sends a thousand at most.
+    client
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', me)
+        .order('created_at', ascending: false),
     client
         .from('follow_requests')
         .select('target_id')

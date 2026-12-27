@@ -269,7 +269,7 @@ class _SearchScreenState extends ConsumerState<_AccountSearch> {
       body: SafeArea(
           top: false,
           // The new posts go on to the very end of the screen.
-          bottom: searching,
+          bottom: searching || _exploreError,
           child: Column(children: [
         // ── Header — AppHeader.title: буцах + "Хайх" (DS-06).
         // Deep link-ээр шууд орж ирсэн үед pop хийх юмгүй — feed рүү буцна.

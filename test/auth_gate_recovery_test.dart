@@ -56,6 +56,32 @@ void main() {
     }
   });
 
+  test('a renewed sign-in is no news to the router, a changed account is', () {
+    var notifications = 0;
+    gate.addListener(() => notifications++);
+    events.add(AuthState(AuthChangeEvent.initialSession, session));
+    expect(notifications, 1);
+    events.add(AuthState(AuthChangeEvent.tokenRefreshed, session));
+    events.add(AuthState(AuthChangeEvent.userUpdated, session));
+    expect(notifications, 1);
+    // The profile was finished on another phone.
+    events.add(AuthState(
+        AuthChangeEvent.tokenRefreshed,
+        Session(
+            accessToken: 'fixture-only-token',
+            tokenType: 'bearer',
+            user: const User(
+                id: 'fixture-owner',
+                appMetadata: {},
+                userMetadata: {'setup_complete': true},
+                aud: 'authenticated',
+                createdAt: '2026-11-03T00:00:00Z'))));
+    expect(notifications, 2);
+    events.add(AuthState(AuthChangeEvent.signedIn, session));
+    events.add(AuthState(AuthChangeEvent.signedIn, session));
+    expect(notifications, 4, reason: 'signing in closes the sign-in page');
+  });
+
   test('finishing recovery cannot be revived from the startup marker', () {
     var notifications = 0;
     gate.addListener(() => notifications++);

@@ -2188,6 +2188,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a follow button in the list of people keeps to its person',
+      (tester) async {
+    final follows = <Object>[];
+    respond = (r) async {
+      if (r.url.path.endsWith('/set_follow')) {
+        follows.add({'following_id': 'bolor'});
+        return json(r, 'following');
+      }
+      if (r.url.path.endsWith('/follows')) return json(r, follows);
+      final name = r.body.contains('navch') ? 'navch' : 'bolor';
+      return json(r, [
+        if (r.url.path.endsWith('/discover_creators'))
+          {'id': name, 'username': name}
+      ]);
+    };
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          sessionUserIdProvider.overrideWithValue(me),
+          currentProfileProvider.overrideWith((_) async => null),
+        ],
+        child: const MaterialApp(home: DiscoveryScreen())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Дагах'));
+    await tester.pumpAndSettle();
+    expect(find.text('Дагасан'), findsOneWidget);
+    // Somebody else stands in the first row now.
+    await tester.enterText(find.byType(TextField).first, 'navch');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('@navch'), findsOneWidget);
+    expect(find.text('Дагасан'), findsNothing);
+    expect(find.text('Дагах'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the reviewed-places tab leads on to all places when empty',
       (tester) async {
     respond = (r) async {

@@ -238,7 +238,32 @@ void main() {
     await tester.drag(feed, const Offset(0, 60));
     await tester.pumpAndSettle();
     expect(bar(), AppHeader.height);
+
+    // Too short to scroll all at once, as after a block.
+    await tester.drag(feed, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(bar(), 0);
+    tester.view.physicalSize = const Size(320, 4000);
+    await tester.pumpAndSettle();
+    expect(bar(), AppHeader.height);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('without animations the top bar stays: the posts would jump',
+      (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await render(tester, 320);
+    tester.view.physicalSize = const Size(320, 480);
+    await tester.pumpAndSettle();
+    await tester.drag(
+        find.byType(CustomScrollView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('feed-bar'))).height,
+        AppHeader.height);
     await tester.pumpWidget(const SizedBox());
   });
 

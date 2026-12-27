@@ -148,6 +148,18 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     ref.invalidate(upcomingEventsProvider);
   }
 
+  /// Shorter after a block or a hidden post, the list is at its top without a
+  /// scroll: only its measures say so.
+  Widget _barBackAtTop(Widget list) =>
+      NotificationListener<ScrollMetricsNotification>(
+          onNotification: (changed) {
+            if (changed.depth == 0 && changed.metrics.pixels <= 0) {
+              _barHidden.value = false;
+            }
+            return false;
+          },
+          child: list);
+
   @override
   Widget build(BuildContext context) {
     final activeFeed = _followingOnly ? followingFeedProvider : feedProvider;
@@ -172,12 +184,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                       context, const Duration(milliseconds: 220)),
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.bottomCenter,
-                  heightFactor: hidden ? 0 : 1,
+                  // Without animations every post would jump by its height.
+                  heightFactor: hidden && !AppMotion.reduced(context) ? 0 : 1,
                   child: bar),
             ),
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: _barBackAtTop(RefreshIndicator(
               key: _refreshKey,
               color: AppColors.accentText,
               backgroundColor: AppColors.bgElevated,
@@ -306,7 +319,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                           height: MediaQuery.paddingOf(context).bottom)),
                 ],
               ),
-            ),
+            )),
           ),
         ]),
       ),

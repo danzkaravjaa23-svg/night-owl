@@ -378,7 +378,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     HapticFeedback.mediumImpact();
     setState(() => _covered = true);
     try {
-      await showSaveToCollectionSheet(context, postId: id, wrap: _themedNavBar);
+      await showSaveToCollectionSheet(context, postId: id);
     } finally {
       if (mounted) setState(() => _covered = false);
     }
@@ -494,8 +494,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           ShareContent(
               url: postLink('${reel['id']}'),
               title: postShareTitle(prof?['username'] as String?, video: true)),
-          chatMessage: postChatMessage('${reel['id']}'),
-          wrap: _themedNavBar);
+          chatMessage: postChatMessage('${reel['id']}'));
     } finally {
       if (mounted) setState(() => _covered = false);
     }
@@ -527,10 +526,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       // хаана — хуудасны context-оор pop хийвэл reels хуудас өөрөө хаагдана.
       final action = await showAppSheet<String>(
         context: context,
-        builder: (s) => _themedNavBar(
-            s,
-            // The theme's drag handle (showDragHandle) is the grabber.
-            SafeArea(
+        builder: (s) => SafeArea(
                 // Бариулыг theme (showDragHandle) зурна — энд дахин зурахгүй.
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
               // Watch faster: the choice holds for the following reels too.
@@ -603,7 +599,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                             .copyWith(color: AppColors.danger)),
                     onTap: () => Navigator.of(s).pop('report')),
               const SizedBox(height: 8),
-            ]))),
+            ])),
       );
       if (action == 'delete' && mounted) await _deleteReel(reel);
       if (action == 'report' && mounted) {
@@ -631,21 +627,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     } finally {
       if (mounted) setState(() => _covered = false);
     }
-  }
-
-  // Sheet theme-ийг дагадаг тул доод системийн дүрс ч дагана (reels region-ийг дарна)
-  Widget _themedNavBar(BuildContext c, Widget child) {
-    if (kIsWeb) return child;
-    final dark = Theme.of(c).brightness == Brightness.dark;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-            .copyWith(
-                statusBarColor: Colors.transparent,
-                systemNavigationBarColor: Colors.transparent,
-                systemNavigationBarIconBrightness:
-                    dark ? Brightness.light : Brightness.dark,
-                systemNavigationBarContrastEnforced: false),
-        child: child);
   }
 
   Future<void> _deleteReel(Map<String, dynamic> reel) async {

@@ -54,6 +54,7 @@ void main() {
   var private = true;
   // An old post pinned to the top, a video kept out of the grid, a repost.
   var arranged = false;
+  var known = false; // a friend of mine follows them
   Completer<http.Response>? oldPage;
   var capturePage = false;
   late ProviderContainer container;
@@ -119,6 +120,17 @@ void main() {
                   ? 'following'
                   : 'none');
             }
+            if (path == '/rest/v1/follows' && known) {
+              final ask = request.url.queryParameters;
+              return response([
+                if (ask['following_id'] == 'neq.$_creator')
+                  {'following_id': _friend}
+                else if (ask['following_id'] == 'eq.$_creator')
+                  {
+                    'profiles': {'id': _friend, 'username': 'friend_fixture'}
+                  }
+              ]);
+            }
             if (path == '/rest/v1/stories') {
               storiesAsked = request.url.queryParameters;
               return response(stories);
@@ -144,6 +156,7 @@ void main() {
     username = 'creator_fixture';
     private = true;
     arranged = false;
+    known = false;
     capturePage = false;
     oldPage = null;
     final payload = base64Url
@@ -354,6 +367,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('opened again, who of my people follow them is there at once',
+      (tester) async {
+    known = true;
+    await render(tester);
+    final line = find.byKey(const ValueKey('creator-known'));
+    expect(line, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    // Before any answer: it came later and pushed the buttons down.
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: CreatorScreen(creatorId: _creator))));
+    expect(line, findsOneWidget);
+    await flush(tester);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('creator private grid clears after logout on the same route',
       (tester) async {

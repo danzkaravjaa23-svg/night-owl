@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -45,8 +46,10 @@ class _FeathersState extends ConsumerState<_Feathers> {
       await change(ref.read(featherServiceProvider));
       ref.invalidate(_adminFeathersProvider);
       ref.invalidate(feathersProvider);
-    } catch (_) {
-      text = tr('Хадгалж чадсангүй. Дахин оролдоно уу.');
+    } catch (error) {
+      text = error is PostgrestException && error.code == '23505'
+          ? tr('Энэ хэрэглэгчийн нэр аль хэдийн ашиглагдаж байна.')
+          : tr('Хадгалж чадсангүй. Дахин оролдоно уу.');
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -122,7 +125,9 @@ class _FeathersState extends ConsumerState<_Feathers> {
       await showDialog<void>(
           context: context,
           barrierDismissible: false,
-          builder: (_) => _LoginDialog(venue.name, login));
+          // Nor does Android's back close it: the password is not seen again.
+          builder: (_) => PopScope(
+              canPop: false, child: _LoginDialog(venue.name, login)));
     }
   }
 

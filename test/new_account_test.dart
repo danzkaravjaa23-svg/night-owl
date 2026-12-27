@@ -9,8 +9,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:night_owl_ub/core/constants/app_constants.dart';
 import 'package:night_owl_ub/core/constants/community_rules.dart';
 import 'package:night_owl_ub/core/router/app_router.dart';
+import 'package:night_owl_ub/core/router/zoom_page.dart';
 import 'package:night_owl_ub/features/auth/screens/auth_landing_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/email_code_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/login_screen.dart';
@@ -18,6 +20,7 @@ import 'package:night_owl_ub/features/auth/screens/register_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/setup_screen.dart';
 import 'package:night_owl_ub/features/auth/services/auth_provider_settings.dart';
 import 'package:night_owl_ub/features/auth/widgets/auth_provider_options.dart';
+import 'package:night_owl_ub/features/feed/screens/post_detail_screen.dart';
 import 'package:night_owl_ub/features/onboarding/screens/onboarding_screen.dart';
 import 'package:night_owl_ub/features/profile/screens/delete_account_screen.dart';
 
@@ -268,6 +271,41 @@ void main() {
     await settle(tester);
     expect(find.byType(AuthLandingScreen), findsNothing);
     expect(find.byType(DeleteAccountScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a post opened from its tile stays when the sign-in is renewed',
+      (tester) async {
+    await openApp(tester);
+    final router = GoRouter.of(tester.element(find.byType(AuthLandingScreen)));
+    router.go(AppRoutes.deleteAccount); // a quiet page to start from
+    await tester.runAsync(() => Supabase.instance.client.auth
+        .signInWithPassword(
+            email: 'long@example.test', password: 'fixture-password'));
+    await settle(tester);
+    var closed = false;
+    router
+        .push('/post/fixture',
+            extra: const ZoomFrom(
+                tile: Rect.fromLTWH(0, 200, 130, 170),
+                // Stays offline: the answer to its signing is of no use.
+                photo: '${AppConstants.backendUrl}/storage/v1/object/public/'
+                    'posts/fixture/photo.jpg'))
+        .then((_) => closed = true)
+        .ignore();
+    await settle(tester);
+    final page = find.byType(PostDetailScreen);
+    final before = tester.state(page);
+    await tester
+        .runAsync(() => Supabase.instance.client.auth.refreshSession());
+    await settle(tester);
+    expect(tester.state(page), same(before),
+        reason: 'another page would have lost a half-written comment');
+    router.pop();
+    await settle(tester);
+    expect(page, findsNothing);
+    expect(closed, isTrue, reason: 'a short video under it waits for this');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -9,6 +9,7 @@ import 'package:night_owl_ub/features/feed/services/hashtags.dart';
 import 'package:night_owl_ub/features/feed/widgets/tag_suggestions.dart';
 import 'package:night_owl_ub/features/feed/widgets/tagged_text.dart';
 import 'package:night_owl_ub/features/profile/services/people_service.dart';
+import 'package:night_owl_ub/features/profile/providers/follow_provider.dart';
 import 'package:night_owl_ub/features/profile/widgets/follow_button.dart';
 import 'package:night_owl_ub/features/profile/widgets/suggested_people.dart';
 
@@ -305,6 +306,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened.last, '/creator/s1');
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('folded and opened again, a card knows what was tapped',
+        (tester) async {
+      people.suggested = [SuggestedPerson(_person('s1', 'one'), shared: 2)];
+      await pump(tester, const SuggestedPeople(foldable: true), overrides: [
+        followActionProvider.overrideWithValue((id, follow) async => 'following'),
+        currentProfileProvider.overrideWith((_) async => null),
+      ]);
+      await tester.tap(find.text('Дагах'));
+      await tester.pumpAndSettle();
+      final title = find.byKey(const ValueKey('suggested-people-title'));
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(find.text('Дагасан'), findsNothing);
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(find.text('Дагасан'), findsOneWidget);
+    });
+
+    testWidgets('a card hears of a follow on the page it opened',
+        (tester) async {
+      people.suggested = [SuggestedPerson(_person('s1', 'one'), shared: 2)];
+      final states = <String, String>{};
+      await pump(tester, const SuggestedPeople(), overrides: [
+        followStatesProvider.overrideWith((_) async => {...states}),
+      ]);
+      expect(find.text('Дагах'), findsOneWidget);
+      states['s1'] = 'following';
+      ProviderScope.containerOf(tester.element(find.byType(SuggestedPeople)))
+          .invalidate(followStatesProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('Дагасан'), findsOneWidget);
     });
   });
 }

@@ -18,6 +18,7 @@ import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
+import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/widgets/pinch_zoom.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/router/app_router.dart' show AppRoutes;
@@ -762,6 +763,15 @@ Widget _photo(String url, {bool small = false, ValueChanged<Size>? onSize}) =>
       ),
     ]);
 
+/// The page cuts a tall photo: a tap shows all of it, two fingers pull it
+/// larger.
+Widget _openable(BuildContext context, String url, Widget photo) => Semantics(
+    button: true,
+    label: tr('Зураг томруулж харах'),
+    child: GestureDetector(
+        onTap: () => showPhotoViewer(context, url),
+        child: PinchZoom(child: photo)));
+
 /// The photo of a post at its own shape, a tall one cut at 3:4 as in the
 /// feeds people know, so its buttons and words are on the first screen too.
 /// Until its shape is known it stands as tall as the page's skeleton, and
@@ -969,7 +979,10 @@ class _PostHeaderState extends ConsumerState<_PostHeader> {
     if (isVideoUrl(post.mediaUrl?.split('?').first)) {
       return PinchZoom(child: NetworkVideo(url: post.mediaUrl!));
     }
-    return PinchZoom(child: _DetailPhoto(
+    return _openable(
+        context,
+        post.mediaUrl!,
+        _DetailPhoto(
             url: post.mediaUrl!, small: widget.small == post.mediaUrl));
   }
 
@@ -1330,7 +1343,7 @@ class _CommentTileState extends State<_CommentTile> {
                           fontWeight: FontWeight.w600)),
                 ),
               ),
-              SizedBox(height: 44, child: CommentMore(onTap: _more)),
+              CommentMore(onTap: _more),
             ]),
           ]),
         ),
@@ -1559,7 +1572,8 @@ class _DetailCarouselState extends State<_DetailCarousel> {
                       builder: (_, frame) =>
                           NetworkVideo(url: url, height: frame.maxHeight)));
             }
-            return PinchZoom(child: _photo(url, small: url == widget.small));
+            return _openable(
+                context, url, _photo(url, small: url == widget.small));
           },
         ),
         Positioned(

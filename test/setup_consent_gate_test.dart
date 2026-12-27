@@ -396,6 +396,33 @@ void main() {
     }
   });
 
+  testWidgets('the names for who invited me stand above the keyboard',
+      (tester) async {
+    setupComplete = false;
+    profile = savedProfile();
+    await signIn();
+    await render(tester, height: 800);
+    final field = find.byKey(const ValueKey('setup-inviter'));
+    // Low on the screen when it is tapped.
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(SingleChildScrollView).first,
+        Offset(0, 700 - tester.getBottomLeft(field).dy));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(field).dy, greaterThan(600));
+    await tester.tap(field);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'fix');
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+    expect(
+        tester.getRect(find.byKey(const ValueKey('tag-suggestions'))).bottom,
+        lessThanOrEqualTo(800 - 320));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final dark in [true, false]) {
     testWidgets(
         'new user keeps the full create form with consent directly above save in ${dark ? 'night' : 'day'}',

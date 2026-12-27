@@ -16,6 +16,7 @@ import 'package:night_owl_ub/core/services/screen_cache.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/core/theme/app_text_styles.dart';
+import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 import 'package:night_owl_ub/features/notifications/screens/notifications_screen.dart';
 import 'package:night_owl_ub/features/search/screens/search_screen.dart';
@@ -666,10 +667,15 @@ void main() {
     intercept = (r) async => fail && r.url.path == '/rest/v1/posts'
         ? _reply(r, {'message': 'denied'}, 403)
         : null;
-    await mount(tester, const SearchScreen());
-    expect(find.text('Дахин оролдох'), findsOneWidget);
+    // A small phone with three buttons at the bottom.
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    await mount(tester, const SearchScreen(), size: const Size(320, 420));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(GradientButton)).bottom,
+        lessThanOrEqualTo(420 - 48));
     fail = false;
-    await tester.ensureVisible(find.text('Дахин оролдох'));
     await tester.tap(find.text('Дахин оролдох'));
     await tester.pumpAndSettle();
     expect(find.text('Дахин оролдох'), findsNothing);

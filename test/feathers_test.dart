@@ -8,6 +8,7 @@ import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/features/admin/providers/admin_console_provider.dart';
 import 'package:night_owl_ub/features/admin/screens/admin_feathers_screen.dart';
 import 'package:night_owl_ub/features/admin/services/admin_console_service.dart';
+import 'package:night_owl_ub/features/admin/widgets/admin_widgets.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feathers/screens/feathers_screen.dart';
 import 'package:night_owl_ub/features/feathers/screens/venue_code_screen.dart';
@@ -15,6 +16,7 @@ import 'package:night_owl_ub/features/feathers/services/feather_service.dart';
 import 'package:night_owl_ub/features/feathers/widgets/feather_sheets.dart';
 import 'package:night_owl_ub/features/profile/widgets/invite_sheet.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'admin_console_fixture.dart';
 
 const _place = 'seed:lounge';
@@ -113,6 +115,7 @@ class _Service extends FeatherService {
   bool over = false;
   DateTime? until;
   String? login;
+  bool taken = false; // another place has this login name
 
   @override
   Future<StaffSignIn> staffSignIn(String name, String password) async {
@@ -128,6 +131,9 @@ class _Service extends FeatherService {
   Future<({String name, String password})> makeLogin(
       String ref, String name) async {
     calls.add('login $ref $name');
+    if (taken) {
+      throw const PostgrestException(message: 'duplicate key', code: '23505');
+    }
     login = name;
     return (name: name, password: 'abcde-23456');
   }
@@ -232,6 +238,12 @@ void main() {
     await tester.pumpAndSettle();
     return opened;
   }
+
+  test('the log of the admins says what was done with a login', () {
+    for (final action in ['feather_login_new', 'feather_login_off']) {
+      expect(adminActionLabel(action), isNot(action));
+    }
+  });
 
   test('numbers, the night and the rules in words', () {
     expect(featherCount(0), '0');
@@ -541,9 +553,24 @@ void main() {
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
     await tester.enterText(field, 'Lounge-1');
     await tester.pump();
+    service.taken = true;
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('аль хэдийн ашиглагдаж'), findsOneWidget);
+    service
+      ..taken = false
+      ..calls.clear();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'Lounge-1');
+    await tester.pump();
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(find.text('abcde-23456'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('abcde-23456'), findsOneWidget,
+        reason: 'back does not take away what is seen only once');
     await tester.tap(find.widgetWithText(FilledButton, 'Болсон'));
     await tester.pumpAndSettle();
     expect(find.text('abcde-23456'), findsNothing);

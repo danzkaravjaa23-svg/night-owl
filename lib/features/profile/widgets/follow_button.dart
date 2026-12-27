@@ -8,6 +8,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../../feed/providers/follow_refresh.dart';
 import '../providers/follow_provider.dart';
+import '../services/block_report_service.dart' show blockedIdsProvider;
 
 /// Follows or unfollows; the answer is 'following', 'requested' or 'none'.
 /// Replaced in tests.
@@ -16,15 +17,16 @@ final followActionProvider =
         (_) => (id, follow) => DiscoveryService().follow(id, follow));
 
 /// "Дагах" at the end of a row or on a card of a person. For somebody I
-/// follow already there is none, as in Instagram's search; after a tap it
-/// stays, to take the tap back.
+/// follow already, or blocked, there is none, as in Instagram's search; after
+/// a tap it stays, to take the tap back.
 class FollowButton extends ConsumerStatefulWidget {
   final String id;
 
   /// They follow me: the button offers to follow back.
   final bool followsMe;
 
-  /// The person is known not to be followed (a suggestion): nothing is asked.
+  /// The person is known not to be followed (a suggestion): the button does
+  /// not wait to hear so.
   final bool suggested;
   const FollowButton(this.id,
       {super.key, this.followsMe = false, this.suggested = false});
@@ -59,26 +61,44 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (_status != null || widget.suggested) {
+      // Changed meanwhile on the person's own page.
+      ref.listen(followStatesProvider, (_, next) {
+        if (next case AsyncData(:final value, isLoading: false)) {
+          final status = value[widget.id] ?? (_status == null ? null : 'none');
+          if (status != _status) setState(() => _status = status);
+        }
+      });
+    }
     final me = ref.watch(sessionUserIdProvider);
-    if (me == null || me == widget.id) return const SizedBox.shrink();
-    if (!widget.suggested && _status == null) {
+    final blocked = ref.watch(blockedIdsProvider).valueOrNull ?? const {};
+    if (me == null || me == widget.id || blocked.contains(widget.id)) {
+      return const SizedBox.shrink();
+    }
+    if (_status == null && !widget.suggested) {
       final states = ref.watch(followStatesProvider).valueOrNull;
       if (states == null || states.containsKey(widget.id)) {
         return const SizedBox.shrink();
       }
     }
-    return (_status ?? 'none') == 'none'
-        ? GradientButton(
-            label: widget.followsMe ? tr('Буцааж дагах') : tr('Дагах'),
-            size: GradientButtonSize.sm,
-            fullWidth: widget.suggested,
-            busy: _busy,
-            onPressed: _toggle)
-        : OutlineButton(
-            label: _status == 'requested' ? tr('Хүсэлттэй') : tr('Дагасан'),
-            size: GradientButtonSize.sm,
-            fullWidth: widget.suggested,
-            icon: _busy ? const OwlLoading(size: 16, compact: true) : null,
-            onPressed: _busy ? null : _toggle);
+    // While it waits it takes the taps all the same: a quick second one went
+    // through to the row and opened the profile.
+    return GestureDetector(
+        excludeFromSemantics: true,
+        onTap: () {},
+        child: (_status ?? 'none') == 'none'
+            ? GradientButton(
+                label: widget.followsMe ? tr('Буцааж дагах') : tr('Дагах'),
+                size: GradientButtonSize.sm,
+                fullWidth: widget.suggested,
+                busy: _busy,
+                onPressed: _toggle)
+            : OutlineButton(
+                label:
+                    _status == 'requested' ? tr('Хүсэлттэй') : tr('Дагасан'),
+                size: GradientButtonSize.sm,
+                fullWidth: widget.suggested,
+                icon: _busy ? const OwlLoading(size: 16, compact: true) : null,
+                onPressed: _busy ? null : _toggle));
   }
 }

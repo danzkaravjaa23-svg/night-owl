@@ -63,8 +63,20 @@ String? appRouteForLink(Uri uri,
     return null;
   }
   final route = uri.fragment;
-  final match = RegExp(r'^/(creator|post|place)/[^/?#\s]+$').firstMatch(route);
-  return match == null ? null : route;
+  return RegExp(r'^/(creator|post|place)/[^/?#\s]+$').hasMatch(route) &&
+          readablePath(route)
+      ? route
+      : null;
+}
+
+/// Not "/post/%FF": no page has such an id, and the router throws on it.
+bool readablePath(String path) {
+  try {
+    Uri.decodeComponent(path);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Opens a link outside Night Owl: the site's own app when it has one

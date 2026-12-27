@@ -77,7 +77,12 @@ String shownBody(String body) {
   }
   // The card in the chat shows what it is; nobody reads its link.
   for (final said in sharedWords) {
-    if (body.startsWith('$said: ')) return tr(said);
+    if (!body.startsWith('$said: ') || sharedIn(body) == null) continue;
+    final link = findLinks(body).single;
+    final typed = (body.substring(said.length + 2, link.start) +
+            body.substring(link.end))
+        .trim();
+    return typed.isEmpty ? tr(said) : '${tr(said)}: $typed';
   }
   const point = '📍 Байршил\n';
   return body.startsWith(point)

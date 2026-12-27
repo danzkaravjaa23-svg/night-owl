@@ -81,6 +81,8 @@ void main() {
     expect(AuthReturn.valid('https://example.test/settings/delete-account'),
         isNull);
     expect(AuthReturn.valid(AppRoutes.changePassword), isNull);
+    // A made-up address that no page can read: kept, it locked the web app.
+    expect(AuthReturn.valid('/post/%FF'), isNull);
   });
 
   group('Account deletion service with an isolated SDK HTTP double', () {

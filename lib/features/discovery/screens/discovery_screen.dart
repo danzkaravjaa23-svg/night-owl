@@ -182,7 +182,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                                 maxLines: 3,
                                                 overflow: TextOverflow.ellipsis),
                                             trailing: FollowButton(
-                                                row['id'] as String),
+                                                row['id'] as String,
+                                                key: ValueKey(
+                                                    'follow-${row['id']}')),
                                             onTap: () => context.push('/creator/${row['id']}'))
                                     ])))
                         ]),

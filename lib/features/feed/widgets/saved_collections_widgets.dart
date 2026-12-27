@@ -125,21 +125,14 @@ Future<bool> showCollectionNameSheet(
   required String action,
   String initial = '',
   required Future<String?> Function(String name) submit,
-  SheetWrap? wrap,
 }) async {
   final done = await showAppSheet<bool>(
     context: context,
-    builder: (sheetContext) {
-      final sheet = _CollectionNameSheet(
-          title: title, action: action, initial: initial, submit: submit);
-      return wrap == null ? sheet : wrap(sheetContext, sheet);
-    },
+    builder: (_) => _CollectionNameSheet(
+        title: title, action: action, initial: initial, submit: submit),
   );
   return done ?? false;
 }
-
-/// Wraps a sheet's content, e.g. reels set the navigation bar style.
-typedef SheetWrap = Widget Function(BuildContext sheetContext, Widget sheet);
 
 class _CollectionNameSheet extends StatefulWidget {
   const _CollectionNameSheet(
@@ -264,23 +257,15 @@ class _CollectionNameSheetState extends State<_CollectionNameSheet> {
 /// "Цуглуулгад хадгалах": the user's collections with a check on those that
 /// hold [postId], plus "Шинэ цуглуулга". Adding also saves the post.
 Future<void> showSaveToCollectionSheet(BuildContext context,
-    {required String postId, SheetWrap? wrap}) {
-  return showAppSheet<void>(
-    context: context,
-    builder: (sheetContext) {
-      final sheet = SaveToCollectionSheet(postId: postId, wrap: wrap);
-      return wrap == null ? sheet : wrap(sheetContext, sheet);
-    },
-  );
-}
+        {required String postId}) =>
+    showAppSheet<void>(
+        context: context,
+        builder: (_) => SaveToCollectionSheet(postId: postId));
 
 class SaveToCollectionSheet extends ConsumerStatefulWidget {
-  const SaveToCollectionSheet({super.key, required this.postId, this.wrap});
+  const SaveToCollectionSheet({super.key, required this.postId});
 
   final String postId;
-
-  /// Also used for the naming sheet opened from here.
-  final SheetWrap? wrap;
 
   @override
   ConsumerState<SaveToCollectionSheet> createState() =>
@@ -350,7 +335,6 @@ class _SaveToCollectionSheetState extends ConsumerState<SaveToCollectionSheet> {
       context,
       title: tr('Шинэ цуглуулга'),
       action: tr('Үүсгэх'),
-      wrap: widget.wrap,
       submit: (name) async {
         if (taken.contains(name.toLowerCase())) {
           return const SavedCollectionsFailure('duplicate').message;

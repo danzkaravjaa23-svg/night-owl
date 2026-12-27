@@ -117,14 +117,17 @@ class _StoryTextWriterState extends State<StoryTextWriter> {
                     onTap: _done,
                     child: Center(
                         child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(AppSpacing.x4),
                             child: MediaQuery.withNoTextScaling(
                                 child: IntrinsicWidth(
                                     child: Container(
-                                        padding: _place.ground
-                                            ? StoryWordsPlace.groundPadding(
-                                                letters)
-                                            : EdgeInsets.zero,
+                                        // The lines break where they will on
+                                        // the story; the caret takes 3.
+                                        constraints: BoxConstraints(
+                                            maxWidth: StoryWordsPlace.width(
+                                                    MediaQuery.sizeOf(
+                                                        context)) +
+                                                _around(letters).horizontal +
+                                                3),
                                         decoration: _place.decoration(letters),
                                         child: ListenableBuilder(
                                             listenable: _words,
@@ -189,6 +192,11 @@ class _StoryTextWriterState extends State<StoryTextWriter> {
     );
   }
 
+  /// The ground, or as much room: a tap beside the letters is still theirs.
+  EdgeInsets _around(double letters) => _place.ground
+      ? StoryWordsPlace.groundPadding(letters)
+      : const EdgeInsets.all(AppSpacing.x4);
+
   Widget _field(double letters) => TextField(
         controller: _words,
         autofocus: true,
@@ -201,6 +209,7 @@ class _StoryTextWriterState extends State<StoryTextWriter> {
         style: _place.style(letters),
         decoration: InputDecoration(
             isCollapsed: true,
+            contentPadding: _around(letters),
             filled: false,
             border: InputBorder.none,
             enabledBorder: InputBorder.none,

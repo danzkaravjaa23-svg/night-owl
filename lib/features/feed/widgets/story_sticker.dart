@@ -141,14 +141,18 @@ class StoryWordsPlace extends StorySticker {
     return null;
   }
 
-  static double _width(Size canvas) => canvas.width * 0.8;
+  /// As wide as the words get before they go on in the next line.
+  static double width(Size canvas) => canvas.width * 0.8;
   static double letters(Size canvas) => canvas.width / 13;
 
   TextAlign get align =>
       const [TextAlign.center, TextAlign.left, TextAlign.right][lines];
 
+  /// Names its line height and spacing: else each page lends the words its
+  /// own, and they look different where they are written, measured and shown.
   TextStyle style(double letters) =>
-      storyTextStyle(font, color, letters, ground: ground);
+      storyTextStyle(font, color, letters, ground: ground)
+          .copyWith(height: 1.43, letterSpacing: 0);
 
   static EdgeInsets groundPadding(double letters) =>
       EdgeInsets.symmetric(horizontal: letters * .4, vertical: letters * .2);
@@ -166,7 +170,7 @@ class StoryWordsPlace extends StorySticker {
             text: words, style: style(letters(canvas))),
         textAlign: align,
         textDirection: TextDirection.ltr)
-      ..layout(maxWidth: _width(canvas));
+      ..layout(maxWidth: width(canvas));
     var size = painter.size;
     painter.dispose();
     if (ground) size = groundPadding(letters(canvas)).inflateSize(size);
@@ -183,7 +187,7 @@ class StoryWordsPlace extends StorySticker {
               ground ? groundPadding(letters(canvas)) : EdgeInsets.zero,
           decoration: decoration(letters(canvas)),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: _width(canvas)),
+            constraints: BoxConstraints(maxWidth: width(canvas)),
             child: MediaQuery.withNoTextScaling(
               child: StoryWords(words,
                   onOpen: onOpen,

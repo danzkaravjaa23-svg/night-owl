@@ -42,24 +42,16 @@ class ShareAction {
 /// Telegram, ...), then "Холбоос хуулах" and "Бусад" (the phone's own share
 /// sheet), and [actions] after them. Messages appear after the sheet
 /// closes, on [context]'s ScaffoldMessenger.
-///
-/// [wrap] lets a screen wrap the sheet, e.g. reels set the navigation bar
-/// style around their sheets.
 Future<void> showShareSheet(BuildContext context, ShareContent content,
-    {String? chatMessage,
-    List<ShareAction> actions = const [],
-    Widget Function(BuildContext sheetContext, Widget sheet)? wrap}) {
+    {String? chatMessage, List<ShareAction> actions = const []}) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   return showAppSheet<void>(
     context: context,
-    builder: (sheetContext) {
-      final sheet = ShareSheet(
-          content: content,
-          chatMessage: chatMessage,
-          actions: actions,
-          messenger: messenger);
-      return wrap == null ? sheet : wrap(sheetContext, sheet);
-    },
+    builder: (_) => ShareSheet(
+        content: content,
+        chatMessage: chatMessage,
+        actions: actions,
+        messenger: messenger),
   );
 }
 

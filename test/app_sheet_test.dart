@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/core/widgets/app_sheet.dart';
+import 'package:night_owl_ub/core/widgets/dark_system_ui.dart';
 
 // DS-02: showAppSheet opens on the ROOT navigator, so a sheet opened from a
 // shell tab covers the dock; it has exactly one drag handle; it closes with
@@ -334,6 +335,39 @@ void main() {
     expect(ThemeData.estimateBrightnessForColor(_sheetColor(tester)),
         Brightness.light);
     expect(Theme.of(_handles(tester).single).brightness, Brightness.light);
+  });
+
+  testWidgets("the phone's buttons follow the sheet, not the page under it",
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: DarkSystemUi(
+            child: _TabPage(
+                title: 'A short video',
+                onOpen: (page) => showAppSheet<void>(
+                    context: page, builder: _sheetBody)))));
+    Brightness? buttons() =>
+        SystemChrome.latestStyle?.systemNavigationBarIconBrightness;
+    expect(buttons(), Brightness.light);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(buttons(), Brightness.dark, reason: 'the sheet is white by day');
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.light,
+        reason: 'the clock is still over the video');
+    await tester.pumpWidget(const SizedBox());
+
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: _TabPage(
+            title: 'By day',
+            onOpen: (page) => showAppSheet<void>(
+                context: page,
+                backgroundColor: Colors.black,
+                builder: _sheetBody))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(buttons(), Brightness.light, reason: 'this sheet is black');
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('Android back closes a root sheet, not the nested page under it',

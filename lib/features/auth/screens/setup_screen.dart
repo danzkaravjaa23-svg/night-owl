@@ -1141,6 +1141,8 @@ class _SetupScreenState extends State<SetupScreen> {
                   enableSuggestions: false,
                   maxLength: 40,
                   textInputAction: TextInputAction.done,
+                  // The names found stand under it, above the keyboard.
+                  scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
                   style: authFieldStyle,
                   decoration: authInputDec(
                           hint: tr('Найзын @нэр (заавал биш)'),

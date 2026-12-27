@@ -1,14 +1,22 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/discovery/services/discovery_service.dart';
 import 'package:night_owl_ub/features/dm/widgets/message_text.dart';
 import 'package:night_owl_ub/features/dm/widgets/shared_card.dart';
 import 'package:night_owl_ub/features/profile/providers/follow_provider.dart';
+import 'package:night_owl_ub/features/profile/services/block_report_service.dart';
 import 'package:night_owl_ub/features/profile/utils/app_links.dart';
 import 'package:night_owl_ub/features/profile/widgets/follow_button.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +41,9 @@ void main() {
   test('lists and quotes say what was shared, without the link', () {
     expect(shownBody(postChatMessage(id)), 'Пост хуваалцлаа');
     expect(shownBody(placeChatMessage('osm:node:1')), 'Газар хуваалцлаа');
+    // Copied, pasted and written on.
+    expect(shownBody('${postChatMessage(id)} заавал'),
+        'Пост хуваалцлаа: заавал');
   });
 
   Future<void> show(
@@ -83,29 +94,81 @@ void main() {
     await show(tester, postChatMessage(id), () async => null);
     expect(find.textContaining('танд харагдахгүй'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+    // Asked for again it stays as small: the chat does not jump.
+    await show(tester, postChatMessage(id), () => Completer<JsonRow?>().future);
+    expect(find.textContaining('танд харагдахгүй'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
     await show(
         tester, postChatMessage(id), () async => throw StateError('offline'));
     expect(
         find.textContaining('/#/post/$id', findRichText: true), findsOneWidget);
   });
 
+  test('what was not for me to see is asked for again, what came is kept',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final rows = <Object>[];
+    var asked = 0;
+    await Supabase.initialize(
+        url: 'https://fixture.test',
+        anonKey: 'fixture-public-key',
+        debug: false,
+        authOptions: const FlutterAuthClientOptions(
+            autoRefreshToken: false,
+            detectSessionInUri: false,
+            localStorage: EmptyLocalStorage()),
+        httpClient: MockClient((request) async {
+          asked++;
+          return http.Response(jsonEncode(rows), 200,
+              headers: {'content-type': 'application/json'}, request: request);
+        }));
+    addTearDown(Supabase.instance.dispose);
+    final container = ProviderContainer(
+        overrides: [sessionUserIdProvider.overrideWith((_) => 'me')]);
+    addTearDown(container.dispose);
+    final post = sharedRowProvider((kind: 'post', id: id));
+    // A card comes into view, and leaves it.
+    Future<JsonRow?> look() async {
+      final card = container.listen(post, (_, __) {});
+      final row = await container.read(post.future);
+      card.close();
+      await container.pump();
+      return row;
+    }
+
+    expect(await look(), isNull);
+    rows.add({'id': id});
+    expect(await look(), {'id': id});
+    expect(await look(), {'id': id});
+    expect(asked, 2);
+  });
+
   testWidgets('follow: offered only for people I do not follow',
       (tester) async {
     final asked = <(String, bool)>[];
+    final states = {'friend': 'following', 'asked': 'requested'};
+    var opened = 0;
+    Completer<void>? held;
     Widget page(String person) => ProviderScope(
             overrides: [
               sessionUserIdProvider.overrideWith((_) => 'me'),
               currentProfileProvider.overrideWith((_) async => null),
-              followStatesProvider.overrideWith(
-                  (_) async => {'friend': 'following', 'asked': 'requested'}),
+              blockedIdsProvider.overrideWith((_) async => {'blocked'}),
+              followStatesProvider.overrideWith((_) async => {...states}),
               followActionProvider.overrideWithValue((id, follow) async {
                 asked.add((id, follow));
-                return follow ? 'following' : 'none';
+                await held?.future;
+                follow ? states[id] = 'following' : states.remove(id);
+                return states[id] ?? 'none';
               }),
             ],
             child: MaterialApp(
-                home: Scaffold(body: FollowButton(person, key: Key(person)))));
-    for (final person in ['me', 'friend', 'asked']) {
+                home: Scaffold(
+                    // A row that opens the person, as in the search.
+                    body: InkWell(
+                        onTap: () => opened++,
+                        child: FollowButton(person, key: Key(person))))));
+    for (final person in ['me', 'friend', 'asked', 'blocked']) {
       await tester.pumpWidget(page(person));
       await tester.pump();
       expect(find.text('Дагах'), findsNothing, reason: person);
@@ -120,6 +183,26 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(asked.last, ('new', false));
+    expect(find.text('Дагах'), findsOneWidget);
+
+    // A second tap while the first one waits does not open the person.
+    held = Completer<void>();
+    await tester.tap(find.byType(FollowButton));
+    await tester.pump();
+    await tester.tap(find.byType(FollowButton));
+    await tester.pump();
+    held.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(asked, hasLength(3));
+    expect(opened, 0);
+    expect(find.text('Дагасан'), findsOneWidget);
+
+    // Unfollowed meanwhile on the person's own page.
+    states.remove('new');
+    ProviderScope.containerOf(tester.element(find.byType(FollowButton)))
+        .invalidate(followStatesProvider);
+    await tester.pumpAndSettle();
     expect(find.text('Дагах'), findsOneWidget);
   });
 }

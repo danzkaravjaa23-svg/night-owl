@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_icons.dart';
+import 'package:night_owl_ub/core/widgets/pinch_zoom.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/providers/comment_provider.dart';
 import 'package:night_owl_ub/features/feed/providers/feed_provider.dart';
@@ -421,6 +423,8 @@ void main() {
           return json(r, '20000000-0000-4000-8000-000000000001');
         }))),
       ]);
+      expect(tester.getSize(inSheet(find.byType(CommentMore))),
+          const Size(44, 44));
       await tester.tap(inSheet(find.byType(CommentMore)));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Мэдээлэх'));
@@ -579,6 +583,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a tap on the photo, cut on the page, shows all of it',
+        (tester) async {
+      for (final photos in [
+        {'media_url': 'https://example.test/a.jpg'},
+        {
+          'media_urls': [
+            'https://example.test/a.jpg',
+            'https://example.test/b.jpg'
+          ]
+        }
+      ]) {
+        await openPost(tester, post: {
+          'id': 'post-1',
+          'user_id': other,
+          'created_at': '2026-10-16T00:00:00Z',
+          ...photos
+        }, comments: commentsProvider('post-1')
+            .overrideWith((ref) => Stream.value([])));
+        await tester.tap(find.byType(PinchZoom));
+        await tester.pumpAndSettle();
+        expect(find.byType(InteractiveViewer), findsOneWidget);
+        expect(SystemChrome.latestStyle?.statusBarIconBrightness,
+            Brightness.light,
+            reason: 'the clock is read on black');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(InteractiveViewer), findsNothing);
+        expect(find.byType(PostDetailScreen), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('dragging the page puts the keyboard away', (tester) async {

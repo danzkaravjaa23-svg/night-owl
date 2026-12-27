@@ -46,6 +46,10 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
   static const _foldedKey = 'suggested_people.folded';
   late bool _folded = widget.foldable && widget.folded;
 
+  /// Once opened the cards stay behind the title: their buttons know what was
+  /// tapped.
+  bool _opened = false;
+
   @override
   void initState() {
     super.initState();
@@ -136,6 +140,7 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
         if (!_dismissed.contains(person.id)) person
     ];
     if (people.isEmpty) return const SizedBox.shrink();
+    _opened |= !_folded;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.x5),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -159,15 +164,19 @@ class _SuggestedPeopleState extends ConsumerState<SuggestedPeople> {
           ),
         ),
         if (!_folded) const SizedBox(height: AppSpacing.x3),
-        if (!_folded)
-          SingleChildScrollView(
-            key: const ValueKey('suggested-people'),
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(left: AppSpacing.page, right: 12),
-            child: IntrinsicHeight(
-              child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [for (final person in people) _card(person)]),
+        if (_opened)
+          Visibility(
+            visible: !_folded,
+            maintainState: true,
+            child: SingleChildScrollView(
+              key: const ValueKey('suggested-people'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(left: AppSpacing.page, right: 12),
+              child: IntrinsicHeight(
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [for (final person in people) _card(person)]),
+              ),
             ),
           ),
       ]),

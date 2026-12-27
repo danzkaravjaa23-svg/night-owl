@@ -29,11 +29,7 @@ Shared? sharedIn(String body) {
   final route = appRouteForLink(links.single.uri);
   if (route == null) return null;
   final parts = route.split('/'); // '', kind, id
-  try {
-    return (kind: parts[1], id: Uri.decodeComponent(parts[2]));
-  } on ArgumentError {
-    return null;
-  }
+  return (kind: parts[1], id: Uri.decodeComponent(parts[2]));
 }
 
 /// Whether nobody typed [body]: it is only the link, or what the share sheet
@@ -68,9 +64,11 @@ Widget withSharedCard(String body,
 
 /// The row behind a [Shared]; null when it is gone or not for me to see.
 /// Kept while the app runs once it came: a chat asks again at every scroll.
+/// Null is not kept: whoever let me follow them since shows me their post.
 final sharedRowProvider =
     FutureProvider.autoDispose.family<JsonRow?, Shared>((ref, shared) async {
   ref.watch(sessionUserIdProvider);
+  ref.watch(socialVersionProvider);
   final client = SupabaseService.client;
   final row = await (switch (shared.kind) {
     'post' => client
@@ -91,7 +89,7 @@ final sharedRowProvider =
         .maybeSingle(),
   })
       .timeout(const Duration(seconds: 12));
-  ref.keepAlive();
+  if (row != null) ref.keepAlive();
   return row;
 });
 
@@ -105,6 +103,10 @@ class SharedCard extends ConsumerWidget {
   const SharedCard(this.shared,
       {super.key, required this.maxWidth, required this.plain});
 
+  /// What was gone when it was drawn last: it stays as small while it is asked
+  /// for again, or the chat would jump at every scroll.
+  static final _small = <Shared>{};
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final post = shared.kind == 'post';
@@ -112,13 +114,17 @@ class SharedCard extends ConsumerWidget {
         post ? maxWidth.clamp(0.0, 216.0) : maxWidth.clamp(0.0, 280.0);
     return ref.watch(sharedRowProvider(shared)).when(
         // As large as the card that comes: nothing moves in the chat.
-        loading: () => _box(width, post ? width * 5 / 4 : 72, null),
-        error: (_, __) => plain,
-        data: (row) => row == null
+        loading: () => _small.contains(shared)
             ? _gone(width)
-            : post
-                ? _post(row, width)
-                : _row(row, width));
+            : _box(width, post ? width * 5 / 4 : 72, null),
+        error: (_, __) => plain,
+        data: (row) {
+          if (row == null) {
+            _small.add(shared);
+            return _gone(width);
+          }
+          return post ? _post(row, width) : _row(row, width);
+        });
   }
 
   Widget _box(double width, double height, Widget? child) => ClipRRect(

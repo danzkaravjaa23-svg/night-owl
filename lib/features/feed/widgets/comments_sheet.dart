@@ -150,6 +150,7 @@ class CommentMore extends StatelessWidget {
           onTap: onTap,
           child: SizedBox(
               width: 44,
+              height: 44,
               child: Icon(Icons.more_horiz_rounded,
                   size: 16, color: AppColors.textSecondary)),
         ),

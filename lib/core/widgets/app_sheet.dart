@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
@@ -98,9 +100,10 @@ Future<T?> showAppSheet<T>({
   final localizations = MaterialLocalizations.of(context);
   final ThemeData? sheetTheme = dark ? AppTheme.dark : null;
   final bottomSheetTheme = (sheetTheme ?? Theme.of(context)).bottomSheetTheme;
+  final content = _overSystemBar(builder, backgroundColor);
   return navigator.push(_AppSheetRoute<T>(
     sheetTheme: sheetTheme,
-    builder: sheetTheme == null ? builder : _themed(sheetTheme, builder),
+    builder: sheetTheme == null ? content : _themed(sheetTheme, content),
     capturedThemes:
         InheritedTheme.capture(from: context, to: navigator.context),
     isScrollControlled: isScrollControlled,
@@ -141,6 +144,27 @@ AnimationStyle _sheetMotion(BuildContext context) => AppMotion.reduced(context)
 /// caller cannot turn a dark sheet's content light.
 WidgetBuilder _themed(ThemeData theme, WidgetBuilder builder) =>
     (context) => Theme(data: theme, child: Builder(builder: builder));
+
+/// Android's buttons at the bottom lie on the sheet, not on the page under
+/// it: over a story or a short video they were white on white by day. Not on
+/// the web, where this would change the page's theme colour.
+WidgetBuilder _overSystemBar(WidgetBuilder builder, Color? ground) =>
+    (context) {
+      if (kIsWeb) return builder(context);
+      final dark = (ground == null
+              ? Theme.of(context).brightness
+              : ThemeData.estimateBrightnessForColor(ground)) ==
+          Brightness.dark;
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+              .copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: Colors.transparent,
+                  systemNavigationBarIconBrightness:
+                      dark ? Brightness.light : Brightness.dark,
+                  systemNavigationBarContrastEnforced: false),
+          child: builder(context));
+    };
 
 class _AppSheetRoute<T> extends ModalBottomSheetRoute<T> {
   _AppSheetRoute({

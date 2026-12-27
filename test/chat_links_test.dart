@@ -48,5 +48,7 @@ void main() {
     expect(route('$home/#/settings'), isNull);
     expect(route('$home/'), isNull);
     expect(route('https://evil.example/#/creator/abc'), isNull);
+    // Cannot be read as text: a chat with it stood as a grey block.
+    expect(route('$home/#/post/%FF'), isNull);
   });
 }

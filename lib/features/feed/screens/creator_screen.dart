@@ -101,6 +101,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
     _followRequested = seen.requested;
     _canView = seen.canView;
     _isBlocked = seen.blocked;
+    _known = seen.known;
     _loading = false;
     _postsPager
       ..items.addAll(seen.posts)
@@ -122,6 +123,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
             requested: _followRequested,
             canView: _canView,
             blocked: _isBlocked,
+            known: _known,
             posts: List.of(_postsPager.items),
             cursor: _postsPager.cursor,
             hasMore: _postsPager.hasMore));
@@ -988,6 +990,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
 class _CreatorSeen {
   final Map<String, dynamic> profile;
   final bool following, followsMe, requested, canView, blocked;
+  final List<String> known;
   final List<Map<String, dynamic>> posts;
   final String? cursor;
   final bool hasMore;
@@ -998,6 +1001,7 @@ class _CreatorSeen {
       required this.requested,
       required this.canView,
       required this.blocked,
+      required this.known,
       required this.posts,
       required this.cursor,
       required this.hasMore});

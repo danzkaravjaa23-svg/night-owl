@@ -657,15 +657,33 @@ class AuthGate extends ChangeNotifier {
   bool recovery = pendingPasswordRecovery;
   late final StreamSubscription<AuthState> _authSubscription;
 
+  /// What the redirect asks of the account, as the router was told it last.
+  (String?, Object?, bool)? _told;
+
   AuthGate({Stream<AuthState>? authStream}) {
-    // Аливаа auth өөрчлөлтөд redirect-ийг дахин ажиллуулна
     _authSubscription = (authStream ?? SupabaseService.authStream).listen((s) {
       if (s.event == AuthChangeEvent.passwordRecovery) recovery = true;
       if (s.event == AuthChangeEvent.signedIn ||
           s.event == AuthChangeEvent.signedOut) {
         _clearRecovery();
       }
-      notifyListeners();
+      final user = s.session?.user;
+      final now = (
+        user?.id,
+        user?.userMetadata?['setup_complete'],
+        CommunityRules.isAccepted(user?.userMetadata)
+      );
+      // The sign-in renews itself every hour, which changes nothing here. Asked
+      // again all the same, the router forgets what its pages were opened
+      // with, and whoever opened one waits for its end for ever.
+      final news = now != _told ||
+          const {
+            AuthChangeEvent.signedIn,
+            AuthChangeEvent.signedOut,
+            AuthChangeEvent.passwordRecovery
+          }.contains(s.event);
+      _told = now;
+      if (news) notifyListeners();
     }, onError: (Object _, StackTrace __) {
       // A transient auth transport error is not a new login or logout.
       // The default guarded stream reports it; preserve routing state here.
