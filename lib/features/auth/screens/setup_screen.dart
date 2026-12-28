@@ -473,6 +473,14 @@ class _SetupScreenState extends State<SetupScreen> {
       // answer about the inviter comes later, over the page that is there then.
       final messenger = ScaffoldMessenger.maybeOf(context);
       final inviter = _inviterCtrl.text.replaceAll('@', '').trim();
+      // A new person: the owl shows them around once they reach the feed.
+      void showAround([_]) {
+        if (_isSetupUser(savedUser)) {
+          container.read(tourProvider.notifier).state = true;
+        }
+      }
+
+      if (!_isEditMode && inviter.isEmpty) showAround();
       if (!_isEditMode && inviter.isNotEmpty) {
         // Never in the way of joining: a wrong name can be put right later.
         final invited =
@@ -481,10 +489,12 @@ class _SetupScreenState extends State<SetupScreen> {
         final again = invited == InviterAnswer.notFound ||
             invited == InviterAnswer.self ||
             invited == InviterAnswer.unavailable;
-        messenger?.showSnackBar(SnackBar(
+        final said = messenger?.showSnackBar(SnackBar(
             content: Text(again
                 ? tr('{0} Профайлынхаа "Өд" хэсгээс дахин бичиж болно.', [invited.message])
                 : invited.message)));
+        // Not before it was read: the dark of the tour would lie over it.
+        unawaited(said?.closed.then(showAround));
       }
       if (!mounted) return;
       // An edit changes nothing the router asks. Asked all the same, it would
@@ -496,8 +506,6 @@ class _SetupScreenState extends State<SetupScreen> {
         showPublicationFeedback(context, SavedContentKind.profile, savedStatus);
         context.canPop() ? context.pop() : context.go(AppRoutes.profile);
       } else {
-        // A new person: the owl shows them around once they reach the feed.
-        if (!_isEditMode) container.read(tourProvider.notifier).state = true;
         context.go(destination);
       }
     } on PostgrestException catch (e) {

@@ -12,6 +12,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/core/widgets/app_sheet.dart';
+import 'package:night_owl_ub/core/widgets/dark_system_ui.dart';
+import 'package:night_owl_ub/features/shell/app_tour.dart';
 import 'package:night_owl_ub/features/shell/main_shell.dart';
 
 /// Sends Android's system back through the platform channel.
@@ -166,6 +168,57 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('Android back ends the tour first, then leaves the app',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var left = 0;
+    bool? takesBack; // what Android is told
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') left++;
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+        takesBack = call.arguments as bool;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    final router = GoRouter(initialLocation: '/feed', routes: [
+      ShellRoute(builder: (_, __, child) => MainShell(child: child), routes: [
+        GoRoute(
+            path: '/feed',
+            builder: (_, __) => const Scaffold(body: Text('Feed'))),
+      ]),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+        ProviderScope(child: MaterialApp.router(routerConfig: router)));
+    // Only an app that is seen tells Android who takes the back.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(takesBack, isNot(true));
+    ProviderScope.containerOf(tester.element(find.text('Feed')))
+        .read(tourProvider.notifier)
+        .state = true;
+    await tester.pumpAndSettle();
+    // White bars over the dark of the tour, by day too.
+    expect(
+        find.ancestor(
+            of: find.byType(AppTour), matching: find.byType(DarkSystemUi)),
+        findsOneWidget);
+    expect(takesBack, isTrue);
+    await systemBack(tester);
+    expect(find.byType(AppTour), findsNothing);
+    expect(left, 0);
+    expect(takesBack, isFalse);
+    await systemBack(tester);
+    expect(left, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
       'Android back closes a root dialog before the tab page pushed under it',

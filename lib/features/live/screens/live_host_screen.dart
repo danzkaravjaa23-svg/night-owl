@@ -86,7 +86,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
   /// How long a live waits for a host who left the app.
   static const awayFor = Duration(minutes: 1);
   _Stage _stage = _Stage.checking;
-  int _followers = 0, _viewers = 0, _peak = 0;
+  int _viewers = 0, _peak = 0;
   String? _error, _liveId;
 
   /// The microphone was refused: the way to the settings stands under the words.
@@ -185,13 +185,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
     }
     try {
       if (!await _media.canGoLive()) {
-        final followers = await _media.followerCount(me);
-        if (!_still(_Stage.checking)) return;
-        setState(() {
-          _followers = followers;
-          _stage = _Stage.notAllowed;
-        });
-        return;
+        throw MediaFailure(tr('Энэ бүртгэлээр одоогоор live хийх боломжгүй.'));
       }
       await _openCamera();
       if (_still(_Stage.checking)) setState(() => _stage = _Stage.preview);
@@ -430,13 +424,8 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
       // is the dark one in the light theme.
       _Stage.checking =>
         const Center(child: CircularProgressIndicator(color: Colors.white)),
-      _Stage.notAllowed => _message(
-          Icons.videocam_off_outlined,
-          _error ?? tr('Live хийхэд 100 дагагч хэрэгтэй'),
-          _error != null
-              ? ''
-              : tr('Танд одоо {0} дагагч байна. 100 хүрмэгц live хийх '
-                  'боломжтой болно.', [_followers])),
+      _Stage.notAllowed =>
+        _message(Icons.videocam_off_outlined, _error ?? '', ''),
       _Stage.ended => _message(Icons.check_circle_outline, tr('Live дууслаа'),
           tr('Хамгийн олондоо {0} хүн зэрэг үзсэн.', [_peak]),
           action: FilledButton(onPressed: _close, child: Text(tr('Хаах')))),
@@ -475,7 +464,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
                           style: const TextStyle(color: Colors.white))),
                 if (_micRefused) const PhoneSettingsButton(),
                 Text(
-                    tr('Таныг дагадаг хүмүүсийн story мөрөнд LIVE гэж харагдана.'),
+                    tr('Live-ийг тань таныг дагадаггүй хүмүүс ч үзэж болно. Хувийн бүртгэлтэй бол зөвхөн дагагчид тань үзнэ.'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white70)),
                 const SizedBox(height: 14),

@@ -20,6 +20,7 @@ import '../../core/widgets/gradient_button.dart';
 import '../../core/widgets/night_owl_brand.dart';
 import '../../core/widgets/sculpted_icon.dart';
 import '../../core/widgets/app_motion.dart';
+import '../../core/widgets/dark_system_ui.dart';
 import '../../core/widgets/navigation_spotlight.dart';
 import '../notifications/activity_chime.dart';
 import '../notifications/push_listener.dart';
@@ -147,20 +148,21 @@ class _MainShellState extends ConsumerState<MainShell>
       bottomNavigationBar: wide ? null : _BottomNav(),
     )))));
     final atFeed = _atFeed;
+    final touring = atFeed && ref.watch(tourProvider);
     final shell = Stack(children: [
       page,
-      if (atFeed && ref.watch(tourProvider)) const AppTour(),
+      if (touring) const DarkSystemUi(child: AppTour()),
     ]);
     if (kIsWeb) return shell; // web-д browser back history-гоор явна
     return BackButtonListener(
       onBackButtonPressed: _onBack,
       // Feed биш tab дээр predictive back-ийг систем биш Flutter хүлээж авна
       child: PopScope(
-        canPop: atFeed,
+        canPop: atFeed && !touring,
         child: NotificationListener<NavigationNotification>(
           // Shell navigator-ийн "pop боломжгүй" мэдэгдэл PopScope-ийг дарахгүй байх
           onNotification: (n) {
-            if (atFeed || n.canHandlePop) return false;
+            if ((atFeed && !touring) || n.canHandlePop) return false;
             const NavigationNotification(canHandlePop: true).dispatch(context);
             return true;
           },
@@ -179,6 +181,10 @@ class _MainShellState extends ConsumerState<MainShell>
     // and pop the page underneath it instead.
     if (ModalRoute.isCurrentOf(context) == false) {
       return Navigator.of(context, rootNavigator: true).maybePop();
+    }
+    if (_atFeed && ref.read(tourProvider)) {
+      ref.read(tourProvider.notifier).state = false;
+      return true;
     }
     if (_atFeed || GoRouter.of(context).canPop()) return false;
     context.go(AppRoutes.feed);
@@ -371,7 +377,7 @@ class _BottomNav extends ConsumerWidget {
             _CreateOption(
               icon: Icons.sensors_rounded,
               label: 'Live',
-              subtitle: tr('Дагагчидтайгаа шууд холбогдох'),
+              subtitle: tr('Шууд дамжуулалт эхлүүлэх'),
               gradient: AppColors.accentGradient,
               onTap: () {
                 Navigator.of(sheetContext).pop();

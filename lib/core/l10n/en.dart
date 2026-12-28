@@ -110,9 +110,8 @@ const en = <String, String>{
       'Lives and calls aren\'t set up on the server yet.',
   'Live дууслаа': 'Live ended',
   'Live дууссан байна.': 'This live has ended.',
-  'Live хийхэд 100 дагагч хэрэгтэй': 'You need 100 followers to go live',
-  'Live хийхэд дор хаяж 100 дагагч хэрэгтэй.':
-      'You need at least 100 followers to go live.',
+  'Live-ийг тань таныг дагадаггүй хүмүүс ч үзэж болно. Хувийн бүртгэлтэй бол зөвхөн дагагчид тань үзнэ.':
+      'People who don\'t follow you can watch your live too. With a private account only your followers can.',
   'Live хөгжим': 'Live music',
   'Live эхлүүлж чадсангүй.': 'Couldn\'t start your live.',
   'Live эхлүүлж чадсангүй. Дахин оролдоно уу.':
@@ -770,7 +769,6 @@ const en = <String, String>{
   'Дагагч алга байна': 'No followers yet',
   'Дагагч##one': 'Follower',
   'Дагагчдыг ачаалж байна': 'Loading followers',
-  'Дагагчидтайгаа шууд холбогдох': 'Go live to your followers',
   'Дагадаг': 'Following',
   'Дагаж буй': 'Following',
   'Дагаж буй хүмүүсийг ачаалж байна': 'Loading followed accounts',
@@ -1814,8 +1812,6 @@ const en = <String, String>{
   'Танд': 'For you',
   'Танд story алга. Story оруулсны дараа эндээс сонгож профайл дээрээ хадгалаарай.':
       'You don\'t have any stories yet. Once you post one, choose it here to keep it on your profile.',
-  'Танд одоо {0} дагагч байна. 100 хүрмэгц live хийх боломжтой болно.':
-      'You have {0} follower. You can go live when you reach 100.|You have {0} followers. You can go live when you reach 100.',
   'Танд ойр 💜': 'Near you 💜',
   'Танд санал болгох хүмүүс': 'Suggested for you',
   'Танд таалагдах видеог сонгож харуулна. Дээш гүйлгээд дараагийнхыг нь үзээрэй.':
@@ -1865,8 +1861,6 @@ const en = <String, String>{
   'Таны эргэн тойрны 5 км-т бүртгэлтэй газар алга. Газрын зургийг жижигрүүлж бусад газрыг үзээрэй.':
       'No listed places within 5 km of you. Zoom out to see others.',
   'Таныг дагадаг': 'Follows you',
-  'Таныг дагадаг хүмүүсийн story мөрөнд LIVE гэж харагдана.':
-      'Your followers will see you as LIVE in their story row.',
   'Таныг дагадаггүй хүнд урилга очно':
       'People who don\'t follow you get an invite',
   'Таслах': 'End',
@@ -2378,6 +2372,7 @@ const en = <String, String>{
   'Шинээр бүртгүүлэх': 'Create account',
   'Шинээр үүсгэх': 'Create',
   'Шууд дамжуулалт': 'Lives',
+  'Шууд дамжуулалт эхлүүлэх': 'Start a live video',
   'Шөнийн амьдралд дуртай...': 'I love the nightlife...',
   'Шөнийн горим': 'Dark mode',
   'Шөнийн горимд шилжих': 'Switch to dark mode',
@@ -2452,6 +2447,8 @@ const en = <String, String>{
   'Энэ байршлыг сонгох': 'Choose this location',
   'Энэ бичлэг устгагдсан эсвэл харах боломжгүй байна.':
       'This video was deleted or isn\'t available.',
+  'Энэ бүртгэлээр одоогоор live хийх боломжгүй.':
+      'This account can\'t go live right now.',
   'Энэ бүртгэлд админы эрх байхгүй эсвэл эрх нь цуцлагдсан байна.':
       'This account doesn\'t have admin access, or its access was removed.',
   'Энэ газар олон нийтийн бүртгэлд хараахан холбогдоогүй':

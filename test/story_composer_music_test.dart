@@ -190,7 +190,8 @@ void main() {
           {'ref': _venue, 'venue_id': _venue, 'name': 'Community газар'}
         ];
 
-    Future<void> openPhotoEditor(WidgetTester tester) async {
+    Future<void> openPhotoEditor(WidgetTester tester,
+        {bool settle = true}) async {
       final previous = VideoPlayerPlatform.instance;
       VideoPlayerPlatform.instance = player = _PreviewPlatform();
       addTearDown(() async {
@@ -213,7 +214,24 @@ void main() {
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
-      await tester.pumpAndSettle();
+      settle ? await tester.pumpAndSettle() : await tester.pump();
+    }
+
+    for (final off in [false, true]) {
+      testWidgets(
+          'the names of the tools can be read, the phone\'s animations '
+          '${off ? 'off' : 'on'}', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(disableAnimations: off);
+        addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        await openPhotoEditor(tester, settle: false);
+        await tester.pump(const Duration(seconds: 2));
+        expect(find.text('Текст'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+        expect(find.text('Текст'), findsNothing);
+      });
     }
 
     Future<void> pickTrack(WidgetTester tester, String title) async {

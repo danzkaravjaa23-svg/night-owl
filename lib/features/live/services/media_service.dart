@@ -70,8 +70,9 @@ class MediaService {
         _ => tr('Холбогдож чадсангүй. Дахин оролдоно уу.'),
       };
     }
+    // Since 202612270102 the server says so of an account that is not in order.
     if (text.contains('100 followers')) {
-      return tr('Live хийхэд дор хаяж 100 дагагч хэрэгтэй.');
+      return tr('Энэ бүртгэлээр одоогоор live хийх боломжгүй.');
     }
     if (text.contains('cannot be called')) {
       return tr('Энэ хүн рүү залгах боломжгүй. Мессеж бичих боломжтой хүн рүү л залгана.');
@@ -118,15 +119,6 @@ class MediaService {
 
   Future<bool> canGoLive() =>
       _guard(() async => await _db.rpc('can_go_live') == true);
-
-  Future<int> followerCount(String userId) => _guard(() async {
-        final rows = await _db
-            .from('follows')
-            .select('follower_id')
-            .eq('following_id', userId)
-            .limit(100);
-        return (rows as List).length;
-      });
 
   Future<String> startLive() => _guard(() async {
         final data = await _db.rpc('start_live');

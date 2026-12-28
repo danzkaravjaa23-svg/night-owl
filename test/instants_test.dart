@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/core/widgets/app_avatar.dart';
+import 'package:night_owl_ub/core/widgets/dark_system_ui.dart';
 import 'package:night_owl_ub/features/instants/instants_row.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -298,6 +299,8 @@ void main() {
     await tester.pumpAndSettle();
     final page = tester.getSize(find.byType(InstantViewer));
     expect(tester.getCenter(find.byType(Image).first).dy, page.height / 2);
+    // The clock is white on it by day too.
+    expect(find.byType(DarkSystemUi), findsOneWidget);
     for (final part in [
       find.byType(AppAvatar),
       find.text('bat'),

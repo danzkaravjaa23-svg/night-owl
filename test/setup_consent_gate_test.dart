@@ -16,6 +16,7 @@ import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/features/auth/screens/setup_screen.dart';
 import 'package:night_owl_ub/features/auth/services/account_metadata_service.dart';
 import 'package:night_owl_ub/features/auth/widgets/auth_ui.dart';
+import 'package:night_owl_ub/features/shell/app_tour.dart' show tourProvider;
 
 // Harness copied from setup_avatar_test.dart: a real Supabase client over a
 // MockClient, signed in with fixture metadata, rendering SetupScreen in a
@@ -432,6 +433,28 @@ void main() {
     expect(find.textContaining('дахин бичиж болно'), findsOneWidget);
     expect(container.read(feedProvider.notifier), same(feed),
         reason: 'the feed that is read already does not start again');
+    expect(container.read(tourProvider), isFalse,
+        reason: 'the dark of the tour would lie over the words');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(container.read(tourProvider), isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a new person whom nobody invited is shown around at once',
+      (tester) async {
+    setupComplete = false;
+    profile = savedProfile();
+    await signIn();
+    await render(tester, height: 1800);
+    await tapKey(tester, 'setup-community-agreement');
+    await tapKey(tester, 'setup-save');
+    await settle(tester);
+    expect(
+        ProviderScope.containerOf(
+                tester.element(find.text('Feed destination')))
+            .read(tourProvider),
+        isTrue);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -477,6 +500,10 @@ void main() {
     await settle(tester);
     expect(find.byType(SetupScreen), findsNothing);
     expect(heard, isTrue);
+    expect(
+        ProviderScope.containerOf(tester.element(find.text('Edit')))
+            .read(tourProvider),
+        isFalse);
     await tester.pumpWidget(const SizedBox());
   });
 

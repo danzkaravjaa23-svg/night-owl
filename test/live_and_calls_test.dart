@@ -39,7 +39,6 @@ const _live = '40000000-0000-0000-0000-000000000004';
 
 class _Media extends MediaService {
   bool allowedLive = false;
-  int followers = 42;
   Object? grantError = const MediaFailure(
       'Live болон дуудлага серверт хараахан идэвхжээгүй байна.');
   Completer<MediaGrant>? grantHold;
@@ -66,8 +65,6 @@ class _Media extends MediaService {
   Future<bool> heartbeat(String liveId, int viewers) async => alive;
   @override
   Future<bool> canGoLive() async => allowedLive;
-  @override
-  Future<int> followerCount(String userId) async => followers;
   @override
   Future<MediaGrant> grant(String kind, String id) async {
     calls.add('grant $kind $id');
@@ -437,7 +434,7 @@ void main() {
   });
 
   group('going live', () {
-    testWidgets('under 100 followers says so and never opens the camera',
+    testWidgets('an account that may not is told so, without a camera',
         (tester) async {
       var cameraOpened = 0;
       await pump(tester, const GoLiveScreen(), overrides: [
@@ -446,13 +443,13 @@ void main() {
           throw StateError('no camera in tests');
         }),
       ]);
-      expect(find.text('Live хийхэд 100 дагагч хэрэгтэй'), findsOneWidget);
-      expect(find.textContaining('42 дагагч'), findsOneWidget);
+      expect(find.text('Энэ бүртгэлээр одоогоор live хийх боломжгүй.'),
+          findsOneWidget);
       expect(find.byKey(const ValueKey('live-start')), findsNothing);
       expect(cameraOpened, 0);
     });
 
-    testWidgets('with followers but no camera, starting is not offered',
+    testWidgets('without a camera, starting is not offered',
         (tester) async {
       media.allowedLive = true;
       var cameraOpened = 0;

@@ -17,6 +17,7 @@ import 'package:night_owl_ub/core/theme/app_fonts.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
 import 'package:night_owl_ub/features/feed/services/close_friends.dart';
+import 'package:night_owl_ub/features/profile/screens/close_friends_screen.dart';
 import 'package:night_owl_ub/features/feed/services/story_drafts.dart';
 import 'package:night_owl_ub/features/feed/services/story_drafts_io.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
@@ -199,8 +200,13 @@ class _Awake extends ScreenAwake {
 
 class _Friends extends CloseFriendsService {
   final list = <PersonRow>[];
+  Completer<void>? hold;
   @override
-  Future<List<PersonRow>> all() async => [...list];
+  Future<List<PersonRow>> all() async {
+    await hold?.future;
+    return [...list];
+  }
+
   @override
   Future<void> set(String id, {required bool on}) async => on
       ? list.add({'id': id, 'username': id})
@@ -570,6 +576,68 @@ void main() {
       await until(tester, () => publisher.rows.isNotEmpty);
       await work(tester);
       expect(publisher.rows.single['close_friends'], true);
+    });
+
+    testWidgets('waits for the list of close friends, and nothing else begins',
+        (tester) async {
+      await words(tester);
+      friends.list.add({'id': 'uyangaa', 'username': 'uyangaa'});
+      friends.hold = Completer();
+      await tester.tap(key('story-share-friends'));
+      await tester.pump();
+      // Words written now would not be in the picture.
+      await tester.tap(find.byIcon(Icons.text_fields_rounded),
+          warnIfMissed: false);
+      await tester.tap(editor, warnIfMissed: false);
+      await work(tester);
+      expect(find.byType(TextField), findsNothing);
+      expect(publisher.rows, isEmpty);
+      friends.hold!.complete();
+      await until(tester, () => publisher.rows.isNotEmpty);
+      await work(tester);
+      expect(publisher.rows.single['close_friends'], true);
+    });
+
+    testWidgets('the arrow opens an empty list of close friends once',
+        (tester) async {
+      await words(tester);
+      await tester.tap(key('story-audience'));
+      await work(tester);
+      await tester.tap(key('story-audience-close'));
+      await work(tester);
+      expect(find.byType(CloseFriendsScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Буцах').first);
+      await work(tester);
+      expect(find.byType(CloseFriendsScreen), findsNothing);
+      expect(editor, findsOneWidget);
+      expect(publisher.rows, isEmpty);
+    });
+
+    testWidgets('back leaves the drawing and the filters before the story',
+        (tester) async {
+      await words(tester);
+      final draw = find.byTooltip('Зурах');
+      await tester.ensureVisible(draw);
+      await tester.tap(draw);
+      await work(tester);
+      expect(draw, findsNothing);
+      await tester.binding.handlePopRoute();
+      await work(tester);
+      expect(draw, findsOneWidget);
+
+      final filters = find.byTooltip('Filter');
+      await tester.ensureVisible(filters);
+      await tester.tap(filters);
+      await work(tester);
+      expect(find.text('Mono'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await work(tester);
+      expect(find.text('Mono'), findsNothing);
+
+      expect(find.text('Ноорогт хадгалах уу?'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await work(tester);
+      expect(find.text('Ноорогт хадгалах уу?'), findsOneWidget);
     });
   });
 

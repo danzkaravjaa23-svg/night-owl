@@ -538,11 +538,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     : count == 0
                         ? tr('Хүн сонгоогүй байна')
                         : tr('{0} хүн', [count])),
-                onTap: () async {
-                  // An empty list would show the story to nobody.
-                  if (count == 0) await _editCloseFriends(sheet);
-                  if (sheet.mounted) Navigator.pop(sheet, true);
-                }),
+                onTap: () => Navigator.pop(sheet, true)),
             ListTile(
                 key: const ValueKey('story-audience-edit'),
                 leading: const Icon(Icons.edit_outlined),
@@ -558,12 +554,16 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   /// To everybody, or to my close friends only.
   Future<void> _shareWith({required bool friends}) async {
+    if (_busy || _picking) return;
     if (friends && _session.isCurrent) {
+      // Words begun while the list is on its way would be left out.
+      setState(() => _picking = true);
       final list = await ref
           .read(closeFriendsServiceProvider)
           .all()
           .catchError((_) => const <PersonRow>[]);
       if (!mounted) return;
+      setState(() => _picking = false);
       if (list.isEmpty) {
         // An empty list would show the story to nobody.
         await _editCloseFriends(context);
@@ -1331,7 +1331,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     return PopScope(
       canPop: _allowExit || (_bytes == null && !_busy && !_picking),
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _requestClose();
+        if (didPop) return;
+        // Android's back, or a line drawn from the edge of the screen.
+        if (_canEdit && (_drawMode || _filterBar)) {
+          return setState(() => _drawMode = _filterBar = false);
+        }
+        _requestClose();
       },
       child: AbsorbPointer(
           absorbing: _busy || _picking,
@@ -1747,7 +1752,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                     child: VideoFilterStrip(
                                         selected: _filter,
                                         onDark: true,
-                                        onSelected: _busy
+                                        onSelected: !_canEdit
                                             ? null
                                             : (i) =>
                                                 setState(() => _filter = i)))
@@ -1767,8 +1772,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                         itemBuilder: (_, i) {
                                           final sel = _filter == i;
                                           return _Pressable(
-                                            onTap: () =>
-                                                setState(() => _filter = i),
+                                            onTap: !_canEdit
+                                                ? null
+                                                : () =>
+                                                    setState(() => _filter = i),
                                             child: Column(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
@@ -1986,7 +1993,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           child: Row(key: key, mainAxisSize: MainAxisSize.min, children: [
             TweenAnimationBuilder<double>(
                 tween: Tween(begin: 1, end: 0),
-                duration: const Duration(milliseconds: 3400),
+                // Where a phone's animations are off Flutter runs them at a
+                // twentieth of their time: too short to read a name.
+                duration: Duration(
+                    milliseconds: MediaQuery.disableAnimationsOf(context)
+                        ? 3400 * 20
+                        : 3400),
                 curve: const Interval(.88, 1),
                 child: ExcludeSemantics(
                     child: Text(name,
@@ -2085,7 +2097,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               backgroundColor: Colors.white,
               foregroundColor: Colors.black,
               disabledBackgroundColor: Colors.white38),
-          icon: _busy
+          icon: _busy || _picking
               ? const SizedBox(
                   width: 20,
                   height: 20,

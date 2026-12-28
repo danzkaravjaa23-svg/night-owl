@@ -66,31 +66,38 @@ class ReactedMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (given.isEmpty) return message;
     final kinds = given.toSet();
+    // Always in a Stack: taken out of it and put back, a voice message would
+    // be made anew with the first reaction and stop playing.
     return Stack(children: [
-      Padding(padding: const EdgeInsets.only(bottom: 18), child: message),
-      Positioned(
-        bottom: 0,
-        left: isMe ? null : 46,
-        right: isMe ? 10 : null,
-        child: GestureDetector(
-          key: ValueKey('reactions-$id'),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-                color: AppColors.bgSurface,
-                borderRadius: AppRadii.pillR,
-                border: Border.all(color: AppColors.bgBase, width: 2)),
-            child: Text(
-                [...kinds, if (given.length > kinds.length) '${given.length}']
-                    .join(' '),
-                style: AppTextStyles.bodyXs
-                    .copyWith(fontSize: 13, color: AppColors.textSecondary)),
+      Padding(
+          padding: EdgeInsets.only(
+              bottom: given.isEmpty
+                  ? 0
+                  : MediaQuery.textScalerOf(context).scale(16) + 2),
+          child: message),
+      if (given.isNotEmpty)
+        Positioned(
+          bottom: 0,
+          left: isMe ? null : 46,
+          right: isMe ? 10 : null,
+          child: GestureDetector(
+            key: ValueKey('reactions-$id'),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                  color: AppColors.bgSurface,
+                  borderRadius: AppRadii.pillR,
+                  border: Border.all(color: AppColors.bgBase, width: 2)),
+              child: Text(
+                  [...kinds, if (given.length > kinds.length) '${given.length}']
+                      .join(' '),
+                  style: AppTextStyles.bodyXs
+                      .copyWith(fontSize: 13, color: AppColors.textSecondary)),
+            ),
           ),
         ),
-      ),
     ]);
   }
 }

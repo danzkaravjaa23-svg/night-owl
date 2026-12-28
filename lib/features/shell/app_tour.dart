@@ -76,6 +76,11 @@ class _AppTourState extends ConsumerState<AppTour> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Two of the parts go away with the feed as it is scrolled.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final feed = TourSpot.stories.currentContext;
+      if (feed != null) Scrollable.maybeOf(feed)?.position.jumpTo(0);
+    });
   }
 
   @override
@@ -96,9 +101,10 @@ class _AppTourState extends ConsumerState<AppTour> with WidgetsBindingObserver {
     final box = spot?.currentContext?.findRenderObject();
     final here = context.findRenderObject();
     if (box is! RenderBox || here is! RenderBox || !box.hasSize) return null;
-    return (box.localToGlobal(Offset.zero, ancestor: here) & box.size)
+    final seen = (box.localToGlobal(Offset.zero, ancestor: here) & box.size)
         .inflate(4)
         .intersect(Offset.zero & here.size);
+    return seen.isEmpty ? null : seen;
   }
 
   void _next() {
@@ -128,25 +134,35 @@ class _AppTourState extends ConsumerState<AppTour> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(
                 AppSpacing.x4, AppSpacing.x4, AppSpacing.x4, AppSpacing.x2),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                OwlEmotion(
-                    mood: _step == 0 || last ? OwlMood.wink : OwlMood.happy,
-                    size: 56),
-                const SizedBox(width: AppSpacing.x3),
-                Expanded(
-                    child: Semantics(
-                        liveRegion: true,
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title, style: AppTextStyles.title),
-                              const SizedBox(height: AppSpacing.x1),
-                              Text(text,
-                                  style: AppTextStyles.bodyMd.copyWith(
-                                      color: AppColors.textSecondary,
-                                      height: 1.4)),
-                            ]))),
-              ]),
+              // Large words scroll; the buttons under them stay in sight.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        OwlEmotion(
+                            mood: _step == 0 || last
+                                ? OwlMood.wink
+                                : OwlMood.happy,
+                            size: 56),
+                        const SizedBox(width: AppSpacing.x3),
+                        Expanded(
+                            child: Semantics(
+                                liveRegion: true,
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(title, style: AppTextStyles.title),
+                                      const SizedBox(height: AppSpacing.x1),
+                                      Text(text,
+                                          style: AppTextStyles.bodyMd.copyWith(
+                                              color: AppColors.textSecondary,
+                                              height: 1.4)),
+                                    ]))),
+                      ]),
+                ),
+              ),
               const SizedBox(height: AppSpacing.x3),
               ExcludeSemantics(
                   child: ClipRRect(
@@ -182,10 +198,13 @@ class _AppTourState extends ConsumerState<AppTour> with WidgetsBindingObserver {
             ])));
     return BlockSemantics(
         child: GestureDetector(
+            // A screen reader has the buttons.
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: _next,
             child: LayoutBuilder(builder: (context, box) {
               final above = hole != null && hole.center.dy > box.maxHeight / 2;
+              final safe = MediaQuery.paddingOf(context);
               return Stack(children: [
                 Positioned.fill(
                     child: hole == null
@@ -200,24 +219,26 @@ class _AppTourState extends ConsumerState<AppTour> with WidgetsBindingObserver {
                 Positioned(
                     left: AppSpacing.page,
                     right: AppSpacing.page,
-                    top: hole == null
-                        ? 0
-                        : above
-                            ? null
-                            : math.min(hole.bottom + 14, box.maxHeight - 220),
-                    bottom: hole == null
-                        ? 0
-                        : above
-                            ? box.maxHeight - hole.top + 14
-                            : null,
-                    child: Center(
-                        heightFactor: hole == null ? null : 1,
+                    top: hole == null || above
+                        ? safe.top + 8
+                        : math.min(hole.bottom + 14, box.maxHeight - 220),
+                    bottom: hole != null && above
+                        ? box.maxHeight - hole.top + 14
+                        : safe.bottom + 8,
+                    child: Align(
+                        alignment: hole == null
+                            ? Alignment.center
+                            : above
+                                ? Alignment.bottomCenter
+                                : Alignment.topCenter,
                         child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 420),
                             // A tap between the buttons is not a tap on the
                             // dark.
-                            child:
-                                GestureDetector(onTap: () {}, child: card)))),
+                            child: GestureDetector(
+                                excludeFromSemantics: true,
+                                onTap: () {},
+                                child: card)))),
               ]);
             })));
   }

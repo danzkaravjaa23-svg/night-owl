@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/features/shell/app_tour.dart';
 
 void main() {
   Future<ProviderContainer> show(WidgetTester tester,
-      {double textScale = 1, bool dock = true}) async {
+      {double textScale = 1, bool dock = true, double scrolled = 0}) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final feed = ScrollController(initialScrollOffset: scrolled);
+    addTearDown(feed.dispose);
     var under = 0;
     await tester.pumpWidget(ProviderScope(
         overrides: [tourProvider.overrideWith((_) => true)],
@@ -22,14 +25,22 @@ void main() {
                 body: Consumer(
                     builder: (_, ref, __) => Stack(children: [
                           Column(children: [
-                            SizedBox(key: TourSpot.stories, height: 90),
-                            Align(
-                                alignment: Alignment.centerRight,
-                                child: SizedBox(
-                                    key: TourSpot.reels,
-                                    width: 48,
-                                    height: 48)),
-                            const Spacer(),
+                            Expanded(
+                                child: SingleChildScrollView(
+                                    controller: feed,
+                                    child: Column(children: [
+                                      // The clock, the name, the search.
+                                      const SizedBox(height: 150),
+                                      SizedBox(
+                                          key: TourSpot.stories, height: 90),
+                                      Align(
+                                          alignment: Alignment.centerRight,
+                                          child: SizedBox(
+                                              key: TourSpot.reels,
+                                              width: 48,
+                                              height: 48)),
+                                      const SizedBox(height: 2000),
+                                    ]))),
                             if (dock)
                               Row(children: [
                                 for (final key in [
@@ -54,10 +65,12 @@ void main() {
 
   final next = find.byKey(const ValueKey('tour-next'));
 
-  for (final scale in [1.0, 1.5]) {
-    testWidgets('the owl goes through the parts and leaves, text ${scale}x',
-        (tester) async {
-      final container = await show(tester, textScale: scale);
+  for (final (scale, scrolled) in [(1.0, 0.0), (1.5, 0.0), (2.0, 1200.0)]) {
+    testWidgets(
+        'the owl goes through the parts and leaves, text ${scale}x, '
+        'the feed scrolled by $scrolled', (tester) async {
+      final container =
+          await show(tester, textScale: scale, scrolled: scrolled);
       expect(find.text('Сайн уу! Тавтай морил'), findsOneWidget);
       for (final (title, spot) in [
         ('Story, live', TourSpot.stories),
@@ -77,6 +90,7 @@ void main() {
         expect(card.overlaps(tester.getRect(find.byKey(spot))), isFalse);
         expect(card.top, greaterThanOrEqualTo(0));
         expect(card.bottom, lessThanOrEqualTo(568));
+        expect(card.contains(tester.getCenter(next)), isTrue);
         expect(tester.takeException(), isNull);
       }
       await tester.tap(find.text('Ойлголоо'));
@@ -95,6 +109,19 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tour-skip')));
     await tester.pumpAndSettle();
     expect(container.read(tourProvider), isFalse);
+  });
+
+  testWidgets('a screen reader hears the words and taps only the buttons',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await show(tester);
+    final taps = [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        if (node.getSemanticsData().hasAction(SemanticsAction.tap))
+          node.getSemanticsData().label
+    ];
+    expect(taps, ['Алгасах', 'Дараах']);
+    semantics.dispose();
   });
 
   testWidgets('what is not on the screen is not talked about', (tester) async {
