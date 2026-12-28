@@ -878,7 +878,12 @@ void main() {
     await tester.tap(find.text('Owl'));
     await tester.pumpAndSettle();
     final love = kOwlStickers.last;
-    await tester.ensureVisible(find.byKey(ValueKey('owl-sticker-$love')));
+    await tester.scrollUntilVisible(
+        find.byKey(ValueKey('owl-sticker-$love')), 80,
+        scrollable: find
+            .descendant(
+                of: find.byType(GridView), matching: find.byType(Scrollable))
+            .first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('owl-sticker-$love')));
     await tester.pumpAndSettle();

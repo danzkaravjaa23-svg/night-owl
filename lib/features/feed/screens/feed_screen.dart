@@ -505,7 +505,7 @@ class _FeedToolbar extends StatelessWidget {
                   ))),
           IconButton(
             key: TourSpot.reels,
-            tooltip: tr('Reels'),
+            tooltip: tr('Богино видео'),
             onPressed: () => context.push(AppRoutes.reels),
             icon: SculptedIcon(Icons.movie_rounded,
                 color: AppColors.textSecondary, size: 22),

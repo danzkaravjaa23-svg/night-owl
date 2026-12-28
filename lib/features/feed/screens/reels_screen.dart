@@ -737,7 +737,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       builder: (d) => AlertDialog(
         backgroundColor: AppColors.bgElevated,
         title: Text(tr('Бичлэг устгах уу?')),
-        content: Text(tr('Энэ live/reel бичлэгийг бүрмөсөн устгана.'),
+        content: Text(tr('Энэ бичлэгийг бүрмөсөн устгана.'),
             style:
                 AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary)),
         actions: [

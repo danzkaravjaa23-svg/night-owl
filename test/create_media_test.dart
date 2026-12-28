@@ -205,7 +205,7 @@ void main() {
         CreatePostScreen(
             videoOnly: true, publicationService: _Publisher()));
     expect(picker.calls, ['video gallery']);
-    expect(find.text('Reel хуваалцах'), findsOneWidget);
+    expect(find.text('Богино видео хуваалцах'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

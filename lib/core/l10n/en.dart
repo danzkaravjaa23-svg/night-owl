@@ -150,8 +150,6 @@ const en = <String, String>{
   'Push одоогоор идэвхгүй байна.':
       'Push notifications aren\'t available right now.',
   'QR код': 'QR code',
-  'Reel хуваалцах': 'Share video',
-  'Reels': 'Videos',
   'Repost хийж чадсангүй. Дахин оролдоно уу.': 'Couldn\'t repost. Try again.',
   'Repost хийлээ. Таны профайлын Repost хэсэгт харагдана.':
       'Reposted. See it under Reposts on your profile.',
@@ -500,6 +498,7 @@ const en = <String, String>{
   'Богино бичлэг үзэх': 'Watch short video',
   'Богино бичлэгүүд': 'Short videos',
   'Богино видео': 'Short video',
+  'Богино видео хуваалцах': 'Share video',
   'Богино видео##Videos': 'Videos',
   'Богино тайлбар (заавал биш)': 'Short description (optional)',
   'Бодит зураг оруулах': 'Add a real photo',
@@ -537,7 +536,7 @@ const en = <String, String>{
       'Couldn\'t register. Tap to try again.',
   'Бүртгэж чадсангүй. Дахин оролдоно уу': 'Couldn\'t check in. Try again.',
   'Бүртгэл': 'List',
-  'Бүртгэл болон түүнтэй холбоотой пост, story, reel, сэтгэгдэл, мессеж, хадгалсан газар, хувийн медиагаа бүрмөсөн устгах хүсэлт илгээнэ.':
+  'Бүртгэл болон түүнтэй холбоотой пост, story, богино видео, сэтгэгдэл, мессеж, хадгалсан газар, хувийн медиагаа бүрмөсөн устгах хүсэлт илгээнэ.':
       'This sends a request to permanently delete your account and everything tied to it: posts, stories, short videos, comments, messages, saved places and private media.',
   'Бүртгэл солигдлоо. Устгах хуудсыг дахин нээнэ үү.':
       'The signed-in account has changed. Open this page again.',
@@ -2404,8 +2403,8 @@ const en = <String, String>{
   'Энэ 7 хоногийн од…': 'Star of the week…',
   'Энэ hashtag-тай пост одоохондоо алга.':
       'No one has posted with this hashtag yet.',
-  'Энэ live/reel бичлэгийг бүрмөсөн устгана.':
-      'This live or short video will be permanently deleted.',
+  'Энэ бичлэгийг бүрмөсөн устгана.':
+      'This video will be permanently deleted.',
   'Энэ story дууссан эсвэл устгагдсан байна':
       'This story has expired or been deleted',
   'Энэ story-гийн 24 цаг дууссан байна.': 'This story has expired.',

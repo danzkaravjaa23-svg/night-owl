@@ -145,11 +145,11 @@ void main() {
         expect(tester.widget<Text>(title).data, 'Нийтлэл');
         expect(
             (tester.getCenter(title).dy -
-                    tester.getCenter(find.byTooltip('Reels')).dy)
+                    tester.getCenter(find.byTooltip('Богино видео')).dy)
                 .abs(),
             lessThan(6));
         expect(tester.getRect(title).right,
-            lessThan(tester.getRect(find.byTooltip('Reels')).left));
+            lessThan(tester.getRect(find.byTooltip('Богино видео')).left));
         // Search is a field of its own, above everything else.
         expect(tester.getRect(find.byKey(const ValueKey('feed-search'))).bottom,
             lessThan(tester.getRect(find.text('Таны story')).top));
@@ -159,7 +159,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<Text>(title).data, 'Дагаж буй');
         expect(tester.getRect(title).right,
-            lessThan(tester.getRect(find.byTooltip('Reels')).left));
+            lessThan(tester.getRect(find.byTooltip('Богино видео')).left));
         expect(find.textContaining('fixture caption alpha', findRichText: true),
             findsNothing);
         expect(find.textContaining('fixture caption beta', findRichText: true),
@@ -205,7 +205,7 @@ void main() {
     expect(find.text('destination /story/create'), findsOneWidget);
     router.go('/feed');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Reels'));
+    await tester.tap(find.byTooltip('Богино видео'));
     await tester.pumpAndSettle();
     expect(find.text('destination /reels'), findsOneWidget);
     expect(tester.takeException(), isNull);

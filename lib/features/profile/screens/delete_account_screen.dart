@@ -376,7 +376,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             ]),
             const SizedBox(height: AppSpacing.x5),
             Text(
-                tr('Бүртгэл болон түүнтэй холбоотой пост, story, reel, сэтгэгдэл, мессеж, хадгалсан газар, хувийн медиагаа бүрмөсөн устгах хүсэлт илгээнэ.'),
+                tr('Бүртгэл болон түүнтэй холбоотой пост, story, богино видео, сэтгэгдэл, мессеж, хадгалсан газар, хувийн медиагаа бүрмөсөн устгах хүсэлт илгээнэ.'),
                 style: body),
             const SizedBox(height: AppSpacing.x3),
             Text(

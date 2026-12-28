@@ -955,7 +955,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       label: _pendingRow != null
                           ? tr('Дахин шалгах')
                           : widget.videoOnly
-                              ? tr('Reel хуваалцах')
+                              ? tr('Богино видео хуваалцах')
                               : _media.length > 1
                                   ? tr('Хуваалцах ({0})', [_media.length])
                                   : tr('Хуваалцах'),
