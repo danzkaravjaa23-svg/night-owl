@@ -578,6 +578,26 @@ void main() {
       expect(publisher.rows.single['close_friends'], true);
     });
 
+    testWidgets('an empty list of close friends shares with who is chosen on it',
+        (tester) async {
+      await words(tester);
+      await tester.tap(key('story-share-friends'));
+      await work(tester);
+      final share = key('close-friends-done');
+      expect(find.descendant(of: share, matching: find.text('Хуваалцах')),
+          findsOneWidget);
+      await tester.tap(share); // to nobody
+      await work(tester);
+      expect(find.byType(CloseFriendsScreen), findsOneWidget);
+      await tester.tap(key('close-friend-uyangaa'));
+      await work(tester);
+      await tester.tap(share);
+      await until(tester, () => publisher.rows.isNotEmpty);
+      await work(tester);
+      expect(publisher.rows.single['close_friends'], true);
+      expect(find.byType(CreateStoryScreen), findsNothing);
+    });
+
     testWidgets('waits for the list of close friends, and nothing else begins',
         (tester) async {
       await words(tester);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -75,12 +76,14 @@ StoryHighlight _kept(String id, String title, List<String> stories) =>
 class _Friends extends CloseFriendsService {
   final on = <String>['bat'];
   bool fail = false;
+  Completer<void>? hold;
   @override
   Future<List<PersonRow>> all() async => [
         for (final id in on) {'id': id, 'username': id}
       ];
   @override
   Future<void> set(String id, {required bool on}) async {
+    await hold?.future;
     if (fail) throw StateError('offline');
     on ? this.on.add(id) : this.on.remove(id);
   }
@@ -318,5 +321,57 @@ void main() {
     await tap(tester, key('close-friend-uyangaa'));
     expect(on('uyangaa'), isTrue);
     expect(find.textContaining('Хадгалж чадсангүй'), findsOneWidget);
+  });
+
+  testWidgets('close friends: "Болсон" closes the page once the ticks are saved',
+      (tester) async {
+    AppColors.isDarkMode = true;
+    bool? answer;
+    await show(
+        tester,
+        Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () async => answer = await Navigator.push(
+                        context,
+                        MaterialPageRoute<bool>(
+                            builder: (_) => const CloseFriendsScreen())),
+                    child: const Text('open')))));
+    await tap(tester, find.text('open'));
+    final done = key('close-friends-done');
+    expect(find.descendant(of: done, matching: find.text('Болсон')),
+        findsOneWidget);
+    // At the foot of the page, and nobody of the list under it.
+    final button = tester.getRect(done);
+    expect(button.height, lessThan(60));
+    expect(button.bottom, inInclusiveRange(780, 844));
+    expect(tester.getRect(find.byType(ListView)).bottom,
+        lessThanOrEqualTo(button.top));
+
+    // One that cannot be saved is said, and nobody leaves without knowing.
+    friends
+      ..hold = Completer()
+      ..fail = true;
+    await tap(tester, key('close-friend-sara'));
+    await tap(tester, done);
+    expect(find.byType(CloseFriendsScreen), findsOneWidget);
+    friends.hold!.complete();
+    await step(tester);
+    expect(find.byType(CloseFriendsScreen), findsOneWidget);
+    expect(find.textContaining('Хадгалж чадсангүй'), findsOneWidget);
+    expect(answer, isNull);
+
+    friends
+      ..hold = Completer()
+      ..fail = false;
+    await tap(tester, key('close-friend-sara'));
+    await tap(tester, done);
+    expect(find.byType(CloseFriendsScreen), findsOneWidget);
+    friends.hold!.complete();
+    await step(tester);
+    await step(tester);
+    expect(find.byType(CloseFriendsScreen), findsNothing);
+    expect(answer, isTrue);
+    expect(friends.on, ['bat', 'sara']);
   });
 }

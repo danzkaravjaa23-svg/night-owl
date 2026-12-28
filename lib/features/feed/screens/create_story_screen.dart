@@ -566,17 +566,21 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       setState(() => _picking = false);
       if (list.isEmpty) {
         // An empty list would show the story to nobody.
-        await _editCloseFriends(context);
-        return;
+        final chosen = await _editCloseFriends(context, share: true);
+        if (chosen != true || !mounted) return;
       }
     }
     _closeFriends = friends;
     await _share();
   }
 
-  Future<void> _editCloseFriends(BuildContext over) =>
-      Navigator.of(over, rootNavigator: true).push(MaterialPageRoute<void>(
-          builder: (_) => const CloseFriendsScreen()));
+  Future<bool?> _editCloseFriends(BuildContext over, {bool share = false}) {
+    final page = MaterialPageRoute<bool>(
+        builder: (_) => CloseFriendsScreen(share: share));
+    unawaited(Navigator.of(over, rootNavigator: true).push(page));
+    // Not before it has left the screen, where the picture of a story is taken.
+    return page.completed;
+  }
 
   Future<void> _requestClose() async {
     if (_busy || _picking) return;
