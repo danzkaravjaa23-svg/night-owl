@@ -133,6 +133,7 @@ class _ChatVideoViewer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
+        resizeToAvoidBottomInset: false,
         body: Stack(children: [
           Positioned.fill(
             child: GestureDetector(

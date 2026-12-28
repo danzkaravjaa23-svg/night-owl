@@ -404,6 +404,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
     return DarkSystemUi(
         child: Scaffold(
       backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       body: Stack(fit: StackFit.expand, children: [
         if (camera != null && size != null)
           GestureDetector(

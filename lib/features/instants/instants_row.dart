@@ -567,13 +567,16 @@ class InstantViewer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
+        // A keyboard still on its way down must not push the picture up.
+        resizeToAvoidBottomInset: false,
         body: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.pop(context, true),
           child: Stack(fit: StackFit.expand, children: [
             Center(child: Image.memory(photo.bytes, fit: BoxFit.contain)),
             SafeArea(
-              child: Padding(
+              child: Container(
+                alignment: Alignment.topCenter,
                 padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
                 child: Row(children: [
                   AppAvatar(
@@ -585,6 +588,7 @@ class InstantViewer extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(sender.username,

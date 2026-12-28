@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
+import 'package:night_owl_ub/core/widgets/app_avatar.dart';
 import 'package:night_owl_ub/features/instants/instants_row.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -282,6 +283,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(InstantViewer), findsNothing);
     expect(service.opened, ['a', 'b', 'c']);
+  });
+
+  testWidgets('the picture fills the page and the name stands at its top',
+      (tester) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        home: InstantViewer(
+            photo: InstantPhoto(
+                id: 'a', userId: 'bat', bytes: _png, createdAt: DateTime.now()),
+            sender: const InstantSender(
+                userId: 'bat', username: 'bat', instants: []))));
+    await tester.pumpAndSettle();
+    final page = tester.getSize(find.byType(InstantViewer));
+    expect(tester.getCenter(find.byType(Image).first).dy, page.height / 2);
+    for (final part in [
+      find.byType(AppAvatar),
+      find.text('bat'),
+      find.byTooltip('Хаах')
+    ]) {
+      expect(tester.getCenter(part).dy, lessThan(70));
+    }
   });
 
   testWidgets('closing stops before the remaining instants are opened',
