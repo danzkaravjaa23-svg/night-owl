@@ -27,6 +27,7 @@ import '../../../core/services/push_service.dart';
 import '../../notifications/notice_kinds_sheet.dart';
 import '../../notifications/push_nudge.dart';
 import '../../../core/l10n/language_provider.dart';
+import '../../shell/app_tour.dart' show tourProvider;
 import '../../../core/l10n/tr.dart';
 
 /// The commit of an Android test build (tools/deployment/build_android.ps1).
@@ -459,6 +460,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     SettingsSectionLabel(tr('Тусламж ба мэдээлэл')),
                     const SizedBox(height: 12),
                     SettingsCard(children: [
+                      SettingsRow(
+                          key: const ValueKey('settings-tour'),
+                          icon: Icons.auto_awesome_outlined,
+                          title: tr('Заавар үзэх'),
+                          subtitle: tr('Шар шувуу аппыг танилцуулна'),
+                          onTap: () {
+                            ref.read(tourProvider.notifier).state = true;
+                            context.go(AppRoutes.feed);
+                          }),
+                      const SettingsDivider(),
                       SettingsRow(
                           icon: Icons.help_outline,
                           title: tr('Тусламж'),

@@ -640,8 +640,8 @@ void main() {
       expect(find.text('Газрын зураг дахь газар'), findsOneWidget);
       await tester.tap(find.byTooltip('Байршлыг хасах'));
       await tester.pumpAndSettle();
-      expect(find.text('Байршил'), findsOneWidget);
-      await tester.tap(find.text('Story-д хуваалцах'));
+      expect(find.text('Газрын зураг дахь газар'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('story-share')));
       await tester.pumpAndSettle();
       expect(publisher.rows, hasLength(1));
       expect(publisher.rows.single.containsKey('venue_ref'), isFalse);
@@ -697,14 +697,13 @@ void main() {
               venueLoader: storyVenueLoader));
       await pickStoryImage(tester);
       await chooseStoryVenue(tester, 'Газрын зураг дахь газар');
-      await tester.tap(find.text('Story-д хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('story-share')));
       await tester.pumpAndSettle();
       expect(publisher.rows.single['venue_ref'], 'osm:node:123');
       expect(publisher.rows.single.containsKey('venue_id'), isFalse);
-      final remove = tester.widget<IconButton>(find.byWidgetPredicate(
-          (widget) =>
-              widget is IconButton && widget.tooltip == 'Байршлыг хасах'));
-      expect(remove.onPressed, isNull);
+      await tester.tap(find.byTooltip('Байршлыг хасах'));
+      await tester.pumpAndSettle();
+      expect(find.text('Газрын зураг дахь газар'), findsOneWidget);
       await tester.tap(find.text('Дахин шалгах'));
       await tester.pumpAndSettle();
       expect(publisher.uploads, 1);
@@ -744,7 +743,7 @@ void main() {
       await tester.pumpAndSettle();
       await pickStoryImage(tester);
       await chooseStoryVenue(tester, 'Community газар');
-      await tester.tap(find.text('Story-д хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('story-share')));
       await tester.pumpAndSettle();
       expect(publisher.rows.single['venue_ref'], other);
       expect(publisher.rows.single['venue_id'], other);
@@ -782,7 +781,7 @@ void main() {
             ProviderScope(child: MaterialApp.router(routerConfig: router)));
         await tester.pumpAndSettle();
         await pickStoryImage(tester);
-        await tester.tap(find.text('Story-д хуваалцах'));
+        await tester.tap(find.byKey(const ValueKey('story-share')));
         await tester.pumpAndSettle();
         expect(publisher.rows, hasLength(1));
         expect(find.text('Feed fixture'), findsOneWidget);
@@ -816,7 +815,7 @@ void main() {
       await tester.tap(find.text('Community газар'));
       await tester.pumpAndSettle();
       expect(find.text('Community газар'), findsNothing);
-      await tester.tap(find.text('Story-д хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('story-share')));
       await tester.pumpAndSettle();
       expect(publisher.rows, isEmpty);
       expect(publisher.uploads, 0);
@@ -1523,9 +1522,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pumpAndSettle();
-      expect(find.text('Story-д хуваалцах'), findsOneWidget);
-      await tester.tap(find.text('Story-д хуваалцах'));
-      await tester.tap(find.text('Story-д хуваалцах'));
+      expect(find.byKey(const ValueKey('story-share')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('story-share')));
+      await tester.tap(find.byKey(const ValueKey('story-share')));
       await tester.pump();
       expect(publisher.uploads, 1);
       expect(publisher.rows, hasLength(1));
@@ -1563,7 +1562,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Owl stickers'), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('Story-д хуваалцах'), findsOneWidget);
+      expect(find.byKey(const ValueKey('story-share')), findsOneWidget);
       // The sticker is now on the canvas, as its picture.
       expect(
           find.byWidgetPredicate(

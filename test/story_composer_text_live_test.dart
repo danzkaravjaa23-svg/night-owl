@@ -94,7 +94,7 @@ void main() {
   }
 
   Future<void> share(WidgetTester tester) async {
-    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.tap(find.byKey(const ValueKey('story-share')));
     await tester.pump();
   }
 

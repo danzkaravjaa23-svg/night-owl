@@ -55,7 +55,7 @@ void main() {
       expect(head.startsWith('RIFF'), isTrue, reason: asset);
       expect(head.contains('WEBPVP8X'), isTrue, reason: asset);
       expect(head.contains('ANIM'), isTrue, reason: asset);
-      // Small enough to ship ten of them.
+      // Small enough to ship them all.
       expect(bytes.length, lessThan(600 * 1024), reason: asset);
       assets.add(asset);
     }

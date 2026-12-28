@@ -26,6 +26,7 @@ import '../notifications/push_listener.dart';
 import '../../core/widgets/update_notice.dart';
 import '../../core/l10n/tr.dart';
 import '../profile/widgets/place_request_note.dart';
+import 'app_tour.dart';
 
 /// Bottom nav shell — center-FAB template (Instagram/TikTok маягийн док)
 class MainShell extends ConsumerStatefulWidget {
@@ -125,7 +126,7 @@ class _MainShellState extends ConsumerState<MainShell>
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 800;
     // New notifications and messages chime while the signed-in app is open.
-    final shell = IncomingCallWatcher(
+    final Widget page = IncomingCallWatcher(
         child: ActivityChimeListener(
             child: PushNotificationsListener(
                 child: UpdateNotice(
@@ -145,8 +146,12 @@ class _MainShellState extends ConsumerState<MainShell>
           : widget.child,
       bottomNavigationBar: wide ? null : _BottomNav(),
     )))));
-    if (kIsWeb) return shell; // web-д browser back history-гоор явна
     final atFeed = _atFeed;
+    final shell = Stack(children: [
+      page,
+      if (atFeed && ref.watch(tourProvider)) const AppTour(),
+    ]);
+    if (kIsWeb) return shell; // web-д browser back history-гоор явна
     return BackButtonListener(
       onBackButtonPressed: _onBack,
       // Feed биш tab дээр predictive back-ийг систем биш Flutter хүлээж авна
@@ -271,6 +276,7 @@ class _BottomNav extends ConsumerWidget {
                               context.go(AppRoutes.feed);
                             }),
                         _NavItem(
+                            key: TourSpot.places,
                             icon: AppIcons.venue,
                             activeIcon: AppIcons.venueActive,
                             label: tr('Газрууд'),
@@ -279,9 +285,11 @@ class _BottomNav extends ConsumerWidget {
                         Expanded(
                             child: Center(
                                 child: _CreateFab(
+                                    key: TourSpot.create,
                                     onTap: () => _showCreateSheet(context)))),
                         // Instagram Direct-style paper plane for Messages.
                         _NavItem(
+                            key: TourSpot.messages,
                             icon: Icons.send_outlined,
                             activeIcon: Icons.send_rounded,
                             label: tr('Мессеж'),
@@ -289,6 +297,7 @@ class _BottomNav extends ConsumerWidget {
                             badge: unread,
                             onTap: () => context.go(AppRoutes.dmList)),
                         _NavItem(
+                            key: TourSpot.profile,
                             icon: AppIcons.profile,
                             activeIcon: AppIcons.profileActive,
                             label: tr('Профайл'),
@@ -358,11 +367,11 @@ class _BottomNav extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
 
-            // Live (100+ followers; the screen says so otherwise)
+            // Live (the server says who may)
             _CreateOption(
               icon: Icons.sensors_rounded,
               label: 'Live',
-              subtitle: tr('Дагагчидтайгаа шууд холбогдох (100+ дагагч)'),
+              subtitle: tr('Дагагчидтайгаа шууд холбогдох'),
               gradient: AppColors.accentGradient,
               onTap: () {
                 Navigator.of(sheetContext).pop();
@@ -430,7 +439,8 @@ class _NavItem extends StatelessWidget {
   final int badge;
 
   const _NavItem(
-      {required this.icon,
+      {super.key,
+      required this.icon,
       required this.activeIcon,
       required this.label,
       required this.isActive,
@@ -509,7 +519,7 @@ class _NavItem extends StatelessWidget {
 
 class _CreateFab extends StatelessWidget {
   final VoidCallback onTap;
-  const _CreateFab({required this.onTap});
+  const _CreateFab({super.key, required this.onTap});
 
   @override
   Widget build(BuildContext context) => PressFeedback(

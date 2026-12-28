@@ -16,6 +16,8 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/night_owl_brand.dart';
 import '../../auth/providers/auth_provider.dart' show currentProfileProvider;
 import '../../feathers/services/feather_service.dart';
+import '../screens/contacts_screen.dart';
+import '../services/phone_contacts.dart';
 import '../utils/app_links.dart';
 import '../../../core/l10n/tr.dart';
 
@@ -121,6 +123,20 @@ Future<void> showInviteSheet(BuildContext context) async {
               },
             ),
             const SizedBox(height: 10),
+
+            // One friend at a time, by message.
+            if (PhoneContacts.available) ...[
+              OutlineButton(
+                label: tr('Утасны харилцагчаас урих'),
+                onPressed: () {
+                  Navigator.of(sheetCtx).pop();
+                  Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => ContactsScreen(words: '$msg\n$link')));
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
 
             // Холбоос хуулах — secondary
             OutlineButton(

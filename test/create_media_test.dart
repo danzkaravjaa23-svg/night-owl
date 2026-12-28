@@ -219,9 +219,9 @@ void main() {
 
     picker.answers.add([file('a.jpg')]);
     await tester.tap(find.text('Зураг, видео'));
-    await work(tester, until: find.text('Story-д хуваалцах'));
+    await work(tester, until: find.byKey(const ValueKey('story-share')));
     expect(picker.calls, ['media one']);
-    expect(find.text('Story-д хуваалцах'), findsOneWidget);
+    expect(find.byKey(const ValueKey('story-share')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -243,14 +243,14 @@ void main() {
     await tester.tap(find.text('Зураг, видео'));
     await work(tester, until: find.textContaining('60 секундээс урт'));
     expect(find.textContaining('60 секундээс урт'), findsOneWidget);
-    expect(find.text('Story-д хуваалцах'), findsNothing);
+    expect(find.byKey(const ValueKey('story-share')), findsNothing);
     expect(made, 0);
 
     player.length = const Duration(seconds: 12);
     picker.answers.add([file('short.mp4')]);
     await tester.tap(find.text('Зураг, видео'));
-    await work(tester, until: find.text('Story-д хуваалцах'));
-    expect(find.text('Story-д хуваалцах'), findsOneWidget);
+    await work(tester, until: find.byKey(const ValueKey('story-share')));
+    expect(find.byKey(const ValueKey('story-share')), findsOneWidget);
     expect(made, 1);
     await tester.pumpWidget(const SizedBox());
   });
@@ -260,7 +260,7 @@ void main() {
     picker.answers.add([file('clip.mp4')]);
     await open(tester, CreateStoryScreen(publicationService: _Publisher()));
     await tester.tap(find.text('Зураг, видео'));
-    await work(tester, until: find.text('Story-д хуваалцах'));
+    await work(tester, until: find.byKey(const ValueKey('story-share')));
     bool muted() => tester
         .widget<StoryVideoView>(find.byType(StoryVideoView))
         .muted!
@@ -323,7 +323,7 @@ void main() {
             sharedPostId: '20000000-0000-0000-0000-000000000002'));
     await work(tester);
     expect(picker.calls, isEmpty);
-    expect(find.text('Story-д хуваалцах'), findsOneWidget);
+    expect(find.byKey(const ValueKey('story-share')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

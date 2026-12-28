@@ -12,6 +12,18 @@ const kOwlStickers = [
   '🦉 GG 🔥🔥',
   '🦉 Дэмжиж байна 💯',
   '🦉 Love 💜',
+  '🦉 Баярлалаа 🙏',
+  '🦉 Уучлаарай 🥺',
+  '🦉 Сайхан амраарай 🌙',
+  '🦉 ОК 👌',
+  '🦉 Хаана байна? 📍',
+  '🦉 Явж байна 🚕',
+  '🦉 Юу?! 😱',
+  '🦉 Уйдаж байна 🥱',
+  '🦉 Төрсөн өдрийн мэнд! 🎂',
+  '🦉 Бүжиглэе! 💃',
+  '🦉 Уурлалаа 😤',
+  '🦉 Үгүй! 🙅',
 ];
 
 /// The artwork of each sticker, by its text: `assets/stickers/owl_<name>.webp`.
@@ -26,6 +38,18 @@ const _owlStickerArt = <String, String>{
   '🦉 GG 🔥🔥': 'gg',
   '🦉 Дэмжиж байна 💯': 'support',
   '🦉 Love 💜': 'love',
+  '🦉 Баярлалаа 🙏': 'thanks',
+  '🦉 Уучлаарай 🥺': 'sorry',
+  '🦉 Сайхан амраарай 🌙': 'sleep',
+  '🦉 ОК 👌': 'ok',
+  '🦉 Хаана байна? 📍': 'where',
+  '🦉 Явж байна 🚕': 'coming',
+  '🦉 Юу?! 😱': 'what',
+  '🦉 Уйдаж байна 🥱': 'bored',
+  '🦉 Төрсөн өдрийн мэнд! 🎂': 'birthday',
+  '🦉 Бүжиглэе! 💃': 'dance',
+  '🦉 Уурлалаа 😤': 'angry',
+  '🦉 Үгүй! 🙅': 'no',
 };
 
 bool isOwlSticker(String s) => kOwlStickers.contains(s.trim());

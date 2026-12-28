@@ -224,7 +224,7 @@ void main() {
     }
 
     Future<void> share(WidgetTester tester) async {
-      await tester.tap(find.text('Story-д хуваалцах'));
+      await tester.tap(find.byKey(const ValueKey('story-share')));
       await tester.pumpAndSettle();
     }
 
@@ -348,22 +348,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      final location =
-          tester.getRect(find.byKey(const ValueKey('story-location-picker')));
       final music = tester.getRect(find.byKey(musicPicker));
       final remove = tester.getRect(find.byTooltip('Байршлыг хасах'));
-      expect(location.left, greaterThanOrEqualTo(14));
-      expect(location.width, greaterThan(48));
-      expect(remove.left, greaterThanOrEqualTo(location.right));
-      // Who sees it stands beside the place; the chosen track is under them.
-      final audience =
-          tester.getRect(find.byKey(const ValueKey('story-audience')));
-      expect(audience.left, greaterThanOrEqualTo(remove.right));
-      expect(audience.right, lessThanOrEqualTo(320 - 14));
-      expect(music.top, greaterThanOrEqualTo(location.bottom));
+      expect(remove.right, lessThanOrEqualTo(320 - 14));
       expect(music.right, lessThanOrEqualTo(320 - 14));
-      expect(tester.getRect(find.text('Story-д хуваалцах')).bottom,
-          lessThanOrEqualTo(568));
+      // To everybody, to close friends, to whom the arrow asks: in one row
+      // under what was chosen.
+      final [all, friends, ask] = [
+        for (final key in ['story-share', 'story-share-friends', 'story-audience'])
+          tester.getRect(find.byKey(ValueKey(key)))
+      ];
+      expect(all.top, greaterThanOrEqualTo(music.bottom));
+      expect(all.left, greaterThanOrEqualTo(14));
+      expect(friends.left, greaterThan(all.right));
+      expect(ask.left, greaterThan(friends.right));
+      expect(ask.right, lessThanOrEqualTo(320 - 14));
+      expect(all.bottom, lessThanOrEqualTo(568));
       expect(tester.getRect(find.text('Original')).top, greaterThan(0));
     });
   });

@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import CallKit
+import Contacts
 import Flutter
 import PushKit
 import UIKit
@@ -47,6 +48,9 @@ import livekit_client
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlClipboard") {
       NightOwlClipboard.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlContacts") {
+      NightOwlContacts.register(with: registrar)
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightOwlVideo") {
       NightOwlVideo.register(with: registrar)
@@ -830,6 +834,51 @@ final class NightOwlClipboard: NSObject, FlutterPlugin {
       result(resized.jpegData(compressionQuality: 0.85).map { FlutterStandardTypedData(bytes: $0) })
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+}
+
+/// The names and numbers in the phone's contacts, so that a friend can be
+/// invited by message (channel "night_owl/contacts"). They are shown in the app
+/// and go nowhere else.
+final class NightOwlContacts: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "night_owl/contacts", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(NightOwlContacts(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "list" else { return result(FlutterMethodNotImplemented) }
+    let store = CNContactStore()
+    store.requestAccess(for: .contacts) { allowed, _ in
+      guard allowed else {
+        DispatchQueue.main.async {
+          result(FlutterError(code: "denied", message: nil, details: nil))
+        }
+        return
+      }
+      DispatchQueue.global(qos: .userInitiated).async {
+        let request = CNContactFetchRequest(keysToFetch: [
+          CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
+          CNContactPhoneNumbersKey as CNKeyDescriptor,
+        ])
+        request.sortOrder = .userDefault
+        var people: [[String: String]] = []
+        do {
+          try store.enumerateContacts(with: request) { contact, _ in
+            let name = CNContactFormatter.string(from: contact, style: .fullName) ?? ""
+            for number in contact.phoneNumbers {
+              people.append(["name": name, "phone": number.value.stringValue])
+            }
+          }
+          DispatchQueue.main.async { result(people) }
+        } catch {
+          DispatchQueue.main.async {
+            result(FlutterError(code: "failed", message: nil, details: nil))
+          }
+        }
+      }
     }
   }
 }

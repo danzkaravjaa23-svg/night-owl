@@ -18,6 +18,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/camera_choice.dart';
 import '../../../core/widgets/glass_icon_button.dart';
@@ -35,6 +36,7 @@ import '../../../core/constants/story_music.dart';
 import '../../../core/utils/web_audio.dart';
 import '../../../core/utils/web_media_picker.dart';
 import '../../../models/user_profile.dart';
+import '../../auth/providers/auth_provider.dart' show currentProfileProvider;
 import '../../profile/services/people_service.dart';
 import '../providers/stories_provider.dart';
 import '../services/hashtags.dart';
@@ -336,7 +338,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         'venueName': _venueName,
         'sharedPostId': _sharedPostId,
         'mentions': _mentions,
-        'closeFriends': _closeFriends,
         'songTitle': _songTitle,
         'songArtist': _songArtist,
         'songUrl': _songUrl,
@@ -420,7 +421,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
             ..clear()
             ..addAll((state['mentions'] as Map? ?? const {})
                 .cast<String, String>());
-          _closeFriends = state['closeFriends'] == true;
           _songTitle = state['songTitle'] as String?;
           _songArtist = state['songArtist'] as String?;
           _songUrl = state['songUrl'] as String?;
@@ -512,7 +512,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         if (mounted && _bytes != null) setState(() => _filter = filter);
       });
 
-  /// Who will see the story.
+  /// Shares it with the chosen people.
   Future<void> _pickAudience() async {
     if (!_canEdit) return;
     final friends = await showAppSheet<bool>(
@@ -523,13 +523,11 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         child: Consumer(builder: (_, ref, __) {
           final count = ref.watch(closeFriendsProvider).valueOrNull?.length;
           return Column(mainAxisSize: MainAxisSize.min, children: [
-            AppSheetHeader(title: tr('Хэнд харагдах вэ?')),
+            AppSheetHeader(title: tr('Хэнд хуваалцах вэ?')),
             ListTile(
                 key: const ValueKey('story-audience-all'),
                 leading: const Icon(Icons.public_rounded),
                 title: Text(tr('Бүгд##Everyone')),
-                trailing:
-                    _closeFriends ? null : const Icon(Icons.check_rounded),
                 onTap: () => Navigator.pop(sheet, false)),
             ListTile(
                 key: const ValueKey('story-audience-close'),
@@ -540,8 +538,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     : count == 0
                         ? tr('Хүн сонгоогүй байна')
                         : tr('{0} хүн', [count])),
-                trailing:
-                    _closeFriends ? const Icon(Icons.check_rounded) : null,
                 onTap: () async {
                   // An empty list would show the story to nobody.
                   if (count == 0) await _editCloseFriends(sheet);
@@ -557,15 +553,25 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       ),
     );
     if (friends == null || !mounted) return;
-    if (friends) {
+    await _shareWith(friends: friends);
+  }
+
+  /// To everybody, or to my close friends only.
+  Future<void> _shareWith({required bool friends}) async {
+    if (friends && _session.isCurrent) {
       final list = await ref
           .read(closeFriendsServiceProvider)
           .all()
           .catchError((_) => const <PersonRow>[]);
       if (!mounted) return;
-      if (list.isEmpty) return _toast(tr('Эхлээд ойрын найзуудаа сонгоорой.'));
+      if (list.isEmpty) {
+        // An empty list would show the story to nobody.
+        await _editCloseFriends(context);
+        return;
+      }
     }
-    if (_canEdit) setState(() => _closeFriends = friends);
+    _closeFriends = friends;
+    await _share();
   }
 
   Future<void> _editCloseFriends(BuildContext over) =>
@@ -1438,11 +1444,16 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                   ])))
         else
           // Канвасыг 9:16-д барина — desktop цонхон дээр bake хийсэн зураг
-          // хэвтээ гарахаас сэргийлнэ (хажуу талд хар gutters)
-          Positioned.fill(
-              child: Center(
+          // хэвтээ гарахаас сэргийлнэ (хажуу талд хар gutters). At the top,
+          // so that the buttons under it cover nothing of it.
+          SafeArea(
+              bottom: false,
+              child: Align(
+                  alignment: Alignment.topCenter,
                   child: AspectRatio(
                       aspectRatio: 9 / 16,
+                      child: ClipRRect(
+                      borderRadius: AppRadii.lgR,
                       child: LayoutBuilder(builder: (ctx, cons) {
                         final w = cons.maxWidth, h = cons.maxHeight;
                         return Stack(fit: StackFit.expand, children: [
@@ -1504,7 +1515,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                               }),
                             )),
                         ]);
-                      })))),
+                      }))))),
 
         // On the whole screen, as the viewer shows them.
         if (_isVideo && (_stickers.isNotEmpty || hasText || _poll != null))
@@ -1518,7 +1529,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                           _pollView(poll, box.biggest),
                       ]))),
 
-        const IgnorePointer(
+        // For the words of the filters, and under the buttons of a video.
+        if (_isVideo || _filterBar)
+          const IgnorePointer(
             child: DecoratedBox(
                 decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -1572,63 +1585,57 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                         maxHeight: math.max(
                             0.0, safe.maxHeight - 8 - _bottomPanelHeight - 8)),
                     child: SingleChildScrollView(
-                        child: Column(children: [
-                      if (_isVideo && _videoPreviewUrl != null)
-                        Tooltip(
-                            message:
-                                _videoMuted.value ? tr('Дуу асаах') : tr('Дуу хаах'),
-                            child: _toolBtn(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                          if (_isVideo && _videoPreviewUrl != null)
+                            _tool(
                                 _videoMuted.value
                                     ? Icons.volume_off_rounded
                                     : Icons.volume_up_rounded,
-                                _togglePreviewSound)),
-                      Tooltip(
-                          message: tr('Текст'),
-                          child: _toolBtn(
-                              Icons.text_fields_rounded, _editText)),
-                      if (_textCard != null)
-                        Tooltip(
-                            message: tr('Дэвсгэр солих'),
-                            child: _toolBtn(
+                                _videoMuted.value
+                                    ? tr('Дуу асаах')
+                                    : tr('Дуу хаах'),
+                                _togglePreviewSound),
+                          _tool(Icons.text_fields_rounded, tr('Текст'),
+                              _editText),
+                          if (_textCard != null)
+                            _tool(
                                 Icons.palette_outlined,
+                                tr('Дэвсгэр солих'),
                                 () => _setTextCard((_textCard! + 1) %
-                                    textCardBackgrounds.length))),
-                      Tooltip(
-                          message: tr('Стикер'),
-                          child: _toolBtn(
-                              Icons.emoji_emotions_outlined, _pickSticker)),
-                      Tooltip(
-                          message: tr('Санал асуулга'),
-                          child: KeyedSubtree(
-                              key: const ValueKey('story-poll-tool'),
-                              child: _toolBtn(Icons.poll_outlined, _editPoll,
-                                  active: _poll != null))),
-                      if (!_isVideo)
-                        Tooltip(
-                            message: tr('Хөгжим'),
-                            child: _toolBtn(
-                                Icons.music_note_rounded, _musicSheet,
-                                active: _songTitle != null)),
-                      Tooltip(
-                          message: tr('Хүн тэмдэглэх'),
-                          child: KeyedSubtree(
+                                    textCardBackgrounds.length)),
+                          _tool(Icons.emoji_emotions_outlined, tr('Стикер'),
+                              _pickSticker),
+                          if (!_isVideo)
+                            _tool(Icons.music_note_rounded, tr('Хөгжим'),
+                                _musicSheet,
+                                active: _songTitle != null),
+                          _tool(
+                              _venueRef == null
+                                  ? Icons.add_location_alt_outlined
+                                  : AppIcons.venueActive,
+                              tr('Байршил'),
+                              _pickVenue,
+                              key: const ValueKey('story-location-picker'),
+                              active: _venueRef != null),
+                          _tool(Icons.alternate_email_rounded,
+                              tr('Хүн тэмдэглэх'), _pickMentions,
                               key: const ValueKey('story-tag-people'),
-                              child: _toolBtn(
-                                  Icons.alternate_email_rounded, _pickMentions,
-                                  active: _mentions.isNotEmpty))),
-                      if (!_isVideo ||
-                          (canFilterVideo && _videoPreviewUrl != null))
-                        Tooltip(
-                            message: 'Filter',
-                            child: _toolBtn(Icons.auto_awesome_rounded,
+                              active: _mentions.isNotEmpty),
+                          _tool(Icons.poll_outlined, tr('Санал асуулга'),
+                              _editPoll,
+                              key: const ValueKey('story-poll-tool'),
+                              active: _poll != null),
+                          if (!_isVideo ||
+                              (canFilterVideo && _videoPreviewUrl != null))
+                            _tool(Icons.auto_awesome_rounded, 'Filter',
                                 () => setState(() => _filterBar = !_filterBar),
-                                active: _filterBar || _filter != 0)),
-                      if (!_isVideo)
-                        Tooltip(
-                            message: tr('Зурах'),
-                            child: _toolBtn(Icons.brush_rounded,
+                                active: _filterBar || _filter != 0),
+                          if (!_isVideo)
+                            _tool(Icons.brush_rounded, tr('Зурах'),
                                 () => setState(() => _drawMode = !_drawMode),
-                                active: _drawMode)),
+                                active: _drawMode),
                     ])),
                   ),
                 ),
@@ -1727,7 +1734,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               child: _HeightReporter(
                   onHeight: _onBottomPanelHeight,
                   child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         // ── Filter сонгох зурвас (зөөлөн нээгдэж/хаагдана) ──
                         AnimatedSize(
@@ -1809,83 +1816,9 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                     ),
                                   )
                                 : const SizedBox(width: double.infinity)),
-                        Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: LayoutBuilder(
-                                builder: (context, row) => Row(children: [
-                                      Expanded(
-                                          child: TextButton.icon(
-                                              key: const ValueKey(
-                                                  'story-location-picker'),
-                                              onPressed:
-                                                  _canEdit ? _pickVenue : null,
-                                              style: TextButton.styleFrom(
-                                                  foregroundColor: Colors.white,
-                                                  disabledForegroundColor:
-                                                      Colors.white54,
-                                                  backgroundColor:
-                                                      Colors.black54,
-                                                  alignment:
-                                                      Alignment.centerLeft,
-                                                  padding: const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 10)),
-                                              icon: Icon(
-                                                  _venueRef == null
-                                                      ? Icons
-                                                          .add_location_alt_outlined
-                                                      : AppIcons.venueActive,
-                                                  size: 20),
-                                              label: Text(
-                                                  _venueName ?? tr('Байршил'),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis))),
-                                      if (_venueRef != null)
-                                        IconButton(
-                                            tooltip: tr('Байршлыг хасах'),
-                                            onPressed: !_canEdit
-                                                ? null
-                                                : () => setState(() {
-                                                      _venueId = null;
-                                                      _venueRef = null;
-                                                      _venueName = null;
-                                                    }),
-                                            icon: const Icon(AppIcons.close,
-                                                color: Colors.white)),
-                                      const SizedBox(width: 8),
-                                      TextButton.icon(
-                                          key: const ValueKey('story-audience'),
-                                          onPressed:
-                                              _canEdit ? _pickAudience : null,
-                                          style: TextButton.styleFrom(
-                                              foregroundColor: Colors.white,
-                                              disabledForegroundColor:
-                                                  Colors.white54,
-                                              backgroundColor: _closeFriends
-                                                  ? AppColors.closeFriends
-                                                  : Colors.black54,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 10)),
-                                          icon: Icon(
-                                              _closeFriends
-                                                  ? Icons.stars_rounded
-                                                  : Icons.public_rounded,
-                                              size: 20),
-                                          label: Text(_closeFriends
-                                              ? tr('Ойрын найзууд')
-                                              : tr('Бүгдэд'))),
-                                    ]))),
-                        if (_venueRef != null)
-                          Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                  tr('Өнөөдрийн газрын зурагт story-гийн идэвх нэмэгдэнэ'),
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 11))),
-                        if (_songTitle != null || _mentions.isNotEmpty)
+                        if (_venueRef != null ||
+                            _songTitle != null ||
+                            _mentions.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Wrap(
@@ -1895,6 +1828,16 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                 children: [
                                   // Added with the tools at the side; here
                                   // is what was chosen.
+                                  if (_venueRef != null)
+                                    _selChip(
+                                        AppIcons.venueActive,
+                                        _venueName ?? '',
+                                        () => setState(() {
+                                              _venueId = null;
+                                              _venueRef = null;
+                                              _venueName = null;
+                                            }),
+                                        remove: tr('Байршлыг хасах')),
                                   if (_songTitle != null)
                                     TextButton.icon(
                                         key: const ValueKey(
@@ -1934,20 +1877,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                               child: Text(_error!,
                                   style: AppTextStyles.bodyXs
                                       .copyWith(color: AppColors.dangerDark))),
-                        // Үндсэн үйлдэл — апп даяарх нэгдсэн primary товч (DS-03)
-                        GradientButton(
-                          label: _pendingRow == null
-                              ? tr('Story-д хуваалцах')
-                              : tr('Дахин шалгах'),
-                          busy: _busy,
-                          onPressed: _share,
-                          trailing: const Icon(Icons.send_rounded,
-                              color: Colors.white, size: 18),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(tr('24 цагийн дараа харагдахаа болино'),
-                            style: AppTextStyles.bodyXs
-                                .copyWith(color: Colors.white54)),
+                        if (_pendingRow != null)
+                          GradientButton(
+                              label: tr('Дахин шалгах'),
+                              busy: _busy,
+                              onPressed: _share)
+                        else
+                          _shareRow(),
                       ])))),
         ),
       ]),
@@ -2040,29 +1976,129 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     style: AppTextStyles.bodyXs.copyWith(color: Colors.white)),
               ])));
 
-  Widget _toolBtn(IconData icon, VoidCallback onTap, {bool active = false}) =>
-      _toolBtnChild(Icon(icon, color: Colors.white, size: 22), onTap,
-          active: active);
-
-  Widget _toolBtnChild(Widget child, VoidCallback onTap,
-          {bool active = false}) =>
+  /// One tool at the side. Its name stands beside it while the editor is new,
+  /// then it leaves the picture free (as on Instagram); it stays the name for
+  /// a screen reader.
+  Widget _tool(IconData icon, String name, VoidCallback onTap,
+          {Key? key, bool active = false}) =>
       Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: _Pressable(
-              onTap: _canEdit ? onTap : null,
-              child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: active ? AppColors.accentStart : Colors.black38),
-                  child: child)));
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(key: key, mainAxisSize: MainAxisSize.min, children: [
+            TweenAnimationBuilder<double>(
+                tween: Tween(begin: 1, end: 0),
+                duration: const Duration(milliseconds: 3400),
+                curve: const Interval(.88, 1),
+                child: ExcludeSemantics(
+                    child: Text(name,
+                        style: AppTextStyles.labelMd.copyWith(
+                            color: Colors.white,
+                            shadows: const [
+                              Shadow(color: Colors.black87, blurRadius: 8)
+                            ]))),
+                builder: (_, shown, text) => shown == 0
+                    ? const SizedBox.shrink()
+                    : IgnorePointer(
+                        child: Opacity(
+                            opacity: shown,
+                            child: Padding(
+                                padding: const EdgeInsets.only(right: 10),
+                                child: text)))),
+            Semantics(
+                button: true,
+                enabled: _canEdit,
+                label: name,
+                child: Tooltip(
+                    message: name,
+                    excludeFromSemantics: true,
+                    child: _Pressable(
+                        onTap: _canEdit ? onTap : null,
+                        child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 44,
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: active
+                                    ? AppColors.accentStart
+                                    : Colors.black38),
+                            child:
+                                Icon(icon, color: Colors.white, size: 24))))),
+          ]));
+
+  /// Shares at one tap: to everybody, to close friends, or to whom the arrow
+  /// asks.
+  Widget _shareRow() {
+    final me = ref.watch(currentProfileProvider).valueOrNull;
+    // Not [_canEdit]: after a changed sign-in the tap says what is wrong.
+    final open = !_busy && !_picking;
+    Widget pill(String key, Widget mark, String label, VoidCallback onTap) =>
+        Expanded(
+            child: FilledButton(
+                key: ValueKey(key),
+                onPressed: open ? onTap : null,
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white54,
+                    backgroundColor: AppColors.bgSurfaceDark,
+                    disabledBackgroundColor: AppColors.bgSurfaceDark,
+                    shape: const StadiumBorder()),
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      mark,
+                      const SizedBox(width: 8),
+                      Text(label,
+                          style: AppTextStyles.labelMd
+                              .copyWith(color: Colors.white)),
+                    ]))));
+    return Row(children: [
+      pill(
+          'story-share',
+          AppAvatar(
+              imageUrl: me?.avatarUrl,
+              initial: me == null
+                  ? '?'
+                  : UserProfile.labelOf(me).characters.firstOrNull ?? '?',
+              size: 26,
+              onDark: true),
+          tr('Таны story'),
+          () => _shareWith(friends: false)),
+      const SizedBox(width: 8),
+      pill(
+          'story-share-friends',
+          const CircleAvatar(
+              radius: 13,
+              backgroundColor: AppColors.closeFriends,
+              child: Icon(Icons.star_rounded, color: Colors.white, size: 18)),
+          tr('Ойрын найзууд'),
+          () => _shareWith(friends: true)),
+      const SizedBox(width: 8),
+      IconButton.filled(
+          key: const ValueKey('story-audience'),
+          tooltip: tr('Хэнд хуваалцах вэ?'),
+          onPressed: _canEdit ? _pickAudience : null,
+          style: IconButton.styleFrom(
+              fixedSize: const Size(48, 48),
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.black,
+              disabledBackgroundColor: Colors.white38),
+          icon: _busy
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.black))
+              : const Icon(Icons.arrow_forward_rounded)),
+    ]);
+  }
 
   // The remove button's padding sets the chip height, so its hit area is the
   // chip's full height instead of a 20pt box.
-  Widget _selChip(IconData icon, String label, VoidCallback onClear) =>
+  Widget _selChip(IconData icon, String label, VoidCallback onClear,
+          {String? remove}) =>
       Container(
           padding: const EdgeInsets.only(left: 10),
           decoration: BoxDecoration(
@@ -2075,9 +2111,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 12))),
-            Semantics(
-              button: true,
-              label: tr('Хасах'),
+            Tooltip(
+              message: remove ?? tr('Хасах'),
               child: _Pressable(
                   onTap: _canEdit ? onClear : null,
                   child: const Padding(

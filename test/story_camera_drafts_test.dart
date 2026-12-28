@@ -285,7 +285,7 @@ void main() {
     return router;
   }
 
-  final editor = find.text('Story-д хуваалцах');
+  final editor = find.byKey(const ValueKey('story-share'));
 
   Future<void> share(WidgetTester tester) async {
     await tester.tap(editor);
@@ -557,18 +557,18 @@ void main() {
     testWidgets('for close friends only: chosen, and an empty list is refused',
         (tester) async {
       await words(tester);
-      await tester.tap(key('story-audience'));
+      // Nobody is on the list yet: it is opened first, nothing is shared.
+      await tester.tap(key('story-share-friends'));
       await work(tester);
-      // Nobody is on the list yet: it is opened first.
-      await tester.tap(key('story-audience-close'));
-      await work(tester);
+      expect(publisher.rows, isEmpty);
       await tester.tap(key('close-friend-uyangaa'));
       await work(tester);
       await tester.tap(find.byTooltip('Буцах').first);
       await work(tester);
       expect(friends.list, hasLength(1));
-      expect(find.text('Ойрын найзууд'), findsOneWidget);
-      await share(tester);
+      await tester.tap(key('story-share-friends'));
+      await until(tester, () => publisher.rows.isNotEmpty);
+      await work(tester);
       expect(publisher.rows.single['close_friends'], true);
     });
   });

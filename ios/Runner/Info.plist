@@ -7,6 +7,8 @@
 	<!-- ── Permission usage descriptions (App Store шаардлага) ── -->
 	<key>NSCameraUsageDescription</key>
 	<string>Пост, story, чат, профайлын зураг, бичлэг авах, live хийх болон видео дуудлагад камер ашиглана.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Найзаа урихад утасны тань харилцагчдын нэр, дугаарыг харуулна. Тэднийг утаснаас тань гадагш илгээхгүй, хадгалахгүй.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Дуут болон видео дуудлага, live, дуут мессеж, пост, story, чатын бичлэгт микрофон ашиглана.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

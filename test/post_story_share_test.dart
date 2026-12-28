@@ -292,7 +292,7 @@ void main() {
                 initialImage: png,
                 sharedPostId: _postId))));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.tap(find.byKey(const ValueKey('story-share')));
     await tester.pumpAndSettle();
     expect(publisher.rows, hasLength(1));
     expect(publisher.rows.single['shared_post_id'], _postId);

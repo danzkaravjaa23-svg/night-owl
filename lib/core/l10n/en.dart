@@ -16,7 +16,6 @@ const en = <String, String>{
       'Confirm that you\'re 18 or older and agree to the community rules.',
   '18+ · Хүндэтгэлтэй хамтын орчин': '18+ · Respectful community',
   '2 минут, ': '2 min, ',
-  '24 цагийн дараа харагдахаа болино': 'Disappears after 24 hours',
   '24 цагийн дараа ч профайлд үлдэнэ': 'Stays on your profile after 24 hours',
   '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.':
       'Choose an MP4, MOV or WebM video up to 50 MB.',
@@ -190,7 +189,6 @@ const en = <String, String>{
       'Choose your stories · {0} selected. Expired stories are here too.',
   'Story-гоо энэ хүнээс нуух': 'Hide your stories from them',
   'Story-д хариулсан': 'Replied to their story',
-  'Story-д хуваалцах': 'Share to story',
   'Story-доо нэмэх': 'Add to story',
   'Story-ний мөрөнд харагдахгүй': 'Their stories won\'t show in your story row',
   'TestFlight апп-аа нээгээд Night Owl-оо шинэчилнэ үү.':
@@ -312,6 +310,8 @@ const en = <String, String>{
   '{0}ө өмнө': '{0}d ago',
   '«{0}» устаж, хэнд ч харагдахгүй болно. Буцаах боломжгүй.':
       '"{0}" will be deleted and no one will see it anymore. You can\'t undo this.',
+  '«Урих» дарахад мессеж нээгдэнэ, та өөрөө илгээнэ. Харилцагчид тань утаснаас гарахгүй.':
+      '“Invite” opens a message that you send yourself. Your contacts never leave your phone.',
   'Аваагүй видео дуудлага': 'Missed video call',
   'Аваагүй дуут дуудлага': 'Missed voice call',
   'Админ': 'Admin',
@@ -346,6 +346,7 @@ const en = <String, String>{
       'The official site has service and booking details. Nothing dated was found that confirms today\'s events or hours.',
   'Албан ёсны эх сурвалжаас 2026-10-16–29-ний арга хэмжээний мэдээлэл олдсон. Өнөөдрийн хөтөлбөрийг очихын өмнө шалгаарай.':
       'An official source lists events for October 16–29, 2026. Check today\'s program before you go.',
+  'Алгасах': 'Skip',
   'Алдаа гарлаа': 'Something went wrong',
   'Алдаа гарлаа — дахин оролдоно уу': 'Something went wrong. Try again.',
   'Амжилтгүй боллоо. Дахин оролдоно уу.': 'Something went wrong. Try again.',
@@ -442,6 +443,8 @@ const en = <String, String>{
       'I\'m 18 or older and agree to the terms, the privacy policy and these rules.',
   'Би 18 нас хүрсэн бөгөөд үйлчилгээний нөхцөл, нууцлалын бодлогыг зөвшөөрч байна.':
       'I\'m 18 or older and agree to the terms of service and privacy policy.',
+  'Би Night Owl-ийн шар шувуу. Аппаа хамт нэг тойроод үзье, ердөө хагас минут.':
+      'I\'m the Night Owl. Let\'s take a quick look around together, it takes half a minute.',
   'Бидэнд бичих': 'Write to us',
   'Бие биеэ дагадаг найз одоогоор алга тул зураг хэнд ч очихгүй. Эхлээд найзуудаа дагаарай.':
       'No friends follow you back yet, so no one would get your photo. Follow your friends first.',
@@ -525,7 +528,6 @@ const en = <String, String>{
   'Бүгд##Everyone': 'Everyone',
   'Бүгдийг уншсан': 'Mark all as read',
   'Бүгдийг үзэх': 'See all',
-  'Бүгдэд': 'Everyone',
   'Бүжгийн талбай': 'Dance floor',
   'Бүжиг': 'Dancing',
   'Бүрмөсөн устгах': 'Delete permanently',
@@ -746,8 +748,7 @@ const en = <String, String>{
   'Дагагч алга байна': 'No followers yet',
   'Дагагч##one': 'Follower',
   'Дагагчдыг ачаалж байна': 'Loading followers',
-  'Дагагчидтайгаа шууд холбогдох (100+ дагагч)':
-      'Talk to your followers live (100+ needed)',
+  'Дагагчидтайгаа шууд холбогдох': 'Go live to your followers',
   'Дагадаг': 'Following',
   'Дагаж буй': 'Following',
   'Дагаж буй хүмүүсийг ачаалж байна': 'Loading followed accounts',
@@ -765,6 +766,7 @@ const en = <String, String>{
   'Дамжуулах': 'Forward',
   'Дараагийн нийтлэлүүдийг ачаалах': 'Load more posts',
   'Дараагийн нийтлэлүүдийг ачаалж байна': 'Loading more posts',
+  'Дараах': 'Next',
   'Дарж барихад 2x': 'Hold for 2x',
   'Дарж буцааж залгах': 'Tap to call back',
   'Дахин авах': 'Retake',
@@ -775,6 +777,7 @@ const en = <String, String>{
   'Дахин оролдоно уу': 'Check your connection and try again.',
   'Дахин оролдох': 'Try again',
   'Дахин унших': 'Reload',
+  'Дахин урих': 'Invite again',
   'Дахин шалгах': 'Check again',
   'Дахин шалгах шаардлагатай': 'Needs another check',
   'Диско шар шувуу': 'Disco owl',
@@ -791,6 +794,8 @@ const en = <String, String>{
   'Доромжлох, айлгах, дахин дахин хүсээгүй мессеж бичих':
       'Insults, threats, repeated unwanted messages',
   'Дугуй': 'Round',
+  'Дугуй дээр дарж найзуудынхаа story, live-ийг үзнэ. Өөрийнхөө дугуй дээр дарж story оруулна.':
+      'Tap a circle to watch your friends\' stories and lives. Tap your own to add a story.',
   'Дулаан': 'Warm',
   'Дуртай газруудаа нэг дор цуглуулаад найзуудтайгаа хуваалцаарай.':
       'Keep your favorite places together and share them with friends.',
@@ -865,6 +870,7 @@ const en = <String, String>{
   'Жижигрүүлэх##Zoom out': 'Zoom out',
   'Жишээ нь: Зун, Найзууд': 'For example: Summer, Friends',
   'Заавал бөглөнө': 'Required',
+  'Заавар үзэх': 'Take the tour',
   'Залгаж чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t start the call. Try again.',
   'Залгах': 'Call',
@@ -1177,6 +1183,7 @@ const en = <String, String>{
   'Мессеж илгээх...': 'Send a message...',
   'Мессеж нь чатад ирсээр байна, зөвхөн мэдэгдэл ирэхгүй. Дуудлага дуугарна.':
       'Messages still arrive, just without notifications. Calls still ring.',
+  'Мессеж нээгдсэнгүй.': 'Couldn\'t open Messages.',
   'Мессеж устсан': 'Message deleted',
   'Мессеж үзэхийн тулд нэвтэрнэ үү.': 'Sign in to see your messages.',
   'Мессеж##Message': 'Message',
@@ -1282,6 +1289,8 @@ const en = <String, String>{
   'Найзууд тань Мессеж хуудасныхаа дээд эгнээнээс, "Яг Одоо" товчны хажуугаас харна.':
       'Your friends see it at the top of Messages, next to the "Right Now" button.',
   'Найзууд чинь 24 цаг харна': 'Your friends can see it for 24 hours',
+  'Найзуудтайгаа чатлаж, дуут болон видео дуудлага хийнэ.':
+      'Chat with friends, and call them with voice or video.',
   'Найзын @нэр (заавал биш)': 'Friend\'s @username (optional)',
   'Найзынхаа нэрийг бичвэл тэр танаас болж өд авна.':
       'Enter your friend\'s username and they\'ll get feathers for inviting you.',
@@ -1483,6 +1492,7 @@ const en = <String, String>{
   'Нэр оруулна уу': 'Enter a name',
   'Нэр солих': 'Rename',
   'Нэр эсвэл @username': 'Name or @username',
+  'Нэр эсвэл дугаар': 'Name or number',
   'Нэр эсвэл мессежээр хайх': 'Search names or messages',
   'Нэр, зураг, танилцуулга': 'Name, photo, bio',
   'Нэргүй газар': 'Unnamed place',
@@ -1541,6 +1551,8 @@ const en = <String, String>{
   'Ойлголоо': 'Got it',
   'Ойр байгаа газруудыг харахад': 'To see places near you',
   'Ойролцоох газрууд': 'Places nearby',
+  'Ойрын клуб, бар, караоке газрын зурагтайгаа энд байна.':
+      'Clubs, bars and karaoke near you, with a map.',
   'Ойрын найзууд': 'Close friends',
   'Ойрын найзуудаа сонгох': 'Choose close friends',
   'Ойрын найзуудын story': 'Close friends story',
@@ -1597,6 +1609,8 @@ const en = <String, String>{
   'Пост хуваалцлаа': 'Shared a post',
   'Пост өөрчлөгдсөн байна': 'This post has changed',
   'Пост##Post': 'Post',
+  'Пост, story, богино видео, live-аа эндээс эхлүүлнэ.':
+      'Start a post, story, short video or live from here.',
   'Постоор хуваалцсан бичлэгүүд тань энэ хэсэгт харагдана.':
       'Videos you share in posts will show up here.',
   'Постууд үзэх': 'Browse posts',
@@ -1644,6 +1658,7 @@ const en = <String, String>{
   'СОНИРХОЛ': 'INTERESTS',
   'Сайжруулахад туслах зорилгоор нээсэн хуудас, хадгалалт зэрэг үйлдлийг бүртгэхийг зөвшөөрнө. Сонголттой, хүссэн үедээ унтрааж болно.':
       'Lets us record actions such as the pages you open and what you save, to help improve the app. It\'s optional and you can turn it off anytime.',
+  'Сайн уу! Тавтай морил': 'Hello and welcome!',
   'Сайхан үдэш.\nХамтдаа.': 'Great nights.\nTogether.',
   'Сан': 'Gallery',
   'Санал асуулга': 'Poll',
@@ -1773,6 +1788,8 @@ const en = <String, String>{
       'You have {0} follower. You can go live when you reach 100.|You have {0} followers. You can go live when you reach 100.',
   'Танд ойр 💜': 'Near you 💜',
   'Танд санал болгох хүмүүс': 'Suggested for you',
+  'Танд таалагдах видеог сонгож харуулна. Дээш гүйлгээд дараагийнхыг нь үзээрэй.':
+      'Videos picked for you. Swipe up for the next one.',
   'Танд таалагдсан газраа хадгалаад, мэдээллийг нь нээгээрэй.':
       'Save the places you like and open them for details.',
   'Танд тохирох газруудыг хайж байна…': 'Finding places for you…',
@@ -1806,6 +1823,8 @@ const en = <String, String>{
   'Таны дагадаг хүмүүсийн шинэ нийтлэл энд харагдана. Бүх нийтлэлээс сонирхол нэгтэй хүмүүсээ олоорой.':
       'Their new posts will show up here. Find people who share your interests in All posts.',
   'Таны зураг': 'Your photo',
+  'Таны зураг, найзууд, тохиргоо. Намайг дахин дуудах бол Тохиргоо › Заавар үзэх.':
+      'Your photos, friends and settings. To call me again: Settings › Take the tour.',
   'Таны илгээсэн Яг Одоо, {0} хүн үзсэн':
       'Your Right Now photo, {0} view|Your Right Now photo, {0} views',
   'Таны нэвтэрсэн бүртгэл': 'The account you\'re signed in to',
@@ -1911,6 +1930,7 @@ const en = <String, String>{
   'Урилгын холбоос': 'Get invite link',
   'Урилгын холбоосоо найзууддаа илгээгээрэй':
       'Send your invite link to friends',
+  'Урих': 'Invite',
   'Уртраг (lng)': 'Longitude',
   'Урьсан найзууд': 'Friends you invited',
   'Урьсан хүнийхээ нэрийг бичээрэй.':
@@ -1940,6 +1960,10 @@ const en = <String, String>{
       'Account deletion isn\'t available right now. We can\'t confirm that your account was deleted.',
   'Устсан эсвэл танд харагдахгүй байна': 'Deleted, or not visible to you',
   'Утас': 'Phone',
+  'Утасны тохиргооноос зөвшөөрвөл найзуудаа эндээс урина. Нэр, дугаар нь утаснаас тань гарахгүй.':
+      'Allow them in your phone\'s settings to invite friends from here. Names and numbers never leave your phone.',
+  'Утасны харилцагчаас урих': 'Invite from your contacts',
+  'Утасны харилцагчид': 'Phone contacts',
   'Утсанд хадгалах': 'Save to phone',
   'Утсанд хадгаллаа': 'Saved to your phone',
   'Файл': 'File',
@@ -2016,6 +2040,9 @@ const en = <String, String>{
   'Хар цагаан': 'Black & white',
   'Харагдах байдал': 'Appearance',
   'Харагдахыг зогсоох': 'Hide from others',
+  'Харилцагчдыг уншиж байна…': 'Reading your contacts…',
+  'Харилцагчдыг уншиж чадсангүй': 'Couldn\'t read your contacts',
+  'Харилцагчдын зөвшөөрөл хаалттай байна': 'Contacts are not allowed',
   'Харилцан дагадаг {0} найз тань':
       '{0} friend who follows you back|{0} friends who follow you back',
   'Харилцан дагадаг найзууд тань': 'Friends who follow you back',
@@ -2135,7 +2162,7 @@ const en = <String, String>{
   'Хэн үзсэн': 'Viewers',
   'Хэн, хэзээ, ямар үндэслэлээр өөрчилснийг харах':
       'Who changed what, when and why',
-  'Хэнд харагдах вэ?': 'Who can see this?',
+  'Хэнд хуваалцах вэ?': 'Share with',
   'Хэнийг ч дагаагүй байна': 'Not following anyone yet',
   'Хэрэглэгч': 'User',
   'Хэрэглэгч олдсонгүй': 'No one found',
@@ -2168,6 +2195,7 @@ const en = <String, String>{
   'Хүмүүс': 'People',
   'Хүмүүс, шалгасан газрууд': 'People and verified places',
   'Хүн': 'Person',
+  'Хүн олдсонгүй': 'Nobody found',
   'Хүн олдсонгүй.': 'No one found.',
   'Хүн сонгоогүй байна': 'No one chosen yet',
   'Хүн тэмдэглэх': 'Tag people',
@@ -2261,6 +2289,7 @@ const en = <String, String>{
   'Шалтгаан бүртгэгдээгүй': 'No reason given',
   'Шалтгаанаа 3–1000 тэмдэгтээр бичнэ үү.':
       'Write a reason of 3–1,000 characters.',
+  'Шар шувуу аппыг танилцуулна': 'The owl shows you around the app',
   'Шар шувуунаас сонгох эсвэл өөрийн зургаа оруулаарай.':
       'Choose an owl or upload your own photo.',
   'Шар шувууны дүрс сонгох': 'Choose an owl picture',
@@ -2490,7 +2519,6 @@ const en = <String, String>{
       'The source info is out of date. Newer info is needed.',
   'Эхлэх': 'Get started',
   'Эхлээд од сонгоно уу': 'Choose a rating first',
-  'Эхлээд ойрын найзуудаа сонгоорой.': 'Choose your close friends first.',
   'Эхлээд текст бичнэ үү.': 'Write some text first.',
   'Эхлээд энэ газрыг батлах шаардлагатай.':
       'This place needs to be approved first.',
@@ -2670,8 +2698,6 @@ const en = <String, String>{
       'What happened tonight? Add #hashtags or @usernames',
   'Өнөөдрийн ажиллах цаг, салбарын мэдээлэл албан ёсны эх сурвалжаар баталгаажаагүй. Зочдын оруулсан мэдээлэл дангаараа үйл ажиллагааг батлахгүй.':
       'No official source confirms today\'s hours or this branch. What guests post doesn\'t prove on its own that it\'s open.',
-  'Өнөөдрийн газрын зурагт story-гийн идэвх нэмэгдэнэ':
-      'Your story will count toward this place\'s vibe today',
   'Өнөөдрийн инээдэм…': 'Funniest thing today…',
   'Өнөөдөр': 'Today',
   'Өнөөдөр хэт олон "Яг Одоо" илгээлээ. Маргааш дахин оролдоорой.':

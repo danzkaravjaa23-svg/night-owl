@@ -148,8 +148,14 @@ void main() {
     return tester.widget<TextField>(find.byType(TextField));
   }
 
-  TextButton storyLocation(WidgetTester tester) => tester
-      .widget<TextButton>(find.byKey(const ValueKey('story-location-picker')));
+  /// Whether the place of the story can be changed.
+  bool? storyLocation(WidgetTester tester) => tester
+      .widgetList<Semantics>(find.descendant(
+          of: find.byKey(const ValueKey('story-location-picker')),
+          matching: find.byType(Semantics)))
+      .map((s) => s.properties.enabled)
+      .nonNulls
+      .first;
 
   testWidgets('a refused post is editable again and publishes as a new row',
       (tester) async {
@@ -209,20 +215,20 @@ void main() {
       (tester) async {
     publisher.failure = PublicationRejected();
     await pumpStory(tester);
-    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.tap(find.byKey(const ValueKey('story-share')));
     await tester.pumpAndSettle();
 
     expect(find.text(_refused), findsOneWidget);
     expect(find.text('Дахин шалгах'), findsNothing);
-    expect(find.text('Story-д хуваалцах'), findsOneWidget);
-    expect(storyLocation(tester).onPressed, isNotNull);
+    expect(find.byKey(const ValueKey('story-share')), findsOneWidget);
+    expect(storyLocation(tester), isTrue);
 
     await tester.tap(find.byKey(const ValueKey('story-location-picker')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Community газар'));
     await tester.pumpAndSettle();
     publisher.failure = null;
-    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.tap(find.byKey(const ValueKey('story-share')));
     await tester.pumpAndSettle();
 
     expect(publisher.rows, hasLength(2));
@@ -238,7 +244,7 @@ void main() {
       (tester) async {
     publisher.failure = const PublicationFailure(_unanswered);
     await pumpStory(tester);
-    await tester.tap(find.text('Story-д хуваалцах'));
+    await tester.tap(find.byKey(const ValueKey('story-share')));
     await tester.pumpAndSettle();
     expect(find.text('Дахин шалгах'), findsOneWidget);
 
@@ -249,7 +255,7 @@ void main() {
     expect(find.text('Дахин шалгах'), findsOneWidget);
     expect(find.text(_unanswered), findsOneWidget);
     expect(find.text(_refused), findsNothing);
-    expect(storyLocation(tester).onPressed, isNull);
+    expect(storyLocation(tester), isFalse);
     expect(publisher.rows, hasLength(2));
     expect(publisher.rows[1], publisher.rows[0]);
     expect(publisher.uploads, 1);

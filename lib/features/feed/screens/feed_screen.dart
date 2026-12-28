@@ -37,6 +37,7 @@ import '../providers/repost_provider.dart';
 import '../../../core/services/supabase_service.dart';
 import '../widgets/tagged_text.dart';
 import '../widgets/live_story_bar.dart';
+import '../../shell/app_tour.dart' show TourSpot;
 import 'feed_viewer_screen.dart';
 import '../widgets/comments_sheet.dart';
 import '../widgets/likers_sheet.dart';
@@ -210,7 +211,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                           child: Padding(
                               padding:
                                   const EdgeInsets.only(top: 6, bottom: 2),
-                              child: LiveStoryBar(rings: rings)))),
+                              child: LiveStoryBar(
+                                  key: TourSpot.stories, rings: rings)))),
                   SliverToBoxAdapter(
                     child: _FeedToolbar(
                       followingOnly: _followingOnly,
@@ -502,6 +504,7 @@ class _FeedToolbar extends StatelessWidget {
                     ),
                   ))),
           IconButton(
+            key: TourSpot.reels,
             tooltip: tr('Reels'),
             onPressed: () => context.push(AppRoutes.reels),
             icon: SculptedIcon(Icons.movie_rounded,

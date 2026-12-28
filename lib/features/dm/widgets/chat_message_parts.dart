@@ -69,7 +69,7 @@ class ReactedMessage extends StatelessWidget {
     if (given.isEmpty) return message;
     final kinds = given.toSet();
     return Stack(children: [
-      Padding(padding: const EdgeInsets.only(bottom: 14), child: message),
+      Padding(padding: const EdgeInsets.only(bottom: 18), child: message),
       Positioned(
         bottom: 0,
         left: isMe ? null : 46,

@@ -29,6 +29,7 @@ import '../../feed/providers/feed_provider.dart';
 import '../../feed/providers/reels_provider.dart';
 import '../../feed/providers/stories_provider.dart';
 import '../../feathers/services/feather_service.dart';
+import '../../shell/app_tour.dart' show tourProvider;
 import '../../post/services/content_publication.dart'
     show savedModerationStatus;
 import '../widgets/auth_ui.dart';
@@ -495,6 +496,8 @@ class _SetupScreenState extends State<SetupScreen> {
         showPublicationFeedback(context, SavedContentKind.profile, savedStatus);
         context.canPop() ? context.pop() : context.go(AppRoutes.profile);
       } else {
+        // A new person: the owl shows them around once they reach the feed.
+        if (!_isEditMode) container.read(tourProvider.notifier).state = true;
         context.go(destination);
       }
     } on PostgrestException catch (e) {
