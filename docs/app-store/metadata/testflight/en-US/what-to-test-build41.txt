@@ -2,7 +2,7 @@ Build 41 - wishes from the testers' group
 
 1. Short videos: "For you" chooses for you now - what you like, whom you follow, how you watched. New ones come first, watched ones last. "..." > Not interested takes a video away.
 2. The selfie camera of a story works on an iPhone 17.
-3. The story editor is laid out like Instagram's: tools with their names at the side, "Your story" and "Close friends" under the picture share at one tap.
+3. The story editor has a new layout: tools with their names at the side, "Your story" and "Close friends" under the picture share at one tap.
 4. Anybody can go live, no 100 followers needed. Lives stand beside the stories; pull up for the next live.
 5. The owl shows a new person around the app. See it again: Settings > Take the tour.
 6. Invite a friend from the contacts of your iPhone.
