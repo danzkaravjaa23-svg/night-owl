@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../constants/app_constants.dart';
 import 'supabase_service.dart';
 
@@ -59,10 +60,45 @@ Future<String> authorizedMediaUrl(String url) {
   return asked.putIfAbsent(object.path, Completer<String>.new).future;
 }
 
+/// False once the server has said that it shares no addresses.
+bool _shares = true;
+
+/// Addresses that everyone who may see the files has in common, so that the
+/// CDN keeps the pictures (202612280102_shared_media.sql). Files without one
+/// are left out and get an address of their own.
+Future<Map<String, String>> _sharedAddresses(
+    String bucket, List<String> paths) async {
+  if (!_shares ||
+      !{'posts', 'avatars', 'venues'}.contains(bucket) ||
+      SupabaseService.currentUser == null) {
+    return const {};
+  }
+  try {
+    final rows = await SupabaseService.client.rpc('shared_media', params: {
+      'p_bucket': bucket,
+      'p_names': paths
+    }).timeout(const Duration(seconds: 3)) as List;
+    return {
+      for (final row in rows)
+        if ('${row['address']}'.startsWith('/object/sign/$bucket/'))
+          '${row['name']}':
+              '${AppConstants.backendUrl}/storage/v1${row['address']}'
+    };
+  } on PostgrestException catch (error) {
+    if (error.code == 'PGRST202') _shares = false;
+  } catch (_) {
+    // Slow or no answer: the picture's own address is asked for instead.
+  }
+  return const {};
+}
+
 Future<void> _signAsked(String bucket) async {
   final asked = _asked.remove(bucket)!;
   final files = SupabaseService.client.storage.from(bucket);
   try {
+    (await _sharedAddresses(bucket, asked.keys.toList()))
+        .forEach((path, address) => asked.remove(path)?.complete(address));
+    if (asked.isEmpty) return;
     if (asked.length == 1) {
       final MapEntry(key: path, value: answer) = asked.entries.single;
       return answer.complete(await files.createSignedUrl(path, 300));

@@ -17,3 +17,8 @@ verify_jwt = false
 # The legacy-secret check would reject sessions signed with the new keys.
 [functions.livekit-token]
 verify_jwt = false
+
+# shared-media is called by the database (pg_net) with an empty body. It signs
+# only the files public.shared_media() has noted, so a forged call gains nothing.
+[functions.shared-media]
+verify_jwt = false
