@@ -1,0 +1,18 @@
+Build 41 - wishes from the testers' group
+
+1. Short videos: "For you" chooses for you now - what you like, whom you follow, how you watched. New ones come first, watched ones last. "..." > Not interested takes a video away.
+2. The selfie camera of a story works on an iPhone 17.
+3. The story editor is laid out like Instagram's: tools with their names at the side, "Your story" and "Close friends" under the picture share at one tap.
+4. Anybody can go live, no 100 followers needed. Lives stand beside the stories; pull up for the next live.
+5. The owl shows a new person around the app. See it again: Settings > Take the tour.
+6. Invite a friend from the contacts of your iPhone.
+7. Twelve new owl stickers, more emoji stickers. A GIF from your photos moves in a chat.
+8. A heart sits on its message. The day/night switch never falls behind. Only admins add places.
+9. Signing up by e-mail: a code comes instead of a link.
+10. Videos are never cut; terms and help open inside the app.
+
+Please check on a real phone
+- Selfie camera: take a photo and a video. Is the picture upright?
+- Go live, let a friend watch, start a second live and pull from one to the other.
+- Sign up with a new e-mail: does the code come and work?
+- Invite somebody from your contacts: does the message open with the link?
