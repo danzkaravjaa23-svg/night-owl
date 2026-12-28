@@ -128,11 +128,20 @@ Future<void> showInviteSheet(BuildContext context) async {
             if (PhoneContacts.available) ...[
               OutlineButton(
                 label: tr('Утасны харилцагчаас урих'),
-                onPressed: () {
+                onPressed: () async {
                   Navigator.of(sheetCtx).pop();
-                  Navigator.of(context, rootNavigator: true).push(
-                      MaterialPageRoute<void>(
-                          builder: (_) => ContactsScreen(words: '$msg\n$link')));
+                  final words = '$msg\n$link';
+                  if (PhoneContacts.listed) {
+                    Navigator.of(context, rootNavigator: true).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => ContactsScreen(words: words)));
+                    return;
+                  }
+                  final opened = await PhoneContacts.invite(words);
+                  if (opened == false && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(tr('Мессеж нээгдсэнгүй.'))));
+                  }
                 },
               ),
               const SizedBox(height: 10),

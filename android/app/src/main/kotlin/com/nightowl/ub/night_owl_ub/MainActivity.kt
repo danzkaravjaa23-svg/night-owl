@@ -26,7 +26,8 @@ import java.io.ByteArrayOutputStream
  * (CallSound.kt) and of a new message or notice (SystemSound.kt), sign in with
  * Google (GoogleSignInChannel.kt), smaller and filtered videos
  * (VideoChannel.kt), voice messages (VoiceChannel.kt), files in chats
- * (FilesChannel.kt) and filters in a video call (CallVideoFilter.kt).
+ * (FilesChannel.kt), filters in a video call (CallVideoFilter.kt) and a friend
+ * out of the phone's contacts (ContactsChannel.kt).
  */
 class MainActivity : FlutterActivity() {
     private var callSound: CallSound? = null
@@ -34,6 +35,7 @@ class MainActivity : FlutterActivity() {
     private var video: VideoChannel? = null
     private var voice: VoiceChannel? = null
     private var files: FilesChannel? = null
+    private var contacts: ContactsChannel? = null
     private var callFilter: CallVideoFilter? = null
     private var proximity: PowerManager.WakeLock? = null
 
@@ -46,6 +48,7 @@ class MainActivity : FlutterActivity() {
         video = VideoChannel(applicationContext).also { it.register(messenger) }
         voice = VoiceChannel(this).also { it.register(messenger) }
         files = FilesChannel(this).also { it.register(messenger) }
+        contacts = ContactsChannel(this).also { it.register(messenger) }
         callFilter = CallVideoFilter().also { it.register(messenger) }
         MethodChannel(messenger, "night_owl/screen").setMethodCallHandler { call, result ->
             val on = call.arguments as? Boolean
@@ -154,6 +157,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (files?.onActivityResult(requestCode, resultCode, data) == true) return
+        if (contacts?.onActivityResult(requestCode, data) == true) return
         super.onActivityResult(requestCode, resultCode, data)
     }
 

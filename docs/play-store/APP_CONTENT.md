@@ -62,7 +62,7 @@ Collected, encrypted on the way, nothing shared or sold. Supabase and LiveKit pr
 | Other in-app messages | chats, comments in lives | optional |
 | Photos, videos | posts, stories, chats, profile pictures | optional |
 | Voice or sound recordings | voice messages | optional |
-| Contacts | who follows whom and who called whom; the phone's address book is never read | optional |
+| Contacts | who follows whom and who called whom; the phone's address book is never read: a friend to invite is chosen in the phone's own list, and that one number stays on the phone | optional |
 | Diagnostics | requests and errors in the servers' logs; no crash reporting | required |
 | Files and docs | files sent in a chat | optional |
 | App interactions | views, likes, saved places; usage statistics only for people who switch them on | required |

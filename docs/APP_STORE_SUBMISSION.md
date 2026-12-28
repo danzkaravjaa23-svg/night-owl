@@ -91,7 +91,7 @@ Post болон **Богино видео / Reel** нийтлэх нь нэг ca
 | Имэйл, профайлын нэр, account UUID/username | Email Address, Name, User ID | Бүртгэлтэй холбоотой; App Functionality |
 | Фото, story/reel/video, био, caption, comment, review, note, collection | Photos or Videos, Other User Content | Зохиогчийн бүртгэлтэй холбоотой; App Functionality |
 | DM/group-ийн сонгосон харилцаа, тайлан | Emails or Text Messages; Other User Content | Илгээгч/хүлээн авагчтай холбоотой; App Functionality, хамгаалалт |
-| Follow/follower болон group холбоос | Contacts (social graph) | Account-тай холбоотой; App Functionality. Утасны address book уншдаггүй |
+| Follow/follower болон group холбоос | Contacts (social graph) | Account-тай холбоотой; App Functionality. Утасны харилцагчдыг (урилга) зөвхөн дэлгэцэд нь харуулна, илгээдэггүй |
 | Хэрэглэгчийн өөрөө сонгосон газар, check-in | Location ангилал, нарийвчлал | Venue нь яг газрыг заадаг; төхөөрөмжийн GPS гэдгийг батлахгүй. Precise Location ангиллыг энэ холбоос болон media metadata-тай хамт нягтална |
 | Хадгалалт, лайк, RSVP; зөвшөөрсөн pilot үйлдэл | Product Interaction | Бүртгэлтэй холбоотой; үндсэн ажиллагаа, тусдаа зөвшөөрсөн хэмжилтэд Analytics |
 | Support/report хүсэлт, moderation audit | Customer Support / Other User Content / User ID | Бүртгэлтэй холбоотой; App Functionality, аюулгүй байдал |

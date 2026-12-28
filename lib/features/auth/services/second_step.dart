@@ -45,7 +45,7 @@ class SecondStep {
 
   /// A new authenticator: its secret, and the id to [confirm] it with. One
   /// that was begun before and never confirmed goes.
-  Future<({String id, String secret, String uri})> begin() async {
+  Future<({String id, String secret, String uri, String qr})> begin() async {
     for (final factor in (await _auth.mfa.listFactors()).all) {
       if (factor.status != FactorStatus.verified) {
         await _auth.mfa.unenroll(factor.id);
@@ -54,7 +54,14 @@ class SecondStep {
     final now = DateTime.now().toIso8601String();
     final made = await _auth.mfa
         .enroll(issuer: 'Night Owl UB', friendlyName: now.substring(0, 19));
-    return (id: made.id, secret: made.totp!.secret, uri: made.totp!.uri);
+    final totp = made.totp!;
+    return (
+      id: made.id,
+      secret: totp.secret,
+      uri: totp.uri,
+      // An SVG behind "data:image/svg+xml;utf-8,".
+      qr: totp.qrCode.substring(totp.qrCode.indexOf(',') + 1)
+    );
   }
 
   Future<void> confirm(String id, String code) =>

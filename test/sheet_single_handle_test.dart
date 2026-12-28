@@ -14,6 +14,7 @@ import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/features/dm/services/note_service.dart';
 import 'package:night_owl_ub/features/dm/widgets/create_group_sheet.dart';
 import 'package:night_owl_ub/features/dm/widgets/notes_row.dart';
+import 'package:night_owl_ub/features/profile/services/phone_contacts.dart';
 import 'package:night_owl_ub/features/profile/widgets/invite_sheet.dart';
 
 /// DS-02: bottomSheetTheme (showDragHandle: true) нэг Material бариул зурдаг.
@@ -183,6 +184,37 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets('Invite sheet: on Android a friend chosen in the phone\'s contacts '
+      'gets a message', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final invitations = <String>[];
+    bool? answer;
+    messenger.setMockMethodCallHandler(PhoneContacts.channel, (call) async {
+      expect(call.method, 'invite');
+      invitations.add((call.arguments as Map)['text'] as String);
+      return answer;
+    });
+    addTearDown(
+        () => messenger.setMockMethodCallHandler(PhoneContacts.channel, null));
+    await render(tester, true,
+        opener('Урилга нээх', (context) => showInviteSheet(context)));
+    // Nobody chosen; a message opened; a tablet without messages.
+    for (final (reply, says) in [(null, false), (true, false), (false, true)]) {
+      answer = reply;
+      await tester.tap(find.text('Урилга нээх'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Утасны харилцагчаас урих'));
+      await tester.pumpAndSettle();
+      expect(find.text('Найзаа урих'), findsNothing, reason: 'the sheet closed');
+      expect(find.text('Мессеж нээгдсэнгүй.'),
+          says ? findsOneWidget : findsNothing);
+    }
+    expect(invitations, hasLength(3));
+    expect(invitations.last, allOf(contains('Night Owl'), contains('http')));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 
   // An iPhone on iOS 26 opens its share sheet only when it is told a place
   // that is on the screen and not empty; without one the link was copied.

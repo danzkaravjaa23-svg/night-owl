@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Factor;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -35,7 +36,7 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
   List<Factor>? _phones;
 
   /// The authenticator being added.
-  ({String id, String secret, String uri})? _new;
+  ({String id, String secret, String uri, String qr})? _new;
   bool _busy = false;
   String? _error;
 
@@ -207,7 +208,9 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
             onPressed: _begin),
       ];
 
-  List<Widget> _adding(({String id, String secret, String uri}) made) => [
+  List<Widget> _adding(
+          ({String id, String secret, String uri, String qr}) made) =>
+      [
         Text(tr('1. Authenticator-т нэмэх'), style: AppTextStyles.title),
         const SizedBox(height: AppSpacing.x2),
         _words(tr(
@@ -235,6 +238,18 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
                   context,
                   ShareContent(
                       url: made.uri, title: tr('2 шатлалт нэвтрэлт')))),
+        ] else ...[
+          // For a second phone. The iPhone draws its own.
+          const SizedBox(height: AppSpacing.x3),
+          Center(
+              child: Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(AppSpacing.x2),
+                  child: SvgPicture.string(made.qr,
+                      key: const ValueKey('two-step-qr'),
+                      width: 200,
+                      height: 200,
+                      semanticsLabel: tr('QR код')))),
         ],
         const SizedBox(height: AppSpacing.x3),
         Material(
