@@ -23,6 +23,12 @@
    <label>Нууц үг<input id="password" type="password" autocomplete="current-password" required></label>
    <button id="loginBtn" class="primary" type="submit">Нэвтрэх</button>
   </form>
+  <form id="codeForm" class="stack" hidden>
+   <p class="small">Authenticator апп дээрх Night Owl-ийн 6 оронтой кодыг бичнэ үү.</p>
+   <label>6 оронтой код<input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+   <button id="codeBtn" class="primary" type="submit">Баталгаажуулах</button>
+   <button id="codeLeave" type="button">Гарах</button>
+  </form>
   <p id="loginErr" class="error small" role="alert" style="margin-top:16px" hidden></p>
   <button id="retryAccess" style="margin-top:16px" hidden>Эрхийг дахин шалгах</button>
   <p class="small muted" style="margin-top:20px">Зөвхөн идэвхтэй админ эрхтэй бүртгэл нэвтэрнэ.</p>
@@ -99,6 +105,27 @@ function hidePrivateUI(message = '') {
  actor = null; pageGeneration++; queryGeneration++; actionGeneration++; actionBusy = false; closeModal();
  $('view').replaceChildren(); $('toasts').replaceChildren(); $('app').hidden = true; $('login').hidden = false;
  $('loginErr').textContent = message; $('loginErr').hidden = !message; $('retryAccess').hidden = !session;
+ $('codeForm').hidden = true; $('loginForm').hidden = false;
+}
+// The second step (202612280101_admin_second_step.sql): the server gives no
+// admin rights before the code of the authenticator app.
+function phones() { return (session?.user?.factors || []).filter(factor => factor.factor_type === 'totp' && factor.status === 'verified'); }
+function waitsForCode() {
+ if (!phones().length) return false;
+ try { return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).aal !== 'aal2'; } catch (_) { return true; }
+}
+function askCode(message = '') {
+ hidePrivateUI(message); $('retryAccess').hidden = true; $('loginForm').hidden = true; $('codeForm').hidden = false; $('code').value = ''; $('code').focus();
+}
+async function passCode(captured, code) {
+ let failure;
+ for (const phone of phones()) {
+  const {error} = await sb.auth.mfa.challengeAndVerify({factorId:phone.id, code});
+  if (!error) return; // the new session arrives through onAuthStateChange
+  assertCurrent(captured); failure = error;
+  if (error.code !== 'mfa_verification_failed') break;
+ }
+ throw new AdminError(failure?.code === 'mfa_verification_failed' ? 'Код буруу эсвэл хугацаа нь дууссан байна. Шинэ кодыг бичнэ үү.' : 'Баталгаажуулж чадсангүй. Түр хүлээгээд дахин оролдоно уу.');
 }
 function deny(captured) { if (!current(captured)) return; generation++; hidePrivateUI('Энэ бүртгэлд идэвхтэй админ эрх алга.'); }
 async function request(captured, path, {method = 'POST', body, mutation = false, prefer, api = 'rest/v1'} = {}) {
@@ -147,6 +174,7 @@ function receiveSession(next) {
  if (session) setTimeout(() => verifySession(captured), 0);
 }
 async function verifySession(captured) {
+ if (current(captured) && waitsForCode()) return askCode();
  try {
   await requireAdmin(captured); assertCurrent(captured); actor = captured.owner;
   $('login').hidden = true; $('app').hidden = false; $('password').value = '';
@@ -448,6 +476,14 @@ function boot() {
   catch (_) { if (generation === capturedGeneration) { $('loginErr').textContent = 'Нэвтрэх сервертэй холбогдож чадсангүй.'; $('loginErr').hidden = false; } }
   finally { loginBusy = false; $('loginBtn').disabled = false; $('loginBtn').textContent = 'Нэвтрэх'; }
  };
+ let codeBusy = false;
+ $('codeForm').onsubmit = async event => {
+  event.preventDefault(); if (codeBusy) return; codeBusy = true; const captured = scope(); $('codeBtn').disabled = true; $('loginErr').hidden = true;
+  try { await passCode(captured, $('code').value.trim()); }
+  catch (error) { if (current(captured)) askCode(errorText(error)); }
+  finally { codeBusy = false; $('codeBtn').disabled = false; }
+ };
+ $('codeLeave').onclick = () => $('logout').onclick();
  $('logout').onclick = async () => { generation++; session = null; hidePrivateUI(); $('password').value = ''; try { const {error} = await sb.auth.signOut({scope:'local'}); if (error) throw error; } catch (_) { $('loginErr').textContent = 'Бүртгэлийн мэдээллийг далдаллаа. Гарах үйлдэл бүрэн баталгаажаагүй тул энэ хөтчийн session-ийг шалгана уу.'; $('loginErr').hidden = false; } };
  // No embedded script attributes or untrusted strings are evaluated as JS.
  document.addEventListener('error', event => { if (event.target instanceof HTMLImageElement) event.target.hidden = true; }, true);

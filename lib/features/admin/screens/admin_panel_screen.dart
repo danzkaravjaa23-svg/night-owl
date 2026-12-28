@@ -8,6 +8,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/settings_rows.dart';
+import '../../auth/services/second_step.dart';
 import '../providers/admin_console_provider.dart';
 import '../services/admin_console_service.dart';
 import '../widgets/admin_gate.dart';
@@ -80,6 +81,16 @@ class _DashboardState extends ConsumerState<_Dashboard> {
                       title: tr('Шинэчилж чадсангүй'),
                       message: _error!.message,
                       onRetry: _refresh),
+                if (!_twoStep) ...[
+                  _tinted(SettingsRow(
+                      key: const ValueKey('admin-two-step-off'),
+                      icon: Icons.gpp_maybe_outlined,
+                      title: tr('Админ эрхээ хамгаалаарай'),
+                      subtitle: tr(
+                          '2 шатлалт нэвтрэлт унтраалттай. Асаахад 1 минут.'),
+                      onTap: () => context.push(AppRoutes.twoStep))),
+                  const SizedBox(height: AppSpacing.x3),
+                ],
                 _pendingReports(),
                 // Settings rhythm (settings_rows kit): 28 between sections,
                 // 12 from a label to its card.
@@ -101,6 +112,14 @@ class _DashboardState extends ConsumerState<_Dashboard> {
                       tr('Үйлдлийн түүх'),
                       tr('Хэн, хэзээ, ямар үндэслэлээр өөрчилснийг харах'),
                       '/admin/audit'),
+                  if (_twoStep) ...[
+                    const SettingsDivider(),
+                    _navigation(
+                        Icons.verified_user_outlined,
+                        tr('2 шатлалт нэвтрэлт'),
+                        tr('Асаалттай. Нөөц төхөөрөмж нэмэх'),
+                        AppRoutes.twoStep),
+                  ],
                 ]),
                 const SizedBox(height: 28),
                 SettingsSectionLabel(tr('Аппын тойм')),
@@ -175,16 +194,19 @@ class _DashboardState extends ConsumerState<_Dashboard> {
   /// It holds one kit row behind the same 6 px inset as [SettingsCard], so
   /// its icon tile, text and chevron line up with the rows below at every
   /// width (the tile hides with theirs on narrow screens with large text).
-  Widget _pendingReports() => Material(
+  Widget _pendingReports() => _tinted(SettingsRow(
+      icon: Icons.flag_outlined,
+      title: tr('Шалгах мэдээлэл'),
+      subtitle: tr('{0} мэдээлэл шийдвэр хүлээж байна',
+          [_summary.counts['pending_reports']]),
+      onTap: () => context.push('/admin/reports')));
+
+  Widget _tinted(Widget row) => Material(
       color: AppColors.silver.withValues(alpha: .1),
       borderRadius: AppRadii.lgR,
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: SettingsRow(
-              icon: Icons.flag_outlined,
-              title: tr('Шалгах мэдээлэл'),
-              subtitle:
-                  tr('{0} мэдээлэл шийдвэр хүлээж байна', [_summary.counts['pending_reports']]),
-              onTap: () => context.push('/admin/reports'))));
+      child: Padding(padding: const EdgeInsets.all(6), child: row));
+
+  /// The page is built anew after another one closed (AdminGate).
+  late final _twoStep = ref.read(secondStepProvider).on;
 }

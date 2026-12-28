@@ -61,6 +61,9 @@ import '../../features/admin/screens/admin_users_screen.dart';
 import '../../features/admin/screens/admin_audit_screen.dart';
 import '../../features/admin/screens/admin_content_screen.dart';
 import '../../features/admin/widgets/admin_gate.dart';
+import '../../features/auth/screens/second_step_screen.dart';
+import '../../features/auth/screens/two_step_screen.dart';
+import '../../features/auth/services/second_step.dart';
 import '../../features/profile/screens/invite_screen.dart';
 import '../../features/feathers/screens/feathers_screen.dart';
 import '../../features/feathers/screens/venue_code_screen.dart';
@@ -128,7 +131,9 @@ abstract class AppRoutes {
   static const search = '/search';
   static const saved = '/saved';
   static const savedCollection = '/saved/:collectionId';
+  static const secondStep = '/second-step';
   static const adminPanel = '/admin';
+  static const twoStep = '/admin/two-step';
   static const adminFeaturedEvents = '/admin/featured-events';
   static const adminFeaturedVenues = '/admin/featured-venues';
   static const adminFeathers = '/admin/feathers';
@@ -277,6 +282,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (!loggedIn) {
         return AppRoutes.guestRedirect(state.uri);
       }
+      // The code of the authenticator app, before anything else: the server
+      // changes no password without it either.
+      if (authGate.needsSecondStep) {
+        return loc == AppRoutes.secondStep ? null : AppRoutes.secondStep;
+      }
       // Нэвтэрсэн + нууц үг сэргээх горимд — шинэ нууц үгийн дэлгэц
       if (authGate.recovery) {
         return loc == AppRoutes.resetPassword ? null : AppRoutes.resetPassword;
@@ -288,7 +298,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return loc == next || loc == AppRoutes.deleteAccount ? null : next;
       }
       // Бүрэн — нэвтрэлт/splash/setup дээр байвал апп руу
-      if (_signedOutPages.contains(loc) || loc == AppRoutes.setup) {
+      if (_signedOutPages.contains(loc) ||
+          loc == AppRoutes.setup ||
+          loc == AppRoutes.secondStep) {
         return AuthReturn.destination;
       }
       if (AuthReturn.hasDestination &&
@@ -319,6 +331,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/privacy',
           pageBuilder: (ctx, s) => _slidePage(ctx, s, const PrivacyScreen())),
+      GoRoute(
+          path: AppRoutes.secondStep,
+          pageBuilder: (ctx, s) => _fadePage(ctx, s, const SecondStepScreen())),
+      GoRoute(
+          path: AppRoutes.twoStep,
+          pageBuilder: (ctx, s) => _slidePage(ctx, s, const TwoStepScreen())),
       GoRoute(
           path: '/admin/pilot',
           pageBuilder: (ctx, s) =>
@@ -660,7 +678,7 @@ class AuthGate extends ChangeNotifier {
   late final StreamSubscription<AuthState> _authSubscription;
 
   /// What the redirect asks of the account, as the router was told it last.
-  (String?, Object?, bool)? _told;
+  (String?, Object?, bool, bool)? _told;
 
   AuthGate({Stream<AuthState>? authStream}) {
     _authSubscription = (authStream ?? SupabaseService.authStream).listen((s) {
@@ -673,7 +691,8 @@ class AuthGate extends ChangeNotifier {
       final now = (
         user?.id,
         user?.userMetadata?['setup_complete'],
-        CommunityRules.isAccepted(user?.userMetadata)
+        CommunityRules.isAccepted(user?.userMetadata),
+        SecondStep.waitsFor(s.session),
       );
       // The sign-in renews itself every hour, which changes nothing here. Asked
       // again all the same, the router forgets what its pages were opened
@@ -691,6 +710,10 @@ class AuthGate extends ChangeNotifier {
       // The default guarded stream reports it; preserve routing state here.
     });
   }
+
+  /// Whether this sign-in still waits for the code of the authenticator app.
+  bool get needsSecondStep =>
+      SecondStep.waitsFor(Supabase.instance.client.auth.currentSession);
 
   void _clearRecovery() {
     recovery = false;

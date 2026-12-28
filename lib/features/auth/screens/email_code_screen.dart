@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/l10n/tr.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../widgets/auth_ui.dart';
+import '../widgets/code_field.dart';
 import '../widgets/password_form.dart';
 
 /// A new person types the code of the confirmation mail here. It signs them
@@ -115,29 +113,13 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                label: tr('Баталгаажуулах код'),
-                child: TextField(
+              CodeField(
                   key: const ValueKey('email-code'),
                   controller: _code,
-                  autofocus: true,
+                  label: tr('Баталгаажуулах код'),
                   enabled: !_busy,
-                  keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(10),
-                  ],
-                  textAlign: TextAlign.center,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _confirm(),
-                  style: AppTextStyles.displayMd.copyWith(letterSpacing: 6),
-                  decoration: InputDecoration(
-                      hintText: '000000',
-                      hintStyle: AppTextStyles.displayMd.copyWith(
-                          letterSpacing: 6, color: AppColors.textTertiary)),
-                ),
-              ),
+                  longest: 10,
+                  onDone: _confirm),
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Semantics(liveRegion: true, child: AuthErrorBox(_error!)),

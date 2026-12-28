@@ -15,9 +15,16 @@ import 'package:night_owl_ub/features/admin/screens/admin_audit_screen.dart';
 import 'package:night_owl_ub/features/admin/screens/admin_content_screen.dart';
 import 'package:night_owl_ub/features/admin/services/admin_console_service.dart';
 import 'package:night_owl_ub/features/admin/widgets/admin_gate.dart';
+import 'package:night_owl_ub/features/auth/services/second_step.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_attachment_tiles.dart';
 import 'package:night_owl_ub/features/dm/widgets/voice_message.dart';
 import 'admin_console_fixture.dart';
+
+class _Step extends SecondStep {
+  @override
+  final bool on;
+  const _Step(this.on);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +34,10 @@ void main() {
     service = AdminConsoleFixtureService();
   });
   Future<void> render(WidgetTester tester, Widget screen,
-      {double width = 390, double scale = 1, bool dark = true}) async {
+      {double width = 390,
+      double scale = 1,
+      bool dark = true,
+      bool twoStep = false}) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -37,6 +47,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [
           adminConsoleServiceProvider.overrideWithValue(service),
+          secondStepProvider.overrideWithValue(_Step(twoStep)),
         ],
         child: MaterialApp(
             navigatorObservers: [adminRouteObserver],
@@ -110,6 +121,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.requests.single.kind, 'reports');
     expect(find.text('Залилан, луйвар эсвэл спам'), findsOneWidget);
+  });
+  testWidgets('the dashboard asks for the second step until it is on',
+      (tester) async {
+    final off = find.byKey(const ValueKey('admin-two-step-off'));
+    await render(tester, const AdminPanelScreen());
+    await tester.pumpAndSettle();
+    expect(off, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await render(tester, const AdminPanelScreen(), twoStep: true);
+    await tester.pumpAndSettle();
+    expect(off, findsNothing);
+    await tester.scrollUntilVisible(find.text('2 шатлалт нэвтрэлт'), 80);
   });
   testWidgets('missing migration shows recovery instead of an empty dashboard',
       (tester) async {

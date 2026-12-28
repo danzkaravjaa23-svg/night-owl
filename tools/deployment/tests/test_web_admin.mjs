@@ -7,9 +7,9 @@ const html = readFileSync(new URL('../../../web/admin/index.html',import.meta.ur
 const source = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 function fixture(fetcher = async () => { throw new Error('Unexpected request'); }) {
  const nodes = new Map();
- const node = () => ({hidden:false,textContent:'',disabled:false,replaceChildren(){this.cleared=true;},querySelectorAll(){return [];}});
+ const node = () => ({hidden:false,focus(){},textContent:'',disabled:false,replaceChildren(){this.cleared=true;},querySelectorAll(){return [];}});
  const timers = [];
- const context = vm.createContext({URL,URLSearchParams,AbortController,console,Intl,Date,
+ const context = vm.createContext({URL,URLSearchParams,AbortController,console,Intl,Date,atob,
   supabase:{createClient:()=>({auth:{}})},
   document:{getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
   fetch:fetcher,setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout:()=>{},
@@ -186,6 +186,25 @@ test('auth event immediately hides data and defers API verification outside call
  f.api.receiveSession({user:{id:'owner-B'},access_token:'jwt-B'});
  assert.equal(calls,0);assert.equal(f.nodes.get('view').cleared,true);assert.equal(f.nodes.get('app').hidden,true);
  assert.equal(f.timers.length,1);assert.equal(f.timers[0].ms,0);
+});
+
+
+test('with an authenticator nothing is asked of the server before its code',async()=>{
+ const token=aal=>`x.${Buffer.from(JSON.stringify({aal})).toString('base64url')}.x`;
+ const phone=(id,status='verified')=>({id,status,factor_type:'totp'});
+ let calls=0;const f=fixture(async()=>{calls++;return ok({actor_id:'owner-B'});});
+ const asked=[];
+ vm.runInContext('sb',f.context).auth.mfa={challengeAndVerify:async({factorId,code})=>{asked.push(factorId);
+  return {error:factorId==='new'&&code==='654321'?null:{code:'mfa_verification_failed'}};}};
+ const enter=(aal,factors)=>{f.api.receiveSession({user:{id:'owner-B',factors},access_token:token(aal)});return f.timers.at(-1).fn();};
+ await enter('aal1',[phone('old'),phone('new')]);
+ assert.equal(calls,0);assert.equal(f.nodes.get('codeForm').hidden,false);assert.equal(f.nodes.get('loginForm').hidden,true);
+ const pass=code=>vm.runInContext(`passCode(scope(),'${code}')`,f.context);
+ await assert.rejects(pass('111111'),/Код буруу/);
+ assert.deepEqual(asked.splice(0),['old','new']);
+ await pass('654321');assert.deepEqual(asked,['old','new']);
+ await enter('aal1',[phone('begun','unverified')]);assert.equal(calls,1);assert.equal(f.nodes.get('codeForm').hidden,true);
+ await enter('aal2',[phone('old')]);assert.equal(calls,2);
 });
 
 

@@ -12,13 +12,24 @@ const en = <String, String>{
   '({0} үнэлгээ)': '({0} rating)|({0} ratings)',
   '+{0} өд': '+{0} feather|+{0} feathers',
   '1 сэтгэгдэл харах': 'View 1 comment',
+  '1. Authenticator-т нэмэх': '1. Add it to your authenticator',
   '18 нас хүрсэн бөгөөд хамтын орчны дүрмийг зөвшөөрч байгаагаа баталгаажуулна уу.':
       'Confirm that you\'re 18 or older and agree to the community rules.',
   '18+ · Хүндэтгэлтэй хамтын орчин': '18+ · Respectful community',
+  '2 дахь шат': 'Second step',
   '2 минут, ': '2 min, ',
+  '2 шатлалт нэвтрэлт': 'Two-step sign-in',
+  '2 шатлалт нэвтрэлт асаалттай боллоо.': 'Two-step sign-in is on.',
+  '2 шатлалт нэвтрэлт унтраалттай. Асаахад 1 минут.':
+      'Two-step sign-in is off. It takes a minute to turn on.',
+  '2 шатлалт нэвтрэлтийг унтраах уу?': 'Turn off two-step sign-in?',
+  '2. Гарч ирсэн кодыг бичих': '2. Enter the code it shows',
   '24 цагийн дараа ч профайлд үлдэнэ': 'Stays on your profile after 24 hours',
   '50MB хүртэл MP4, MOV эсвэл WebM видео сонгоно уу.':
       'Choose an MP4, MOV or WebM video up to 50 MB.',
+  '6 оронтой код': '6-digit code',
+  '6 оронтой кодоо бүтнээр нь бичнэ үү.':
+      'Enter all 6 digits of the code.',
   '60 секунд хүртэл': 'Up to 60 seconds',
   '7 дахь хоногт эргэн ирсэн': 'Came back on day 7',
   '@{0} · эх дуу': '@{0} · original sound',
@@ -70,6 +81,10 @@ const en = <String, String>{
   'Apple-ээр үргэлжлүүлэх': 'Continue with Apple',
   'Apple-ээс нэвтрэх баталгаа ирсэнгүй. Дахин оролдоно уу.':
       'Apple didn\'t confirm the sign-in. Try again.',
+  'Authenticator апп дээрх Night Owl-ийн 6 оронтой кодыг бичнэ үү. Код 30 секунд тутам солигдоно.':
+      'Enter the 6-digit Night Owl code from your authenticator app. It changes every 30 seconds.',
+  'Authenticator апп нээгдсэнгүй. Доорх түлхүүрийг хуулж, апп дээрээ гараар нэмээрэй.':
+      'No authenticator app opened. Copy the key below and add it in your app by hand.',
   'Cover зураг': 'Cover photo',
   'Creator · зорилт 10–15': 'Creators · goal 10–15',
   'Creator, газар, контент ба үр дүн': 'Creators, places, content and results',
@@ -199,6 +214,8 @@ const en = <String, String>{
       'Allow notifications in iPhone Settings → Night Owl UB → Notifications',
   'iPhone-ий Тохиргоо → Мэдэгдэл хэсгээс зөвшөөрнө үү':
       'Allow them in iPhone Settings → Notifications',
+  'iPhone-ийн Passwords, эсвэл Google Authenticator апп ашиглана. Товч дарахад апп нээгдэнэ.':
+      'Use Passwords on an iPhone, or the Google Authenticator app. The button opens it.',
   'live эхлүүллээ': 'started a live',
   '{0} post': '{0} post|{0} posts',
   '{0} story': '{0} story|{0} stories',
@@ -315,6 +332,7 @@ const en = <String, String>{
   'Админ': 'Admin',
   'Админ панел': 'Admin panel',
   'Админ хэсэг': 'Admin panel',
+  'Админ эрхээ хамгаалаарай': 'Protect your admin rights',
   'Админ үйлдлүүд энд бүртгэгдэнэ.': 'Admin actions will show up here.',
   'Админ үйлдэл, хариуцсан хүн болон шийдвэрийн үндэслэлийн түүх.':
       'Every admin action, who took it and why.',
@@ -366,6 +384,10 @@ const en = <String, String>{
   'Архиваас гаргах': 'Unarchive',
   'Архивласан чат': 'Archived chats',
   'Архивлах': 'Archive',
+  'Асаавал нэвтрэх бүрт нууц үгийн дараа утасны тань Authenticator аппын 6 оронтой код асууна. Нууц үг алдагдсан ч хэн ч админ хэсэгт орж чадахгүй.':
+      'When it is on, every sign-in asks for a 6-digit code from the authenticator app on your phone after the password. Even with your password nobody gets into the admin part.',
+  'Асаалттай': 'On',
+  'Асаалттай. Нөөц төхөөрөмж нэмэх': 'On. Add a backup device',
   'Асаах': 'Turn on',
   'Асуулт': 'Question',
   'Ахимаг эмэгтэй': 'Older woman',
@@ -703,6 +725,7 @@ const en = <String, String>{
   'Газрынхаа нэр, нууц үгээр': 'With the name and password of your place',
   'Галтай': 'On fire',
   'Гар бичмэл': 'Handwriting',
+  'Гараар нэмэх түлхүүр': 'Key to add by hand',
   'Гарах': 'Leave',
   'Гарах##Sign out': 'Sign out',
   'Гарах, өөр бүртгэлээр нэвтрэх': 'Sign out and switch accounts',
@@ -763,6 +786,8 @@ const en = <String, String>{
   'Дагахаа болиулж чадсангүй': 'Couldn\'t unfollow them',
   'Дагахын тулд нэвтэрнэ үү': 'Sign in to follow',
   'Дамжуулах': 'Forward',
+  'Дараа нь зөвхөн нууц үгээр нэвтэрнэ. Нууц үг алдагдвал админы эрх эрсдэнэ.':
+      'After this only your password is asked for. If it leaks, your admin rights are at risk.',
   'Дараагийн нийтлэлүүдийг ачаалах': 'Load more posts',
   'Дараагийн нийтлэлүүдийг ачаалж байна': 'Loading more posts',
   'Дараах': 'Next',
@@ -1119,6 +1144,8 @@ const en = <String, String>{
   'Код 6 оронтой тоо байна.': 'The code has 6 digits.',
   'Код буруу эсвэл хугацаа нь дууссан байна. Ажилтнаас шинэ кодыг нь аваарай.':
       'The code is wrong or has expired. Ask the staff for a new one.',
+  'Код буруу эсвэл хугацаа нь дууссан байна. Апп дээрх шинэ кодыг бичээрэй.':
+      'The code is wrong or has expired. Enter the new one from the app.',
   'Код буруу эсвэл хугацаа нь дууссан байна. Шалгаад дахин бичих эсвэл шинэ код аваарай.':
       'The code is wrong or has expired. Check it and try again, or get a new one.',
   'Код дахин авах': 'Send a new code',
@@ -1419,6 +1446,8 @@ const en = <String, String>{
   'Нэвтрэх': 'Sign in',
   'Нэвтрэх боломжгүй. Имэйл баталгаажаагүй байж магадгүй.':
       'Couldn\'t sign in. Your email may not be confirmed yet.',
+  'Нэвтрэх бүрт код асууна. Утсаа гээвэл нэвтэрч чадахгүй болох тул хоёр дахь төхөөрөмж нэмж нөөцлөөрэй.':
+      'Every sign-in asks for a code. Without your phone you couldn\'t sign in, so add a second device as a backup.',
   'Нэвтрэх бүртгэл өөрчлөгдлөө. Эрхээ дахин шалгана уу.':
       'The signed-in account has changed. Check your access again.',
   'Нэвтрэх бүртгэл өөрчлөгдсөн. Групп үүсгэх цонхыг дахин нээнэ үү.':
@@ -1478,6 +1507,7 @@ const en = <String, String>{
   'Нэгдэх': 'Join',
   'Нэгийг сонгоно уу': 'Choose one',
   'Нэмж чадсангүй. Дахин оролдоно уу.': 'Couldn\'t add them. Try again.',
+  'Нэмсэн: {0}': 'Added: {0}',
   'Нэмэгдсэн': 'Added',
   'Нэмэгдсэн эсэхийг баталж чадсангүй. Гишүүдийн жагсаалтаа дахин шалгаарай.':
       'Couldn\'t confirm they were added. Check the member list again.',
@@ -1521,6 +1551,7 @@ const en = <String, String>{
   'Нөгөө утасны камерыг ойртуулахад нээгдэнэ':
       'Point the other phone\'s camera here to open it',
   'Нөгөө хүнд хэвээр харагдана': 'The other person can still see it',
+  'Нөөц төхөөрөмж нэмэх': 'Add a backup device',
   'ОНЦЛОХ': 'FEATURED',
   'Огноо · цаг сонгох': 'Choose date · time',
   'Огноо зөрүүтэй тул одоогийн мэдээлэл гэж үзэхгүй.':
@@ -1880,6 +1911,8 @@ const en = <String, String>{
   'Тэндээс story, пост': 'Story or post from there',
   'Тэр шөнөө кодоо оруулсан газраа байршлаар нь сонгоод зураг, бичлэг оруулбал өгнө. Нэг шөнө нэг удаа. Story-гоо 24 цаг болохоос, постоо {0} хоногоос өмнө устгавал өд буцна.':
       'Share a photo or video that same night, with the place where you entered the code as its location. It counts once a night. If you delete the story before its 24 hours are up, or the post within {0} day, the feathers are taken back.|Share a photo or video that same night, with the place where you entered the code as its location. It counts once a night. If you delete the story before its 24 hours are up, or the post within {0} days, the feathers are taken back.',
+  'Түлхүүр хуулагдлаа. Хэнд ч бүү илгээгээрэй.':
+      'Key copied. Don\'t send it to anyone.',
   'Түнш газар': 'Partner place',
   'Түнш газар нэмэх': 'Add partner place',
   'Түнш газар, ажилтан, тараасан өд':
@@ -1893,10 +1926,12 @@ const en = <String, String>{
   'Түр хүлээнэ үү': 'One moment',
   'Түр хүлээнэ үү...': 'One moment...',
   'Түр хүлээнэ үү…': 'One moment…',
+  'Түүний код цаашид хүчингүй болно.': 'Its codes will no longer work.',
   'Түүний постууд таны feed-д харагдахгүй болно.':
       'You won\'t see their posts in your feed anymore.',
   'Түүх': 'History',
   'ТӨРӨЛ': 'TYPE',
+  'Төхөөрөмж {0}': 'Device {0}',
   'Төхөөрөмжийн байршлын үйлчилгээг асаана уу.':
       'Turn on location services on your phone.',
   'УДАХГҮЙ БОЛОХ ЭВЕНТҮҮД': 'UPCOMING EVENTS',
@@ -1913,7 +1948,9 @@ const en = <String, String>{
   'Улаанбаатар': 'Ulaanbaatar',
   'Улаанбаатарын бар, клуб, караоке, рестораныг газрын зураг дээрээс харж, дуртайгаа хадгалаарай.':
       'See Ulaanbaatar\'s bars, clubs, karaoke and restaurants on the map, and save your favorites.',
+  'Унтраалттай': 'Off',
   'Унтраасан ч апп дотор харагдсаар байна': 'You\'ll still see them in the app',
+  'Унтраах': 'Turn off',
   'Уншаагүй болголоо': 'Marked as unread',
   'Уншаагүй болгох': 'Mark as unread',
   'Уншиж байна…': 'Loading…',
@@ -2272,6 +2309,7 @@ const en = <String, String>{
   'Шалгаад зөвшөөрөх': 'Approve',
   'Шалгаж байна · Модератор баталсны дараа бусдад харагдана.':
       'In review · Others will see it after a moderator approves it.',
+  'Шалгаж байна…': 'Checking…',
   'Шалгаж чадсангүй.': 'Couldn\'t check if you can go live.',
   'Шалгалтад байна. Модератор баталсны дараа бусдад харагдана.':
       'In review. Others will see it after a moderator approves it.',
@@ -2468,6 +2506,7 @@ const en = <String, String>{
   'Энэ төхөөрөмж Apple нэвтрэлтийг дэмжихгүй байна.':
       'This device doesn\'t support Apple sign-in.',
   'Энэ төхөөрөмж дээр': 'On this device',
+  'Энэ төхөөрөмжийг хасах уу?': 'Remove this device?',
   'Энэ төхөөрөмжөөс идэвхтэй төлөв харуулах':
       'Show when you\'re active on this device',
   'Энэ утас бүртгэгдсэн': 'This phone is registered',
@@ -2475,6 +2514,7 @@ const en = <String, String>{
       'This phone isn\'t registered. Turn push notifications off and on again.',
   'Энэ утсанд push ирж байгааг шалгана':
       'Checks that push notifications reach this phone',
+  'Энэ утсанд нэмэх': 'Add on this phone',
   'Энэ хэмнэл нь газрын бодит хүнтэй эсэх, ажиллаж байгаа эсэхийг батлахгүй.':
       'The vibe doesn\'t confirm that a place is actually busy or open.',
   'Энэ хэрэглэгч устсан эсвэл холбоос буруу байна':
@@ -2709,6 +2749,7 @@ const en = <String, String>{
       'Choose another status or check back later.',
   'Өөр төлөв сонгох эсвэл жагсаалтыг шинэчилнэ үү.':
       'Choose another status or refresh the list.',
+  'Өөр утсаар уншуулах (QR)': 'Scan with another phone (QR)',
   'Өөр утсан дээр хариулсан': 'Answered on another phone',
   'Өөр хүний дүр эсгэж байна': 'They\'re pretending to be someone else',
   'Өөр хүний дүр эсгэх': 'Pretending to be someone else',
