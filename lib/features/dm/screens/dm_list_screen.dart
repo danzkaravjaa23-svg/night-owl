@@ -39,6 +39,8 @@ import 'dm_thread_screen.dart' show DmThreadScreen;
 import '../../../core/widgets/tab_stack.dart';
 import '../../../models/user_profile.dart';
 import '../../../core/providers/user_settings_provider.dart';
+import '../../profile/services/block_report_service.dart'
+    show blockedIdsProvider;
 import '../../profile/widgets/block_report_sheet.dart'
     show showUserOptionsSheet;
 import '../../../core/l10n/tr.dart';
@@ -978,6 +980,11 @@ class _ConvoTileState extends State<_ConvoTile> {
   void _showOptions(
       BuildContext context, String partnerId, String username, bool isRead) {
     if (!_active || _readInFlight) return;
+    final blocked = ProviderScope.containerOf(context, listen: false)
+            .read(blockedIdsProvider)
+            .valueOrNull
+            ?.contains(partnerId) ??
+        false;
     // Root navigator дээр нээгдэж dock-ийг бүрхэнэ (DS-02). Sheet-ийг зөвхөн
     // өөрийнх нь sheetCtx-ээр хаана; дараагийн үйлдэл нь мөрийн context-оор.
     showAppSheet<void>(
@@ -1000,7 +1007,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                         await _setRead(context, partnerId, true);
                         if (context.mounted && _active) onChanged();
                       })
-                else
+                else if (!blocked)
                   _OptTile(
                       icon: Icons.mark_chat_unread_outlined,
                       label: tr('Уншаагүй болгох'),
@@ -1220,6 +1227,23 @@ class _ConvoTileState extends State<_ConvoTile> {
                                                           tr('Мэдэгдэл хаасан'),
                                                       color: AppColors
                                                           .textTertiary))
+                                          : const SizedBox.shrink()),
+                                  Consumer(
+                                      builder: (context, ref, _) => ref
+                                                  .watch(blockedIdsProvider)
+                                                  .valueOrNull
+                                                  ?.contains(partnerId) ??
+                                              false
+                                          ? Padding(
+                                              padding: const EdgeInsets.only(
+                                                  left: 4),
+                                              child: Icon(Icons.block,
+                                                  key: ValueKey(
+                                                      'chat-blocked-$partnerId'),
+                                                  size: 13,
+                                                  semanticLabel:
+                                                      tr('Блоклосон'),
+                                                  color: AppColors.danger))
                                           : const SizedBox.shrink()),
                                   if (request == 'incoming' ||
                                       request == 'requested') ...[

@@ -27,6 +27,7 @@ import '../../profile/services/block_report_service.dart';
 import '../../profile/services/people_service.dart';
 import '../../profile/utils/app_links.dart';
 import '../../profile/widgets/block_report_sheet.dart';
+import '../../profile/widgets/blocked_notice.dart';
 import '../../profile/widgets/profile_header.dart';
 import '../providers/feed_provider.dart';
 import '../providers/follow_refresh.dart';
@@ -695,7 +696,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
                         label: tr('Хуваалцах'),
                         onPressed: () => _share(handle)),
                   ] else if (_isBlocked)
-                    _BlockedNotice(busy: _unblocking, onUnblock: _unblock)
+                    BlockedNotice(busy: _unblocking, onUnblock: _unblock)
                   else ...[
                     if (_isFollowing || _followRequested)
                       ProfileButton(
@@ -1019,41 +1020,4 @@ class _Pager {
   bool error = false;
   bool touched = false; // нэг ч удаа татаж эхэлсэн эсэх (Reels lazy)
   int gen = 0; // reload хийхэд хуучин хүсэлтийн хариуг хаяна
-}
-
-/// Блоклосон хэрэглэгчийн профайл дээр — Дагах/Мессежийн оронд
-class _BlockedNotice extends StatelessWidget {
-  final bool busy;
-  final VoidCallback onUnblock;
-  const _BlockedNotice({required this.busy, required this.onUnblock});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          color: AppColors.bgSurface,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-        ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.block, color: AppColors.danger, size: 16),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(tr('Та энэ хэрэглэгчийг блоклосон'),
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.bodySm
-                      .copyWith(color: AppColors.textSecondary)),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          GradientButton(
-            label: tr('Блокоо цуцлах'),
-            size: GradientButtonSize.md,
-            fullWidth: false,
-            busy: busy,
-            onPressed: onUnblock,
-          ),
-        ]),
-      );
 }

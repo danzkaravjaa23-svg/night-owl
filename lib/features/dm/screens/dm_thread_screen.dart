@@ -28,7 +28,9 @@ import '../services/chat_pages.dart';
 import '../widgets/chat_search.dart';
 import '../widgets/chat_shared.dart';
 import '../../discovery/services/discovery_service.dart';
+import '../../profile/services/block_report_service.dart';
 import '../../profile/widgets/block_report_sheet.dart';
+import '../../profile/widgets/blocked_notice.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/photo_viewer.dart';
@@ -144,7 +146,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   String get _conversation => ([_myId, widget.threadId]..sort()).join('_');
 
   List<Map<String, dynamic>> _shownOf(List<Map<String, dynamic>> rows) =>
-      _relationship.blocked
+      _closedToMe
           ? []
           : rows
               .where((m) => !_unsent.contains(m['id']))
@@ -292,6 +294,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   }
 
   Future<void> _react(String messageId, String? emoji) async {
+    if (_relationship.blocked) return;
     final me = _myId;
     final previous = _reactions;
     final mine = previous[messageId]?[me];
@@ -873,7 +876,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 ])),
             IconButton(
                 tooltip: tr('Pin-ийг болиулах'),
-                onPressed: () => _pinMessage(id, false),
+                onPressed: _relationship.blocked
+                    ? null
+                    : () => _pinMessage(id, false),
                 icon: Icon(AppIcons.close,
                     size: 18, color: AppColors.textSecondary)),
           ]),
@@ -989,7 +994,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   static const _editWindow = Duration(minutes: 15);
 
   bool _canEdit(Map<String, dynamic> m) {
-    if (m['sender_id'] != _myId || _photoUrl(m) != null) return false;
+    if (_relationship.blocked ||
+        m['sender_id'] != _myId ||
+        _photoUrl(m) != null) {
+      return false;
+    }
     final body = m['body'] as String? ?? '';
     if (onlyShares(body) ||
         isOwlSticker(body) ||
@@ -1080,21 +1089,24 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               maxHeight: MediaQuery.sizeOf(context).height * 0.8),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ReactionChoices(
-                  mine: mine,
-                  onPick: (emoji) {
+              // Somebody I blocked: their words can be read, not answered.
+              if (!_relationship.blocked) ...[
+                ReactionChoices(
+                    mine: mine,
+                    onPick: (emoji) {
+                      Navigator.pop(sheet);
+                      _react(messageId, emoji);
+                    }),
+                ListTile(
+                  key: const ValueKey('reply-message'),
+                  leading: const Icon(Icons.reply_rounded),
+                  title: Text(tr('Хариулах')),
+                  onTap: () {
                     Navigator.pop(sheet);
-                    _react(messageId, emoji);
-                  }),
-              ListTile(
-                key: const ValueKey('reply-message'),
-                leading: const Icon(Icons.reply_rounded),
-                title: Text(tr('Хариулах')),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _startReply(m);
-                },
-              ),
+                    _startReply(m);
+                  },
+                ),
+              ],
               if (canForward(m))
                 ListTile(
                   key: const ValueKey('forward-message'),
@@ -1126,20 +1138,21 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     _startEdit(m);
                   },
                 ),
-              ListTile(
-                key: const ValueKey('pin-message'),
-                leading: Icon(_pinnedMessage?['id'] == messageId
-                    ? Icons.push_pin_outlined
-                    : Icons.push_pin_rounded),
-                title: Text(_pinnedMessage?['id'] == messageId
-                    ? tr('Pin-ийг болиулах')
-                    : tr('Pin хийх')),
-                subtitle: Text(tr('Чатын дээд талд хоёуланд харагдана')),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _pinMessage(messageId, _pinnedMessage?['id'] != messageId);
-                },
-              ),
+              if (!_relationship.blocked)
+                ListTile(
+                  key: const ValueKey('pin-message'),
+                  leading: Icon(_pinnedMessage?['id'] == messageId
+                      ? Icons.push_pin_outlined
+                      : Icons.push_pin_rounded),
+                  title: Text(_pinnedMessage?['id'] == messageId
+                      ? tr('Pin-ийг болиулах')
+                      : tr('Pin хийх')),
+                  subtitle: Text(tr('Чатын дээд талд хоёуланд харагдана')),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    _pinMessage(messageId, _pinnedMessage?['id'] != messageId);
+                  },
+                ),
               if (isMe)
                 ListTile(
                   key: const ValueKey('unsend-message'),
@@ -1187,6 +1200,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   bool _sending = false;
   SocialRelationship _relationship = const SocialRelationship();
   bool _relationshipKnown = false; // the server has answered, now or before
+  bool _blockedByMe = false; // then our old messages stay mine to read
+  bool _unblocking = false;
+
+  /// They blocked me: nothing of the chat is shown.
+  bool get _closedToMe => _relationship.blocked && !_blockedByMe;
   bool _relationshipError = false;
   String _presenceShown = ''; // the presence label of the last build
   Future<void>? _relationshipRequest;
@@ -1276,6 +1294,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     _pages.rows = seen.messages;
     _partner = seen.partner;
     _relationship = seen.relationship;
+    _blockedByMe = _relationship.blocked; // no other blocked chat is kept
     _relationshipKnown = true;
     _loading = false;
     _syncCanSend();
@@ -1289,7 +1308,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _forgotten ||
         _loading ||
         _streamError ||
-        _relationship.blocked) {
+        _closedToMe) {
       return;
     }
     final from =
@@ -1371,22 +1390,27 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             .timeout(const Duration(seconds: 15)),
         DiscoveryService().relationship(widget.threadId),
       ).wait;
+      final byMe = relation.blocked &&
+          await BlockReportService.isBlocked(widget.threadId)
+              .timeout(const Duration(seconds: 15));
       if (_isCurrent) {
-        final wasBlocked = _relationship.blocked;
+        final wasClosed = _closedToMe;
         final partner = p == null ? null : UserProfile.withShownName(p);
         // Asked every 15 s: the same answer must not rebuild the whole chat,
         // unless the presence label aged meanwhile ("онлайн" → "2м өмнө").
         if (!_relationshipKnown ||
             _relationshipError ||
             relation != _relationship ||
+            byMe != _blockedByMe ||
             !mapEquals(partner, _partner) ||
             _presenceLabel != _presenceShown) {
           setState(() {
             _partner = partner;
             _relationship = relation;
+            _blockedByMe = byMe;
             _relationshipKnown = true;
             _relationshipError = false;
-            if (relation.blocked) {
+            if (_closedToMe) {
               _msgs = [];
               _loading = false;
               // Nor from memory the next time this chat is opened.
@@ -1397,7 +1421,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _syncCanSend();
         _syncTyping();
         _markRead();
-        if (wasBlocked && !relation.blocked) _retrySubscribe();
+        if (wasClosed && !_closedToMe) _retrySubscribe();
       }
     } catch (_) {
       // The last answer stays, so a weak signal does not lock the composer;
@@ -1406,6 +1430,23 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         setState(() => _relationshipError = true);
       }
     }
+  }
+
+  Future<void> _unblock() async {
+    if (_unblocking) return;
+    setState(() => _unblocking = true);
+    final error = await BlockReportService.unblock(widget.threadId);
+    if (!mounted || !_isCurrent) return;
+    if (error == null) {
+      final container = ProviderScope.containerOf(context, listen: false);
+      container.invalidate(blockedIdsProvider);
+      container.read(socialVersionProvider.notifier).state++;
+      await _loadPartner(force: true);
+      if (!mounted) return;
+    }
+    setState(() => _unblocking = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(error ?? tr('Блок цуцлагдлаа'))));
   }
 
   Future<void> _respond(bool accept) async {
@@ -1557,6 +1598,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// Сүүлийн 2 минутад идэвхтэй байсан бол online гэж үзнэ
   bool get _partnerOnline {
+    if (_blockedByMe) return false;
     final iso = _partner?['last_seen_at'] as String?;
     if (iso == null) return false;
     final t = DateTime.tryParse(iso);
@@ -1566,6 +1608,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// Offline үед "сүүлд идэвхтэй Xм өмнө" гэх мэт бичвэр
   String get _presenceLabel {
+    if (_blockedByMe) return tr('Блоклосон');
     if (_partner == null && !_relationshipKnown) return '';
     final iso = _partner?['last_seen_at'] as String?;
     if (iso == null) return tr('офлайн');
@@ -1700,8 +1743,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                         ? tr('Энэ хүний мессеж ирэхэд дахин мэдэгдэнэ')
                         : tr(
                             'Мессеж нь чатад ирсээр байна, зөвхөн мэдэгдэл ирэхгүй. Дуудлага дуугарна.')),
-                row(Icons.mark_chat_unread_outlined, tr('Уншаагүй болгох'),
-                    _markUnread),
+                if (!_relationship.blocked)
+                  row(Icons.mark_chat_unread_outlined, tr('Уншаагүй болгох'),
+                      _markUnread),
                 row(
                     _archived
                         ? Icons.unarchive_outlined
@@ -1713,7 +1757,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                     Icons.flag_outlined,
                     tr('Хэрэглэгчийг мэдээлэх / блоклох'),
                     () => showUserOptionsSheet(context,
-                        userId: widget.threadId, username: username),
+                        userId: widget.threadId,
+                        username: username,
+                        onBlocked: () => _loadPartner(force: true)),
                     note: tr(
                         'Тодорхой мессежийг мэдээлэхдээ дээр нь удаан дарна уу.')),
                 row(Icons.delete_outline_rounded, tr('Чатыг устгах'),
@@ -1902,7 +1948,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         onAction: () => context.push('/creator/${widget.threadId}'));
     _presenceShown = _presenceLabel;
     // Өөрийн илгээсэн хамгийн сүүлийн мессеж (түүн дор "Үзсэн" харуулна)
-    final items = _relationship.blocked ? _msgs : _timeline;
+    final items = _closedToMe ? _msgs : _timeline;
     final lastMineIdx = items.lastIndexWhere((m) => m['sender_id'] == _myId);
     void Function()? callBack(bool video) => _relationship.dmState != 'accepted'
         ? null
@@ -2119,7 +2165,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                                 as String),
                                                                   },
                                                         child: SwipeToReply(
-                                                            onReply: () => _startReply(m),
+                                                            onReply: _relationship.blocked ? null : () => _startReply(m),
                                                             child: GestureDetector(
                                                             onTap: linkTap(
                                                                     context,
@@ -2217,7 +2263,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             if (_pinnedMessage != null &&
                 !_loading &&
                 !_streamError &&
-                !_relationship.blocked)
+                !_closedToMe)
               Positioned(
                   top: MediaQuery.paddingOf(context).top +
                       chatToolbarHeight(context),
@@ -2233,7 +2279,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                   border: Border(top: BorderSide(color: AppColors.hairline))),
               child: SafeArea(
                   top: false,
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  child: _blockedByMe
+                      ? Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: BlockedNotice(
+                              busy: _unblocking, onUnblock: _unblock))
+                      : Column(mainAxisSize: MainAxisSize.min, children: [
                     const SizedBox(height: 10),
                     if (_relationshipError)
                       ListTile(

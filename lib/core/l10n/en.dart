@@ -1921,8 +1921,8 @@ const en = <String, String>{
   'Түр хүлээнэ үү...': 'One moment...',
   'Түр хүлээнэ үү…': 'One moment…',
   'Түүний код цаашид хүчингүй болно.': 'Its codes will no longer work.',
-  'Түүний постууд таны feed-д харагдахгүй болно.':
-      'You won\'t see their posts in your feed anymore.',
+  'Түүний постууд таны feed-д харагдахгүй болно. Хуучин чатаа та уншиж болно, харин бие биедээ бичих, залгах боломжгүй.':
+      'You won\'t see their posts in your feed anymore. You can still read your old chat, but neither of you can write or call.',
   'Түүх': 'History',
   'ТӨРӨЛ': 'TYPE',
   'Төхөөрөмж {0}': 'Device {0}',

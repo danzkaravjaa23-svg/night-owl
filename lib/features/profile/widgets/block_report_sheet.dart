@@ -719,7 +719,8 @@ Future<bool?> _confirmBlock(BuildContext context, String username) {
     builder: (dCtx) => AlertDialog(
       backgroundColor: AppColors.bgElevated,
       title: Text(tr('@{0}-г блоклох уу?', [username])),
-      content: Text(tr('Түүний постууд таны feed-д харагдахгүй болно.'),
+      content: Text(
+          tr('Түүний постууд таны feed-д харагдахгүй болно. Хуучин чатаа та уншиж болно, харин бие биедээ бичих, залгах боломжгүй.'),
           style: AppTextStyles.bodySm
               .copyWith(color: AppColors.textSecondary, height: 1.5)),
       actions: [

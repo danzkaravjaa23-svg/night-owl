@@ -182,7 +182,8 @@ class QuotedMessage extends StatelessWidget {
 /// A message pulled to the right is answered. It follows the finger, and an
 /// arrow says when letting go is enough.
 class SwipeToReply extends StatefulWidget {
-  final VoidCallback onReply;
+  /// Null: there is no answering here, and the message stays where it is.
+  final VoidCallback? onReply;
   final Widget child;
   const SwipeToReply({super.key, required this.onReply, required this.child});
 
@@ -209,7 +210,7 @@ class _SwipeToReplyState extends State<SwipeToReply>
   void _letGo(DragEndDetails d) {
     // A quick flick is enough too, as before.
     if (_pull.value >= _enough || (d.primaryVelocity ?? 0) > 250) {
-      widget.onReply();
+      widget.onReply?.call();
     }
     _pull.animateBack(0, curve: Curves.easeOut);
   }
@@ -222,8 +223,8 @@ class _SwipeToReplyState extends State<SwipeToReply>
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onHorizontalDragUpdate: _drag,
-        onHorizontalDragEnd: _letGo,
+        onHorizontalDragUpdate: widget.onReply == null ? null : _drag,
+        onHorizontalDragEnd: widget.onReply == null ? null : _letGo,
         onHorizontalDragCancel: () => _pull.animateBack(0),
         child: AnimatedBuilder(
           animation: _pull,

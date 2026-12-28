@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/discovery/services/discovery_service.dart';
 import '../../features/dm/providers/group_provider.dart';
+import '../../features/profile/services/block_report_service.dart';
 import '../services/supabase_service.dart';
 import '../l10n/tr.dart';
 
@@ -42,9 +43,13 @@ class ShareChats {
       final asked = GroupService.myGroups(ownerId: me)
           .timeout(const Duration(seconds: 10))
           .catchError((Object _) => <Map<String, dynamic>>[]);
+      // Their chat stays in my list, but nothing can be sent there.
+      final blocked = BlockReportService.myBlockedIds()
+          .timeout(const Duration(seconds: 10), onTimeout: () => {});
       final rows = await client
           .rpc('dm_conversations')
           .timeout(const Duration(seconds: 10));
+      final unwritable = await blocked;
       final chats = <(String, ShareChat)>[
         for (final group in await asked)
           (
@@ -58,7 +63,7 @@ class ShareChats {
       ];
       for (final row in (rows as List).whereType<Map>()) {
         final id = row['partner_id'];
-        if (id is! String || id.isEmpty) continue;
+        if (id is! String || id.isEmpty || unwritable.contains(id)) continue;
         final name = row['partner_username'];
         chats.add((
           '${row['last_at'] ?? ''}',

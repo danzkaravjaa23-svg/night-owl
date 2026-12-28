@@ -118,6 +118,7 @@ void main() {
   late List<Map<String, dynamic>> older;
   late List<Map<String, dynamic>> reactions;
   late int relationshipChecks;
+  late String blocked; // 'me': I blocked them, 'them': they blocked me
 
   http.Response json(http.Request request, Object? body, [int status = 200]) =>
       http.Response(jsonEncode(body), status,
@@ -174,7 +175,17 @@ void main() {
     }
     if (path.endsWith('/get_relationship')) {
       relationshipChecks++;
-      return json(request, {'dm_state': 'accepted', 'can_view': true});
+      return json(
+          request,
+          blocked.isEmpty
+              ? {'dm_state': 'accepted', 'can_view': true}
+              : {'dm_state': 'blocked', 'blocked': true});
+    }
+    if (path.endsWith('/blocks')) {
+      if (request.method == 'DELETE') blocked = '';
+      return json(request, [
+        if (blocked == 'me') {'blocked_id': _peer}
+      ]);
     }
     if (path.endsWith('/messages') && request.method == 'GET') {
       final media = request.url.queryParameters['media_path'];
@@ -229,6 +240,7 @@ void main() {
     older = [];
     reactions = [];
     relationshipChecks = 0;
+    blocked = '';
     unanswered = null;
     picker = _Picker();
     ChatMediaPicker.instance = picker;
@@ -295,6 +307,40 @@ void main() {
     final today = now.subtract(const Duration(minutes: 2)).day == now.day;
     expect(find.text(today ? 'Өнөөдөр' : 'Өчигдөр'), findsOneWidget);
     expect(find.textContaining('Засварласан'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a chat with somebody I blocked is read, not written',
+      (tester) async {
+    blocked = 'me';
+    await render(tester);
+    expect(find.text('meet at nine'), findsOneWidget);
+    expect(find.text('Блоклосон'), findsOneWidget); // where "online" stands
+    expect(find.byType(TextField), findsNothing);
+    await openMenu(tester, 'meet at nine');
+    expect(find.byKey(const ValueKey('copy-message')), findsOneWidget);
+    for (final gone in ['reply-message', 'pin-message']) {
+      expect(find.byKey(ValueKey(gone)), findsNothing);
+    }
+    await tester.tapAt(const Offset(20, 60));
+    await tester.pumpAndSettle();
+
+    // The block goes over a connection of its own.
+    await http.runWithClient(() async {
+      await tester.tap(find.text('Блокоо цуцлах'));
+      await tester.pumpAndSettle();
+    }, () => MockClient((request) async => reply(request)));
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('meet at nine'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a chat with somebody who blocked me shows nothing',
+      (tester) async {
+    blocked = 'them';
+    await render(tester);
+    expect(find.text('meet at nine'), findsNothing);
+    expect(find.text('Блокоо цуцлах'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
