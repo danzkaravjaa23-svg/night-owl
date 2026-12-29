@@ -874,13 +874,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                       style: AppTextStyles.bodySm
                           .copyWith(color: AppColors.textPrimary)),
                 ])),
-            IconButton(
-                tooltip: tr('Pin-ийг болиулах'),
-                onPressed: _relationship.blocked
-                    ? null
-                    : () => _pinMessage(id, false),
-                icon: Icon(AppIcons.close,
-                    size: 18, color: AppColors.textSecondary)),
+            if (!_relationship.blocked)
+              IconButton(
+                  tooltip: tr('Pin-ийг болиулах'),
+                  onPressed: () => _pinMessage(id, false),
+                  icon: Icon(AppIcons.close,
+                      size: 18, color: AppColors.textSecondary)),
           ]),
         ),
       ),
@@ -1033,7 +1032,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   Future<void> _saveEdit() async {
     final m = _editing;
     final text = _ctrl.text.trim();
-    if (m == null || text.isEmpty || _sending || !_isCurrent) return;
+    if (m == null ||
+        text.isEmpty ||
+        _sending ||
+        !_isCurrent ||
+        _relationship.blocked) {
+      return;
+    }
     if (text == (m['body'] as String? ?? '').trim()) {
       _cancelEdit();
       return;
@@ -1390,11 +1395,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
             .timeout(const Duration(seconds: 15)),
         DiscoveryService().relationship(widget.threadId),
       ).wait;
+      // Not answered is not "no": that would empty the chat I am reading.
       final byMe = relation.blocked &&
-          await BlockReportService.isBlocked(widget.threadId)
-              .timeout(const Duration(seconds: 15));
+          await BlockReportService.isBlocked(widget.threadId,
+                  unknown: _blockedByMe)
+              .timeout(const Duration(seconds: 5),
+                  onTimeout: () => _blockedByMe);
       if (_isCurrent) {
-        final wasClosed = _closedToMe;
+        final wasClosed = _closedToMe, wasBlocked = _relationship.blocked;
         final partner = p == null ? null : UserProfile.withShownName(p);
         // Asked every 15 s: the same answer must not rebuild the whole chat,
         // unless the presence label aged meanwhile ("онлайн" → "2м өмнө").
@@ -1421,7 +1429,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _syncCanSend();
         _syncTyping();
         _markRead();
-        if (wasClosed && !_closedToMe) _retrySubscribe();
+        // A server without 202612280103 hid them from me as well.
+        if ((wasClosed && !_closedToMe) || (wasBlocked && !relation.blocked)) {
+          _retrySubscribe();
+        }
       }
     } catch (_) {
       // The last answer stays, so a weak signal does not lock the composer;
@@ -1432,15 +1443,24 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
   }
 
+  /// A block taken back or set on the profile is seen here at once.
+  Future<void> _openProfile() async {
+    await context.push('/creator/${widget.threadId}');
+    if (mounted) unawaited(_loadPartner(force: true));
+  }
+
   Future<void> _unblock() async {
     if (_unblocking) return;
+    // The rest of the app hears of it even if this chat is left meanwhile.
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _unblocking = true);
     final error = await BlockReportService.unblock(widget.threadId);
-    if (!mounted || !_isCurrent) return;
     if (error == null) {
-      final container = ProviderScope.containerOf(context, listen: false);
       container.invalidate(blockedIdsProvider);
       container.read(socialVersionProvider.notifier).state++;
+    }
+    if (!mounted || !_isCurrent) return;
+    if (error == null) {
       await _loadPartner(force: true);
       if (!mounted) return;
     }
@@ -1718,8 +1738,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
               child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                 AppSheetHeader(title: username),
-                row(AppIcons.profile, tr('Профайл харах'),
-                    () => context.push('/creator/${widget.threadId}')),
+                row(AppIcons.profile, tr('Профайл харах'), _openProfile),
                 row(AppIcons.search, tr('Чатаас хайх'), _searchChat,
                     key: 'thread-search'),
                 row(Icons.photo_library_outlined, tr('Хуваалцсан зүйлс'),
@@ -1945,7 +1964,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         avatar: AppAvatar(imageUrl: avatarUrl, initial: initial, size: 88),
         name: username,
         action: tr('Профайл харах'),
-        onAction: () => context.push('/creator/${widget.threadId}'));
+        onAction: _openProfile);
     _presenceShown = _presenceLabel;
     // Өөрийн илгээсэн хамгийн сүүлийн мессеж (түүн дор "Үзсэн" харуулна)
     final items = _closedToMe ? _msgs : _timeline;
@@ -1961,7 +1980,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     return PopScope(
       // Android's back button closes the open emoji panel first. The iPhone
       // has none, and its edge swipe would stop working.
-      canPop: !_showEmoji || defaultTargetPlatform != TargetPlatform.android,
+      canPop: !_showEmoji ||
+          _blockedByMe || // no panel in place of the notice
+          defaultTargetPlatform != TargetPlatform.android,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) setState(() => _showEmoji = false);
       },
@@ -1977,7 +1998,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         presenceLabel: _presenceLabel,
         typing: _typing?.writer,
         onBack: () => context.canPop() ? context.pop() : context.go('/dm'),
-        onTapPeer: () => context.push('/creator/${widget.threadId}'),
+        onTapPeer: _openProfile,
         onCall: _relationship.dmState != 'accepted'
             ? null
             : () => startCallFlow(context,
@@ -2000,7 +2021,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
           }
           showPhotoViewer(context, url,
               actionLabel: tr('Профайл харах'),
-              onAction: () => context.push('/creator/${widget.threadId}'));
+              onAction: _openProfile);
         },
         onMore: _showThreadOptions,
       ),
@@ -2206,7 +2227,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                                                 isFirstInGroup: !prevSame,
                                                                 isLastInGroup: !nextSame,
                                                                 avatarUrl: avatarUrl,
-                                                                onAvatarTap: () => context.push('/creator/${widget.threadId}'),
+                                                                onAvatarTap: _openProfile,
                                                                 senderInitial: initial))))),
                                                 // "Үзсэн" — зөвхөн өөрийн сүүлийн мессеж уншигдсан үед
                                                 if (isMe &&

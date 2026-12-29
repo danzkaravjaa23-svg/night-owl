@@ -119,6 +119,8 @@ void main() {
   late List<Map<String, dynamic>> reactions;
   late int relationshipChecks;
   late String blocked; // 'me': I blocked them, 'them': they blocked me
+  late bool hides; // the server before 202612280103: from both of them
+  late bool noBlocks; // the question about my blocks fails
 
   http.Response json(http.Request request, Object? body, [int status = 200]) =>
       http.Response(jsonEncode(body), status,
@@ -182,6 +184,7 @@ void main() {
               : {'dm_state': 'blocked', 'blocked': true});
     }
     if (path.endsWith('/blocks')) {
+      if (noBlocks) return json(request, {'message': 'offline'}, 500);
       if (request.method == 'DELETE') blocked = '';
       return json(request, [
         if (blocked == 'me') {'blocked_id': _peer}
@@ -190,9 +193,11 @@ void main() {
     if (path.endsWith('/messages') && request.method == 'GET') {
       final media = request.url.queryParameters['media_path'];
       return json(request, [
-        for (final m in messages())
-          if (media == null || (m['media_path'] != null) == media.contains('not'))
-            m
+        if (!hides || blocked.isEmpty)
+          for (final m in messages())
+            if (media == null ||
+                (m['media_path'] != null) == media.contains('not'))
+              m
       ]);
     }
     if (path.contains('/rpc/')) {
@@ -241,6 +246,7 @@ void main() {
     reactions = [];
     relationshipChecks = 0;
     blocked = '';
+    hides = noBlocks = false;
     unanswered = null;
     picker = _Picker();
     ChatMediaPicker.instance = picker;
@@ -332,6 +338,36 @@ void main() {
     }, () => MockClient((request) async => reply(request)));
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('meet at nine'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('unblocked in the chat, hidden messages come back at once',
+      (tester) async {
+    blocked = 'me';
+    hides = true;
+    await render(tester);
+    expect(find.text('meet at nine'), findsNothing);
+    await http.runWithClient(() async {
+      await tester.tap(find.text('Блокоо цуцлах'));
+      await tester.pumpAndSettle();
+    }, () => MockClient((request) async => reply(request)));
+    expect(find.text('meet at nine'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a lost answer does not empty the chat with somebody I blocked',
+      (tester) async {
+    blocked = 'me';
+    await render(tester);
+    expect(find.text('meet at nine'), findsOneWidget);
+    noBlocks = true;
+    final before = relationshipChecks;
+    await tester.pump(const Duration(seconds: 16)); // the next look
+    await tester.pumpAndSettle();
+    expect(relationshipChecks, greaterThan(before));
+    expect(find.text('meet at nine'), findsOneWidget);
+    expect(find.text('Блокоо цуцлах'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

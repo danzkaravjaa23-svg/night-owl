@@ -100,8 +100,8 @@ class BlockReportService {
     }
   }
 
-  /// Тухайн хэрэглэгчийг блоклосон эсэх
-  static Future<bool> isBlocked(String userId) async {
+  /// Тухайн хэрэглэгчийг блоклосон эсэх; [unknown] when it could not be asked.
+  static Future<bool> isBlocked(String userId, {bool unknown = false}) async {
     final me = SupabaseService.currentUser?.id;
     if (me == null) return false;
     try {
@@ -113,7 +113,7 @@ class BlockReportService {
           .maybeSingle();
       return res != null;
     } catch (_) {
-      return false;
+      return unknown;
     }
   }
 
