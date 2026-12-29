@@ -598,6 +598,21 @@ void main() {
       expect(find.byType(CreateStoryScreen), findsNothing);
     });
 
+    testWidgets('held down, the button of the close friends opens their list',
+        (tester) async {
+      await words(tester);
+      friends.list.add({'id': 'uyangaa', 'username': 'uyangaa'});
+      await tester.longPress(key('story-share-friends'));
+      await work(tester);
+      expect(find.byType(CloseFriendsScreen), findsOneWidget);
+      await tester.tap(find.text('Болсон'));
+      await work(tester);
+      // Back in the editor: nothing was shared.
+      expect(find.byType(CloseFriendsScreen), findsNothing);
+      expect(editor, findsOneWidget);
+      expect(publisher.rows, isEmpty);
+    });
+
     testWidgets('waits for the list of close friends, and nothing else begins',
         (tester) async {
       await words(tester);

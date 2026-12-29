@@ -2048,11 +2048,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     final me = ref.watch(currentProfileProvider).valueOrNull;
     // Not [_canEdit]: after a changed sign-in the tap says what is wrong.
     final open = !_busy && !_picking;
-    Widget pill(String key, Widget mark, String label, VoidCallback onTap) =>
+    Widget pill(String key, Widget mark, String label, VoidCallback onTap,
+            {VoidCallback? onHold}) =>
         Expanded(
             child: FilledButton(
                 key: ValueKey(key),
                 onPressed: open ? onTap : null,
+                onLongPress: open ? onHold : null,
                 style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -2090,7 +2092,8 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
               backgroundColor: AppColors.closeFriends,
               child: Icon(Icons.star_rounded, color: Colors.white, size: 18)),
           tr('Ойрын найзууд'),
-          () => _shareWith(friends: true)),
+          () => _shareWith(friends: true),
+          onHold: () => _editCloseFriends(context)),
       const SizedBox(width: 8),
       IconButton.filled(
           key: const ValueKey('story-audience'),
