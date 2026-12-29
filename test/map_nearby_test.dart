@@ -376,6 +376,13 @@ void main() {
   testWidgets('a search moves the map to what it found', (tester) async {
     LocationService.ifAllowedOverride = () async => null;
     final camera = await open(tester, _city());
+    expect(find.byType(TextField), findsNothing);
+    final map = tester.getRect(find.byType(FlutterMap));
+    await tester.tap(find.byTooltip('Газар хайх'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(FlutterMap)), map,
+        reason: 'the field takes nothing from the map');
+    expect(find.text('Хүмүүс, шалгасан газрууд'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Far town');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -386,12 +393,24 @@ void main() {
     expect(camera().center.longitude, closeTo(107.2533, .02));
     expect(find.byKey(const ValueKey('selected-venue-card')), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Хайлт цэвэрлэх'));
+    // What was found can be read as a list too.
+    await tester.tap(find.byTooltip('Бүх газрыг жагсаалтаар харах'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 газар'), findsOneWidget);
+    await tester.tap(find.byTooltip('Газрын зураг харах'));
+    await tester.pumpAndSettle();
+
+    // The cross takes the words first, then the field.
+    await tester.tap(find.byTooltip('Хайлтыг цэвэрлэх'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
     expect(camera().center.latitude, closeTo(_center.latitude, .01));
     expect(find.byKey(const ValueKey('selected-venue-card')), findsNothing);
+    await tester.tap(find.byTooltip('Хайлт хаах'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

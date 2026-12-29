@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../widgets/featured_places_rail.dart';
 import '../../../core/widgets/app_motion.dart';
@@ -18,7 +21,7 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   final _scroll = ScrollController();
-  final _discovery = GlobalKey();
+  final _discovery = GlobalKey(), _featured = GlobalKey();
 
   @override
   void dispose() {
@@ -36,12 +39,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  void _showMap() {
+  void _scrollTo(double offset) {
     if (!_scroll.hasClients) return;
+    offset = math.min(offset, _scroll.position.maxScrollExtent);
     if (AppMotion.reduced(context)) {
-      _scroll.jumpTo(0);
+      _scroll.jumpTo(offset);
     } else {
-      _scroll.animateTo(0,
+      _scroll.animateTo(offset,
           duration: AppMotion.enter, curve: Curves.easeOutCubic);
     }
   }
@@ -54,26 +58,45 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: SafeArea(
           bottom: false,
           child: LayoutBuilder(builder: (context, constraints) {
-            // Large text wraps the controls and list introduction onto more lines.
-            // Give the retained map/list enough room for useful content; the outer
-            // scroll still makes the discovery action reachable on short screens.
-            final textGrowth = (MediaQuery.textScalerOf(context).scale(16) - 16)
-                .clamp(0.0, 24.0);
-            // The map takes the screen; a strip of the next section still shows
-            // below it so people know there is more to scroll to.
-            // The dock lies over the end of the page.
+            // The map takes the screen and goes on under the dock, which lies
+            // over the end of the page too. The arrow that floats over it says
+            // that there is more to pull up.
             final dock = MediaQuery.paddingOf(context).bottom;
-            final mapHeight =
-                (constraints.maxHeight - dock - 72).clamp(500.0, 820.0) +
-                    textGrowth * 20;
+            final mapHeight = math.max(500.0, constraints.maxHeight);
             return SingleChildScrollView(
                 key: const PageStorageKey('explore-discovery-scroll'),
                 controller: _scroll,
                 child: Column(children: [
                   SizedBox(
                       height: mapHeight,
-                      child: const MapScreen(embedded: true)),
-                  const FeaturedPlacesRail(),
+                      child: MapScreen(
+                          embedded: true,
+                          foot: dock,
+                          pull: (small) => ListenableBuilder(
+                              listenable: _scroll,
+                              builder: (_, arrow) {
+                                // It goes as the page comes up.
+                                final up = _scroll.hasClients
+                                    ? (_scroll.offset / 80).clamp(0.0, 1.0)
+                                    : 0.0;
+                                return IgnorePointer(
+                                    ignoring: up == 1,
+                                    child: Opacity(
+                                        opacity: 1 - up,
+                                        child: TickerMode(
+                                            enabled: up < 1, child: arrow!)));
+                              },
+                              child: _PullUp(
+                                  small: small,
+                                  // The places stand on the dock, with the
+                                  // map in sight over them.
+                                  onTap: () => _scrollTo(mapHeight -
+                                      constraints.maxHeight +
+                                      dock +
+                                      (_featured.currentContext?.size?.height ??
+                                          0)))))),
+                  KeyedSubtree(
+                      key: _featured, child: const FeaturedPlacesRail()),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
                     child: Material(
@@ -118,11 +141,103 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                         child: Divider(height: 1, color: AppColors.hairline)),
                     TextButton.icon(
-                        onPressed: _showMap,
+                        onPressed: () => _scrollTo(0),
                         icon: const Icon(Icons.map_outlined),
                         label: Text(tr('Газрын зураг руу буцах'))),
                     SizedBox(height: 24 + dock),
                   ]),
                 ]));
           })));
+}
+
+/// Floats over the foot of the map: what is under it can be pulled up, or
+/// comes with a tap. [small] is the arrow alone.
+class _PullUp extends StatefulWidget {
+  final bool small;
+  final VoidCallback onTap;
+  const _PullUp({required this.small, required this.onTap});
+  @override
+  State<_PullUp> createState() => _PullUpState();
+}
+
+class _PullUpState extends State<_PullUp> with SingleTickerProviderStateMixin {
+  // It moves where a phone's animations are off as well: the movement is what
+  // says that there is more.
+  late final _float = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+      animationBehavior: AnimationBehavior.preserve);
+  Timer? _rest;
+
+  @override
+  void initState() {
+    super.initState();
+    _move();
+  }
+
+  /// Up and down three times, a short rest, and again.
+  void _move() => _float.repeat(reverse: true, count: 6).whenComplete(
+      () => _rest = Timer(const Duration(milliseconds: 1400), _move));
+
+  @override
+  void dispose() {
+    _rest?.cancel();
+    _float.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+          child: Padding(
+        // The room it rises into: outside of its box no finger finds it.
+        padding: const EdgeInsets.only(top: 7),
+        child: AnimatedBuilder(
+          animation: _float,
+          builder: (_, child) => Transform.translate(
+              offset: Offset(0, -7 * Curves.easeInOut.transform(_float.value)),
+              child: child),
+          child: Material(
+            color: AppColors.bgElevated,
+            elevation: 6,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const ValueKey('explore-pull-up'),
+              onTap: widget.onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 46),
+                child: Padding(
+                  padding: widget.small
+                      ? const EdgeInsets.all(5)
+                      : const EdgeInsets.fromLTRB(5, 5, 18, 5),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    DecoratedBox(
+                        decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: AppGradients.primary),
+                        child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(
+                                Icons.keyboard_double_arrow_up_rounded,
+                                semanticLabel:
+                                    widget.small ? tr('Онцлох газрууд') : null,
+                                size: 24,
+                                color: Colors.white))),
+                    if (!widget.small) ...[
+                      const SizedBox(width: 10),
+                      Flexible(
+                          child: Text(tr('Онцлох газрууд'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.labelMd.copyWith(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700))),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
 }

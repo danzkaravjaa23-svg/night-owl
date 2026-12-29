@@ -13,6 +13,11 @@ import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/core/widgets/app_sheet.dart';
 import 'package:night_owl_ub/core/widgets/dark_system_ui.dart';
+import 'package:night_owl_ub/features/events/providers/featured_events_provider.dart';
+import 'package:night_owl_ub/features/feed/providers/reels_provider.dart';
+import 'package:night_owl_ub/features/map/providers/featured_venues_provider.dart';
+import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
+import 'package:night_owl_ub/features/map/screens/explore_screen.dart';
 import 'package:night_owl_ub/features/shell/app_tour.dart';
 import 'package:night_owl_ub/features/shell/main_shell.dart';
 
@@ -168,6 +173,39 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('Android back closes the search of the map, then goes to the feed',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final router = GoRouter(initialLocation: '/explore', routes: [
+      ShellRoute(builder: (_, __, child) => MainShell(child: child), routes: [
+        GoRoute(
+            path: '/feed',
+            builder: (_, __) => const Scaffold(body: Text('Feed'))),
+        GoRoute(path: '/explore', builder: (_, __) => const ExploreScreen()),
+      ]),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(overrides: [
+      venuesProvider.overrideWith((_) async => []),
+      featuredVenuesProvider.overrideWith((_) async => []),
+      featuredEventsProvider.overrideWith((_) async => []),
+      reelsProvider.overrideWith((_) async => []),
+    ], child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Газар хайх'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await systemBack(tester);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(ExploreScreen), findsOneWidget);
+    await systemBack(tester);
+    expect(find.text('Feed'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('Android back ends the tour first, then leaves the app',
       (tester) async {

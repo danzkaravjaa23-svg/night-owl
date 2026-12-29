@@ -193,6 +193,10 @@ class GoogleMapView extends StatefulWidget {
   final double bottomInset;
   final double topOverlayInset;
 
+  /// How much of the foot of the map lies under something that stays (the
+  /// dock). What is shown is centred above it.
+  final double foot;
+
   /// Null is unavailable/loading; successful totals combine stories and posts.
   final Map<String, int>? activityCounts;
   final Map<String, int>? activityPostCounts;
@@ -210,6 +214,7 @@ class GoogleMapView extends StatefulWidget {
       this.nearbyRadius = 5000,
       this.bottomInset = 0,
       this.topOverlayInset = 0,
+      this.foot = 0,
       this.activityCounts,
       this.activityPostCounts,
       this.onVenueTap,
@@ -323,14 +328,14 @@ class _VenueMapState extends State<GoogleMapView> {
       return;
     }
     _map.move(LatLng(lat, lng), zoom.clamp(3, 19).toDouble(),
-        offset: Offset(0, -widget.bottomInset / 2));
+        offset: Offset(0, -(widget.bottomInset + widget.foot) / 2));
   }
 
   EdgeInsets _fitPadding(double edge) => EdgeInsets.fromLTRB(
       edge,
       edge,
       edge,
-      (edge + widget.bottomInset)
+      (edge + widget.bottomInset + widget.foot)
           .clamp(
               edge,
               (_map.camera.nonRotatedSize.height - 92)
@@ -391,10 +396,15 @@ class _VenueMapState extends State<GoogleMapView> {
     }
   }
 
+  /// About the middle of what is seen above the foot.
   void _zoom(double step) {
-    if (_ready) {
-      _map.move(_map.camera.center, (_map.camera.zoom + step).clamp(3, 19));
-    }
+    if (!_ready) return;
+    final camera = _map.camera;
+    final zoom = (camera.zoom + step).clamp(3.0, 19.0);
+    _map.move(
+        camera.focusedZoomCenter(
+            camera.nonRotatedSize.center(Offset(0, -widget.foot / 2)), zoom),
+        zoom);
   }
 
   void _openGroup(VenueMarkerGroup group) {
@@ -411,7 +421,7 @@ class _VenueMapState extends State<GoogleMapView> {
           40,
           44,
           40,
-          (44 + widget.bottomInset)
+          (44 + widget.bottomInset + widget.foot)
               .clamp(44, math.max(44, height - 120))
               .toDouble()),
       maxZoom: 19,
@@ -608,7 +618,7 @@ class _VenueMapState extends State<GoogleMapView> {
             ])),
       Positioned(
           left: 4,
-          bottom: 4,
+          bottom: 4 + widget.foot,
           child: Container(
               color: dark
                   ? const Color(0xE60B0D17)

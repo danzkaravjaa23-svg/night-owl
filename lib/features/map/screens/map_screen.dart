@@ -57,7 +57,16 @@ final _venueDescriptionProvider =
 
 class MapScreen extends ConsumerStatefulWidget {
   final bool embedded;
-  const MapScreen({super.key, this.embedded = false});
+
+  /// How much of the foot of this page lies under the dock.
+  final double foot;
+
+  /// Floats over the foot of the map while no place is open, and over that of
+  /// the list: the way to what comes under this page. Small where there is
+  /// little room for it.
+  final Widget Function(bool small)? pull;
+  const MapScreen(
+      {super.key, this.embedded = false, this.foot = 0, this.pull});
   @override
   ConsumerState<MapScreen> createState() => _MapScreenState();
 }
@@ -78,6 +87,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Color get _quiet => _dark ? AppColors.bgSurfaceDark : AppColors.bgSurfaceLight;
   final _map = LeafletMapController();
   final _search = TextEditingController();
+
+  /// The field stands in place of the name of the app.
+  bool _searching = false;
   String _query = '';
   String? _type;
 
@@ -507,7 +519,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             (!_dismissedSelection && (query.isNotEmpty || located.length == 1)
                 ? located.firstOrNull
                 : null);
-    return PageStorage(
+    final page = PageStorage(
         bucket: _scrollMemory,
         child: Scaffold(
         backgroundColor: _background,
@@ -515,7 +527,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             bottom: !widget.embedded,
             child: Column(children: [
               _header(),
-              _searchField(),
               _filters(),
               Expanded(
                   child: Stack(fit: StackFit.expand, children: [
@@ -531,13 +542,21 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             selected != null && _expandedVenueId == selected.id;
                         final textGrowth = math.max(0.0,
                             MediaQuery.textScalerOf(context).scale(13) - 13);
+                        final room =
+                            math.max(0.0, constraints.maxHeight - widget.foot);
                         // Leave streets visible; large text can scroll within
                         // either card without moving or rebuilding the map.
                         final cardHeight = math.min(
                             expanded ? 450.0 : 268.0 + textGrowth * 7,
-                            constraints.maxHeight * (expanded ? .82 : .62));
+                            room * (expanded ? .82 : .62));
                         final attributionGap = 12 +
                             MediaQuery.textScalerOf(context).scale(10) * 1.4;
+                        final waiting = state.isLoading && !state.hasValue;
+                        final pull =
+                            selected == null && !waiting ? widget.pull : null;
+                        // The zoom buttons, "Танд ойр" and the way down stand
+                        // over each other; on a short map they are icons.
+                        final tight = pull != null && room < 320 + textGrowth * 4;
                         return Stack(children: [
                           Positioned.fill(
                               child: GoogleMapView(
@@ -550,6 +569,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                   activityCounts: activityCounts,
                                   activityPostCounts: activityPostCounts,
                                   topOverlayInset: rhythmShown ? 56 : 0,
+                                  foot: widget.foot,
                                   selectedId: selected?.id,
                                   userLocation: _myLocation,
                                   bottomInset: selected == null
@@ -596,10 +616,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 child: _rhythmFilter(mapRhythm, level,
                                     floating: true,
                                     onlyChosen: selected != null)),
-                          if (state.isLoading && !state.hasValue)
+                          if (waiting)
                             // On its own surface: bare text over the streets
                             // could not be read, least of all by day.
-                            Center(
+                            Container(
+                                alignment: Alignment.center,
+                                padding: EdgeInsets.only(bottom: widget.foot),
                                 child: Material(
                                     color: _control,
                                     elevation: 4,
@@ -621,8 +643,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                               top: 12,
                               child: _notice(catalogStatus.notice!,
                                   retry: true,
-                                  maxHeight:
-                                      math.max(0, constraints.maxHeight - 24)),
+                                  maxHeight: math.max(0, room - 24)),
                             ),
                           if (state.hasError)
                             Positioned(
@@ -634,8 +655,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                         ? tr('Шинэчилж чадсангүй. Өмнө ачаалсан газруудыг харуулж байна.')
                                         : tr('Газрууд ачаалж чадсангүй.'),
                                     retry: true,
-                                    maxHeight: math.max(
-                                        0, constraints.maxHeight - 32))),
+                                    maxHeight: math.max(0, room - 32))),
                           if (state.hasValue &&
                               located.isEmpty &&
                               !savedUnavailable)
@@ -652,20 +672,20 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                         : tr('Эдгээр газрын байршил хараахан бүртгэгдээгүй.'),
                                     showList: filtered.isNotEmpty,
                                     maxHeight: math.max(
-                                        0,
-                                        constraints.maxHeight -
-                                            (rhythmShown ? 84 : 32)))),
+                                        0, room - (rhythmShown ? 84 : 32)))),
                           // Short maps (iPhone SE in the shell) would put
                           // this over the zoom/fit stack, which ends 168pt
                           // below the map top: keep its 48pt box below that.
                           Positioned(
                               right: 16,
-                              bottom: selected == null
-                                  ? math.min(
-                                      48.0,
-                                      math.max(8.0,
-                                          constraints.maxHeight - 176 - 48))
-                                  : cardHeight + attributionGap + 8,
+                              bottom: widget.foot +
+                                  (selected == null
+                                      ? math.min(
+                                          pull == null
+                                              ? 48.0
+                                              : 90 + textGrowth * 2,
+                                          math.max(8.0, room - 176 - 48))
+                                      : cardHeight + attributionGap + 8),
                               // Nothing is counted before the places
                               // have arrived: "none nearby" would be false.
                               child: ConstrainedBox(
@@ -676,12 +696,19 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                       _myLocation == null || !state.hasValue
                                           ? null
                                           : _nearbyCount(located),
-                                      compact: selected != null))),
+                                      compact: selected != null || tight))),
+                          if (pull != null)
+                            Positioned(
+                                left: 16,
+                                right: 16,
+                                bottom: widget.foot + attributionGap + 4,
+                                child: Center(
+                                    heightFactor: 1, child: pull(tight))),
                           if (selected != null)
                             Positioned(
                                 left: 12,
                                 right: 12,
-                                bottom: attributionGap,
+                                bottom: attributionGap + widget.foot,
                                 child: AppEntrance(
                                     key: ValueKey(selected.id),
                                     child: _detail(selected, cardHeight,
@@ -713,40 +740,126 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 onRetry: () =>
                                     ref.invalidate(venueBookmarksProvider)),
                       ))),
+                if (_showList && widget.pull != null)
+                  Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: widget.foot + 8,
+                      child: Center(heightFactor: 1, child: widget.pull!(true))),
               ])),
             ]))));
+    return Router.maybeOf(context) == null
+        ? page
+        : BackButtonListener(onBackButtonPressed: _back, child: page);
   }
 
   // DS-06: the same AppHeader.brand as Feed (one gutter, one logo position,
   // glass discs). The intro below is page content, so it shares the glow but
   // is not part of the header.
-  Widget _header() => NightOwlAtmosphere(
+  Widget _header() {
+    final other = GlassIconButton(
+        icon: _showList
+            ? Icons.map_outlined
+            : Icons.format_list_bulleted_rounded,
+        tooltip: _showList
+            ? tr('Газрын зураг харах')
+            : tr('Бүх газрыг жагсаалтаар харах'),
+        onTap: () => setState(() => _showList = !_showList));
+    return NightOwlAtmosphere(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppHeader.brand(atmosphere: false, actions: [
-          GlassIconButton(
-              icon: Icons.travel_explore,
-              tooltip: tr('Хүмүүс, шалгасан газрууд'),
-              onTap: () => context.push('/discovery')),
-          GlassIconButton(
-              icon: _showList
-                  ? Icons.map_outlined
-                  : Icons.format_list_bulleted_rounded,
-              tooltip: _showList
-                  ? tr('Газрын зураг харах')
-                  : tr('Бүх газрыг жагсаалтаар харах'),
-              onTap: () => setState(() => _showList = !_showList)),
-        ]),
+        if (_searching)
+          Container(
+              constraints: const BoxConstraints(minHeight: AppHeader.height),
+              // [other] stands where it does beside the name.
+              padding: const EdgeInsets.only(left: 20, right: 10),
+              child: Row(children: [
+                Expanded(child: _searchField()),
+                const SizedBox(width: 4),
+                other,
+              ]))
+        else
+          AppHeader.brand(atmosphere: false, actions: [
+            GlassIconButton(
+                key: const ValueKey('map-search'),
+                icon: AppIcons.search,
+                tooltip: tr('Газар хайх'),
+                onTap: () => setState(() => _searching = true)),
+            other,
+          ]),
         // Compact intro (iPhone layout audit): one 24 px line, so the map
         // keeps its height.
         Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-            child: Text(tr('Шинэ газар нээе'),
-                style: AppTextStyles.h1.copyWith(
-                    color: _foreground,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.5))),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Stack(children: [
+              // Keeps its height while searching, so the map stays still.
+              Visibility(
+                  visible: !_searching,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.only(bottom: 10),
+                      // One line at any size of the text: the map needs the
+                      // room more.
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(tr('Шинэ газар нээе'),
+                              style: AppTextStyles.h1.copyWith(
+                                  color: _foreground,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.5))))),
+              if (_searching)
+                Positioned.fill(
+                    child: Semantics(
+                        button: true,
+                        child: InkWell(
+                            onTap: () => context.push('/discovery'),
+                            child: Row(children: [
+                              Icon(Icons.travel_explore,
+                                  size: 20, color: _accent),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                  child: Text(tr('Хүмүүс, шалгасан газрууд'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.labelLg
+                                          .copyWith(color: _accent))),
+                              Icon(Icons.chevron_right_rounded,
+                                  size: 20, color: _accent),
+                            ])))),
+            ])),
       ]));
+  }
+
+  /// Takes the words of the search away, and with [close] its field.
+  void _endSearch({required bool close}) {
+    final asked = _query.trim().isNotEmpty;
+    _search.clear();
+    setState(() {
+      _searching = !close;
+      _query = '';
+      if (!asked) return;
+      _selectedId = null;
+      _expandedVenueId = null;
+      _dismissedSelection = false;
+    });
+    if (asked) _fitSearchSoon();
+  }
+
+  /// Android's back closes the search before it leaves the page.
+  Future<bool> _back() async {
+    if (!_searching ||
+        !TickerMode.of(context) || // another tab is in front
+        ModalRoute.isCurrentOf(context) == false ||
+        Navigator.of(context, rootNavigator: true).canPop()) {
+      return false;
+    }
+    _endSearch(close: true);
+    return true;
+  }
 
   // A root sheet: its content takes the bottom inset itself (showAppSheet).
   void _showStoryLevels() => showAppSheet<void>(
@@ -840,10 +953,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     );
   }
 
-  Widget _searchField() => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: TextField(
+  Widget _searchField() => TextField(
           controller: _search,
+          autofocus: true,
           textInputAction: TextInputAction.search,
           autocorrect: false,
           onChanged: (value) {
@@ -862,22 +974,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             hintStyle: AppTextStyles.bodyMd.copyWith(color: _muted),
             prefixIcon: SculptedIcon(AppIcons.search,
                 color: _muted, size: 22, onDark: _dark),
-            suffixIcon: _query.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: tr('Хайлт цэвэрлэх'),
-                    icon: SculptedIcon(AppIcons.close,
-                        color: _muted, size: 18, onDark: _dark),
-                    onPressed: () {
-                      _search.clear();
-                      setState(() {
-                        _query = '';
-                        _selectedId = null;
-                        _expandedVenueId = null;
-                        _dismissedSelection = false;
-                      });
-                      _fitSearchSoon();
-                    }),
+            suffixIcon: IconButton(
+                tooltip: _query.isEmpty
+                    ? tr('Хайлт хаах')
+                    : tr('Хайлтыг цэвэрлэх'),
+                icon: SculptedIcon(AppIcons.close,
+                    color: _muted, size: 18, onDark: _dark),
+                onPressed: () => _endSearch(close: _query.isEmpty)),
             filled: true,
             fillColor: _quiet,
             contentPadding:
@@ -890,7 +993,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             focusedBorder: OutlineInputBorder(
                 borderRadius: AppRadii.pillR,
                 borderSide: BorderSide(color: _accent, width: 1.5)),
-          )));
+          ));
   Widget _filters() => SizedBox(
       height:
           math.max(52, MediaQuery.textScalerOf(context).scale(14) * 1.4 + 26),
@@ -1119,7 +1222,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             // Scrolling through what the search found puts the keyboard
             // away; it covered half of the list.
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            padding: EdgeInsets.fromLTRB(
+                20, 12, 20, 24 + widget.foot + (widget.pull == null ? 0 : 56)),
             children: [
               // The same rhythm chips as over the map: a level chosen
               // there is seen here, and can be changed here.

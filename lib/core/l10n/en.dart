@@ -2044,7 +2044,7 @@ const en = <String, String>{
   'Хадгалснаас хасах': 'Remove from saved',
   'Хайж чадсангүй': 'Couldn\'t search',
   'Хайж чадсангүй. Дахин оролдох': 'Couldn\'t search. Try again',
-  'Хайлт цэвэрлэх': 'Clear search',
+  'Хайлт хаах': 'Close search',
   'Хайлтаа өөрчилж дахин оролдоорой.': 'Try a different search.',
   'Хайлтад тохирох газар алга.': 'No places found.',
   'Хайлтыг цэвэрлэх': 'Clear search',

@@ -345,10 +345,7 @@ void main() {
       expect(filter, dark ? isNot(equals(natural)) : equals(natural));
       expect(find.byType(SculptedIcon), findsWidgets);
       // DS-06: Explore's actions sit in the shared brand header (Feed's).
-      for (final action in [
-        'Хүмүүс, шалгасан газрууд',
-        'Бүх газрыг жагсаалтаар харах'
-      ]) {
+      for (final action in ['Газар хайх', 'Бүх газрыг жагсаалтаар харах']) {
         expect(
             find.ancestor(
                 of: find.byTooltip(action), matching: find.byType(AppHeader)),
