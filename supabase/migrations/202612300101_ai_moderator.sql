@@ -45,6 +45,8 @@ create unique index if not exists moderator_checks_open
   on admin_private.moderator_checks(kind, target_id) where decision is null;
 create index if not exists moderator_checks_author on admin_private.moderator_checks(author_id);
 alter table admin_private.ugc_report_holds add column if not exists ai_label text;
+alter table admin_private.moderator_config enable row level security;
+alter table admin_private.moderator_checks enable row level security;
 revoke all on admin_private.moderator_config, admin_private.moderator_checks from public, anon, authenticated;
 
 -- ── What there is to look at ──
