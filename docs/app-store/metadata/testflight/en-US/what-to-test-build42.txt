@@ -1,0 +1,15 @@
+Build 42 - safety, chats, the map
+
+1. The rules are new: read them once and agree to go on. They say that public posts, stories, comments and anything reported may be checked automatically (OpenAI); a person always decides.
+2. Somebody you blocked: the old chat stays in your list and can be read. "Unblock" stands where you would write. The other person sees nothing.
+3. Map: larger. Search is the magnifying glass at the top right. The arrow over the map brings up the featured places.
+4. Close friends: "Done" closes the list, "Share" sends the story at once. In the story editor hold the "Close friends" button to open the list.
+5. "Right now" photos stand in the middle of the screen, also on Samsung.
+6. Pictures load faster when somebody else has already seen them.
+7. The owl's tour starts by itself for new people and is always visible. A voice message goes on playing when somebody reacts.
+8. Admins: a second step for signing in (code of an authenticator app).
+
+Please check on a real phone
+- Open a chat with somebody you blocked, then unblock: does everything come back?
+- Map: open the search with the keyboard, pull up the featured places.
+- Open a "Right now" photo right after writing: is it in the middle?
