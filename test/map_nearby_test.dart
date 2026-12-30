@@ -383,6 +383,13 @@ void main() {
     expect(tester.getRect(find.byType(FlutterMap)), map,
         reason: 'the field takes nothing from the map');
     expect(find.text('Хүмүүс, шалгасан газрууд'), findsOneWidget);
+    expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+        reason: 'the keyboard comes with the field');
     await tester.enterText(find.byType(TextField), 'Far town');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

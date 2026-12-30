@@ -87,6 +87,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Color get _quiet => _dark ? AppColors.bgSurfaceDark : AppColors.bgSurfaceLight;
   final _map = LeafletMapController();
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
 
   /// The field stands in place of the name of the app.
   bool _searching = false;
@@ -197,6 +198,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void dispose() {
     _searchFit?.cancel();
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -783,7 +785,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 key: const ValueKey('map-search'),
                 icon: AppIcons.search,
                 tooltip: tr('Газар хайх'),
-                onTap: () => setState(() => _searching = true)),
+                onTap: () {
+                  setState(() => _searching = true);
+                  // Not autofocus: the map holds the focus of the page.
+                  _searchFocus.requestFocus();
+                }),
             other,
           ]),
         // Compact intro (iPhone layout audit): one 24 px line, so the map
@@ -955,7 +961,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   Widget _searchField() => TextField(
           controller: _search,
-          autofocus: true,
+          focusNode: _searchFocus,
           textInputAction: TextInputAction.search,
           autocorrect: false,
           onChanged: (value) {
