@@ -8,6 +8,7 @@ import '../../../core/utils/chat_links.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
+import '../services/gif_search.dart';
 import '../../profile/utils/app_links.dart' show sharedWords;
 import 'shared_card.dart';
 import '../../../core/l10n/tr.dart';
@@ -15,7 +16,7 @@ import '../../../core/l10n/tr.dart';
 /// Tapping a message with a link opens it (several links: pick one).
 VoidCallback? linkTap(BuildContext context, String text) {
   final links = findLinks(text);
-  if (links.isEmpty) return null;
+  if (links.isEmpty || gifIn(text) != null) return null;
   return () => _openLinks(context, links);
 }
 
@@ -71,6 +72,7 @@ String shownBody(String body) {
       body == unsentLabel) {
     return tr(body);
   }
+  if (gifIn(body) != null) return 'GIF';
   const voice = '🎤 Дуут мессеж · ';
   if (body.startsWith(voice)) {
     return tr('$voice{0}', [body.substring(voice.length)]);
@@ -95,7 +97,7 @@ String shownBody(String body) {
 String messageWords(Map<String, dynamic> message) {
   final body = (message['body'] as String? ?? '').trim();
   final path = message['media_path'] as String? ?? '';
-  if (path.isEmpty) return body;
+  if (path.isEmpty) return gifIn(body) == null ? body : '';
   final kind = chatMediaKind(path);
   return kind == ChatMediaKind.voice ||
           kind == ChatMediaKind.file ||

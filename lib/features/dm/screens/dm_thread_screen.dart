@@ -22,7 +22,9 @@ import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/providers/user_settings_provider.dart';
 import '../widgets/chat_tokens.dart';
+import '../services/gif_search.dart';
 import '../widgets/chat_emoji_panel.dart';
+import '../widgets/gif_picker.dart';
 import '../services/chat_typing.dart';
 import '../services/chat_pages.dart';
 import '../widgets/chat_search.dart';
@@ -1001,6 +1003,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final body = m['body'] as String? ?? '';
     if (onlyShares(body) ||
         isOwlSticker(body) ||
+        gifIn(body) != null ||
         locationIn(body) != null) {
       return false;
     }
@@ -3260,6 +3263,7 @@ class _Bubble extends StatelessWidget {
             ),
           ]);
     }
+    if (gifIn(text) case final gif?) return GifMessage(gif);
     // 🦉 Owl sticker → its picture, without a bubble
     if (isOwlSticker(text)) {
       return OwlSticker(text, size: 148, animated: true);

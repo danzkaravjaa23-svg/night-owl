@@ -13,6 +13,7 @@ import '../../../core/widgets/owl_loading.dart';
 import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
 import '../services/chat_pages.dart';
+import '../services/gif_search.dart';
 import 'chat_attachment_tiles.dart';
 import 'chat_dates.dart';
 import 'chat_video.dart';
@@ -163,7 +164,9 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
       for (final row in _media.rows)
         if (_kind(row) == ChatMediaKind.file) row,
       for (final row in _links.rows)
-        if (findLinks(row['body'] as String? ?? '').isNotEmpty) row,
+        if (findLinks(row['body'] as String? ?? '').isNotEmpty &&
+            gifIn(row['body'] as String) == null)
+          row,
     ]..sort((a, b) => ChatPages.at(b).compareTo(ChatPages.at(a)));
     return _state(
         [_media, _links],

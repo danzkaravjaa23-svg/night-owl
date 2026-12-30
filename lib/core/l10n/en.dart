@@ -90,6 +90,8 @@ const en = <String, String>{
   'Creator, газар, контент ба үр дүн': 'Creators, places, content and results',
   'Creator-ууд': 'Creators',
   'Feed-д нийтлэл нь харагдахгүй': 'Their posts won\'t show in your feed',
+  'GIF илгээх': 'Send the GIF',
+  'GIPHY-ээс хайх': 'Search GIPHY',
   'Google Maps-д харах': 'Open in Google Maps',
   'Google нэвтрэлт одоогоор идэвхгүй байна. Имэйлээр нэвтэрнэ үү.':
       'Google sign-in isn\'t available right now. Use your email instead.',
@@ -372,6 +374,7 @@ const en = <String, String>{
   'Амралтаар юу хийх вэ?': 'Any weekend plans?',
   'Амьд хөгжим': 'Live music',
   'Амьдрал · Сэтгэгдэл': 'Buzz · Reviews',
+  'Англиар бичвэл илүү олон GIF олдоно': 'More GIFs are found in English',
   'Апп доторх мэдэгдэл': 'In-app notifications',
   'Апп доторх мэдэгдэл асаалттай үед ажиллана':
       'Works when in-app notifications are on',
@@ -879,6 +882,8 @@ const en = <String, String>{
       'Check the box above to confirm you\'re 18 or older and agree to the terms.',
   'Дээрэлхэх эсвэл хүсээгүй харилцаа': 'Bullying or unwanted contact',
   'Дээрэлхэх, хүсээгүй харилцаа': 'Bullying or unwanted contact',
+  'Дүрмийг сахиулахын тулд нээлттэй пост, story, сэтгэгдэл болон гомдол ирсэн зүйлийг OpenAI-ийн автомат шалгагч, админуудын хаалттай Telegram групп руу илгээж болно. Шийдвэрийг хүн гаргана.':
+      'To keep to the rules, public posts, stories and comments, and anything that is reported, may be sent to OpenAI’s automatic check and to the moderators’ closed Telegram group. A person decides.',
   'Дүрэм шинэчлэгдлээ': 'We\'ve updated our rules',
   'Дүүрэг': 'District',
   'Жагсаалт харах': 'View list',

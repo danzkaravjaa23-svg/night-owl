@@ -22,3 +22,8 @@ verify_jwt = false
 # only the files public.shared_media() has noted, so a forged call gains nothing.
 [functions.shared-media]
 verify_jwt = false
+
+# moderator is called by the database (pg_net) with an empty body: it looks only
+# at what the database has noted. Telegram's calls carry a secret of their own.
+[functions.moderator]
+verify_jwt = false

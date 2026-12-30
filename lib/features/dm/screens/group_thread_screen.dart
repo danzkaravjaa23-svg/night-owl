@@ -44,7 +44,9 @@ import '../widgets/chat_attachment_tiles.dart';
 import '../widgets/chat_tokens.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_dates.dart';
+import '../services/gif_search.dart';
 import '../widgets/chat_emoji_panel.dart';
+import '../widgets/gif_picker.dart';
 import '../widgets/chat_forward.dart';
 import '../widgets/chat_media_preview.dart';
 import '../widgets/chat_message_parts.dart';
@@ -1842,6 +1844,7 @@ class _GroupBubble extends StatelessWidget {
     }
     final path = mediaPath;
     if (path == null || path.isEmpty) {
+      if (gifIn(text) case final gif?) return GifMessage(gif);
       if (isOwlSticker(text)) {
         return OwlSticker(text, size: 148, animated: true);
       }

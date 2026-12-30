@@ -349,6 +349,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       title: Text(
                           tr('Би 18 нас хүрсэн бөгөөд үйлчилгээний нөхцөл, нууцлалын бодлогыг зөвшөөрч байна.'),
                           style: AppTextStyles.bodySm),
+                      subtitle: Text(CommunityRules.autoCheck,
+                          style: AppTextStyles.caption
+                              .copyWith(color: AppColors.textSecondary)),
                       value: _agreedTos,
                       onChanged: _authBusy
                           ? null

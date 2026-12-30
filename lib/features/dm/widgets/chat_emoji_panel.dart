@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/stickers.dart';
 import '../../../core/theme/app_colors.dart';
@@ -7,26 +8,34 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/owl_sticker.dart';
+import '../services/gif_search.dart';
+import 'gif_picker.dart';
 
-/// Emoji, stickers and owls under the message box of a chat or a group. An
-/// emoji goes into the text; a sticker is sent at once.
-class ChatEmojiPanel extends StatefulWidget {
+/// Emoji, stickers, owls and GIFs under the message box of a chat or a group.
+/// An emoji goes into the text; a sticker or a GIF is sent at once.
+class ChatEmojiPanel extends ConsumerStatefulWidget {
   final ValueChanged<String> onEmoji, onSticker;
   const ChatEmojiPanel(
       {super.key, required this.onEmoji, required this.onSticker});
 
   @override
-  State<ChatEmojiPanel> createState() => _ChatEmojiPanelState();
+  ConsumerState<ChatEmojiPanel> createState() => _ChatEmojiPanelState();
 }
 
-class _ChatEmojiPanelState extends State<ChatEmojiPanel> {
+class _ChatEmojiPanelState extends ConsumerState<ChatEmojiPanel> {
   String _tab = 'emoji'; // 'emoji' | 'sticker' | 'owl'
+
+  Future<void> _gif(String key) async {
+    final gif = await showGifPicker(context, key);
+    if (gif != null && mounted) widget.onSticker(gifBody(gif));
+  }
 
   @override
   Widget build(BuildContext context) {
     final isSticker = _tab == 'sticker';
     final isOwl = _tab == 'owl';
     final items = isSticker ? _kStickers : _kEmojis;
+    final gifKey = ref.watch(gifKeyProvider).valueOrNull;
     return Container(
       height: 240,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -40,6 +49,8 @@ class _ChatEmojiPanelState extends State<ChatEmojiPanel> {
           // The app's own owl, not the system emoji.
           _tabButton('owl', 'Owl',
               icon: const OwlEmotion(mood: OwlMood.wink, size: 20)),
+          if (gifKey != null)
+            _tabButton('gif', 'GIF', onTap: () => _gif(gifKey)),
         ]),
         Divider(height: 1, color: AppColors.hairline),
         Expanded(
@@ -78,7 +89,8 @@ class _ChatEmojiPanelState extends State<ChatEmojiPanel> {
     );
   }
 
-  Widget _tabButton(String key, String label, {Widget? icon}) {
+  Widget _tabButton(String key, String label,
+      {Widget? icon, VoidCallback? onTap}) {
     final active = _tab == key;
     return Expanded(
         // Read out as a tab that is chosen or not, and never lower than a
@@ -87,7 +99,7 @@ class _ChatEmojiPanelState extends State<ChatEmojiPanel> {
             button: true,
             selected: active,
             child: GestureDetector(
-                onTap: () => setState(() => _tab = key),
+                onTap: onTap ?? () => setState(() => _tab = key),
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 44),

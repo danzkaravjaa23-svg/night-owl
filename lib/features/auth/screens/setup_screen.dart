@@ -736,6 +736,8 @@ class _SetupScreenState extends State<SetupScreen> {
             'Дарамт, үзэн ядалт, бэлгийн ил тод болон хууль бус контент хориотой. '
             'Асуудалтай контентыг мэдээлж, хэрэглэгчийг блоклож болно.'),
             style: AppTextStyles.bodySm),
+        const SizedBox(height: 8),
+        Text(CommunityRules.autoCheck, style: AppTextStyles.bodySm),
         Material(
             color: Colors.transparent,
             child: CheckboxListTile(
