@@ -1,7 +1,4 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
@@ -11,37 +8,61 @@ import '../../../core/widgets/photo_editor.dart';
 import '../services/chat_media.dart';
 import '../../../core/l10n/tr.dart';
 
-/// What the person confirmed in the preview: the (edited) photo or the
-/// video, and the text to send with it.
+/// What the person confirmed in the preview: the (edited) photos and the
+/// videos, and the text to send with them.
 class ChatMediaDraft {
-  final Uint8List? photo;
-  final XFile? video;
+  final List<ChatMediaPick> picks;
   final String caption;
-  const ChatMediaDraft({this.photo, this.video, this.caption = ''});
-
-  /// The same photo or video, to be shown again when it could not be sent.
-  ChatMediaPick get pick =>
-      video == null ? ChatMediaPick.photo(photo!) : ChatMediaPick.video(video!);
+  const ChatMediaDraft(this.picks, {this.caption = ''});
 }
 
-/// Shows a picked photo or video before it is sent, like Instagram: the
+/// Shows the picked photos and videos before they are sent, like Instagram: a
 /// photo can be cropped, given a colour look, drawn and written on, a caption
-/// added, and nothing is sent until Send is pressed. Returns null when the person backs out.
+/// added, and nothing is sent until Send is pressed. Several stand in a row
+/// below, where each can be opened or taken out. Returns null when the person
+/// backs out.
 Future<ChatMediaDraft?> showChatMediaPreview(
-        BuildContext context, ChatMediaPick pick,
+        BuildContext context, List<ChatMediaPick> picks,
         {required String recipient, String caption = ''}) =>
     Navigator.of(context, rootNavigator: true).push<ChatMediaDraft>(
         MaterialPageRoute(
             fullscreenDialog: true,
             builder: (_) => ChatMediaPreview(
-                pick: pick, recipient: recipient, caption: caption)));
+                picks: picks, recipient: recipient, caption: caption)));
+
+/// Sends [picks] one after another from the preview, the caption with the
+/// last. [send] answers true when it was sent, null when it may have been and
+/// false when not: what is left then opens in the preview again, with its
+/// edits and words. What may have been sent does not, as the chat has to be
+/// looked at first. True when the last, and so the caption, was sent.
+Future<bool> previewAndSendMedia(
+  List<ChatMediaPick> picks, {
+  required String caption,
+  required Future<ChatMediaDraft?> Function(
+          List<ChatMediaPick> picks, String caption)
+      preview,
+  required Future<bool?> Function(ChatMediaPick pick, String caption) send,
+}) async {
+  bool? sent;
+  while (picks.isNotEmpty) {
+    final draft = await preview(picks, caption);
+    if (draft == null) return false;
+    picks = [...draft.picks];
+    caption = draft.caption;
+    do {
+      sent = await send(picks.first, picks.length == 1 ? caption : '');
+      if (sent != false) picks.removeAt(0);
+    } while (sent == true && picks.isNotEmpty);
+  }
+  return sent == true;
+}
 
 class ChatMediaPreview extends StatefulWidget {
-  final ChatMediaPick pick;
+  final List<ChatMediaPick> picks;
   final String recipient, caption;
   const ChatMediaPreview(
       {super.key,
-      required this.pick,
+      required this.picks,
       required this.recipient,
       this.caption = ''});
 
@@ -52,34 +73,48 @@ class ChatMediaPreview extends StatefulWidget {
 class _ChatMediaPreviewState extends State<ChatMediaPreview> {
   late final _caption = TextEditingController(text: widget.caption);
 
-  /// The photo's crop, colour look and drawings; null for a video.
-  late final PhotoEditorController? _edit = switch (widget.pick.photo) {
-    final photo? => PhotoEditorController(photo),
-    null => null,
-  };
+  late final _picks = [...widget.picks];
+  int _at = 0;
+
+  /// The crop, colour look and drawings of the photos that were opened.
+  final _edits = <ChatMediaPick, PhotoEditorController>{};
+
+  /// Of the one that shows; null for a video.
+  PhotoEditorController? get _edit => switch (_picks[_at]) {
+        ChatMediaPick(:final photo?) && final pick => _edits[pick] ??=
+            PhotoEditorController(photo),
+        _ => null,
+      };
   bool _busy = false;
 
   @override
   void dispose() {
     _caption.dispose();
-    _edit?.dispose();
+    for (final edit in _edits.values) {
+      edit.dispose();
+    }
     super.dispose();
   }
+
+  void _remove() => setState(() {
+        _picks.removeAt(_at);
+        if (_at == _picks.length) _at--;
+      });
 
   Future<void> _send() async {
     if (_busy) return;
     final caption = _caption.text.trim();
-    final edit = _edit;
-    if (edit == null) {
-      Navigator.of(context)
-          .pop(ChatMediaDraft(video: widget.pick.video, caption: caption));
-      return;
-    }
     setState(() => _busy = true);
     try {
-      final photo = await edit.render();
+      final picks = [
+        for (final pick in _picks)
+          switch (_edits[pick]) {
+            final edit? => ChatMediaPick.photo(await edit.render()),
+            null => pick,
+          }
+      ];
       if (!mounted) return;
-      Navigator.of(context).pop(ChatMediaDraft(photo: photo, caption: caption));
+      Navigator.of(context).pop(ChatMediaDraft(picks, caption: caption));
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -145,8 +180,15 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
                           padding: EdgeInsets.all(13),
                           child: CircularProgressIndicator(
                               color: Colors.white, strokeWidth: 2))
-                      : const Icon(Icons.send_rounded,
-                          color: Colors.white, size: 21),
+                      : Center(
+                          child: Badge(
+                              isLabelVisible: _picks.length > 1,
+                              label: Text('${_picks.length}'),
+                              backgroundColor: Colors.white,
+                              textColor: Colors.black,
+                              offset: const Offset(12, -12),
+                              child: const Icon(Icons.send_rounded,
+                                  color: Colors.white, size: 21))),
                 ),
               ),
             ),
@@ -154,12 +196,63 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
         ]),
       );
 
+  /// All that go together: a tap opens one, one more takes it out.
+  Widget _row() => SizedBox(
+        height: 64,
+        child: ListView.separated(
+          key: const ValueKey('chat-preview-row'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          itemCount: _picks.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (_, index) => _tile(index),
+        ),
+      );
+
+  Widget _tile(int index) {
+    final photo = _picks[index].photo, chosen = index == _at;
+    return Semantics(
+      button: true,
+      selected: chosen,
+      label: '${index + 1}/${_picks.length}',
+      child: GestureDetector(
+        key: ValueKey('chat-preview-item-$index'),
+        onTap: _busy
+            ? null
+            : () => chosen ? _remove() : setState(() => _at = index),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          child: SizedBox.square(
+            dimension: 56,
+            child: Stack(fit: StackFit.expand, children: [
+              photo == null
+                  ? const ColoredBox(
+                      color: Colors.white12,
+                      child: Icon(Icons.videocam_rounded, color: Colors.white))
+                  : Image.memory(photo,
+                      fit: BoxFit.cover,
+                      cacheWidth: 168,
+                      gaplessPlayback: true),
+              if (chosen)
+                ColoredBox(
+                    color: Colors.black54,
+                    child: Icon(Icons.delete_outline_rounded,
+                        semanticLabel: tr('Хасах'),
+                        color: Colors.white,
+                        size: 22)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Height the caption row takes at rest (one line).
   static const _captionRest = 70.0;
 
   @override
   Widget build(BuildContext context) {
-    final video = widget.pick.video;
+    final video = _picks[_at].video;
     final edit = _edit;
     final media = MediaQuery.of(context);
     // How far the keyboard rises above the safe area's bottom edge.
@@ -197,6 +290,7 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
               ),
               Expanded(
                 child: Padding(
+                  key: ObjectKey(_picks[_at]),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: edit != null
@@ -213,6 +307,7 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
               ),
               if (edit != null)
                 PhotoEditorTools(controller: edit, enabled: !_busy),
+              if (_picks.length > 1) _row(),
               const SizedBox(height: _captionRest),
             ]),
           ),

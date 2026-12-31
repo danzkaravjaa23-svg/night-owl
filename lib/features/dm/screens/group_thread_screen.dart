@@ -733,35 +733,30 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     }
   }
 
-  /// The photo or video opens in a preview first; nothing is sent straight
-  /// from the picker. What could not be sent opens there again, with its edits
-  /// and words; what may have been sent does not.
-  Future<void> _pickMedia(Future<ChatMediaPick?> Function() source) async {
-    ChatMediaPick? pick;
+  /// The photos and videos open in a preview first; nothing is sent straight
+  /// from the picker.
+  Future<void> _pickMedia(Future<List<ChatMediaPick>> Function() source) async {
+    final List<ChatMediaPick> picks;
     try {
-      pick = await source();
+      picks = await source();
     } catch (_) {
       return _failed(
           tr('Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.'),
           settings: true);
     }
     final picker = ChatMediaPicker.instance;
-    var words = '';
-    while (pick != null) {
-      if (!mounted || !_isCurrent) return;
-      final draft = await showChatMediaPreview(context, pick,
-          recipient: _name ?? tr('Групп'), caption: words);
-      if (draft == null || !_isCurrent) return;
-      final video = draft.video, caption = draft.caption.trim();
-      final sent = video != null
-          ? await _sendUpload(() => picker.uploadVideo(video, _myId),
-              caption.isEmpty ? chatVideoLabel : caption)
-          : await _sendUpload(() => picker.uploadPhoto(draft.photo!, _myId),
-              caption.isEmpty ? chatPhotoLabel : caption);
-      if (sent != false) return;
-      pick = draft.pick;
-      words = caption;
-    }
+    await previewAndSendMedia(picks,
+        caption: '',
+        preview: (left, words) async => mounted && _isCurrent
+            ? showChatMediaPreview(context, left,
+                recipient: _name ?? tr('Групп'), caption: words)
+            : null,
+        send: (pick, caption) => switch (pick.video) {
+              final video? => _sendUpload(() => picker.uploadVideo(video, _myId),
+                  caption.isEmpty ? chatVideoLabel : caption),
+              null => _sendUpload(() => picker.uploadPhoto(pick.photo!, _myId),
+                  caption.isEmpty ? chatPhotoLabel : caption),
+            });
   }
 
   Future<void> _pickFile() async {

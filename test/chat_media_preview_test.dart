@@ -22,7 +22,8 @@ void main() {
 
   /// Opens the preview; the returned function gives `(closed, draft)`.
   Future<(bool, ChatMediaDraft?) Function()> open(
-      WidgetTester tester, Uint8List photo) async {
+      WidgetTester tester, Uint8List photo,
+      [List<ChatMediaPick> more = const []]) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -35,7 +36,7 @@ void main() {
                 child: ElevatedButton(
                     onPressed: () async {
                       result = await showChatMediaPreview(
-                          context, ChatMediaPick.photo(photo),
+                          context, [ChatMediaPick.photo(photo), ...more],
                           recipient: 'peer');
                       done = true;
                     },
@@ -71,9 +72,9 @@ void main() {
     final (closed, draft0) = result();
     expect(closed, isTrue);
     final draft = draft0!;
-    expect(draft.photo, same(photo));
+    expect(draft.picks.single.photo, same(photo));
     expect(draft.caption, 'hello');
-    expect(draft.video, isNull);
+    expect(draft.picks.single.isVideo, isFalse);
   });
 
   testWidgets('a turn and a square crop change the picture that is sent',
@@ -88,8 +89,8 @@ void main() {
     final (closed, draft0) = result();
     expect(closed, isTrue);
     final draft = draft0!;
-    expect(draft.photo, isNot(same(photo)));
-    final out = img.decodeJpg(draft.photo!)!;
+    expect(draft.picks.single.photo, isNot(same(photo)));
+    final out = img.decodeJpg(draft.picks.single.photo!)!;
     // Turned: 200 wide, 400 tall; the square keeps its middle 200x200.
     expect((out.width, out.height), (200, 200));
     // After a clockwise turn red is on top and blue below.
@@ -124,8 +125,68 @@ void main() {
     await send(tester);
     final (closed, draft) = result();
     expect(closed, isTrue);
-    final out = img.decodeJpg(draft!.photo!)!;
+    final out = img.decodeJpg(draft!.picks.single.photo!)!;
     expect((out.width, out.height), (200, 200));
+  });
+
+  testWidgets('several go together: each is edited by itself or taken out',
+      (tester) async {
+    final first = _redBlue(), second = _redBlue(), third = _redBlue();
+    final result = await open(tester, first,
+        [ChatMediaPick.photo(second), ChatMediaPick.photo(third)]);
+    Finder tile(int index) => find.byKey(ValueKey('chat-preview-item-$index'));
+    expect(find.text('3'), findsOneWidget);
+    // The second is turned; the third is opened and taken out.
+    await tester.tap(tile(1));
+    await tester.pump();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat-preview-rotate')));
+    await tester.pump();
+    await tester.tap(tile(2));
+    await tester.pump();
+    await tester.tap(tile(2));
+    await tester.pump();
+    expect(tile(2), findsNothing);
+    await send(tester);
+    final (closed, draft) = result();
+    expect(closed, isTrue);
+    expect(draft!.picks, hasLength(2));
+    expect(draft.picks.first.photo, same(first));
+    final out = img.decodeJpg(draft.picks.last.photo!)!;
+    expect((out.width, out.height), (200, 400));
+    expect(tester.takeException(), isNull);
+  });
+
+  test('the caption goes with the last; only what was not sent comes back',
+      () async {
+    final photos = [
+      for (var i = 0; i < 4; i++) ChatMediaPick.photo(Uint8List(i + 1))
+    ];
+    final shown = <int>[], went = <String>[];
+    // The second may have been sent, the third fails once.
+    final answers = <bool?>[true, null, false, true, true].iterator;
+    final sent = await previewAndSendMedia(photos, caption: 'typed',
+        preview: (left, caption) async {
+      shown.add(left.length);
+      return ChatMediaDraft(left, caption: '$caption!');
+    }, send: (pick, caption) async {
+      went.add('${pick.photo!.length}$caption');
+      return (answers..moveNext()).current;
+    });
+    expect(sent, isTrue);
+    expect(shown, [4, 2, 2]);
+    expect(went, ['1', '2', '3', '3', '4typed!!!']);
+    expect(photos, hasLength(4));
+
+    // Backing out sends nothing more.
+    expect(
+        await previewAndSendMedia(photos,
+            caption: '',
+            preview: (_, __) async => null,
+            send: (_, __) => fail('sent')),
+        isFalse);
   });
 
   testWidgets('closing the preview returns nothing', (tester) async {

@@ -61,9 +61,17 @@ class ChatMediaPicker {
   static const maxVideoLength = Duration(seconds: 60);
   static const maxVideoBytes = ChatFiles.maxBytes;
 
-  /// A photo or a video from the library.
-  Future<ChatMediaPick?> gallery() async =>
-      _pick(await ImagePicker().pickMedia(maxWidth: 1600, imageQuality: 85));
+  /// How many are sent at once: the server takes 30 messages a minute.
+  static const maxPicks = 10;
+
+  /// Photos and videos from the library, in the order they were chosen. The
+  /// phone's own picker selects a row of them under a sliding finger.
+  Future<List<ChatMediaPick>> gallery() async {
+    final files = await ImagePicker()
+        .pickMultipleMedia(maxWidth: 1600, imageQuality: 85, limit: maxPicks);
+    // Android before 13 does not keep to the limit.
+    return _picks(files.take(maxPicks));
+  }
 
   /// A photo for the picture of a group.
   Future<Uint8List?> groupPhoto() async => (await ImagePicker().pickImage(
@@ -73,24 +81,27 @@ class ChatMediaPicker {
           imageQuality: 85))
       ?.readAsBytes();
 
-  Future<ChatMediaPick?> cameraPhoto() async => _pick(await ImagePicker()
-      .pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 85));
+  Future<List<ChatMediaPick>> cameraPhoto() async {
+    final file = await ImagePicker().pickImage(
+        source: ImageSource.camera, maxWidth: 1600, imageQuality: 85);
+    return _picks([if (file != null) file]);
+  }
 
-  Future<ChatMediaPick?> cameraVideo() async {
+  Future<List<ChatMediaPick>> cameraVideo() async {
     final file = await ImagePicker()
         .pickVideo(source: ImageSource.camera, maxDuration: maxVideoLength);
-    return file == null ? null : ChatMediaPick.video(file);
+    return [if (file != null) ChatMediaPick.video(file)];
   }
 
-  static Future<ChatMediaPick?> _pick(XFile? file) async {
-    if (file == null) return null;
-    final video = isVideoUrl(file.name) ||
-        isVideoUrl(file.path) ||
-        (file.mimeType?.startsWith('video/') ?? false);
-    return video
-        ? ChatMediaPick.video(file)
-        : ChatMediaPick.photo(withoutCameraInfo(await file.readAsBytes()));
-  }
+  static Future<List<ChatMediaPick>> _picks(Iterable<XFile> files) async => [
+        for (final file in files)
+          isVideoUrl(file.name) ||
+                  isVideoUrl(file.path) ||
+                  (file.mimeType?.startsWith('video/') ?? false)
+              ? ChatMediaPick.video(file)
+              : ChatMediaPick.photo(
+                  withoutCameraInfo(await file.readAsBytes())),
+      ];
 
   /// Uploads a picture to the private chat bucket under [ownerId] and
   /// returns its path.

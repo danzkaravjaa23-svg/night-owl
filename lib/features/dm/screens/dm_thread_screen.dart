@@ -545,61 +545,57 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     await _loadPartner(force: true);
   }
 
-  /// Nothing is sent straight from the picker (Instagram): the photo or
-  /// video opens in a preview first, where a photo can be cropped and
-  /// turned and a caption added. What could not be sent opens there again,
-  /// with its edits and words; what may have been sent does not, as the chat
-  /// has to be looked at first. True when a message was sent.
-  Future<bool> _previewAndSend(ChatMediaPick pick) async {
+  /// Nothing is sent straight from the picker (Instagram): the photos and
+  /// videos open in a preview first, where a photo can be cropped and
+  /// turned and a caption added. True when they were sent.
+  Future<bool> _previewAndSend(List<ChatMediaPick> picks) async {
     final typed = _editing == null ? _ctrl.text.trim() : '';
-    var caption = typed;
-    while (true) {
-      if (!mounted || !_isCurrent || !_relationship.canSend) return false;
-      final draft = await showChatMediaPreview(context, pick,
-          recipient:
-              (_partner?['username'] as String? ?? 'User').replaceAll('@', ''),
-          caption: caption);
-      if (draft == null || !mounted || !_isCurrent) return false;
-      final video = draft.video;
-      final sent = video != null
-          ? await _sendUpload(
-              () => ChatMediaPicker.instance.uploadVideo(video, _myId),
-              draft.caption,
-              tr('Бичлэг илгээж чадсангүй. Дахин оролдоно уу.'))
-          : await _sendUpload(
-              () => ChatMediaPicker.instance.uploadPhoto(draft.photo!, _myId),
-              draft.caption,
-              tr('Зураг илгээж чадсангүй. Дахин оролдоно уу.'));
-      if (sent == null) return false;
-      if (sent) {
-        // What was typed in the composer went along as the caption.
-        if (typed.isEmpty) return true;
-        if (!mounted) {
-          dropSentDraft(_seenKey, typed);
-        } else if (_ctrl.text.trim() == typed) {
-          _ctrl.clear();
-        }
-        return true;
+    final picker = ChatMediaPicker.instance;
+    final sent = await previewAndSendMedia(picks,
+        caption: typed,
+        preview: (left, words) async =>
+            mounted && _isCurrent && _relationship.canSend
+                ? showChatMediaPreview(context, left,
+                    recipient: (_partner?['username'] as String? ?? 'User')
+                        .replaceAll('@', ''),
+                    caption: words)
+                : null,
+        send: (pick, caption) => switch (pick.video) {
+              final video? => _sendUpload(
+                  () => picker.uploadVideo(video, _myId),
+                  caption,
+                  tr('Бичлэг илгээж чадсангүй. Дахин оролдоно уу.')),
+              null => _sendUpload(
+                  () => picker.uploadPhoto(pick.photo!, _myId),
+                  caption,
+                  tr('Зураг илгээж чадсангүй. Дахин оролдоно уу.')),
+            });
+    // What was typed in the composer went along as the caption.
+    if (sent && typed.isNotEmpty) {
+      if (!mounted) {
+        dropSentDraft(_seenKey, typed);
+      } else if (_ctrl.text.trim() == typed) {
+        _ctrl.clear();
       }
-      pick = draft.pick;
-      caption = draft.caption;
     }
+    return sent;
   }
 
-  Future<void> _pick(Future<ChatMediaPick?> Function() source, String failure,
+  Future<void> _pick(
+      Future<List<ChatMediaPick>> Function() source, String failure,
       {bool settings = false}) async {
     if (_sendingPhoto || !_relationship.canSend) return;
-    ChatMediaPick? pick;
+    final List<ChatMediaPick> picks;
     try {
-      pick = await source();
+      picks = await source();
     } catch (_) {
       _mediaFailed(failure, settings: settings);
       return;
     }
-    if (pick != null) await _previewAndSend(pick);
+    await _previewAndSend(picks);
   }
 
-  /// A photo or a video from the library.
+  /// Photos and videos from the library.
   Future<void> _pickPhoto() => _pick(ChatMediaPicker.instance.gallery,
       tr('Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.'));
 
@@ -721,7 +717,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     }
     // The offer stays until the picture is really sent, so a failed send
     // (or backing out of the preview) can be retried from it.
-    final sent = await _previewAndSend(ChatMediaPick.photo(bytes));
+    final sent = await _previewAndSend([ChatMediaPick.photo(bytes)]);
     if (sent && mounted && _clipboardImage != null) _dismissClipboardOffer();
   }
 

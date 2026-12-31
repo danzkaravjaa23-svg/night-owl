@@ -43,17 +43,17 @@ class _Picker extends ChatMediaPicker {
   int photos = 0, videos = 0, uploads = 0;
   bool tooLarge = false, offline = false;
   @override
-  Future<ChatMediaPick?> gallery() async => ChatMediaPick.photo(_png);
+  Future<List<ChatMediaPick>> gallery() async => [ChatMediaPick.photo(_png)];
   @override
-  Future<ChatMediaPick?> cameraPhoto() async {
+  Future<List<ChatMediaPick>> cameraPhoto() async {
     photos++;
-    return ChatMediaPick.photo(_png);
+    return [ChatMediaPick.photo(_png)];
   }
 
   @override
-  Future<ChatMediaPick?> cameraVideo() async {
+  Future<List<ChatMediaPick>> cameraVideo() async {
     videos++;
-    return ChatMediaPick.video(XFile('/fixture/clip.mp4'));
+    return [ChatMediaPick.video(XFile('/fixture/clip.mp4'))];
   }
 
   @override
