@@ -540,8 +540,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       'p_reply': _replyTo?['id'],
     }).timeout(const Duration(seconds: 20),
         onTimeout: () => throw const MaybeSent());
+    _replyTo = null;
     if (!mounted) return;
-    setState(() => _replyTo = null);
+    setState(() {});
     await _loadPartner(force: true);
   }
 
@@ -600,11 +601,17 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       tr('Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.'));
 
   /// Uploads a photo, video, voice message or file and sends it with [body].
-  /// True when it was sent, null when it may have been ([MaybeSent]).
+  /// True when it was sent, null when it may have been ([MaybeSent]). The rest
+  /// of several photos is sent also after the chat was left.
   Future<bool?> _sendUpload(Future<String> Function() upload, String body,
       String failure) async {
-    if (!_isCurrent || _sendingPhoto || !_relationship.canSend) return false;
-    setState(() => _sendingPhoto = true);
+    if (SupabaseService.currentUser?.id != _myId ||
+        _sendingPhoto ||
+        !_relationship.canSend) {
+      return false;
+    }
+    _sendingPhoto = true;
+    if (mounted) setState(() {});
     try {
       await _sendMedia(await upload(), body);
       return true;
@@ -618,7 +625,8 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
       _mediaFailed(failure);
       return false;
     } finally {
-      if (mounted) setState(() => _sendingPhoto = false);
+      _sendingPhoto = false;
+      if (mounted) setState(() {});
     }
   }
 

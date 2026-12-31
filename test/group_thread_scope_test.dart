@@ -48,6 +48,10 @@ class _Recorder extends VoiceRecorder {
   Future<void> cancel() async => cancelled++;
 }
 
+/// A 1x1 PNG.
+final _png = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
 class _Uploads extends ChatMediaPicker {
   bool fail = false;
   Completer<void>? gate; // a file waits for it
@@ -60,8 +64,13 @@ class _Uploads extends ChatMediaPicker {
   @override
   Future<Uint8List?> groupPhoto() async => Uint8List(3);
   @override
-  Future<String> uploadPhoto(Uint8List bytes, String ownerId) async =>
-      '$ownerId/3.jpg';
+  Future<List<ChatMediaPick>> gallery() async =>
+      [for (var i = 0; i < 3; i++) ChatMediaPick.photo(_png)];
+  @override
+  Future<String> uploadPhoto(Uint8List bytes, String ownerId) async {
+    await gate?.future;
+    return '$ownerId/3.jpg';
+  }
 
   @override
   Future<String> uploadFile(ChatFile file, String ownerId) async {
@@ -1360,6 +1369,28 @@ void main() {
         (tester) async {
       await sendAndLeave(tester);
       expect(sentMessages().single['media_path'], '$_a/2.pdf');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('photos chosen together all go, also when the group is left',
+        (tester) async {
+      uploads.gate = Completer<void>();
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey('chat-photo')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(
+          find.byKey(const ValueKey('chat-preview-caption')), 'tonight');
+      await tester.tap(find.byKey(const ValueKey('chat-preview-send')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byTooltip('Буцах'));
+      await tester.pumpAndSettle();
+      expect(sentMessages(), isEmpty);
+      uploads.gate!.complete();
+      await tester.pumpAndSettle();
+      expect([for (final sent in sentMessages()) sent['body']],
+          [chatPhotoLabel, chatPhotoLabel, 'tonight']);
       expect(tester.takeException(), isNull);
     });
 

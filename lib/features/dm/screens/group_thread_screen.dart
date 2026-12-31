@@ -659,12 +659,14 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   }
 
   /// Uploads something and sends its message. True when it was sent, null when
-  /// it may have been ([MaybeSent]).
+  /// it may have been ([MaybeSent]). The rest of several photos is sent also
+  /// after the group was left.
   Future<bool?> _sendUpload(
       Future<String> Function() upload, String body) async {
-    if (!_isCurrent || _attaching) return false;
+    if (SupabaseService.currentUser?.id != _myId || _attaching) return false;
     final reply = _replyTo?['id'] as String?;
-    setState(() => _attaching = true);
+    _attaching = true;
+    if (mounted) setState(() {});
     try {
       final path = await upload();
       // The person may have left the group meanwhile; it is sent all the same.
@@ -673,8 +675,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
               mediaPath: path, replyTo: reply)
           .then<bool?>((result) => result)
           .timeout(const Duration(seconds: 20), onTimeout: () => null);
-      if (sent == true && mounted && _replyTo?['id'] == reply) {
-        setState(() => _replyTo = null);
+      if (sent == true && _replyTo?['id'] == reply) {
+        _replyTo = null;
+        if (mounted) setState(() {});
       }
       if (sent != true) {
         _failed(sent == null
@@ -687,7 +690,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     } catch (_) {
       _failed(tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
     } finally {
-      if (mounted) setState(() => _attaching = false);
+      _attaching = false;
+      if (mounted) setState(() {});
     }
     return false;
   }

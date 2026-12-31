@@ -43,7 +43,17 @@ class _Picker extends ChatMediaPicker {
   int photos = 0, videos = 0, uploads = 0;
   bool tooLarge = false, offline = false;
   @override
-  Future<List<ChatMediaPick>> gallery() async => [ChatMediaPick.photo(_png)];
+  Future<List<ChatMediaPick>> gallery() async =>
+      [for (var i = 0; i < several; i++) ChatMediaPick.photo(_png)];
+  int several = 1;
+  Completer<void>? gate; // the photos wait for it
+  @override
+  Future<String> uploadPhoto(Uint8List bytes, String ownerId) async {
+    if (gate == null) return super.uploadPhoto(bytes, ownerId);
+    await gate!.future;
+    return '$ownerId/${++uploads}.jpg';
+  }
+
   @override
   Future<List<ChatMediaPick>> cameraPhoto() async {
     photos++;
@@ -627,6 +637,36 @@ void main() {
     final sent = calls['send_chat_message']!.single;
     expect(sent['p_media_path'], '$_me/777.mp4');
     expect(sent['p_body'], 'watch this');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('photos chosen together all go, also when the chat is left',
+      (tester) async {
+    picker
+      ..several = 3
+      ..gate = Completer<void>();
+    await render(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-photo')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(
+        find.byKey(const ValueKey('chat-preview-caption')), 'from tonight');
+    await tester.tap(find.byKey(const ValueKey('chat-preview-send')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpWidget(const SizedBox());
+    expect(calls['send_chat_message'], isNull);
+    picker.gate!.complete();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect([
+      for (final sent in calls['send_chat_message']!)
+        (sent['p_media_path'], sent['p_body'])
+    ], [
+      ('$_me/1.jpg', ''),
+      ('$_me/2.jpg', ''),
+      ('$_me/3.jpg', 'from tonight')
+    ]);
     expect(tester.takeException(), isNull);
   });
 
