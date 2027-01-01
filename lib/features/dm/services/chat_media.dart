@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
+import 'package:video_player/video_player.dart';
 
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/video_compress.dart';
@@ -38,9 +41,13 @@ class ChatMediaPick {
 }
 
 /// A chat video that is too large to send even after compression, or a file
-/// over the same limit.
+/// over the same limit. With [tooLong] the length of the video says so.
 class ChatVideoTooLarge implements Exception {
-  const ChatVideoTooLarge();
+  final bool tooLong;
+  const ChatVideoTooLarge({this.tooLong = false});
+  String get text => tooLong
+      ? tr('Бичлэг хэт урт байна. 2 минут 30 секунд хүртэл илгээнэ.')
+      : tr('Хэт том байна. 50MB хүртэл илгээнэ.');
 }
 
 /// The server did not answer in time: the message may have arrived, and
@@ -61,16 +68,24 @@ class ChatMediaPicker {
   static const maxVideoLength = Duration(seconds: 60);
   static const maxVideoBytes = ChatFiles.maxBytes;
 
+  /// The longest video that fits into [maxVideoBytes] once the phone has made
+  /// it smaller: both phones write about 2.8 Mbit/s with the sound.
+  static const longestVideo = Duration(minutes: 2, seconds: 30);
+
   /// How many are sent at once: the server takes 30 messages a minute.
   static const maxPicks = 10;
+  static String get onlySoMany =>
+      tr('Нэг удаад {0} хүртэл илгээнэ. Илүүг нь орхилоо.', [maxPicks]);
 
   /// Photos and videos from the library, in the order they were chosen. The
   /// phone's own picker selects a row of them under a sliding finger.
-  Future<List<ChatMediaPick>> gallery() async {
+  /// [onMore] is told when more were chosen than can be sent.
+  Future<List<ChatMediaPick>> gallery({void Function()? onMore}) async {
     final files = await ImagePicker()
         .pickMultipleMedia(maxWidth: 1600, imageQuality: 85, limit: maxPicks);
     // Android before 13 does not keep to the limit.
-    return _picks(files.take(maxPicks));
+    if (files.length > maxPicks) onMore?.call();
+    return picks(files.take(maxPicks));
   }
 
   /// A photo for the picture of a group.
@@ -84,7 +99,7 @@ class ChatMediaPicker {
   Future<List<ChatMediaPick>> cameraPhoto() async {
     final file = await ImagePicker().pickImage(
         source: ImageSource.camera, maxWidth: 1600, imageQuality: 85);
-    return _picks([if (file != null) file]);
+    return picks([if (file != null) file]);
   }
 
   Future<List<ChatMediaPick>> cameraVideo() async {
@@ -93,7 +108,8 @@ class ChatMediaPicker {
     return [if (file != null) ChatMediaPick.video(file)];
   }
 
-  static Future<List<ChatMediaPick>> _picks(Iterable<XFile> files) async => [
+  /// The files of the phone's picker as the preview takes them.
+  static Future<List<ChatMediaPick>> picks(Iterable<XFile> files) async => [
         for (final file in files)
           isVideoUrl(file.name) ||
                   isVideoUrl(file.path) ||
@@ -154,6 +170,8 @@ class ChatMediaPicker {
   /// and a small poster is stored next to it so the thread never downloads
   /// the video just to draw its bubble.
   Future<String> uploadVideo(XFile video, String ownerId) async {
+    // Asked first: making it smaller takes minutes, and it would not fit then.
+    if (await _tooLong(video)) throw const ChatVideoTooLarge(tooLong: true);
     final compressed = await compressVideoForUpload(video.path);
     final source = compressed == null ? video : XFile(compressed);
     if (await source.length() > maxVideoBytes) throw const ChatVideoTooLarge();
@@ -182,5 +200,21 @@ class ChatMediaPicker {
       debugPrint('chat video poster skipped: $error');
     }
     return path;
+  }
+
+  /// Whether [video] is over the limit and too long to get under it.
+  static Future<bool> _tooLong(XFile video) async {
+    if (!canCompressVideo || await video.length() <= maxVideoBytes) {
+      return false;
+    }
+    final player = VideoPlayerController.networkUrl(Uri.file(video.path));
+    try {
+      await player.initialize().timeout(const Duration(seconds: 10));
+      return player.value.duration > longestVideo;
+    } catch (_) {
+      return false; // Not readable this way: it is tried as before.
+    } finally {
+      unawaited(player.dispose());
+    }
   }
 }

@@ -228,6 +228,39 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+  testWidgets('a note that was begun waits for the next time', (tester) async {
+    respond = (request) async {
+      if (request.url.path.endsWith('/profiles')) {
+        return json(request, {'id': account, 'username': 'fixture'});
+      }
+      return json(request, [
+        if (request.method == 'POST') {'user_id': account, 'text': 'Tonight at'}
+      ]);
+    };
+    await render(tester);
+    await tester.pumpAndSettle();
+    Future<void> open() async {
+      await tester.tap(find.text(notePrompt));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await tester.enterText(find.byType(TextField), 'Tonight at');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await open();
+    expect(find.text('Tonight at'), findsOneWidget);
+    await tester.tap(find.text('Хуваалцах'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    // Shared: the next one begins empty.
+    await open();
+    expect(find.text('Tonight at'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a failed save stays inside the sheet and clears on retry',
       (tester) async {
     const failure = 'Өөрчлөлтийг баталгаажуулж чадсангүй. Дахин оролдоно уу.';

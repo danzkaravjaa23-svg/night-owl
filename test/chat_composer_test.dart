@@ -23,6 +23,21 @@ void main() {
     });
   });
 
+  test('an emoji goes where the cursor is, in place of what is selected', () {
+    final field = TextEditingController(text: 'good night');
+    addTearDown(field.dispose);
+    writeEmoji(field, '🌙'); // never touched: at the end
+    expect(field.text, 'good night🌙');
+    field.selection = const TextSelection.collapsed(offset: 4);
+    writeEmoji(field, '🔥');
+    writeEmoji(field, '✨');
+    expect(field.text, 'good🔥✨ night🌙');
+    field.selection = const TextSelection(baseOffset: 4, extentOffset: 0);
+    writeEmoji(field, '🦉');
+    expect(field.text, '🦉🔥✨ night🌙');
+    expect(field.selection, const TextSelection.collapsed(offset: 2));
+  });
+
   test('return starts a new line on a phone', () {
     expect(chatReturnKey, TextInputAction.newline);
     expect(chatComposerMaxLines, greaterThan(3));

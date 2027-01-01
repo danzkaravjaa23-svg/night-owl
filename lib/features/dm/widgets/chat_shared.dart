@@ -120,7 +120,8 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
         () => _watched(
             [_media],
             GridView.builder(
-                padding: const EdgeInsets.all(2),
+                padding: EdgeInsets.fromLTRB(
+                    2, 2, 2, 2 + MediaQuery.paddingOf(context).bottom),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 140,
                     mainAxisSpacing: 2,
@@ -239,8 +240,12 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
                               style: AppTextStyles.h2)),
                     ])),
                 TabBar(tabs: [
-                  Tab(text: tr('Зураг, бичлэг')),
-                  Tab(text: tr('Файл, холбоос')),
+                  for (final name in [tr('Зураг, бичлэг'), tr('Файл, холбоос')])
+                    // Whole also with large text.
+                    Tab(
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(name, softWrap: false))),
                 ]),
                 Expanded(
                     child:

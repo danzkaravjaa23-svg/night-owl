@@ -3,9 +3,12 @@ package com.nightowl.ub.night_owl_ub
 import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -23,12 +26,25 @@ import io.flutter.plugin.common.MethodChannel
  * - ring: Night Owl's ringtone for the in-app ringing screen, looped at the
  *   ringer volume, with the phone vibrating. res/raw/night_owl_ring.ogg is the
  *   same tune as ios/Runner/night_owl_ring.caf. Silent mode plays nothing and
- *   vibrate mode only vibrates.
+ *   vibrate mode only vibrates. Music and a voice message wait meanwhile.
  * - stop: ends both.
  *
  * A sound that cannot play never breaks a call: every method answers null.
  */
 class CallSound(private val context: Context) {
+    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val main = Handler(Looper.getMainLooper())
+    private val onFocus = AudioManager.OnAudioFocusChangeListener { }
+    private var focus: AudioFocusRequest? = null
+    private val loud = Runnable {
+        if (Build.VERSION.SDK_INT >= 26) {
+            focus?.let { audio?.abandonAudioFocusRequest(it) }
+            focus = null
+        } else {
+            @Suppress("DEPRECATION")
+            audio?.abandonAudioFocus(onFocus)
+        }
+    }
     private var player: MediaPlayer? = null
     private var vibrating = false
 
@@ -73,7 +89,33 @@ class CallSound(private val context: Context) {
             }
             vibrating = false
         }
+        // An answered call takes the sound a moment later. Until then the music
+        // would go on between the two.
+        main.removeCallbacks(loud)
+        main.postDelayed(loud, 3000)
     }
+
+    private fun quiet() {
+        main.removeCallbacks(loud)
+        if (Build.VERSION.SDK_INT >= 26) {
+            val request = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(attributes(AudioAttributes.USAGE_NOTIFICATION_RINGTONE))
+                .setOnAudioFocusChangeListener(onFocus, main)
+                .build()
+            focus = request
+            audio?.requestAudioFocus(request)
+        } else {
+            @Suppress("DEPRECATION")
+            audio?.requestAudioFocus(
+                onFocus, AudioManager.STREAM_RING, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+            )
+        }
+    }
+
+    private fun attributes(usage: Int) = AudioAttributes.Builder()
+        .setUsage(usage)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
 
     private fun startRingback() {
         val key = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(RINGBACK_ASSET)
@@ -85,10 +127,10 @@ class CallSound(private val context: Context) {
     }
 
     private fun startRing() {
-        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         val mode = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
         if (mode == AudioManager.RINGER_MODE_SILENT) return
         if (mode == AudioManager.RINGER_MODE_NORMAL) {
+            quiet()
             play(
                 open = { context.resources.openRawResourceFd(R.raw.night_owl_ring) },
                 usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE,
@@ -101,12 +143,7 @@ class CallSound(private val context: Context) {
     private fun play(open: () -> AssetFileDescriptor, usage: Int, volume: Float) {
         val p = MediaPlayer()
         try {
-            p.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(usage)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
+            p.setAudioAttributes(attributes(usage))
             open().use { fd -> p.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
             p.isLooping = true
             p.setVolume(volume, volume)

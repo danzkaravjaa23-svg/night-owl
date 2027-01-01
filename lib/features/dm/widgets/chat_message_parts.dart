@@ -40,7 +40,10 @@ class ReactionChoices extends StatelessWidget {
                       color: mine == emoji
                           ? AppColors.silver.withValues(alpha: .18)
                           : Colors.transparent),
-                  child: Text(emoji, style: const TextStyle(fontSize: 28)),
+                  // Six have to fit beside each other, however large the text.
+                  child: Text(emoji,
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 28)),
                 ),
               ),
             ),

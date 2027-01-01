@@ -8,6 +8,7 @@ import '../../../core/services/video_compress.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/widgets/authorized_media.dart';
+import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/photo_viewer.dart';
 import '../services/chat_media.dart' show chatPosterSuffix;
@@ -120,7 +121,8 @@ Future<void> showChatVideo(BuildContext context, String url,
     Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
       opaque: false,
       barrierColor: Colors.black,
-      pageBuilder: (_, __, ___) => _ChatVideoViewer(url: url, onSave: onSave),
+      pageBuilder: (_, __, ___) =>
+          DarkSystemUi(child: _ChatVideoViewer(url: url, onSave: onSave)),
       transitionsBuilder: (_, a, __, child) =>
           FadeTransition(opacity: a, child: child),
     ));

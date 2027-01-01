@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/core/constants/stickers.dart';
@@ -17,6 +18,8 @@ import 'package:night_owl_ub/features/dm/screens/group_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 import 'package:night_owl_ub/features/dm/services/group_states.dart';
+import 'package:night_owl_ub/features/dm/services/lost_chat.dart';
+import 'package:night_owl_ub/features/dm/widgets/chat_media_preview.dart';
 import 'package:night_owl_ub/features/dm/widgets/group_avatar.dart';
 
 const _a = '10000000-0000-4000-8000-000000000001';
@@ -40,7 +43,7 @@ class _Recorder extends VoiceRecorder {
   }
 
   @override
-  Future<double> level() async => .5;
+  Future<double?> level() async => .5;
   @override
   Future<VoiceClip?> stop({bool leaveSession = false}) async =>
       VoiceClip('/fixture/voice.m4a', length);
@@ -64,11 +67,12 @@ class _Uploads extends ChatMediaPicker {
   @override
   Future<Uint8List?> groupPhoto() async => Uint8List(3);
   @override
-  Future<List<ChatMediaPick>> gallery() async =>
+  Future<List<ChatMediaPick>> gallery({void Function()? onMore}) async =>
       [for (var i = 0; i < 3; i++) ChatMediaPick.photo(_png)];
   @override
   Future<String> uploadPhoto(Uint8List bytes, String ownerId) async {
     await gate?.future;
+    if (fail) throw Exception('offline');
     return '$ownerId/3.jpg';
   }
 
@@ -1181,6 +1185,75 @@ void main() {
     // The words being written are not touched by a sticker.
     expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text, '😀');
+    // A tap beside the messages puts the panel away.
+    await tester.tapAt(const Offset(8, 200));
+    await tester.pumpAndSettle();
+    expect(find.text('Owl'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a photo taken while Android closed the app opens in its group',
+      (tester) async {
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, __) => const Scaffold()),
+      GoRoute(
+          path: '/group/:id',
+          builder: (_, state) =>
+              GroupThreadScreen(groupId: state.pathParameters['id']!)),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(overrides: [
+      groupStatesProvider.overrideWith((_) => Stream.value(states))
+    ], child: MaterialApp.router(routerConfig: router)));
+    unawaited(openLostChat(router, _a, (
+      kind: 'group:$_group',
+      note: {'text': 'tonight'},
+      files: [XFile.fromData(_png, path: '/cache/photo.jpg')],
+    )));
+    // The preview decodes the picture off the test clock: pump by hand.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(ChatMediaPreview), findsOneWidget);
+    await tester.tap(find.byTooltip('Болих'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'tonight');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a poll that was begun waits for the next time', (tester) async {
+    intercept = (r) async => r.url.path.endsWith('/rpc/create_group_poll')
+        ? json(r, _poll)
+        : null;
+    Future<void> open() async {
+      await tester.tap(find.byKey(const ValueKey('chat-attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('attach-poll')));
+      await tester.pumpAndSettle();
+    }
+
+    await mount(tester);
+    await open();
+    await tester.enterText(
+        find.byKey(const ValueKey('poll-question')), 'Where?');
+    await tester.enterText(find.byKey(const ValueKey('poll-choice-0')), 'Moon');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('poll-question')), findsNothing);
+    await open();
+    expect(find.text('Where?'), findsOneWidget);
+    expect(find.text('Moon'), findsOneWidget);
+    await tester.enterText(
+        find.byKey(const ValueKey('poll-choice-1')), 'Sugar');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('poll-send')));
+    await tester.pumpAndSettle();
+    // Sent: the next one begins empty.
+    await open();
+    expect(find.text('Moon'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1293,11 +1366,29 @@ void main() {
       expect(sentMessages(), isEmpty);
     });
 
-    testWidgets('leaving the chat stops the recording', (tester) async {
+    testWidgets('leaving the chat asks before a recording is thrown away',
+        (tester) async {
       await mount(tester);
+      await tester.tap(find.byTooltip('Emoji / Sticker'));
+      await tester.pumpAndSettle();
       await record(tester);
       await tester.tap(find.byTooltip('Буцах'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Болих'));
+      await tester.pumpAndSettle();
+      expect(find.text('0:03'), findsOneWidget);
+      await tester.tap(find.byTooltip('Буцах'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('voice-delete')));
+      await tester.pumpAndSettle();
+      // The panel that was open before does not come back.
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Sticker'), findsNothing);
+      expect(recorder.cancelled, 0);
+
+      // The chat can also be taken away without a question.
+      await record(tester);
+      await tester.pumpWidget(const SizedBox());
       expect(recorder.cancelled, 1);
       expect(tester.takeException(), isNull);
     });
@@ -1391,6 +1482,27 @@ void main() {
       await tester.pumpAndSettle();
       expect([for (final sent in sentMessages()) sent['body']],
           [chatPhotoLabel, chatPhotoLabel, 'tonight']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('photos that fail after the group was left are counted',
+        (tester) async {
+      uploads
+        ..gate = Completer<void>()
+        ..fail = true;
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey('chat-photo')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('chat-preview-send')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byTooltip('Буцах'));
+      await tester.pumpAndSettle();
+      uploads.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Илгээгдээгүй зураг, бичлэг: 3'), findsOneWidget);
+      expect(find.text('Илгээж чадсангүй. Дахин оролдоно уу.'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

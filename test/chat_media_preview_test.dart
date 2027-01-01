@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image/image.dart' as img;
+import 'package:night_owl_ub/core/widgets/dark_system_ui.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_media_preview.dart';
 
@@ -174,7 +175,7 @@ void main() {
     }, send: (pick, caption) async {
       went.add('${pick.photo!.length}$caption');
       return (answers..moveNext()).current;
-    });
+    }, left: () => false, lost: (_) => fail('asked about in the preview'));
     expect(sent, isTrue);
     expect(shown, [4, 2, 2]);
     expect(went, ['1', '2', '3', '3', '4typed!!!']);
@@ -185,8 +186,92 @@ void main() {
         await previewAndSendMedia(photos,
             caption: '',
             preview: (_, __) async => null,
-            send: (_, __) => fail('sent')),
+            send: (_, __) => fail('sent'),
+            left: () => false,
+            lost: (_) => fail('nothing was lost')),
         isFalse);
+  });
+
+  test('after the chat was left the rest goes on; what stayed is counted',
+      () async {
+    final photos = [
+      for (var i = 1; i <= 4; i++) ChatMediaPick.photo(Uint8List(i))
+    ];
+    final went = <int>[], lost = <int>[];
+    var previews = 0;
+    final sent = await previewAndSendMedia(photos,
+        caption: 'typed',
+        preview: (left, caption) async {
+          previews++;
+          return ChatMediaDraft(left, caption: caption);
+        },
+        // The second never goes, the third does at the second try.
+        send: (pick, _) async {
+          went.add(pick.photo!.length);
+          return switch (pick.photo!.length) {
+            2 => false,
+            3 => went.where((size) => size == 3).length > 1,
+            _ => true,
+          };
+        },
+        left: () => went.isNotEmpty,
+        lost: lost.add);
+    expect(went, [1, 2, 2, 3, 3, 4]);
+    expect(lost, [1]);
+    expect(previews, 1);
+    expect(sent, isTrue);
+  });
+
+  testWidgets('back asks before work is given up, and not for nothing',
+      (tester) async {
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await settle();
+    }
+
+    final question = find.byType(AlertDialog);
+    Future<void> answer({required bool leave}) async {
+      await tester.tap(leave
+          ? find.byKey(const ValueKey('leave-confirm'))
+          : find.descendant(of: question, matching: find.byType(TextButton)));
+      await settle();
+    }
+
+    // One photo nobody touched.
+    var result = await open(tester, _redBlue());
+    expect(find.byType(DarkSystemUi), findsOneWidget);
+    await back();
+    expect(result(), (true, null));
+    // Several.
+    result = await open(tester, _redBlue(), [ChatMediaPick.photo(_redBlue())]);
+    await back();
+    expect(question, findsOneWidget);
+    await answer(leave: false);
+    expect(result().$1, isFalse);
+    // A line drawn from the edge of the screen is a back as well.
+    await tester.tap(find.byKey(const ValueKey('photo-draw')));
+    await settle();
+    await back();
+    expect(question, findsNothing);
+    expect(find.byKey(const ValueKey('chat-preview-rotate')), findsOneWidget);
+    await back();
+    await answer(leave: true);
+    expect(result(), (true, null));
+    // One that was turned.
+    result = await open(tester, _redBlue());
+    await tester.tap(find.byKey(const ValueKey('chat-preview-rotate')));
+    await settle();
+    await tester.tap(find.byTooltip('Болих'));
+    await settle();
+    expect(question, findsOneWidget);
+    await answer(leave: true);
+    expect(result(), (true, null));
   });
 
   testWidgets('closing the preview returns nothing', (tester) async {

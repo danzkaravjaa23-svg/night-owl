@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/services/screen_cache.dart';
+import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -122,32 +124,43 @@ class GroupPollCard extends StatelessWidget {
 
 String get pollFailedText => tr('Санал асуулга илгээж чадсангүй. Дахин оролдоно уу.');
 
-/// Writes a poll. Null when the person backs out. [failed] is one that could
-/// not be sent: it opens as it was written.
-Future<PollDraft?> showCreatePoll(BuildContext context, {PollDraft? failed}) =>
+/// Polls that were begun and not sent, by group. In memory only, like the words
+/// in the field of a chat.
+final _begun = ScreenCache<PollDraft>(capacity: 5);
+
+/// Writes a poll for [group]. Null when the person backs out: what was written
+/// then stands there the next time. [failed] is one that could not be sent: it
+/// opens as it was written.
+Future<PollDraft?> showCreatePoll(BuildContext context,
+        {required String group, PollDraft? failed}) =>
     showAppSheet<PollDraft>(
-        context: context, builder: (_) => _CreatePollSheet(failed));
+        context: context, builder: (_) => _CreatePollSheet(group, failed));
 
 class _CreatePollSheet extends StatefulWidget {
+  final String group;
   final PollDraft? failed;
-  const _CreatePollSheet(this.failed);
+  const _CreatePollSheet(this.group, this.failed);
   @override
   State<_CreatePollSheet> createState() => _CreatePollSheetState();
 }
 
 class _CreatePollSheetState extends State<_CreatePollSheet> {
   static const _most = 10;
-  late final _question = TextEditingController(text: widget.failed?.question);
+  final _me = SupabaseService.currentUser?.id;
+  late final _key = ScreenCache.key(_me, widget.group);
+  late final _from = widget.failed ?? _begun.get(_key);
+  late final _question = TextEditingController(text: _from?.question);
   late final _options = [
     // Two empty lines for a new poll, one more for a written one.
     for (final option in [
-      ...?widget.failed?.options,
-      if (widget.failed == null) '',
+      ...?_from?.options,
+      if (_from?.options.isEmpty ?? true) '',
       ''
     ].take(_most))
       TextEditingController(text: option)
   ];
-  late bool _multiple = widget.failed?.multiple ?? false;
+  late bool _multiple = _from?.multiple ?? false;
+  bool _sent = false;
 
   @override
   void initState() {
@@ -178,6 +191,13 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
 
   @override
   void dispose() {
+    // Back, a pull and a tap beside the sheet all close it.
+    final draft = PollDraft(_question.text.trim(), _written, _multiple);
+    if (_sent || (draft.question.isEmpty && draft.options.isEmpty)) {
+      _begun.remove(_key);
+    } else if (_me == SupabaseService.currentUser?.id) {
+      _begun.put(_key, draft);
+    }
     _question.dispose();
     for (final option in _options) {
       option.dispose();
@@ -258,8 +278,11 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
                   key: const ValueKey('poll-send'),
                   label: tr('Группт илгээх'),
                   onPressed: _ready
-                      ? () => Navigator.of(context).pop(
-                          PollDraft(_question.text.trim(), _written, _multiple))
+                      ? () {
+                          _sent = true;
+                          Navigator.of(context).pop(PollDraft(
+                              _question.text.trim(), _written, _multiple));
+                        }
                       : null),
             ),
           ]),

@@ -63,7 +63,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
   final _levels = <double>[];
   Timer? _timer;
   VoiceClip? _clip; // recorded and waiting to be sent
-  bool _recording = false, _sending = false, _closed = false;
+  bool _recording = false, _sending = false, _closed = false, _asking = false;
 
   @override
   void initState() {
@@ -103,11 +103,13 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
 
   Future<void> _onTick() async {
     if (_clock.elapsed >= VoiceRecorder.maxLength) return _finish();
-    double level = 0;
-    try {
-      level = await VoiceRecorder.instance.level();
-    } catch (_) {}
+    final level = await VoiceRecorder.instance
+        .level()
+        .catchError((Object _) => 0.0);
     if (!mounted || !_recording) return;
+    // A phone call, or a message that is played, has ended it: what is said
+    // from here on would be lost without a word.
+    if (level == null) return _finish();
     setState(() {
       _levels.add(level);
       if (_levels.length > _bars) _levels.removeAt(0);
@@ -163,6 +165,34 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
     _close();
   }
 
+  /// Android's back ends the recording and asks before it is deleted.
+  Future<void> _back() async {
+    if (_asking) return;
+    _asking = true;
+    await _finish();
+    if (!mounted || _closed) return;
+    final sure = _clip == null ||
+        await showDialog<bool>(
+                context: context,
+                builder: (dialog) => AlertDialog(
+                        title: Text(tr('Дуут мессежийг устгах уу?')),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(dialog, false),
+                              child: Text(tr('Болих'))),
+                          FilledButton(
+                              key: const ValueKey('voice-delete'),
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.dangerFill,
+                                  foregroundColor: Colors.white),
+                              onPressed: () => Navigator.pop(dialog, true),
+                              child: Text(tr('Устгах'))),
+                        ])) ==
+            true;
+    _asking = false;
+    if (sure) _close();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Nobody is recorded behind a closed app.
@@ -187,7 +217,14 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
       if (call != null) _finish(leaveSession: true);
     });
     final length = _clip?.length ?? _clock.elapsed;
-    return Padding(
+    return PopScope(
+      // One on its way arrives also when the chat is left. The iPhone has no
+      // such button, and its edge swipe would stop working.
+      canPop: _sending || defaultTargetPlatform != TargetPlatform.android,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.x4, AppSpacing.x1, AppSpacing.x4, AppSpacing.x3),
       child: Row(children: [
@@ -254,7 +291,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar>
           ),
         ),
       ]),
-    );
+    ));
   }
 }
 
@@ -307,8 +344,13 @@ class VoiceMessageTile extends StatefulWidget {
   State<VoiceMessageTile> createState() => _VoiceMessageTileState();
 }
 
-class _VoiceMessageTileState extends State<VoiceMessageTile> {
+class _VoiceMessageTileState extends State<VoiceMessageTile>
+    with AutomaticKeepAliveClientMixin {
   static final _playing = ValueNotifier<Object?>(null);
+
+  /// Who listens may read on: the row is kept while it plays out of sight.
+  @override
+  bool get wantKeepAlive => _player?.value.isPlaying ?? false;
 
   /// Kept for every voice message until the app is closed.
   static double _speed = 1;
@@ -363,11 +405,14 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
     } catch (error) {
       debugPrint('voice message failed: $error');
       if (!identical(_player, next)) unawaited(next?.dispose());
-      if (!mounted) return;
-      setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Дуут мессежийг тоглуулж чадсангүй'))));
+      if (mounted) _failed();
     }
+  }
+
+  void _failed() {
+    setState(() => _loading = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Дуут мессежийг тоглуулж чадсангүй'))));
   }
 
   void _faster() {
@@ -382,7 +427,15 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
   void _onPlayer() {
     final player = _player;
     if (!mounted || player == null) return;
-    _keepAwake(player.value.isPlaying);
+    if (player.value.hasError) {
+      // It never plays again. The next tap makes a new one, with a new address.
+      _player = null;
+      player.removeListener(_onPlayer);
+      unawaited(player.dispose());
+    }
+    _keepAwake(wantKeepAlive);
+    updateKeepAlive();
+    if (_player == null) return _failed();
     if (player.value.isCompleted && !player.value.isPlaying) {
       // Back to the beginning, ready to be heard again.
       if (player.value.position > Duration.zero) player.seekTo(Duration.zero);
@@ -402,6 +455,7 @@ class _VoiceMessageTileState extends State<VoiceMessageTile> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final value = _player?.value;
     final playing = value?.isPlaying ?? false;
     final length = value?.duration ?? widget.length ?? Duration.zero;

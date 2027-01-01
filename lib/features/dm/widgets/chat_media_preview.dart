@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/ask_leave.dart';
+import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/network_video.dart';
 import '../../../core/widgets/photo_editor.dart';
 import '../services/chat_media.dart';
@@ -20,21 +22,27 @@ class ChatMediaDraft {
 /// photo can be cropped, given a colour look, drawn and written on, a caption
 /// added, and nothing is sent until Send is pressed. Several stand in a row
 /// below, where each can be opened or taken out. Returns null when the person
-/// backs out.
+/// backs out. [typed] are words that stand in the chat's field as well.
 Future<ChatMediaDraft?> showChatMediaPreview(
         BuildContext context, List<ChatMediaPick> picks,
-        {required String recipient, String caption = ''}) =>
+        {required String recipient, String caption = '', String typed = ''}) =>
     Navigator.of(context, rootNavigator: true).push<ChatMediaDraft>(
         MaterialPageRoute(
             fullscreenDialog: true,
             builder: (_) => ChatMediaPreview(
-                picks: picks, recipient: recipient, caption: caption)));
+                picks: picks,
+                recipient: recipient,
+                caption: caption,
+                typed: typed)));
 
 /// Sends [picks] one after another from the preview, the caption with the
 /// last. [send] answers true when it was sent, null when it may have been and
 /// false when not: what is left then opens in the preview again, with its
 /// edits and words. What may have been sent does not, as the chat has to be
 /// looked at first. True when the last, and so the caption, was sent.
+///
+/// Once the chat was left ([left]) nobody can be asked: what was not sent is
+/// tried once more, the rest goes on, and [lost] is told how many stayed.
 Future<bool> previewAndSendMedia(
   List<ChatMediaPick> picks, {
   required String caption,
@@ -42,6 +50,8 @@ Future<bool> previewAndSendMedia(
           List<ChatMediaPick> picks, String caption)
       preview,
   required Future<bool?> Function(ChatMediaPick pick, String caption) send,
+  required bool Function() left,
+  required void Function(int count) lost,
 }) async {
   bool? sent;
   while (picks.isNotEmpty) {
@@ -49,22 +59,30 @@ Future<bool> previewAndSendMedia(
     if (draft == null) return false;
     picks = [...draft.picks];
     caption = draft.caption;
+    var stayed = 0;
     do {
-      sent = await send(picks.first, picks.length == 1 ? caption : '');
-      if (sent != false) picks.removeAt(0);
-    } while (sent == true && picks.isNotEmpty);
+      final words = picks.length == 1 ? caption : '';
+      sent = await send(picks.first, words);
+      if (sent == false && left()) {
+        sent = await send(picks.first, words);
+        if (sent == false) stayed++;
+      }
+      if (sent != false || left()) picks.removeAt(0);
+    } while ((sent == true || left()) && picks.isNotEmpty);
+    if (stayed > 0) lost(stayed);
   }
   return sent == true;
 }
 
 class ChatMediaPreview extends StatefulWidget {
   final List<ChatMediaPick> picks;
-  final String recipient, caption;
+  final String recipient, caption, typed;
   const ChatMediaPreview(
       {super.key,
       required this.picks,
       required this.recipient,
-      this.caption = ''});
+      this.caption = '',
+      this.typed = ''});
 
   @override
   State<ChatMediaPreview> createState() => _ChatMediaPreviewState();
@@ -121,6 +139,17 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(tr('Зургийг засаж чадсангүй. Дахин оролдоно уу.'))));
     }
+  }
+
+  /// The cross, and Android's back. What was chosen together, edited or
+  /// written is not thrown away unasked, nor while it is being prepared.
+  Future<void> _leave() async {
+    if (_busy) return;
+    final worked = _picks.length > 1 ||
+        _caption.text.trim() != widget.typed ||
+        _edits[_picks[_at]]?.untouched == false;
+    if (worked && !await askToLeave(context)) return;
+    if (mounted) Navigator.of(context).pop();
   }
 
   /// The caption field and the send button.
@@ -258,7 +287,15 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
     // How far the keyboard rises above the safe area's bottom edge.
     final lift = (media.viewInsets.bottom - media.viewPadding.bottom)
         .clamp(0.0, double.infinity);
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (popped || _busy) return;
+        // Also a line that was drawn from the edge of the screen.
+        edit?.tool == PhotoTool.draw ? edit!.use(PhotoTool.crop) : _leave();
+      },
+      child: DarkSystemUi(
+      child: Scaffold(
       backgroundColor: Colors.black,
       // The picture keeps its place and size when the keyboard opens: only
       // the caption row rides up over it. Resizing the picture area would
@@ -274,8 +311,7 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
                 child: Row(children: [
                   IconButton(
                       tooltip: tr('Болих'),
-                      onPressed:
-                          _busy ? null : () => Navigator.of(context).pop(),
+                      onPressed: _busy ? null : _leave,
                       icon: const Icon(Icons.close_rounded,
                           color: Colors.white, size: 28)),
                   Expanded(
@@ -314,6 +350,6 @@ class _ChatMediaPreviewState extends State<ChatMediaPreview> {
           Positioned(left: 0, right: 0, bottom: lift, child: _captionRow()),
         ]),
       ),
-    );
+    )));
   }
 }

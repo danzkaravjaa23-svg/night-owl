@@ -83,6 +83,9 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   bool _loading = true;
   bool _error = false;
   bool _loadInFlight = false;
+
+  /// An answer that never comes would hold back every later load.
+  static const _longest = Duration(seconds: 15);
   final _notesKey = GlobalKey<NotesRowState>();
 
   /// Live reload: a new or newly (un)read incoming message refreshes the
@@ -194,6 +197,22 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     });
   }
 
+  /// Android's back leaves the search or the archive before the page.
+  Future<bool> _back() async {
+    if ((_search.isEmpty && !_showArchived) ||
+        !TickerMode.of(context) || // another tab is in front
+        ModalRoute.isCurrentOf(context) == false ||
+        Navigator.of(context, rootNavigator: true).canPop()) {
+      return false;
+    }
+    _searchCtrl.clear();
+    setState(() {
+      if (_search.isEmpty) _showArchived = false;
+      _search = '';
+    });
+    return true;
+  }
+
   /// Reloads now, or exactly once more after the load already in flight.
   /// Also used after a thread closes or a row action: a live reload may be
   /// in flight then, and its rows predate the change.
@@ -249,7 +268,8 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               '*, sender:profiles!sender_id(id,username,avatar_url,last_seen_at), receiver:profiles!receiver_id(id,username,avatar_url,last_seen_at)')
           .or('sender_id.eq.$me,receiver_id.eq.$me')
           .order('created_at', ascending: false)
-          .limit(400);
+          .limit(400)
+          .timeout(_longest);
       if (!_active) return;
 
       final Map<String, Map<String, dynamic>> seen = {};
@@ -389,7 +409,8 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     var groups = _groups;
     var groupError = false;
     try {
-      groups = await GroupService.myGroups(ownerId: ownerId);
+      groups =
+          await GroupService.myGroups(ownerId: ownerId).timeout(_longest);
     } catch (_) {
       // A group-service outage must not hide successful direct conversations.
       groupError = true;
@@ -494,7 +515,9 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   /// Зөвшөөрөгдсөн хуучин missing-RPC тохиолдолд л null/fallback буцаана.
   Future<List<Map<String, dynamic>>?> _loadViaRpc(String me) async {
     try {
-      final rows = await SupabaseService.client.rpc('dm_conversations');
+      final rows = await SupabaseService.client
+          .rpc('dm_conversations')
+          .timeout(_longest);
       final list = (rows as List).cast<Map<String, dynamic>>();
       final conversations = <Map<String, dynamic>>[];
       final partners = <String>{};
@@ -667,7 +690,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     final filtered = _filtered;
     final filteredGroups = _filteredGroups;
 
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: AppColors.bgBase,
       body: SafeArea(
           bottom: false,
@@ -822,6 +845,9 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
         )),
       ])),
     );
+    return Router.maybeOf(context) == null
+        ? page
+        : BackButtonListener(onBackButtonPressed: _back, child: page);
   }
 }
 

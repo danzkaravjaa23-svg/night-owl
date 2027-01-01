@@ -210,6 +210,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('back leaves the search, then the archive, then the page',
+      (tester) async {
+    await _pumpDm(tester);
+    final entry = find.byKey(const ValueKey('archived-chats'));
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'see you');
+    await tester.pumpAndSettle();
+    expect(find.text('Хайлтын илэрц'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Хайлтын илэрц'), findsNothing);
+    expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+        isEmpty);
+    expect(entry, findsNothing);
+    expect(find.text('anna'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(entry, findsOneWidget);
+    expect(find.text('bold'), findsOneWidget);
+    // Nothing is open any more: the phone goes on with it.
+    expect(await tester.binding.handlePopRoute(), isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a chat is archived from its menu and leaves the list',
       (tester) async {
     await _pumpDm(tester);

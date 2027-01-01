@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -22,7 +25,9 @@ import 'package:night_owl_ub/core/utils/chat_links.dart';
 import 'package:night_owl_ub/core/widgets/owl_sticker.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_thread_screen.dart';
 import 'package:night_owl_ub/features/dm/widgets/message_text.dart';
+import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
+import 'package:night_owl_ub/features/dm/services/lost_chat.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_media_preview.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_shared.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_video.dart';
@@ -42,9 +47,13 @@ final _png = base64Decode(
 class _Picker extends ChatMediaPicker {
   int photos = 0, videos = 0, uploads = 0;
   bool tooLarge = false, offline = false;
+  Completer<void>? choosing; // the phone prepares what was chosen
   @override
-  Future<List<ChatMediaPick>> gallery() async =>
-      [for (var i = 0; i < several; i++) ChatMediaPick.photo(_png)];
+  Future<List<ChatMediaPick>> gallery({void Function()? onMore}) async {
+    await choosing?.future;
+    return [for (var i = 0; i < several; i++) ChatMediaPick.photo(_png)];
+  }
+
   int several = 1;
   Completer<void>? gate; // the photos wait for it
   @override
@@ -73,6 +82,22 @@ class _Picker extends ChatMediaPicker {
     uploads++;
     return '$ownerId/777.mp4';
   }
+}
+
+/// Records until something else ends it.
+class _Recorder extends VoiceRecorder {
+  bool ended = false;
+  @override
+  bool get available => true;
+  @override
+  Future<void> start() async {}
+  @override
+  Future<double?> level() async => ended ? null : .5;
+  @override
+  Future<VoiceClip?> stop({bool leaveSession = false}) async =>
+      const VoiceClip('/fixture/voice.m4a', Duration(seconds: 3));
+  @override
+  Future<void> cancel() async {}
 }
 
 /// A player that is ready at once and plays nothing.
@@ -131,6 +156,8 @@ void main() {
   late String blocked; // 'me': I blocked them, 'them': they blocked me
   late bool hides; // the server before 202612280103: from both of them
   late bool noBlocks; // the question about my blocks fails
+  late String name; // the other person's
+  late int chats; // how many a message can be sent on to
 
   http.Response json(http.Request request, Object? body, [int status = 200]) =>
       http.Response(jsonEncode(body), status,
@@ -183,7 +210,7 @@ void main() {
       return json(request, {'message': 'no fixture media'}, 400);
     }
     if (path.endsWith('/profiles')) {
-      return json(request, {'id': _peer, 'username': 'peer'});
+      return json(request, {'id': _peer, 'username': name});
     }
     if (path.endsWith('/get_relationship')) {
       relationshipChecks++;
@@ -219,7 +246,13 @@ void main() {
       if (name == 'my_chat_state') return json(request, const <Object>[]);
       if (name == 'dm_conversations') {
         return json(request, [
-          {'partner_id': _friend, 'partner_username': 'friend', 'last_at': '1'}
+          {'partner_id': _friend, 'partner_username': 'friend', 'last_at': '1'},
+          for (var i = 1; i < chats; i++)
+            {
+              'partner_id': '$i',
+              'partner_username': 'more $i',
+              'last_at': '0.${99 - i}' // the newest first
+            }
         ]);
       }
       if (name == 'conversation_reactions') return json(request, reactions);
@@ -230,8 +263,9 @@ void main() {
     return json(request, null);
   }
 
-  Future<void> render(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(390, 1000);
+  Future<void> render(WidgetTester tester,
+      {Size size = const Size(390, 1000)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -257,6 +291,8 @@ void main() {
     relationshipChecks = 0;
     blocked = '';
     hides = noBlocks = false;
+    name = 'peer';
+    chats = 1;
     unanswered = null;
     picker = _Picker();
     ChatMediaPicker.instance = picker;
@@ -668,6 +704,181 @@ void main() {
       ('$_me/3.jpg', 'from tonight')
     ]);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('while the phone prepares what was chosen the chat waits for it',
+      (tester) async {
+    Future<String> noted() async {
+      final kept = await SharedPreferences.getInstance();
+      return kept.getKeys().map(kept.get).join();
+    }
+
+    picker.choosing = Completer<void>();
+    await render(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-photo')));
+    await tester.pump();
+    expect(find.text('Бэлдэж байна…'), findsOneWidget);
+    // A second tap would open the picker again.
+    expect(find.byKey(const ValueKey('chat-photo')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('chat-attach')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('camera-photo')), findsNothing);
+    // Android may close the app meanwhile: it is written down for whom.
+    expect(await noted(), contains('chat:$_peer'));
+    picker.choosing!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ChatMediaPreview), findsOneWidget);
+    expect(await noted(), isNot(contains('chat:$_peer')));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a photo taken while Android closed the app opens in its chat',
+      (tester) async {
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, __) => const Scaffold()),
+      GoRoute(
+          path: '/dm/:id',
+          builder: (_, state) =>
+              DmThreadScreen(threadId: state.pathParameters['id']!)),
+    ]);
+    addTearDown(router.dispose);
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() async => tester.pumpWidget(const SizedBox()));
+    await tester.pumpWidget(
+        ProviderScope(child: MaterialApp.router(routerConfig: router)));
+    unawaited(openLostChat(router, _me, (
+      kind: 'chat:$_peer',
+      note: {'text': 'look at this'},
+      files: [XFile.fromData(_png, path: '/cache/photo.jpg')],
+    )));
+    // The preview decodes the picture off the test clock: pump by hand.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(ChatMediaPreview), findsOneWidget);
+    expect(find.text('look at this'), findsOneWidget);
+    await tester.tap(find.byTooltip('Болих'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'look at this');
+    expect(calls['send_chat_message'], isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a recording that something else ended waits to be sent',
+      (tester) async {
+    final recorder = VoiceRecorder.instance = _Recorder();
+    addTearDown(() => VoiceRecorder.instance = const VoiceRecorder());
+    await render(tester);
+    await tester.tap(find.byKey(const ValueKey('voice-start')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final runs = find.byIcon(Icons.fiber_manual_record_rounded);
+    expect(runs, findsOneWidget);
+    recorder.ended = true;
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(runs, findsNothing);
+    expect(find.text('0:03'), findsOneWidget);
+
+    // Back asks before it is thrown away.
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Дуут мессежийг устгах уу?'), findsOneWidget);
+    }
+
+    await back();
+    await tester.tap(find.text('Болих'));
+    await tester.pumpAndSettle();
+    expect(find.text('0:03'), findsOneWidget);
+    await back();
+    await tester.tap(find.byKey(const ValueKey('voice-delete')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('meet at nine'), findsOneWidget);
+    expect(calls['send_chat_message'], isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the emoji panel and the keyboard share one place',
+      (tester) async {
+    await render(tester);
+    final field = find.byType(TextField);
+    final panel = find.text('Sticker');
+    double foot() => tester.getBottomLeft(field).dy;
+    addTearDown(tester.view.resetViewInsets);
+    await tester.tap(field);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    final typing = foot();
+
+    /// The keyboard moves; the field stands on the higher of the two.
+    Future<void> keyboard(double height) async {
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      await tester.pump();
+      expect(foot(), closeTo(typing + 300 - math.max(height, 250), .01),
+          reason: 'keyboard $height');
+    }
+
+    await tester.tap(find.byTooltip('Emoji / Sticker'));
+    for (final height in [300.0, 280.0, 200.0, 60.0, 0.0]) {
+      await keyboard(height);
+    }
+    expect(panel, findsOneWidget);
+    // A finger held on the field, to paste, brings the keyboard back.
+    await tester.longPress(field);
+    for (final height in [0.0, 90.0, 270.0, 300.0]) {
+      await keyboard(height);
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(panel, findsNothing);
+    expect(foot(), closeTo(typing, .01));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('on a small phone the name of the other person is whole',
+      (tester) async {
+    name = 'bat_erdene';
+    await render(tester, size: const Size(360, 640));
+    final shown = find.descendant(
+        of: find.byWidgetPredicate((widget) => widget is PreferredSizeWidget),
+        matching: find.text(name));
+    expect(tester.renderObject<RenderParagraph>(shown).didExceedMaxLines,
+        isFalse);
+    // No button moved into the menu, and none became hard to hit.
+    for (final call in ['audio', 'video']) {
+      expect(tester.getSize(find.byKey(ValueKey('chat-call-$call'))),
+          const Size(40, 44));
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the last chat to send on to stands above the system buttons',
+      (tester) async {
+    chats = 20;
+    tester.view
+      ..padding = const FakeViewPadding(bottom: 48)
+      ..viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await render(tester);
+    await tester.longPress(find.byType(ChatVideoTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('forward-message')));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('more 1'), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.byKey(const ValueKey('forward-19'))).dy,
+        lessThanOrEqualTo(1000 - 48));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a clip that fails to go waits in the preview with its words',

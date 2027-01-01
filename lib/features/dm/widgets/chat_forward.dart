@@ -161,7 +161,9 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
                                   .copyWith(color: AppColors.textSecondary)));
                     }
                     return ListView(
-                        padding: const EdgeInsets.only(top: AppSpacing.x3),
+                        padding: EdgeInsets.only(
+                            top: AppSpacing.x3,
+                            bottom: MediaQuery.paddingOf(context).bottom),
                         children: [
                           for (final chat in shown)
                             ListTile(

@@ -1,7 +1,7 @@
 import '../../profile/widgets/block_report_sheet.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform;
+    show ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +16,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/lost_pick.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -39,6 +40,7 @@ import '../services/chat_typing.dart';
 import '../services/group_invites.dart';
 import '../services/group_polls.dart';
 import '../services/group_states.dart';
+import '../services/lost_chat.dart';
 import '../widgets/chat_attach_sheet.dart';
 import '../widgets/chat_attachment_tiles.dart';
 import '../widgets/chat_tokens.dart';
@@ -270,7 +272,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   bool _reading = false; // the messages were asked for and have not come yet
   int _subscriptionVersion = 0;
   bool _memberActionBusy = false;
-  bool _attaching = false; // a photo, video, voice message or file is going
+  // A photo, video, voice message or file is going, or still being chosen.
+  bool _attaching = false;
   bool _voice = false; // the recorder has the composer's place
   final _polls = <String, GroupPoll>{};
   final _pollVersions = <String, int>{}; // what [_polls] was read at
@@ -286,7 +289,12 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
   String get _myId => widget.accountId;
   String? get _draftKey => ScreenCache.key(_myId, widget.groupId);
   bool get _isCurrent => mounted && widget.isCurrent();
-  void _back() => context.canPop() ? context.pop() : context.go('/dm');
+  Future<void> _back() async {
+    // While a voice message is recorded its bar asks first.
+    if (_voice && await Navigator.maybePop(context)) return;
+    if (!mounted) return;
+    context.canPop() ? context.pop() : context.go('/dm');
+  }
 
   @override
   void initState() {
@@ -296,9 +304,15 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     _loadAbout();
     _ctrl.addListener(_syncCanSend);
     _ctrl.addListener(_tellTyping);
+    _composerFocus.addListener(_onComposerFocus);
     _scroll.addListener(_onScroll);
     _syncCanSend();
     _subscribe();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final lost = takeLostFiles(_draftKey);
+      if (lost.isNotEmpty) _pickMedia(() => ChatMediaPicker.picks(lost));
+    });
   }
 
   @override
@@ -660,9 +674,14 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
 
   /// Uploads something and sends its message. True when it was sent, null when
   /// it may have been ([MaybeSent]). The rest of several photos is sent also
-  /// after the group was left.
-  Future<bool?> _sendUpload(
-      Future<String> Function() upload, String body) async {
+  /// after the group was left; what then fails is [counted] and said at the
+  /// end.
+  Future<bool?> _sendUpload(Future<String> Function() upload, String body,
+      {bool counted = false}) async {
+    void failed(String message) {
+      if (mounted || !counted) _failed(message);
+    }
+
     if (SupabaseService.currentUser?.id != _myId || _attaching) return false;
     final reply = _replyTo?['id'] as String?;
     _attaching = true;
@@ -679,16 +698,16 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         _replyTo = null;
         if (mounted) setState(() {});
       }
-      if (sent != true) {
-        _failed(sent == null
-            ? MaybeSent.text
-            : tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
+      if (sent == null) {
+        _failed(MaybeSent.text);
+      } else if (!sent) {
+        failed(tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
       }
       return sent;
-    } on ChatVideoTooLarge {
-      _failed(tr('Хэт том байна. 50MB хүртэл илгээнэ.'));
+    } on ChatVideoTooLarge catch (error) {
+      failed(error.text);
     } catch (_) {
-      _failed(tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
+      failed(tr('Илгээж чадсангүй. Дахин оролдоно уу.'));
     } finally {
       _attaching = false;
       if (mounted) setState(() {});
@@ -703,11 +722,11 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     final picker = ChatMediaPicker.instance;
     switch (what) {
       case ChatAttachment.cameraPhoto:
-        await _pickMedia(picker.cameraPhoto);
+        await _pickMedia(picker.cameraPhoto, camera: true);
       case ChatAttachment.cameraVideo:
-        await _pickMedia(picker.cameraVideo);
+        await _pickMedia(picker.cameraVideo, camera: true);
       case ChatAttachment.gallery:
-        await _pickMedia(picker.gallery);
+        await _pickPhotos();
       case ChatAttachment.file:
         await _pickFile();
       case ChatAttachment.location:
@@ -721,7 +740,8 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
         PollDraft? failed;
         while (true) {
           if (!mounted || !_isCurrent) return;
-          final draft = await showCreatePoll(context, failed: failed);
+          final draft = await showCreatePoll(context,
+              group: widget.groupId, failed: failed);
           if (draft == null || !_isCurrent) return;
           try {
             await GroupService.createPoll(widget.groupId, draft);
@@ -737,16 +757,40 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     }
   }
 
+  /// Waits for what the person chooses, with the buttons dead and the spinner
+  /// on, as in a direct chat.
+  Future<T> _whileChoosing<T>(Future<T> Function() choose) async {
+    if (kIsWeb) return choose();
+    setState(() => _attaching = true);
+    await LostPick.opens(
+        _myId, 'group:${widget.groupId}', {'text': _ctrl.text});
+    try {
+      return await choose();
+    } finally {
+      unawaited(LostPick.answered());
+      _attaching = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _pickPhotos() =>
+      _pickMedia(() => ChatMediaPicker.instance.gallery(
+          onMore: () => _messenger.showSnackBar(
+              SnackBar(content: Text(ChatMediaPicker.onlySoMany)))));
+
   /// The photos and videos open in a preview first; nothing is sent straight
   /// from the picker.
-  Future<void> _pickMedia(Future<List<ChatMediaPick>> Function() source) async {
+  Future<void> _pickMedia(Future<List<ChatMediaPick>> Function() source,
+      {bool camera = false}) async {
     final List<ChatMediaPick> picks;
     try {
-      picks = await source();
+      picks = await _whileChoosing(source);
     } catch (_) {
       return _failed(
-          tr('Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.'),
-          settings: true);
+          camera
+              ? tr('Нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.')
+              : tr('Медиа сонгож чадсангүй. Дахин оролдоно уу.'),
+          settings: camera);
     }
     final picker = ChatMediaPicker.instance;
     await previewAndSendMedia(picks,
@@ -757,16 +801,21 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
             : null,
         send: (pick, caption) => switch (pick.video) {
               final video? => _sendUpload(() => picker.uploadVideo(video, _myId),
-                  caption.isEmpty ? chatVideoLabel : caption),
+                  caption.isEmpty ? chatVideoLabel : caption,
+                  counted: true),
               null => _sendUpload(() => picker.uploadPhoto(pick.photo!, _myId),
-                  caption.isEmpty ? chatPhotoLabel : caption),
-            });
+                  caption.isEmpty ? chatPhotoLabel : caption,
+                  counted: true),
+            },
+        left: () => !mounted,
+        lost: (count) =>
+            _failed(tr('Илгээгдээгүй зураг, бичлэг: {0}', [count])));
   }
 
   Future<void> _pickFile() async {
     ChatFile? file;
     try {
-      file = await ChatFiles.instance.pick();
+      file = await _whileChoosing(ChatFiles.instance.pick);
     } catch (_) {
       return _failed(tr('Файл сонгож чадсангүй.'));
     }
@@ -1222,6 +1271,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
     if (!mounted || !_isCurrent) return;
     setState(() => _memberActionBusy = false);
     if (ok == true) {
+      _voice = false; // nobody is left to send it to
       _back();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1254,14 +1304,16 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
 
   /// The panel stands where the keyboard stands, never above it.
   void _toggleEmoji() {
-    final open = !_showEmoji;
-    setState(() => _showEmoji = open);
-    open ? closeKeyboard() : _composerFocus.requestFocus();
+    if (_showEmoji) return _composerFocus.requestFocus();
+    setState(() => _showEmoji = true);
+    closeKeyboard();
   }
 
-  void _addEmoji(String e) {
-    _ctrl.text += e;
-    _ctrl.selection = TextSelection.collapsed(offset: _ctrl.text.length);
+  /// The keyboard comes, also for a finger that is held on the field to paste.
+  void _onComposerFocus() {
+    if (_composerFocus.hasFocus && _showEmoji) {
+      setState(() => _showEmoji = false);
+    }
   }
 
   @override
@@ -1297,6 +1349,9 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
               child: Stack(children: [
               Positioned.fill(
                   child: KeyboardDismissArea(
+                  onDismiss: () {
+                    if (_showEmoji) setState(() => _showEmoji = false);
+                  },
                   child: _loading
                       ? const _GroupSkeleton()
                       : _streamError
@@ -1581,12 +1636,6 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                               child: TextField(
                                                   controller: _ctrl,
                                                   focusNode: _composerFocus,
-                                                  onTap: () {
-                                                    if (_showEmoji) {
-                                                      setState(() =>
-                                                          _showEmoji = false);
-                                                    }
-                                                  },
                                                   minLines: 1,
                                                   maxLines:
                                                       chatComposerMaxLines,
@@ -1606,6 +1655,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                       counterText: '',
                                                       hintText:
                                                           tr('Мессеж бичих...'),
+                                                      hintMaxLines: 1,
                                                       hintStyle: AppTextStyles
                                                           .bodyMd
                                                           .copyWith(
@@ -1644,10 +1694,7 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                           'chat-photo'),
                                                       onPressed: _attaching
                                                           ? null
-                                                          : () => _pickMedia(
-                                                              ChatMediaPicker
-                                                                  .instance
-                                                                  .gallery),
+                                                          : _pickPhotos,
                                                       tooltip:
                                                           tr('Зураг, бичлэг илгээх'),
                                                       icon: SculptedIcon(
@@ -1669,8 +1716,10 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                             return VoiceStartButton(
                                                 onTap: _attaching
                                                     ? null
-                                                    : () => setState(
-                                                        () => _voice = true));
+                                                    : () => setState(() {
+                                                          _voice = true;
+                                                          _showEmoji = false;
+                                                        }));
                                           }
                                           final lit = canSend || _sending;
                                           return Semantics(
@@ -1714,10 +1763,12 @@ class _GroupThreadScreenState extends State<_ScopedGroupThread>
                                                   )));
                                         })),
                               ]))),
-                    if (_showEmoji && !_voice)
-                      ChatEmojiPanel(
-                          onEmoji: _addEmoji,
-                          onSticker: (s) => _send(s)),
+                    KeyboardPlace(
+                        open: _showEmoji,
+                        field: _composerFocus,
+                        child: ChatEmojiPanel(
+                            onEmoji: (e) => writeEmoji(_ctrl, e),
+                            onSticker: (s) => _send(s))),
                   ]))),
         ]),
       ]),

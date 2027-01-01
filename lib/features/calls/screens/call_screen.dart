@@ -13,10 +13,12 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/dark_system_ui.dart';
 import '../../../core/widgets/keyboard_dismiss_area.dart';
 import '../../../core/widgets/permission_hint.dart';
 import '../../live/services/media_service.dart';
 import '../services/call_kit.dart';
+import '../services/call_notice.dart';
 import '../services/call_sounds.dart';
 import '../services/call_video_filters.dart';
 import '../services/camera_switch.dart';
@@ -145,8 +147,18 @@ Future<lk.Room> openRoom(MediaGrant grant) async {
 typedef RoomConnector = Future<lk.Room> Function(MediaGrant grant,
     {required bool camera, bool microphone});
 
+/// The grant of a call, which can be hung up while its room is still joined.
+class CallGrant extends MediaGrant {
+  final bool Function() wanted;
+  CallGrant(MediaGrant grant, {required this.wanted})
+      : super(url: grant.url, token: grant.token);
+}
+
 Future<lk.Room> connectLiveKitRoom(MediaGrant grant,
     {required bool camera, bool microphone = true}) async {
+  // Hung up meanwhile, a call opens neither microphone nor camera, and the
+  // phone does not ask for them.
+  bool wanted() => grant is! CallGrant || grant.wanted();
   // Somebody who only listens hears it loud: LiveKit keeps the last choice for
   // the whole app, and a voice call leaves the earpiece.
   if (!microphone) await lk.Hardware.instance.setSpeakerphoneOn(true);
@@ -154,12 +166,12 @@ Future<lk.Room> connectLiveKitRoom(MediaGrant grant,
   // A call answered on the lock screen cannot use the camera (and may not
   // be allowed the microphone yet): it still connects, and they can be
   // turned on from the call screen.
-  if (microphone) {
+  if (microphone && wanted()) {
     try {
       await room.localParticipant?.setMicrophoneEnabled(true);
     } catch (_) {}
   }
-  if (camera) {
+  if (camera && wanted()) {
     try {
       await room.localParticipant?.setCameraEnabled(true);
     } catch (_) {}
@@ -221,9 +233,13 @@ class _CallScreenState extends ConsumerState<CallScreen>
   /// The app was in the background (not only covered) since it was in front.
   bool _away = false;
 
-  /// [_ringTimer] ends the ringing, and then a call that nobody joins.
-  Timer? _ringTimer, _clock;
+  /// [_ringTimer] ends the ringing, and then a call that nobody joins;
+  /// [_asking] runs while it rings out behind another app.
+  Timer? _ringTimer, _clock, _asking;
   DateTime? _connectedAt;
+
+  /// LiveKit has lost the connection and looks for it.
+  bool _restoring = false;
   bool _micOn = true, _cameraOn = true, _speaker = false, _front = true;
 
   /// Set while the other camera starts.
@@ -275,7 +291,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _cameraOn = widget.args.video;
     _watch = _media
         .watchCall(widget.args.callId)
-        .listen(_onCall, onError: (Object _) {});
+        .listen((call) => _onStatus(call.status), onError: (Object _) {});
     _callKitEvents = _callKit.events
         .where((event) => event.callId == widget.args.callId)
         .listen(_onCallKit);
@@ -365,7 +381,18 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (state == AppLifecycleState.paused && _cameraOn && _room != null) {
       unawaited(_setCamera(false));
     }
+    // The live channel sleeps with the app: it is asked instead, or the tone
+    // would go on long after the other person declined.
+    if (state == AppLifecycleState.paused && _stage == _Stage.ringingOut) {
+      _asking ??= Timer.periodic(const Duration(seconds: 3), (timer) async {
+        if (_stage != _Stage.ringingOut) return timer.cancel();
+        final status = await _media.callStatus(widget.args.callId);
+        if (status != null) _onStatus(status);
+      });
+    }
     if (state != AppLifecycleState.resumed) return;
+    _asking?.cancel();
+    _asking = null;
     final wasAway = _away;
     _away = false;
     // Back on once the app is seen, also when it was answered on the lock
@@ -390,9 +417,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (_micOn && _room != null) _awake.inCall(true);
   }
 
-  void _onCall(CallInfo call) {
+  void _onStatus(String status) {
     if (!mounted || _stage == _Stage.ended) return;
-    switch (call.status) {
+    switch (status) {
       case 'accepted':
         if (!widget.args.outgoing && _stage == _Stage.ringingIn && !_busy) {
           // On another phone of mine. Not _finish: that would end it there.
@@ -439,6 +466,15 @@ class _CallScreenState extends ConsumerState<CallScreen>
       });
     }
     _syncSound();
+    if (_room != null) unawaited(_askNotice());
+  }
+
+  /// Once both talk, and never over a ringing call: whether Android may show
+  /// the notice that leads back here from another app. A yes puts it up.
+  Future<void> _askNotice() async {
+    if (await askForCallNotice() && _micOn && _room != null) {
+      _awake.inCall(true);
+    }
   }
 
   Future<void> _join() async {
@@ -450,7 +486,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
       // Before the first words are heard: LiveKit begins with the last choice
       // of the whole app, and with the loudspeaker.
       await lk.Hardware.instance.setSpeakerphoneOn(_speaker);
-      final room = await ref.read(roomConnectorProvider)(grant, camera: camera);
+      final room = await ref.read(roomConnectorProvider)(
+          CallGrant(grant, wanted: () => mounted && _stage != _Stage.ended),
+          camera: camera);
       if (!mounted || _stage == _Stage.ended) {
         await room.disconnect();
         await room.dispose();
@@ -471,12 +509,22 @@ class _CallScreenState extends ConsumerState<CallScreen>
             _finish(tr('Дуудлага дууслаа'));
           }
         })
+        ..on<lk.ReconnectingEvent>((_) {
+          if (mounted) setState(() => _restoring = true);
+        })
+        ..on<lk.RoomReconnectedEvent>((_) {
+          if (mounted) setState(() => _restoring = false);
+        })
         ..on<lk.RoomDisconnectedEvent>((_) {
           if (_stage != _Stage.ended) _close(tr('Холболт тасарлаа'));
         });
       // The screen goes dark at the ear while a voice call is on the earpiece.
       if (!_video) _awake.proximity(!_speaker);
-      if (!widget.args.outgoing) _markConnected();
+      if (!widget.args.outgoing) {
+        _markConnected();
+      } else if (_stage == _Stage.connected) {
+        unawaited(_askNotice()); // answered before the room was joined
+      }
       // Already in the room before its events were listened to.
       if (_partner != null) _answered();
       // The buttons were pressed, or the app left, while the room was joined.
@@ -595,6 +643,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     unawaited(_callKit.end(widget.args.callId));
     _ringTimer?.cancel();
     _clock?.cancel();
+    _asking?.cancel();
     setState(() {
       _stage = _Stage.ended;
       _endText = text;
@@ -632,6 +681,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (_held) _awake.release();
     _ringTimer?.cancel();
     _clock?.cancel();
+    _asking?.cancel();
     _watch?.cancel();
     if (_stage != _Stage.ended) {
       unawaited(_media.endCall(widget.args.callId).catchError((Object _) {}));
@@ -659,7 +709,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
             ? tr('Видео дуудлага ирж байна')
             : tr('Дуут дуудлага ирж байна'),
         _Stage.connecting => tr('Холбогдож байна…'),
-        _Stage.connected => _elapsed(),
+        _Stage.connected =>
+          _restoring ? tr('Холболт сэргэж байна…') : _elapsed(),
         _Stage.ended => _endText,
       };
 
@@ -778,7 +829,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     final on = !_speaker;
     setState(() => _speaker = on);
     if (!_video && _room != null) _awake.proximity(!on);
-    await lk.Hardware.instance.setSpeakerphoneOn(on);
+    // Pressed, it is loud also while earphones or a car are connected.
+    await lk.Hardware.instance
+        .setSpeakerphoneOn(on, forceSpeakerOutput: on);
   }
 
   /// The call as a small window in a corner: the other person's picture (or
@@ -879,7 +932,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
     if (inLayer && shown.small) {
       return _buildSmall(context, remote);
     }
-    return Scaffold(
+    return DarkSystemUi(
+      child: Scaffold(
       backgroundColor: Colors.black,
       resizeToAvoidBottomInset: false,
       body: Stack(fit: StackFit.expand, children: [
@@ -942,43 +996,40 @@ class _CallScreenState extends ConsumerState<CallScreen>
                 _video &&
                 _stage != _Stage.ringingIn &&
                 _stage != _Stage.ended) ...[
-              SizedBox(
-                  height: 40,
-                  child: ListView.separated(
-                      key: const ValueKey('call-filters'),
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: kCallVideoFilters.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(width: AppSpacing.x2),
-                      itemBuilder: (_, index) {
-                        final filter = kCallVideoFilters[index];
-                        final chosen = filter.id == _filter;
-                        return Material(
-                          color: chosen
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.16),
-                          shape: const StadiumBorder(),
-                          child: InkWell(
-                            key: ValueKey('call-filter-${filter.id}'),
-                            customBorder: const StadiumBorder(),
-                            onTap: () => _pickFilter(filter.id),
-                            child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 10),
-                                child: Text(tr(filter.label),
-                                    style: AppTextStyles.labelMd.copyWith(
-                                        color: chosen
-                                            ? Colors.black
-                                            : Colors.white))),
-                          ),
-                        );
-                      })),
+              // As tall as large text makes them.
+              SingleChildScrollView(
+                  key: const ValueKey('call-filters'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(spacing: AppSpacing.x2, children: [
+                    for (final filter in kCallVideoFilters)
+                      Material(
+                        color: filter.id == _filter
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.16),
+                        shape: const StadiumBorder(),
+                        child: InkWell(
+                          key: ValueKey('call-filter-${filter.id}'),
+                          customBorder: const StadiumBorder(),
+                          onTap: () => _pickFilter(filter.id),
+                          child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              child: Text(tr(filter.label),
+                                  style: AppTextStyles.labelMd.copyWith(
+                                      color: filter.id == _filter
+                                          ? Colors.black
+                                          : Colors.white))),
+                        ),
+                      ),
+                  ])),
               const SizedBox(height: AppSpacing.x4),
             ],
             if (_stage == _Stage.ringingIn)
               Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  // The words under one may take two lines.
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _RoundButton(
                         key: const ValueKey('call-decline'),
@@ -1092,7 +1143,7 @@ class _CallScreenState extends ConsumerState<CallScreen>
                               ? lk.VideoViewMirrorMode.mirror
                               : lk.VideoViewMirrorMode.off)))),
       ]),
-    );
+    ));
   }
 }
 
@@ -1142,8 +1193,11 @@ class _RoundButton extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
+            // Two rows of them have to fit on a small phone as well.
             Text(label,
                 textAlign: TextAlign.center,
+                textScaler:
+                    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
                 style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ])),
         ),

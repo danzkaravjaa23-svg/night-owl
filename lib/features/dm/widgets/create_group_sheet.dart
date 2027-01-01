@@ -44,6 +44,7 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
   final Map<String, Map<String, dynamic>> _selected = {};
   bool _busy = false;
   bool _searching = false;
+  bool _findsPeople = false; // that field has the keyboard
 
   /// With nothing typed only the people I follow are offered; a name finds
   /// everyone.
@@ -206,27 +207,33 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
       child: SizedBox(
         height: MediaQuery.of(context).size.height * 0.78,
         // The theme's drag handle (showDragHandle) is the grabber.
-        child: Column(children: [
+        child: LayoutBuilder(builder: (context, room) {
+        // A short phone with its keyboard up has room for the people only
+        // without what is not being filled in.
+        final short = room.maxHeight < 360;
+        return Column(children: [
           // ── Header — sheet-ийн нэгдсэн гарчгийн мөр (DS-02). While typing
           // the subtitle collapses so the member list and create button
           // still fit on short phones. ──
+          if (!short) ...[
           AppSheetHeader(
               title: tr('Групп чат үүсгэх'),
               // Who does not follow me is asked first and joins on a yes.
               subtitle:
                   keyboardOpen ? null : tr('Таныг дагадаггүй хүнд урилга очно')),
           const SizedBox(height: 8),
+          ],
 
           // Группийн нэр — шилэн pill талбар
+          if (!short || !_findsPeople)
           Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: SearchField(
                 controller: _nameCtrl,
                 onChanged: (_) => setState(() {}),
                 hint: tr('Группийн нэр...'),
                 icon: Icons.groups_rounded,
               )),
-          const SizedBox(height: 10),
 
           // Сонгосон гишүүд — avatar pill chips
           if (_selected.isNotEmpty)
@@ -248,12 +255,17 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
 
           // Хайлт — шилэн pill талбар
           Padding(
+              key: const ValueKey('group-find-people'),
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
-              child: SearchField(
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onFocusChange: (on) => setState(() => _findsPeople = on),
+                child: SearchField(
                 controller: _searchCtrl,
                 onChanged: _onSearchChanged,
                 hint: tr('Гишүүн хайх...'),
-              )),
+              ))),
 
           // Хэрэглэгчид
           Expanded(
@@ -355,7 +367,8 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                       onPressed: canCreate ? _create : null,
                     ),
                   ]))),
-        ]),
+        ]);
+        }),
       ),
     );
   }

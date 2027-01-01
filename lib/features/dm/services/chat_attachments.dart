@@ -92,9 +92,9 @@ class VoiceRecorder {
     }
   }
 
-  /// How loud it is now, 0 to 1.
-  Future<double> level() async =>
-      await _channel.invokeMethod<double>('level') ?? 0;
+  /// How loud it is now, 0 to 1. Null once something else has ended the
+  /// recording (Android; an iPhone says 0).
+  Future<double?> level() => _channel.invokeMethod<double>('level');
 
   /// [leaveSession] leaves the phone's audio as it is: a call has it now.
   Future<VoiceClip?> stop({bool leaveSession = false}) async {

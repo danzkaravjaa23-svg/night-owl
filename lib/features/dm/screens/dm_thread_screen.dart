@@ -10,6 +10,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/lost_pick.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/glass_icon_button.dart';
@@ -43,6 +44,7 @@ import '../services/chat_attachments.dart';
 import '../services/chat_media.dart';
 import '../services/chat_mutes.dart';
 import '../services/chat_states.dart';
+import '../services/lost_chat.dart';
 import '../../../core/services/screen_cache.dart';
 import '../widgets/chat_attach_sheet.dart';
 import '../widgets/chat_attachment_tiles.dart';
@@ -336,7 +338,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
 
   /// This chat's message notifications are off (see [MutedChats]).
   bool _muted = false;
-  bool _sendingPhoto = false; // a photo or video is being uploaded
+
+  /// Something is being uploaded, or still being chosen ([_choosing]): the
+  /// buttons are dead and the spinner turns.
+  bool _sendingPhoto = false, _choosing = false;
 
   static const photoLabel = chatPhotoLabel;
 
@@ -559,18 +564,24 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                 ? showChatMediaPreview(context, left,
                     recipient: (_partner?['username'] as String? ?? 'User')
                         .replaceAll('@', ''),
-                    caption: words)
+                    caption: words,
+                    typed: typed)
                 : null,
         send: (pick, caption) => switch (pick.video) {
               final video? => _sendUpload(
                   () => picker.uploadVideo(video, _myId),
                   caption,
-                  tr('Бичлэг илгээж чадсангүй. Дахин оролдоно уу.')),
+                  tr('Бичлэг илгээж чадсангүй. Дахин оролдоно уу.'),
+                  counted: true),
               null => _sendUpload(
                   () => picker.uploadPhoto(pick.photo!, _myId),
                   caption,
-                  tr('Зураг илгээж чадсангүй. Дахин оролдоно уу.')),
-            });
+                  tr('Зураг илгээж чадсангүй. Дахин оролдоно уу.'),
+                  counted: true),
+            },
+        left: () => !mounted,
+        lost: (count) =>
+            _mediaFailed(tr('Илгээгдээгүй зураг, бичлэг: {0}', [count])));
     // What was typed in the composer went along as the caption.
     if (sent && typed.isNotEmpty) {
       if (!mounted) {
@@ -582,13 +593,32 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     return sent;
   }
 
+  /// Waits for what the person chooses, with the buttons dead and the spinner
+  /// on: Android copies and shrinks it after its picker has closed. It may
+  /// also close the app behind its camera; [openLostChat] then brings them
+  /// back here.
+  Future<T> _whileChoosing<T>(Future<T> Function() choose) async {
+    // An older browser says nothing when its picker is closed.
+    if (kIsWeb) return choose();
+    setState(() => _sendingPhoto = _choosing = true);
+    await LostPick.opens(
+        _myId, 'chat:${widget.threadId}', {'text': _ctrl.text});
+    try {
+      return await choose();
+    } finally {
+      unawaited(LostPick.answered());
+      _sendingPhoto = _choosing = false;
+      if (mounted) setState(() {});
+    }
+  }
+
   Future<void> _pick(
       Future<List<ChatMediaPick>> Function() source, String failure,
       {bool settings = false}) async {
     if (_sendingPhoto || !_relationship.canSend) return;
     final List<ChatMediaPick> picks;
     try {
-      picks = await source();
+      picks = await _whileChoosing(source);
     } catch (_) {
       _mediaFailed(failure, settings: settings);
       return;
@@ -596,15 +626,26 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     await _previewAndSend(picks);
   }
 
+  static String get _notChosen =>
+      tr('Медиа сонгож чадсангүй. Дахин оролдоно уу.');
+
   /// Photos and videos from the library.
-  Future<void> _pickPhoto() => _pick(ChatMediaPicker.instance.gallery,
-      tr('Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.'));
+  Future<void> _pickPhoto() => _pick(
+      () => ChatMediaPicker.instance.gallery(
+          onMore: () => _messenger.showSnackBar(
+              SnackBar(content: Text(ChatMediaPicker.onlySoMany)))),
+      _notChosen);
 
   /// Uploads a photo, video, voice message or file and sends it with [body].
   /// True when it was sent, null when it may have been ([MaybeSent]). The rest
-  /// of several photos is sent also after the chat was left.
+  /// of several photos is sent also after the chat was left; what then fails
+  /// is [counted] and said at the end.
   Future<bool?> _sendUpload(Future<String> Function() upload, String body,
-      String failure) async {
+      String failure, {bool counted = false}) async {
+    void failed(String message) {
+      if (mounted || !counted) _mediaFailed(message);
+    }
+
     if (SupabaseService.currentUser?.id != _myId ||
         _sendingPhoto ||
         !_relationship.canSend) {
@@ -615,14 +656,14 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     try {
       await _sendMedia(await upload(), body);
       return true;
-    } on ChatVideoTooLarge {
-      _mediaFailed(tr('Хэт том байна. 50MB хүртэл илгээнэ.'));
+    } on ChatVideoTooLarge catch (error) {
+      failed(error.text);
       return false;
     } on MaybeSent {
       _mediaFailed(MaybeSent.text);
       return null;
     } catch (_) {
-      _mediaFailed(failure);
+      failed(failure);
       return false;
     } finally {
       _sendingPhoto = false;
@@ -658,7 +699,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   Future<void> _pickFile() async {
     ChatFile? file;
     try {
-      file = await ChatFiles.instance.pick();
+      file = await _whileChoosing(ChatFiles.instance.pick);
     } catch (_) {
       _mediaFailed(tr('Файл сонгож чадсангүй.'));
       return;
@@ -1248,6 +1289,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
     final n = widget.replyNote?.trim();
     if (n != null && n.isNotEmpty) _pendingNote = n;
     _ctrl.addListener(_syncCanSend);
+    _composerFocus.addListener(_onComposerFocus);
     _scroll.addListener(_onScroll);
     // A chat opened right after a cold start can be answered while the
     // sign-in is still being renewed, as if by a stranger ("messages are
@@ -1436,6 +1478,12 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         _syncCanSend();
         _syncTyping();
         _markRead();
+        if (relation.canSend) {
+          final lost = takeLostFiles(_seenKey);
+          if (lost.isNotEmpty) {
+            unawaited(_pick(() => ChatMediaPicker.picks(lost), _notChosen));
+          }
+        }
         // A server without 202612280103 hid them from me as well.
         if ((wasClosed && !_closedToMe) || (wasBlocked && !relation.blocked)) {
           _retrySubscribe();
@@ -1448,6 +1496,13 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         setState(() => _relationshipError = true);
       }
     }
+  }
+
+  Future<void> _back() async {
+    // While a voice message is recorded its bar asks first.
+    if (_voice && await Navigator.maybePop(context)) return;
+    if (!mounted) return;
+    context.canPop() ? context.pop() : context.go('/dm');
   }
 
   /// A block taken back or set on the profile is seen here at once.
@@ -1914,20 +1969,20 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   /// opening it puts the keyboard away, and its keyboard button brings the
   /// keyboard back.
   void _toggleEmoji() {
-    final open = !_showEmoji;
-    setState(() => _showEmoji = open);
-    if (open) {
-      closeKeyboard();
-    } else {
-      _composerFocus.requestFocus();
+    if (_showEmoji) return _composerFocus.requestFocus();
+    setState(() => _showEmoji = true);
+    closeKeyboard();
+  }
+
+  /// The keyboard comes, also for a finger that is held on the field to paste.
+  void _onComposerFocus() {
+    if (_composerFocus.hasFocus && _showEmoji) {
+      setState(() => _showEmoji = false);
     }
   }
 
   void _addEmoji(String e) {
-    if (_sending || !_isCurrent) return;
-    _ctrl.text += e;
-    _ctrl.selection =
-        TextSelection.fromPosition(TextPosition(offset: _ctrl.text.length));
+    if (!_sending && _isCurrent) writeEmoji(_ctrl, e);
   }
 
   void _sendSticker(String s) {
@@ -2004,7 +2059,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
         online: _partnerOnline,
         presenceLabel: _presenceLabel,
         typing: _typing?.writer,
-        onBack: () => context.canPop() ? context.pop() : context.go('/dm'),
+        onBack: _back,
         onTapPeer: _openProfile,
         onCall: _relationship.dmState != 'accepted'
             ? null
@@ -2083,6 +2138,15 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         20,
                                         12),
                                     itemCount: items.length + 1,
+                                    // A voice message that plays out of sight
+                                    // stays the same row when others come.
+                                    findChildIndexCallback: (key) {
+                                      final i = items.indexWhere(
+                                          (m) => _messageKeys[m['id']] == key);
+                                      return i < 0
+                                          ? null
+                                          : items.length - 1 - i;
+                                    },
                                     itemBuilder: (_, index) {
                                       if (index == items.length) {
                                         if (!_pages.complete) {
@@ -2428,7 +2492,10 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                               height: 14,
                               child: CircularProgressIndicator(strokeWidth: 2)),
                           const SizedBox(width: 10),
-                          Text(tr('Илгээж байна…'),
+                          Text(
+                              _choosing
+                                  ? tr('Бэлдэж байна…')
+                                  : tr('Илгээж байна…'),
                               style: AppTextStyles.bodyXs
                                   .copyWith(color: AppColors.textSecondary)),
                         ]),
@@ -2514,12 +2581,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                             color: AppColors.textPrimary),
                                         textInputAction: chatReturnKey,
                                         cursorColor: AppColors.neonCyan,
-                                        onTap: () {
-                                          _checkClipboard();
-                                          if (_showEmoji) {
-                                            setState(() => _showEmoji = false);
-                                          }
-                                        },
+                                        onTap: _checkClipboard,
                                         // Sending keeps the keyboard: the
                                         // default would close it each time.
                                         onEditingComplete: () {},
@@ -2527,6 +2589,7 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                         decoration: InputDecoration(
                                             counterText: '',
                                             hintText: tr('Мессеж бичих…'),
+                                            hintMaxLines: 1,
                                             hintStyle: AppTextStyles.bodyMd
                                                 .copyWith(
                                                     color:
@@ -2660,9 +2723,11 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
                                 })),
                           ]),
                     )),
-                    if (_showEmoji)
-                      ChatEmojiPanel(
-                          onEmoji: _addEmoji, onSticker: _sendSticker),
+                    KeyboardPlace(
+                        open: _showEmoji,
+                        field: _composerFocus,
+                        child: ChatEmojiPanel(
+                            onEmoji: _addEmoji, onSticker: _sendSticker)),
                   ]))),
         ]),
       ]),
@@ -2764,6 +2829,9 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
+    // On a small phone the name needs the room more than the buttons do.
+    final small = MediaQuery.sizeOf(context).width < 380;
+    final gap = SizedBox(width: small ? 0 : 4);
     return Container(
         padding: EdgeInsets.fromLTRB(12, topPad + 6, 10, 8),
         decoration: BoxDecoration(
@@ -2809,7 +2877,8 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                   Text(username,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.h2.copyWith(height: 1.2)),
+                      style: (small ? AppTextStyles.title : AppTextStyles.h2)
+                          .copyWith(height: 1.2)),
                   const SizedBox(height: 2),
                   Row(children: [
                     if (online) ...[
@@ -2841,24 +2910,28 @@ class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 ]),
           )),
           if (onCall != null) ...[
-            GlassIconButton(
+            SizedBox(
+              width: small ? 40 : 44,
+              child: GlassIconButton(
                 key: const ValueKey('chat-call-audio'),
                 icon: Icons.call_outlined,
                 iconSize: 20,
                 tooltip: tr('Дуут дуудлага'),
-                onTap: onCall!),
-            const SizedBox(width: 4),
+                onTap: onCall!)),
+            gap,
           ],
           if (onVideoCall != null) ...[
-            GlassIconButton(
+            SizedBox(
+              width: small ? 40 : 44,
+              child: GlassIconButton(
                 key: const ValueKey('chat-call-video'),
                 icon: Icons.videocam_outlined,
                 iconSize: 20,
                 tooltip: tr('Видео дуудлага'),
-                onTap: onVideoCall!),
-            const SizedBox(width: 4),
+                onTap: onVideoCall!)),
+            gap,
           ],
-          const SizedBox(width: 4),
+          gap,
           GlassIconButton(
               icon: AppIcons.more,
               iconSize: 20,

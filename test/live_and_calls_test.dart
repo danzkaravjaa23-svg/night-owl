@@ -15,6 +15,8 @@ import 'package:http/testing.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:night_owl_ub/core/services/push_service.dart';
 import 'package:night_owl_ub/core/services/screen_awake.dart';
+import 'package:night_owl_ub/core/theme/app_theme.dart';
+import 'package:night_owl_ub/core/widgets/dark_system_ui.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/calls/screens/call_screen.dart';
 import 'package:night_owl_ub/features/calls/services/call_kit.dart';
@@ -467,6 +469,50 @@ void main() {
               .onPressed,
           isNull);
     });
+
+    testWidgets('a camera allowed in the settings is there on the way back',
+        (tester) async {
+      media.allowedLive = true;
+      var allowed = false;
+      final asked = <bool>[];
+      await pump(tester, const GoLiveScreen(), overrides: [
+        cameraOpenerProvider.overrideWithValue(({required bool front}) async {
+          asked.add(front);
+          if (!allowed) throw StateError('refused');
+          return _Camera();
+        }),
+        cameraViewProvider.overrideWithValue(
+            (camera, {required mirror}) => const Text('camera')),
+      ]);
+      expect(find.text('Камер алга'), findsOneWidget);
+      _leaveApp(tester);
+      allowed = true;
+      _backInApp(tester);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('camera'), findsOneWidget);
+      expect(asked, [true, true], reason: 'the same one, not turned');
+    });
+  });
+
+  testWidgets('a camera is closed before the other one opens', (tester) async {
+    media.allowedLive = true;
+    final cameras = <_Camera>[];
+    var beside = 0;
+    await pump(tester, const GoLiveScreen(), overrides: [
+      cameraOpenerProvider.overrideWithValue(({required bool front}) async {
+        beside += cameras.where((camera) => camera.stopped == 0).length;
+        cameras.add(_Camera());
+        return cameras.last;
+      }),
+      cameraViewProvider.overrideWithValue(
+          (camera, {required mirror}) => const Text('camera')),
+    ]);
+    await tester.tap(find.byTooltip('Камер эргүүлэх'));
+    await tester.pump();
+    expect(cameras, hasLength(2));
+    // Many phones cannot open two at once.
+    expect(beside, 0);
   });
 
   testWidgets('turning the camera twice at once turns it once', (tester) async {
@@ -1234,6 +1280,146 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(asked, [false]);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a call hung up while joining opens no microphone afterwards',
+        (tester) async {
+      _noWebRtc();
+      late MediaGrant given;
+      final joining = Completer<lk.Room>();
+      media.grantHold = Completer()
+        ..complete(const MediaGrant(url: 'wss://example.test', token: 't'));
+      await pump(tester, CallScreen(args: args(outgoing: true)), overrides: [
+        roomConnectorProvider.overrideWithValue(
+            (grant, {required camera, microphone = true}) {
+          given = grant;
+          return joining.future;
+        })
+      ]);
+      await tester.pump();
+      final grant = given as CallGrant;
+      expect((grant.token, grant.wanted()), ('t', true));
+      await tester.tap(find.byKey(const ValueKey('call-end')));
+      await tester.pump();
+      expect(grant.wanted(), isFalse);
+      final room = _Room()..me = _Me();
+      joining.complete(room);
+      await tester.pump(const Duration(seconds: 2));
+      expect(room.log, ['disconnect', 'dispose']);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a call that looks for its lost connection says so',
+        (tester) async {
+      final room = await joined(tester, me: _Me());
+      Future<void> happens(lk.RoomEvent event) async {
+        room.events.streamCtrl.add(event);
+        await tester.pump();
+        await tester.pump();
+      }
+
+      final says = find.text('Холболт сэргэж байна…');
+      await happens(lk.ParticipantConnectedEvent(participant: _Peer()));
+      for (final lost in const <lk.RoomEvent>[
+        lk.RoomReconnectingEvent(),
+        lk.RoomResumingEvent(),
+      ]) {
+        expect(says, findsNothing);
+        await happens(lost);
+        expect(says, findsOneWidget);
+        await happens(const lk.RoomReconnectedEvent());
+      }
+      expect(says, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('behind another app the caller still hears of a refusal',
+        (tester) async {
+      final sounds = _Sounds();
+      await joined(tester,
+          me: _Me(), overrides: [callSoundsProvider.overrideWithValue(sounds)]);
+      _leaveApp(tester);
+      await tester.pump(const Duration(seconds: 4));
+      expect(sounds.log, ['ringback']);
+      media.callState = 'declined';
+      await tester.pump(const Duration(seconds: 3));
+      expect(sounds.log, ['ringback', 'stop']);
+      _backInApp(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('notices are asked for once, when the first call connects',
+        (tester) async {
+      final asked = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(ScreenAwake.channel, (call) async {
+        asked.add(call.method);
+        return true;
+      });
+      addTearDown(
+          () => messenger.setMockMethodCallHandler(ScreenAwake.channel, null));
+      for (final first in [true, false]) {
+        final awake = _Awake();
+        final room = await joined(tester,
+            me: _Me(),
+            overrides: [screenAwakeProvider.overrideWithValue(awake)]);
+        // Not while it rings.
+        expect(asked, [if (!first) 'notices']);
+        room.events.streamCtrl
+            .add(lk.ParticipantConnectedEvent(participant: _Peer()));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump();
+        }
+        expect(asked, ['notices']);
+        // Allowed just now: the notice is put up.
+        expect(awake.log,
+            ['proximity true', 'inCall true', if (first) 'inCall true']);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('large text leaves the page of a call whole on a small phone',
+        (tester) async {
+      media.grantHold = Completer<MediaGrant>();
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+      addTearDown(tester.view.resetPadding);
+      Future<void> show(CallArgs call, double scale) => pump(
+          tester,
+          Theme(
+              data: AppTheme.dark,
+              child: Builder(
+                  builder: (context) => MediaQuery(
+                      data: MediaQuery.of(context)
+                          .copyWith(textScaler: TextScaler.linear(scale)),
+                      child: CallScreen(args: call)))),
+          overrides: [callVideoFiltersProvider.overrideWithValue(_Filters())]);
+
+      await show(args(outgoing: true, video: true), 2);
+      // The clock is light, in the Day theme as well.
+      expect(find.byType(DarkSystemUi), findsOneWidget);
+      // The names of the filters are as high as they need.
+      final filters = find.byKey(const ValueKey('call-filter'));
+      await tester.tap(filters);
+      await tester.pump();
+      expect(
+          tester.getSize(find.byKey(const ValueKey('call-filter-glam'))).height,
+          greaterThan(50));
+      await tester.tap(filters);
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+
+      // One has two lines under it, the other one.
+      await show(args(outgoing: false), 1.3);
+      double top(String button) => tester
+          .getTopLeft(find.descendant(
+              of: find.byKey(ValueKey(button)),
+              matching: find.byType(Material)))
+          .dy;
+      expect(top('call-accept'), top('call-decline'));
       await tester.pumpWidget(const SizedBox());
     });
 

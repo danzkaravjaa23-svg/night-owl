@@ -18,6 +18,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/services/screen_cache.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../models/user_profile.dart';
 import '../../../core/l10n/tr.dart';
@@ -553,6 +554,12 @@ class _NoteBubble extends StatelessWidget {
   }
 }
 
+/// A note that was begun and not shared, for the next time the sheet opens. In
+/// memory only, like the words in the field of a chat.
+final _begun =
+    ScreenCache<({String text, String? venueId, String? venueName})>(
+        capacity: 1);
+
 /// Note бичих/засах — текст + (зөвхөн) venue тэмдэглэх
 class _NoteComposer extends ConsumerStatefulWidget {
   final Map<String, dynamic>? existing;
@@ -567,6 +574,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
   String? _venueName;
   bool _busy = false;
   bool _stale = false;
+  bool _done = false; // shared or deleted
 
   /// Хадгалж/устгаж чадаагүй үеийн алдаа — sheet дотор, товчны дээр
   /// харуулна (root sheet нээлттэй үед SnackBar sheet-ийн ДООР зурагддаг).
@@ -577,15 +585,23 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
   StreamSubscription<void>? _auth;
   ModalRoute<dynamic>? _pickerRoute;
 
+  String? get _key => ScreenCache.key(_session.ownerId, 'note');
+
   @override
   void initState() {
     super.initState();
-    _ctrl =
-        TextEditingController(text: widget.existing?['text'] as String? ?? '');
-    _venueName = widget.existing?['venue_name'] as String?;
-    _venueId = widget.existing?['venue_id'] as String?;
     _service = ref.read(noteServiceProvider);
     _session = _service.captureSession();
+    final shared = widget.existing;
+    final begun = _begun.get(_key) ??
+        (
+          text: shared?['text'] as String? ?? '',
+          venueId: shared?['venue_id'] as String?,
+          venueName: shared?['venue_name'] as String?,
+        );
+    _ctrl = TextEditingController(text: begun.text);
+    _venueId = begun.venueId;
+    _venueName = begun.venueName;
     _auth = _service.sessionChanges
         .listen((_) => _checkSession(), onError: (Object _) => _checkSession());
   }
@@ -647,6 +663,7 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
         if (!deleting) {
           showPublicationFeedback(context, SavedContentKind.note, status);
         }
+        _done = true;
         Navigator.of(context).pop(true);
       }
     } catch (_) {
@@ -661,6 +678,17 @@ class _NoteComposerState extends ConsumerState<_NoteComposer> {
 
   @override
   void dispose() {
+    // Back, a pull and a tap beside the sheet all close it.
+    if (_session.isCurrent) {
+      final text = _ctrl.text.trim(), shared = widget.existing;
+      final same = text == shared?['text'] && _venueId == shared?['venue_id'];
+      if (_done || text.isEmpty || same) {
+        _begun.remove(_key);
+      } else {
+        _begun.put(
+            _key, (text: text, venueId: _venueId, venueName: _venueName));
+      }
+    }
     _auth?.cancel();
     _session.close();
     _ctrl.dispose();

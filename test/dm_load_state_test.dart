@@ -73,6 +73,7 @@ Future<void> _pumpDm(WidgetTester tester,
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   var failConversations = false;
+  var silent = false; // the server never answers
   var hasGroup = false;
   var conversationRequests = 0;
   late List<Map<String, dynamic>> conversations;
@@ -81,6 +82,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
     failConversations = false;
+    silent = false;
     hasGroup = false;
     conversationRequests = 0;
     conversations = [];
@@ -115,6 +117,7 @@ void main() {
           }
           if (path == '/rest/v1/rpc/dm_conversations') {
             conversationRequests++;
+            if (silent) await Completer<void>().future;
             return failConversations
                 ? _reply(request,
                     {'code': '42501', 'message': 'Fixture unavailable'}, 403)
@@ -206,6 +209,27 @@ void main() {
     expect(find.text('Refreshed conversation'), findsOneWidget);
     expect(find.text('Шинэчилж чадсангүй'), findsNothing);
     expect(conversationRequests, 3);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('An answer that never comes does not hold back the next load',
+      (tester) async {
+    conversations = [_conversation('Previous conversation')];
+    await _pumpDm(tester);
+    silent = true;
+    unawaited(tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator).first)
+        .onRefresh());
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pumpAndSettle();
+    expect(find.text('Previous conversation'), findsOneWidget);
+    expect(find.text('Шинэчилж чадсангүй'), findsOneWidget);
+    silent = false;
+    conversations = [_conversation('Refreshed conversation')];
+    await tester.tap(find.text('Дахин оролдох'));
+    await tester.pumpAndSettle();
+    expect(find.text('Refreshed conversation'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

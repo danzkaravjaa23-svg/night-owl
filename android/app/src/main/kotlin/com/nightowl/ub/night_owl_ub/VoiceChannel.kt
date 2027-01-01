@@ -25,7 +25,7 @@ import kotlin.math.log10
  *
  * - start: asks for the microphone the first time and begins a small AAC file
  *   (.m4a) in the app's cache. The errors are "denied" and "failed".
- * - level: how loud it is now, 0 to 1.
+ * - level: how loud it is now, 0 to 1; null once something else has ended it.
  * - stop: ends it and answers {path, ms}, or null when there is nothing.
  * - cancel: throws the recording away.
  *
@@ -130,9 +130,9 @@ class VoiceChannel(private val activity: Activity) {
         }
     }
 
-    private fun level(): Double {
+    private fun level(): Double? {
         val now = recording
-        if (now == null || now.ended) return 0.0
+        if (now == null || now.ended) return null
         val loudest = try {
             now.recorder.maxAmplitude
         } catch (_: Exception) {

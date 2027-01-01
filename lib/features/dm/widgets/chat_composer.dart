@@ -28,6 +28,18 @@ void dropSentDraft(String? chat, String text) {
   if (_drafts.get(chat)?.trim() == text) _drafts.remove(chat);
 }
 
+/// Writes [emoji] at the cursor of [controller], in place of what is selected.
+/// A field that was never touched has no cursor: then at the end.
+void writeEmoji(TextEditingController controller, String emoji) {
+  final text = controller.text;
+  final at = controller.selection.isValid
+      ? controller.selection
+      : TextSelection.collapsed(offset: text.length);
+  controller.value = TextEditingValue(
+      text: at.textBefore(text) + emoji + at.textAfter(text),
+      selection: TextSelection.collapsed(offset: at.start + emoji.length));
+}
+
 /// Takes the text that was just sent out of [controller]. The field stays
 /// open (and the keyboard up) while a message is on its way, so what was
 /// typed after it is the beginning of the next message and is kept. Text

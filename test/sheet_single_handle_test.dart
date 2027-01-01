@@ -24,6 +24,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const account = '10000000-0000-4000-8000-000000000001';
   late http.Client transport;
+  var follows = const <Object>[]; // the people I follow
 
   http.Response json(http.Request request, Object? body) =>
       http.Response(jsonEncode(body), 200,
@@ -55,7 +56,8 @@ void main() {
       if (request.url.path.endsWith('/profiles')) {
         return json(request, {'id': account, 'username': 'fixture'});
       }
-      return json(request, []);
+      return json(
+          request, request.url.path.endsWith('/follows') ? follows : []);
     });
     await Supabase.initialize(
         url: 'https://sheet-handle.example.test',
@@ -118,6 +120,48 @@ void main() {
           builder: (context) => Center(
               child: TextButton(
                   onPressed: () => open(context), child: Text(label))));
+
+  testWidgets('a new group shows its people over the keyboard of a small phone',
+      (tester) async {
+    follows = [
+      {
+        'following_id': 'b',
+        'profiles': {'id': 'b', 'username': 'candidate'}
+      }
+    ];
+    addTearDown(() => follows = const []);
+    await render(tester, true,
+        opener('Групп нээх', (context) => showCreateGroupSheet(context)));
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Групп нээх'));
+    await tester.pumpAndSettle();
+    final name = find.text('Группийн нэр...');
+    final people = find.descendant(
+        of: find.byKey(const ValueKey('group-find-people')),
+        matching: find.byType(TextField));
+    await tester.tap(people);
+    // What a keyboard of 290 and the bar with the clock leave.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(name, findsNothing);
+    final candidate = find.descendant(
+        of: find.byType(ListTile), matching: find.text('@candidate'));
+    await tester.tap(candidate);
+    await tester.pumpAndSettle();
+    expect(candidate.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(find.text('Групп үүсгэх (2)')).dy,
+        lessThan(640 - 320));
+    expect(tester.widget<TextField>(people).focusNode!.hasFocus, isTrue);
+    expect(tester.takeException(), isNull);
+    // The keyboard goes: the name can be written.
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(name, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 
   for (final dark in [true, false]) {
     final mode = dark ? 'Night' : 'Day';
