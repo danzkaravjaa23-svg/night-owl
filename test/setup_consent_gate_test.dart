@@ -264,6 +264,22 @@ void main() {
     });
   }
 
+  testWidgets('the last button stays clear of the buttons of the phone',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.padding = tester.view.viewPadding =
+        const FakeViewPadding(top: 24, bottom: 48);
+    await render(tester, width: 360, height: 640);
+    await tester.drag(
+        find.byKey(const ValueKey('consent')), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .getRect(find.byKey(const ValueKey('setup-delete-account')))
+            .bottom,
+        lessThanOrEqualTo(640 - 48));
+  });
+
   testWidgets(
       'consent-only agreement records only the metadata, even for a legacy profile that fails validation',
       (tester) async {

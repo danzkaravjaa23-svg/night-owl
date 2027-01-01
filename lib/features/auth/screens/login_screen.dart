@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInput;
 import '../../../core/utils/auth_return.dart';
 import '../../../core/services/supabase_service.dart' show passwordJustReset;
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
-import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/router/app_router.dart';
 import 'email_code_screen.dart';
 import '../widgets/auth_ui.dart';
@@ -19,7 +18,9 @@ import '../../../core/services/push_service.dart';
 import '../../../core/l10n/tr.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// Filled in already: whose code still has to be typed (WaitingCode).
+  final String? address;
+  const LoginScreen({super.key, this.address});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -44,7 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  final _emailCtrl = TextEditingController();
+  late final _emailCtrl = TextEditingController(text: widget.address);
   final _pwCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   // Гар дээрх "Дараах" товч талбараас талбар руу шилжүүлнэ
@@ -102,6 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
             _error = tr('Нэвтрэх боломжгүй. Имэйл баталгаажаагүй байж магадгүй.'));
         return;
       }
+      TextInput.finishAutofillContext(); // the phone offers to keep it
       context.go(destination);
     } on AuthException catch (e) {
       if (!mounted) return;
@@ -152,8 +154,15 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  // Together the phone fills in both fields at once, and can keep them. Only
+  // what has signed somebody in is offered for that.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AutofillGroup(
+        onDisposeAction: AutofillContextAction.cancel,
+        child: _page(context),
+      );
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       body: Stack(
@@ -177,19 +186,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
                 AuthEntrance(
-                  child: Column(children: [
-                    const NightOwlMark(size: 56),
-                    const SizedBox(height: 12),
-                    Text(tr('Тавтай морил'), style: AppTextStyles.h1),
-                    const SizedBox(height: 6),
-                    Padding(
-                      padding: AppSpacing.pageH,
-                      child: Text(tr('Бүртгэлтэй имэйл, нууц үгээрээ нэвтэрнэ үү.'),
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.bodyMd
-                              .copyWith(color: AppColors.textSecondary)),
-                    ),
-                  ]),
+                  child: AuthGreeting(
+                      room: authRoom(context),
+                      title: tr('Тавтай морил'),
+                      words: tr('Бүртгэлтэй имэйл, нууц үгээрээ нэвтэрнэ үү.')),
                 ),
                 const SizedBox(height: 22),
 
@@ -373,7 +373,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-                          // Footer — sheet-ийн доод захад бэхлэгдсэн
+                          // Footer — sheet-ийн доод захад бэхлэгдсэн. Its
+                          // place is the form's while somebody types.
+                          if (MediaQuery.viewInsetsOf(context).bottom == 0)
                           Padding(
                             padding: EdgeInsets.fromLTRB(20, 6, 20,
                                 16 + MediaQuery.paddingOf(context).bottom),

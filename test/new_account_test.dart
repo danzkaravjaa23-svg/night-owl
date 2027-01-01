@@ -19,6 +19,7 @@ import 'package:night_owl_ub/features/auth/screens/login_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/register_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/setup_screen.dart';
 import 'package:night_owl_ub/features/auth/services/auth_provider_settings.dart';
+import 'package:night_owl_ub/features/auth/services/waiting_code.dart';
 import 'package:night_owl_ub/features/auth/widgets/auth_provider_options.dart';
 import 'package:night_owl_ub/features/feed/screens/post_detail_screen.dart';
 import 'package:night_owl_ub/features/onboarding/screens/onboarding_screen.dart';
@@ -389,6 +390,66 @@ void main() {
     expect(find.byType(LoginScreen), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  final offer = find.byKey(const ValueKey('waiting-code'));
+
+  testWidgets('closed while the mail was read: the first page leads on',
+      (tester) async {
+    await openApp(tester);
+    expect(offer, findsNothing);
+    await signUp(tester);
+    expect(find.byType(EmailCodeScreen), findsOneWidget);
+
+    // Android closes the app, and the page for the code is gone with it.
+    await tester.pumpWidget(const SizedBox());
+    confirmed = false;
+    await openApp(tester);
+    expect(
+        find.descendant(
+            of: offer, matching: find.text('fixture@example.test')),
+        findsOneWidget);
+    await press(tester, offer);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(1), 'fixture-password');
+    await press(tester, find.widgetWithText(InkWell, 'Нэвтрэх').first);
+    expect(jsonDecode(to('token').single.body),
+        containsPair('email', 'fixture@example.test'));
+    expect(find.byType(EmailCodeScreen), findsOneWidget);
+    expect(to('signup'), hasLength(1), reason: 'the first code still counts');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the way on to the code can be closed', (tester) async {
+    await openApp(tester);
+    await signUp(tester);
+    for (var page = 0; page < 2; page++) {
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+    }
+    expect(find.byType(AuthLandingScreen), findsOneWidget);
+    expect(offer, findsOneWidget);
+    await press(tester, find.byKey(const ValueKey('waiting-code-close')));
+    expect(offer, findsNothing);
+    expect(await WaitingCode.address(), isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('a code that no longer works is not offered', () async {
+    Future<String?> after(Duration age) {
+      final sent = DateTime.now().subtract(age).millisecondsSinceEpoch;
+      SharedPreferences.setMockInitialValues({
+        'waiting_code': ['fixture@example.test', '$sent']
+      });
+      return WaitingCode.address();
+    }
+
+    expect(await after(const Duration(hours: 23)), 'fixture@example.test');
+    expect(await after(const Duration(hours: 25)), isNull);
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty,
+        reason: 'the address does not stay on the phone');
   });
 
   testWidgets('a small phone, large text and the keyboard: all in reach',

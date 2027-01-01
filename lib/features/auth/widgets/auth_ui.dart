@@ -11,10 +11,12 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/auth_callback.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/glass_icon_button.dart';
+import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../services/account_credentials_service.dart';
 import '../services/apple_auth_service.dart';
@@ -100,7 +102,8 @@ Future<AuthResponse> signUpWithEmail(String email, String password,
     // that page, opens the app, which finishes sign-in.
     emailRedirectTo: oauthRedirectUrl(isWeb: kIsWeb, baseUri: Uri.base),
     data: data,
-  );
+    // Back waits for the answer, so it may not take for ever.
+  ).timeout(const Duration(seconds: 20));
 }
 
 /// Confirms a new account with the code of its mail, which signs in as well.
@@ -168,6 +171,70 @@ class AuthEntrance extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// How high the page is for its form, as if the text had its usual size: the
+/// keyboard takes from it, and so does large text. Ask with the context of the
+/// page: inside its Scaffold the keyboard is taken off already.
+double authRoom(BuildContext context) =>
+    (MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom) /
+    MediaQuery.textScalerOf(context).scale(1);
+
+/// With less room than this (authRoom) the words over a form go.
+const double kGreetingRoom = 520;
+
+/// What stands over a form and may become lower: the form moves along with it
+/// and does not jump.
+class AuthHead extends StatelessWidget {
+  final Alignment alignment;
+  final Widget child;
+  const AuthHead(
+      {super.key,
+      this.alignment = Alignment.bottomCenter,
+      required this.child});
+
+  @override
+  Widget build(BuildContext context) => AppMotion.reduced(context)
+      ? child
+      : AnimatedSize(
+          duration: AppMotion.exit,
+          curve: Curves.easeOutCubic,
+          alignment: alignment,
+          child: child);
+}
+
+/// The owl and the words over the form of signing in and of signing up. The
+/// form comes first: with little [room] (authRoom) the owl goes, then all.
+class AuthGreeting extends StatelessWidget {
+  final double room;
+  final String title, words;
+  const AuthGreeting(
+      {super.key,
+      required this.room,
+      required this.title,
+      required this.words});
+
+  @override
+  Widget build(BuildContext context) => AuthHead(
+      child: room < kGreetingRoom
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: AppSpacing.pageH,
+              child: Column(children: [
+                // A phone of 740 whose buttons are not part of the page has 692.
+                if (room >= 680) ...[
+                  const NightOwlMark(size: 56),
+                  const SizedBox(height: 12),
+                ],
+                Text(title,
+                    textAlign: TextAlign.center, style: AppTextStyles.h1),
+                const SizedBox(height: 6),
+                Text(words,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodyMd
+                        .copyWith(color: AppColors.textSecondary)),
+              ])));
 }
 
 // Нэвтрэлтийн хүсэлт үргэлжилж байх үеийн брэндийн тэмдэг.

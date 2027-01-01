@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,7 +146,11 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
       body: phones == null && _error == null
           ? Center(child: OwlLoading(message: tr('Шалгаж байна…')))
           : ListView(
-              padding: const EdgeInsets.all(AppSpacing.page),
+              padding: EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  AppSpacing.page,
+                  AppSpacing.page,
+                  AppSpacing.page + MediaQuery.paddingOf(context).bottom),
               children: [
                 if (_error != null) ...[
                   Semantics(liveRegion: true, child: AuthErrorBox(_error!)),
@@ -213,8 +219,10 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
       [
         Text(tr('1. Authenticator-т нэмэх'), style: AppTextStyles.title),
         const SizedBox(height: AppSpacing.x2),
-        _words(tr(
-            'iPhone-ийн Passwords, эсвэл Google Authenticator апп ашиглана. Товч дарахад апп нээгдэнэ.')),
+        _words(defaultTargetPlatform == TargetPlatform.android
+            ? tr('Google Authenticator апп ашиглана. Товч дарахад апп нээгдэнэ.')
+            : tr(
+                'iPhone-ийн Passwords, эсвэл Google Authenticator апп ашиглана. Товч дарахад апп нээгдэнэ.')),
         const SizedBox(height: AppSpacing.x3),
         OutlineButton(
             key: const ValueKey('two-step-open'),

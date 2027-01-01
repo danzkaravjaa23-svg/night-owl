@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../constants/community_rules.dart';
 import '../utils/auth_return.dart';
+import '../utils/lost_pick.dart' show LostMedia;
 import '../../features/discovery/screens/discovery_screen.dart';
 import '../../features/discovery/screens/place_screen.dart';
 import '../../features/discovery/screens/collections_screen.dart';
@@ -378,7 +379,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               _fadePage(ctx, s, const AuthLandingScreen())),
       GoRoute(
           path: AppRoutes.login,
-          pageBuilder: (ctx, s) => _slidePage(ctx, s, const LoginScreen())),
+          pageBuilder: (ctx, s) => _slidePage(
+              ctx,
+              s,
+              LoginScreen(
+                  address: s.extra is String ? s.extra as String : null))),
       GoRoute(
           path: AppRoutes.register,
           pageBuilder: (ctx, s) => _slidePage(ctx, s, const RegisterScreen())),
@@ -464,8 +469,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.map, redirect: (_, __) => AppRoutes.explore),
       GoRoute(
           path: AppRoutes.createPost,
-          pageBuilder: (ctx, s) =>
-              _sheetPage(ctx, s, const CreatePostScreen())),
+          pageBuilder: (ctx, s) => _sheetPage(ctx, s,
+              CreatePostScreen(
+                  lost: s.extra is LostMedia ? s.extra as LostMedia : null))),
       GoRoute(
           path: AppRoutes.postDetail,
           pageBuilder: (ctx, s) {
@@ -574,8 +580,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           }),
       GoRoute(
           path: AppRoutes.createReel,
-          pageBuilder: (ctx, s) => _sheetPage(
-              ctx, s, const DarkSystemUi(child: CreateReelScreen()))),
+          pageBuilder: (ctx, s) => _sheetPage(ctx, s,
+              CreateReelScreen(
+                  lost: s.extra is LostMedia ? s.extra as LostMedia : null))),
       GoRoute(
           path: AppRoutes.createEvent,
           pageBuilder: (ctx, s) =>

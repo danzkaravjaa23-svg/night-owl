@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/app_theme.dart';
@@ -15,6 +16,7 @@ import '../../profile/services/account_deletion_service.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/auth_provider_options.dart';
 import '../services/auth_provider_settings.dart';
+import '../services/waiting_code.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/widgets/language_button.dart';
 
@@ -30,12 +32,28 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
   bool _gLoading = false;
   bool _aLoading = false;
   bool _hasPendingDeletion = false;
+
+  /// The address whose code was not typed yet.
+  String? _waiting;
   bool get _authBusy => _gLoading || _aLoading;
 
   @override
   void initState() {
     super.initState();
     _restoreDeletionReceipt();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Asked again when the pages over this one are left: the one for the code
+    // may have been among them.
+    if (ModalRoute.isCurrentOf(context) ?? true) _restoreWaitingCode();
+  }
+
+  Future<void> _restoreWaitingCode() async {
+    final address = await WaitingCode.address();
+    if (mounted && address != _waiting) setState(() => _waiting = address);
   }
 
   Future<void> _restoreDeletionReceipt() async {
@@ -92,7 +110,8 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
                                 AppSpacing.x6, AppSpacing.page, box.maxHeight * .24),
                             child: const Row(children: [
                               Expanded(
-                                  child: Align(
+                                  child: FittedBox(
+                                      fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child:
                                           NightOwlBrand(size: 28, onDark: true))),
@@ -129,6 +148,34 @@ class _AuthLandingScreenState extends State<AuthLandingScreen> {
               style: AppTextStyles.bodyLg
                   .copyWith(color: AppColors.textSecondaryDark)),
           const SizedBox(height: AppSpacing.x6),
+          // Signing in asks for the code, and the password is not kept.
+          if (_waiting case final address?) ...[
+            Material(
+              color: AppColors.bgSurfaceDark,
+              borderRadius: AppRadii.mdR,
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                key: const ValueKey('waiting-code'),
+                contentPadding: const EdgeInsets.only(left: AppSpacing.x4),
+                leading: const Icon(Icons.mark_email_read_outlined),
+                title: Text(tr('Имэйлээ баталгаажуулах')),
+                subtitle: Text(address,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: IconButton(
+                    key: const ValueKey('waiting-code-close'),
+                    tooltip: tr('Хаах'),
+                    icon: const Icon(AppIcons.close),
+                    onPressed: () {
+                      WaitingCode.forget().ignore();
+                      setState(() => _waiting = null);
+                    }),
+                onTap: _authBusy
+                    ? null
+                    : () => context.push(AppRoutes.login, extra: address),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.x3),
+          ],
           GradientButton(
               label: tr('Шинээр бүртгүүлэх'),
               trailing: const Icon(Icons.arrow_forward_rounded,

@@ -269,6 +269,7 @@ void main() {
     expect(find.text('SECRET1'), findsOneWidget);
     // Android: for the camera of a second phone.
     expect(find.byKey(const ValueKey('two-step-qr')), findsOneWidget);
+    expect(find.textContaining('iPhone'), findsNothing);
     await add('000000');
     expect(find.textContaining('Код буруу'), findsOneWidget);
     expect(step.factors, isEmpty);

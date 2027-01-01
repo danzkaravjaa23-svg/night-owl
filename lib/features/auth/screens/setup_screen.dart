@@ -14,6 +14,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/ask_leave.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/avatar_presets.dart';
 import '../../../core/constants/community_rules.dart';
@@ -114,6 +115,26 @@ class _SetupScreenState extends State<SetupScreen> {
   /// хадгалагдсаны дараа эсвэл гарах үед гарчиг/агуулга анивчихгүй.
   bool _consentOnly = false;
   bool _signingOut = false;
+
+  /// What can be changed here, and how it was loaded.
+  Object get _filled => (
+        _nameCtrl.text,
+        _usernameCtrl.text,
+        _bioCtrl.text,
+        _interests.join(','),
+        _avatarUrl,
+        _avatarBytes
+      );
+  Object? _loaded;
+
+  /// Whether Back may leave at once: no save is under way, and no change would
+  /// be lost.
+  bool get _mayLeave =>
+      _accountChanged ||
+      !_loading && (!_profileLoaded || _filled == _loaded);
+
+  /// Back waits for a save, so a save may not take for ever.
+  static const _patience = Duration(seconds: 30);
 
   bool get _canAgree =>
       !_loading && !_signingOut && !_profileLoading && !_accountChanged;
@@ -281,6 +302,7 @@ class _SetupScreenState extends State<SetupScreen> {
       // Use the latest currentUser: Apple may have updated metadata while
       // the profile request was still loading.
       _fillMetadataName(SupabaseService.currentUser);
+      _loaded = _filled;
     } catch (_) {
       // Чимээгүй унагаахгүй — edit mode-д хоосон формоор bio дарж
       // бичихээс сэргийлж, анхааруулга + retry харуулна
@@ -306,7 +328,10 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   // Back (edit mode) — pop хийх юмгүй бол профайл руу
-  void _back() {
+  Future<void> _back() async {
+    if (!_mayLeave) {
+      if (_loading || !await askToLeave(context) || !mounted) return;
+    }
     if (context.canPop()) {
       context.pop();
     } else {
@@ -428,7 +453,8 @@ class _SetupScreenState extends State<SetupScreen> {
         await Supabase.instance.client.storage.from('avatars').uploadBinary(
             path, compressed,
             fileOptions:
-                const FileOptions(contentType: 'image/jpeg', upsert: false));
+                const FileOptions(contentType: 'image/jpeg', upsert: false))
+            .timeout(_patience);
         // Each immutable upload already has a unique path. Persist its exact
         // canonical Storage reference; query strings are not media identity.
         avatarUrl =
@@ -445,7 +471,8 @@ class _SetupScreenState extends State<SetupScreen> {
           .from('profiles')
           .upsert(updates)
           .select('moderation_status')
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(_patience);
       final savedStatus = savedModerationStatus(saved);
       if (!mounted || !_isSetupUser(savedUser)) return;
 
@@ -599,7 +626,23 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        // Android has to know before Back is pressed whether it will ask.
+        listenable: Listenable.merge([_nameCtrl, _usernameCtrl, _bioCtrl]),
+        builder: (_, page) => PopScope(
+          canPop: _mayLeave,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) _back();
+          },
+          child: page!,
+        ),
+        child: _page(context),
+      );
+
+  Widget _page(BuildContext context) {
+    // Beside the keyboard the head left nothing of the field that is typed in.
+    final short = MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        authRoom(context) < kGreetingRoom;
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       body: Stack(
@@ -614,7 +657,9 @@ class _SetupScreenState extends State<SetupScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // ── Дээд hero — гарчиг (edit mode-д back chip + h1) ──
-                Padding(
+                AuthHead(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -629,11 +674,12 @@ class _SetupScreenState extends State<SetupScreen> {
                           // 44px хүрэх талбартай тул гарчиг хуучин байрандаа,
                           // дискээс 12px (AppHeader-тэй ижил).
                           const SizedBox(width: 10),
+                          if (!short)
                           Expanded(
                               child: Text(tr('Профайл засах'),
                                   style: AppTextStyles.h1)),
                         ]),
-                      ] else ...[
+                      ] else if (!short) ...[
                         Text(tr('Өөрийгөө'), style: AppTextStyles.displayMd),
                         Text(tr('танилцуул'),
                             style: AppTextStyles.displayMd.copyWith(
@@ -643,6 +689,7 @@ class _SetupScreenState extends State<SetupScreen> {
                                       .createShader(
                                           const Rect.fromLTWH(0, 0, 200, 40)))),
                       ],
+                      if (!short) ...[
                       const SizedBox(height: 6),
                       Text(
                           _consentOnly
@@ -650,9 +697,10 @@ class _SetupScreenState extends State<SetupScreen> {
                               : tr('Зураг, хэрэглэгчийн нэр, сонирхлоо нэмээрэй'),
                           style: AppTextStyles.bodyMd
                               .copyWith(color: AppColors.textSecondary)),
+                      ],
                     ],
                   ),
-                ),
+                )),
                 const SizedBox(height: 18),
 
                 // ── Шилэн bottom-sheet — форм / skeleton ──
@@ -758,7 +806,8 @@ class _SetupScreenState extends State<SetupScreen> {
   /// маягтгүй; гарах болон бүртгэл устгах үргэлж боломжтой (мухардалгүй).
   Widget _consentView() => SingleChildScrollView(
         key: const ValueKey('consent'),
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+        padding: EdgeInsets.fromLTRB(
+            20, 24, 20, 20 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

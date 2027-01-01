@@ -76,7 +76,7 @@ class AuthProviderSettings {
       _cached = null;
       _checkedAt = null;
       throw AuthProviderCheckFailure(
-          tr('Apple, Google нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.'));
+          tr('Google нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.'));
     } finally {
       if (_client == null) client.close();
     }

@@ -159,7 +159,16 @@ WidgetBuilder _overSystemBar(WidgetBuilder builder, Color? ground) =>
           value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
               .copyWith(
                   statusBarColor: Colors.transparent,
-                  systemNavigationBarColor: Colors.transparent,
+                  // Android 8 and 9 keep the app above their buttons, as in
+                  // main.dart.
+                  systemNavigationBarColor:
+                      MediaQuery.viewPaddingOf(context).bottom > 0
+                          ? Colors.transparent
+                          : ground ??
+                              Theme.of(context)
+                                  .bottomSheetTheme
+                                  .backgroundColor ??
+                              Theme.of(context).scaffoldBackgroundColor,
                   systemNavigationBarIconBrightness:
                       dark ? Brightness.light : Brightness.dark,
                   systemNavigationBarContrastEnforced: false),

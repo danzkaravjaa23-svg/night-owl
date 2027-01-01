@@ -69,10 +69,6 @@ const en = <String, String>{
       'The server isn\'t ready to disconnect Apple yet. If you already sent a deletion request, check its status.',
   'Apple хүлээн авлаа. Мэдэгдэл хэдхэн секундэд ирнэ.':
       'Apple accepted it. The notification will arrive in a few seconds.',
-  'Apple, Google нэвтрэлтийг шалгаж чадсангүй.':
-      'Couldn\'t check Apple and Google sign-in.',
-  'Apple, Google нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.':
-      'Couldn\'t check Apple and Google sign-in. Try again.',
   'Apple-ээр баталгаажуулах': 'Confirm with Apple',
   'Apple-ээр нэвтрэхэд алдаа гарлаа. Дахин оролдоно уу.':
       'Couldn\'t sign in with Apple. Try again.',
@@ -975,8 +971,6 @@ const en = <String, String>{
   'Зураг, бичлэг': 'Photos and videos',
   'Зураг, бичлэг алга': 'No photos or videos',
   'Зураг, бичлэг илгээх': 'Send a photo or video',
-  'Зураг, бичлэг сонгож чадсангүй. Зөвшөөрлөө шалгана уу.':
-      'Couldn\'t open your photos and videos. Check the app\'s permissions.',
   'Зураг, бичлэг, story нийтэлж, найзуудтайгаа чатлаж, дуут болон видео дуудлагаар ойр байгаарай.':
       'Post photos, videos and stories, chat with friends, and stay close with voice and video calls.',
   'Зураг, видео': 'Photo or video',
@@ -1198,7 +1192,6 @@ const en = <String, String>{
   'Медиа сонгож байна…': 'Adding media…',
   'Медиа сонгож чадсангүй. Дахин оролдоно уу.':
       'Couldn\'t add your media. Try again.',
-  'Медиа үзэх боломжгүй': 'This media can\'t be shown',
   'Меню': 'Menu',
   'Меню · HTTPS холбоос': 'Menu · HTTPS link',
   'Мессеж': 'Messages',
@@ -2787,4 +2780,22 @@ const en = <String, String>{
   '📷 Зураг': '📷 Photo',
   '🦉 Night Owl UB — Улаанбаатарын шөнийн амьдралын апп. Над дээр нэгдээрэй!':
       '🦉 Night Owl UB is the app for nights out in Ulaanbaatar. Join me!',
+  'Нэвтрэх нэмэлт аргуудыг шалгаж чадсангүй.':
+      'Couldn\'t check other ways to sign in.',
+  'Google нэвтрэлтийг шалгаж чадсангүй. Дахин оролдоно уу.':
+      'Couldn\'t check Google sign-in. Try again.',
+  'Google Authenticator апп ашиглана. Товч дарахад апп нээгдэнэ.':
+      'Use the Google Authenticator app. The button opens it.',
+  'Хадгалахгүй гарах уу?': 'Leave without saving?',
+  'Энд хийсэн өөрчлөлт тань хадгалагдахгүй.':
+      'The changes you made here will not be saved.',
+  'Таны байршил зөвхөн ойролцоогоор тодорхойлогдлоо.':
+      'Your location is only known roughly.',
+  'Холболт сэргэж байна…': 'Reconnecting…',
+  'Илгээгдээгүй зураг, бичлэг: {0}': 'Photos and videos not sent: {0}',
+  'Бичлэг хэт урт байна. 2 минут 30 секунд хүртэл илгээнэ.':
+      'The video is too long. You can send up to 2 minutes 30 seconds.',
+  'Нэг удаад {0} хүртэл илгээнэ. Илүүг нь орхилоо.':
+      'Up to {0} can be sent at once. The rest were left out.',
+  'Дуут мессежийг устгах уу?': 'Delete the voice message?',
 };

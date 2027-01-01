@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'core/utils/auth_return.dart';
+import 'core/services/forgotten_account.dart';
 import 'core/services/screen_cache.dart';
 import 'features/discovery/services/discovery_service.dart';
 import 'package:flutter/foundation.dart';
@@ -23,8 +24,10 @@ import 'core/widgets/mobile_frame.dart';
 import 'core/widgets/theme_reveal.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/services/last_sign_in.dart';
+import 'features/auth/services/waiting_code.dart';
 import 'features/auth/widgets/auth_ui.dart' show closeSignInSheet;
 import 'features/calls/widgets/call_layer.dart';
+import 'features/post/utils/post_media.dart' show sweepPickedMedia;
 import 'core/l10n/tr.dart';
 
 Future<void> main() async {
@@ -45,6 +48,11 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+  // Android 15 draws the app under its buttons by itself, 10 to 14 only when
+  // told to. Nobody did before the first story was closed.
+  if (!kIsWeb) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
 
   // Supabase
   await SupabaseService.initialize();
@@ -58,11 +66,16 @@ Future<void> main() async {
   unawaited(retryPendingPushUnregister());
   SupabaseService.authStream.listen((state) {
     unawaited(LastSignIn.remember(state));
-    if (state.event == AuthChangeEvent.signedIn) unawaited(closeSignInSheet());
+    if (state.event == AuthChangeEvent.signedIn) {
+      unawaited(closeSignInSheet());
+      unawaited(WaitingCode.forget());
+    }
     if (state.event == AuthChangeEvent.signedOut) {
       unawaited(unregisterPushDevice());
       // Nothing an account saw stays in memory after it signs out.
       ScreenCache.clearAll();
+      // Nor its pictures, videos and files on the phone.
+      unawaited(forgetAccount());
     }
   });
 
@@ -95,10 +108,16 @@ class NightOwlApp extends ConsumerStatefulWidget {
 class _NightOwlAppState extends ConsumerState<NightOwlApp> with WidgetsBindingObserver {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
+  /// A foldable that is opened crosses the width from which MobileFrame builds
+  /// another tree. Without the key a call was built anew there, and so ended.
+  final _callLayerKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => unawaited(sweepPickedMedia()));
     unawaited(DiscoveryService().activity('session'));
     authCallbackError.addListener(_showAuthCallbackError);
     _showAuthCallbackError();
@@ -175,7 +194,9 @@ class _NightOwlAppState extends ConsumerState<NightOwlApp> with WidgetsBindingOb
                   child: HostBadgeInset(
                       // The call sits above every page (CallLayer).
                       child: DevicePreview.appBuilder(context,
-                          CallLayer(child: child ?? const SizedBox.shrink()))))),
+                          CallLayer(
+                              key: _callLayerKey,
+                              child: child ?? const SizedBox.shrink()))))),
         );
         // Веб дээр statusBarColor нь <meta theme-color>-г солидог тул оролцуулахгүй
         if (kIsWeb) return tree;
@@ -184,7 +205,12 @@ class _NightOwlAppState extends ConsumerState<NightOwlApp> with WidgetsBindingOb
           value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
               .copyWith(
             statusBarColor: Colors.transparent,
-            systemNavigationBarColor: Colors.transparent,
+            // Android 8 and 9 keep the app above their buttons. What stood
+            // there by day was the ground of the window, nearly black.
+            systemNavigationBarColor:
+                MediaQuery.viewPaddingOf(context).bottom > 0
+                    ? Colors.transparent
+                    : Theme.of(context).scaffoldBackgroundColor,
             systemNavigationBarDividerColor: Colors.transparent,
             systemNavigationBarIconBrightness:
                 dark ? Brightness.light : Brightness.dark,

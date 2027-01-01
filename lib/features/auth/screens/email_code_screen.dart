@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/l10n/tr.dart';
 import '../../../core/widgets/gradient_button.dart';
+import '../services/waiting_code.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/code_field.dart';
 import '../widgets/password_form.dart';
@@ -32,6 +33,12 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
 
   /// Back waits for an answer, so an answer may not take for ever.
   static const _patience = Duration(seconds: 20);
+
+  @override
+  void initState() {
+    super.initState();
+    WaitingCode.keep(widget.email).ignore();
+  }
 
   @override
   void dispose() {
@@ -76,8 +83,7 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
     });
     var said = tr('Шинэ код илгээлээ. Өмнөх код хүчингүй боллоо.');
     try {
-      final answer = await signUpWithEmail(widget.email, widget.password)
-          .timeout(_patience);
+      final answer = await signUpWithEmail(widget.email, widget.password);
       if (!mounted) return;
       _code.clear();
       if (answer.user?.identities?.isEmpty ?? false) {
@@ -90,6 +96,7 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
         });
         return;
       }
+      WaitingCode.keep(widget.email).ignore(); // the new one lives longer
     } catch (_) {
       // Mostly too early: the server sends one mail a minute.
       said = tr('Илгээж чадсангүй. Минутын дараа дахин оролдоно уу.');

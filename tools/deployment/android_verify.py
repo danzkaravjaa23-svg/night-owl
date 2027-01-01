@@ -26,6 +26,7 @@ ALLOWED = {
     'BLUETOOTH',  # calls with a headset, up to Android 11
     'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE',  # a call's microphone with the screen off
     'USE_BIOMETRIC', 'USE_FINGERPRINT',  # flutter_secure_storage
+    'POST_NOTIFICATIONS',  # the notice of a call that goes on outside the app
     'DUMP',  # not asked for: what others need to start profileinstaller
 }
 PAGE = 16 * 1024

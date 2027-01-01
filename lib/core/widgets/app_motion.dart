@@ -135,7 +135,12 @@ class AppRouteTransition extends StatelessWidget {
 class AppEntrance extends StatelessWidget {
   final Widget child;
   final int index;
-  const AppEntrance({super.key, required this.child, this.index = 0});
+
+  /// It is there already and only keeps its place in the tree: without this
+  /// widget around it the [child] would be made anew.
+  final bool still;
+  const AppEntrance(
+      {super.key, required this.child, this.index = 0, this.still = false});
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +148,7 @@ class AppEntrance extends StatelessWidget {
     final delay = index.clamp(0, 3) * 50;
     final total = 420 + delay;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: still ? 1 : 0, end: 1),
       duration: Duration(milliseconds: total),
       curve: Interval(delay / total, 1, curve: Curves.easeOutCubic),
       builder: (_, value, content) => Opacity(

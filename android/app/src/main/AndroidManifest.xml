@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- The line "Дуудлага үргэлжилж байна", the way back to a call from
+         another app. Android 13+ shows it only when the person says yes. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- No permission for photos and videos: they are chosen in the system photo
          picker. Google Play allows READ_MEDIA_IMAGES and READ_MEDIA_VIDEO only
          to apps that cannot work with it, such as galleries. -->

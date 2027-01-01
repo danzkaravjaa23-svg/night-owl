@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInput;
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/gradient_button.dart';
-import '../../../core/widgets/night_owl_brand.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/policy_links.dart';
 import '../../../core/constants/community_rules.dart';
@@ -92,6 +92,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             tr('Энэ имэйл бүртгэлтэй байж магадгүй. Нэвтрэх эсвэл нууц үгээ сэргээнэ үү.'));
       } else if (res.session == null) {
         // Имэйлээр ирсэн кодоо бичтэл нэвтрээгүй
+        TextInput.finishAutofillContext(); // the phone offers to keep it
         EmailCodeScreen.open(context,
             email: _emailCtrl.text.trim(), password: _pwCtrl.text);
       } else {
@@ -149,7 +150,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+        // As the arrow does: left now, the code that is being mailed would
+        // have no page to be typed on.
+        canPop: !_loading,
+        // As in LoginScreen.
+        child: AutofillGroup(
+          onDisposeAction: AutofillContextAction.cancel,
+          child: _page(context),
+        ),
+      );
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       body: Stack(
@@ -173,28 +185,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 14),
                 AuthEntrance(
-                  child: Column(children: [
-                    if (MediaQuery.sizeOf(context).height -
-                            MediaQuery.viewInsetsOf(context).bottom >=
-                        600) ...[
-                      const NightOwlMark(size: 56),
-                      const SizedBox(height: 12),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(children: [
-                        Text(tr('Night Owl-д нэгдээрэй'),
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.h1),
-                        const SizedBox(height: 6),
-                        Text(
-                            tr('Үнэгүй бүртгүүлээд, газраа олж, мөчөө хуваалцаарай.'),
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.bodyMd
-                                .copyWith(color: AppColors.textSecondary)),
-                      ]),
-                    ),
-                  ]),
+                  child: AuthGreeting(
+                      room: authRoom(context),
+                      title: tr('Night Owl-д нэгдээрэй'),
+                      words: tr(
+                          'Үнэгүй бүртгүүлээд, газраа олж, мөчөө хуваалцаарай.')),
                 ),
                 const SizedBox(height: 18),
 
@@ -206,7 +201,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: Column(
                         children: [
                           Expanded(child: _formView()),
-                          // Footer — sheet-ийн доод захад бэхлэгдсэн
+                          // Footer — sheet-ийн доод захад бэхлэгдсэн. Its
+                          // place is the form's while somebody types.
+                          if (MediaQuery.viewInsetsOf(context).bottom == 0)
                           Padding(
                             padding: EdgeInsets.fromLTRB(20, 6, 20,
                                 16 + MediaQuery.paddingOf(context).bottom),

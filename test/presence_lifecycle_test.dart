@@ -9,7 +9,19 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:night_owl_ub/core/utils/lost_pick.dart';
 import 'package:night_owl_ub/features/shell/main_shell.dart';
+
+/// What was taken while Android closed the app waits in the plugin.
+class _LostPhoto extends ImagePickerPlatform {
+  @override
+  Future<LostDataResponse> getLostData() async {
+    final photo = XFile('/cache/1/night.jpg');
+    return LostDataResponse(
+        file: photo, files: [photo], type: RetrieveType.image);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -67,6 +79,15 @@ void main() {
             path: '/profile',
             builder: (_, __) => const Text('Profile fixture')),
       ]),
+      GoRoute(
+          path: '/post/create',
+          builder: (_, state) {
+            final lost = state.extra! as LostMedia;
+            return Text('${lost.note['caption']} ${lost.files.single.path}');
+          }),
+      GoRoute(
+          path: '/dm/:id',
+          builder: (_, state) => Text('Chat ${state.pathParameters['id']}')),
     ]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
@@ -98,6 +119,27 @@ void main() {
     await tester.ensureVisible(find.text('Эвент'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a photo taken while Android closed the app finds its page again',
+      (tester) async {
+    final before = ImagePickerPlatform.instance;
+    ImagePickerPlatform.instance = _LostPhoto();
+    addTearDown(() => ImagePickerPlatform.instance = before);
+    await LostPick.opens('fixture-owner', 'post', {'caption': 'Орой'});
+    await render(tester);
+    expect(find.text('Орой /cache/1/night.jpg'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    await LostPick.opens('fixture-owner', 'chat:peer', {'text': 'Хараарай'});
+    await render(tester);
+    expect(find.text('Chat peer'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    // An ordinary start: nothing was lost.
+    await render(tester);
+    expect(find.text('Feed fixture'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

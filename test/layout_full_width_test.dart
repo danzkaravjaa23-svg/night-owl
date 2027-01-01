@@ -244,7 +244,7 @@ void main() {
 
       await tester.pump(const Duration(seconds: 13));
       await tester.pump();
-      final errorInk = ink(tester, 'Apple, Google нэвтрэлтийг шалгаж чадсангүй.');
+      final errorInk = ink(tester, 'Нэвтрэх нэмэлт аргуудыг шалгаж чадсангүй.');
       expect(errorInk.center.dx, moreOrLessEquals(form.center.dx, epsilon: 1));
       expect(
           tester

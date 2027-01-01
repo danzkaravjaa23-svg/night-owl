@@ -11,7 +11,10 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/router/app_router.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/providers/user_settings_provider.dart';
+import '../../core/utils/lost_pick.dart';
+import '../dm/services/lost_chat.dart';
 import '../feed/providers/feed_provider.dart' show feedTabReselectProvider;
+import '../post/services/lost_post.dart';
 import '../calls/widgets/incoming_call_watcher.dart';
 import '../feathers/services/feather_service.dart' show featherServiceProvider;
 import '../../core/widgets/app_avatar.dart';
@@ -51,6 +54,25 @@ class _MainShellState extends ConsumerState<MainShell>
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _startPresence();
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => unawaited(_bringBack()));
+  }
+
+  /// A photo that was taken, or words that were typed, while Android closed the
+  /// app behind the camera: the page they belong to opens again with them.
+  Future<void> _bringBack() async {
+    final me = SupabaseService.currentUser?.id;
+    if (me == null) return;
+    final lost = await LostPick.take(me);
+    if (lost == null || !mounted || SupabaseService.currentUser?.id != me) {
+      return;
+    }
+    final router = GoRouter.of(context);
+    if (lost.kind == 'post' || lost.kind == 'reel') {
+      openLostPost(router, lost);
+    } else {
+      await openLostChat(router, me, lost);
+    }
   }
 
   void _startPresence() {

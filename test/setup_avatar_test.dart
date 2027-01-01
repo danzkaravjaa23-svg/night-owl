@@ -17,6 +17,7 @@ import 'package:night_owl_ub/core/widgets/app_avatar.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/features/auth/screens/setup_screen.dart';
 import 'package:night_owl_ub/features/auth/services/account_metadata_service.dart';
+import 'package:night_owl_ub/features/auth/widgets/auth_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -488,6 +489,91 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  /// The editor over the profile it was opened from.
+  Future<GoRouter> overProfile(WidgetTester tester) async {
+    await render(tester);
+    final router = GoRouter.of(tester.element(find.byType(SetupScreen)));
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    router.push('/setup').ignore();
+    await tester.pumpAndSettle();
+    expect(find.byType(SetupScreen), findsOneWidget);
+    return router;
+  }
+
+  testWidgets('Back asks before an edit is thrown away', (tester) async {
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    final router = await overProfile(tester);
+    await back();
+    expect(find.text('Profile destination'), findsOneWidget,
+        reason: 'nothing was changed');
+
+    router.push('/setup').ignore();
+    await tester.pumpAndSettle();
+    final bio = find.byType(TextFormField).at(2);
+    await tester.ensureVisible(bio);
+    await tester.enterText(bio, 'A new bio');
+    await tester.pump();
+    await back();
+    expect(find.text('Хадгалахгүй гарах уу?'), findsOneWidget);
+    await tester.tap(find.text('Үргэлжлүүлэх'));
+    await tester.pumpAndSettle();
+    expect(find.text('A new bio'), findsOneWidget);
+    // The arrow asks as well.
+    await tester.tap(find.byType(GlassBack));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Гарах'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile destination'), findsOneWidget);
+    expect(writes, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Back waits for a save under way', (tester) async {
+    await overProfile(tester);
+    final pending = Completer<http.Response>();
+    http.Request? held;
+    saveReply = (request) {
+      held = request;
+      return pending.future;
+    };
+    await save(tester);
+    expect(held, isNotNull);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SetupScreen), findsOneWidget);
+    expect(find.text('Хадгалахгүй гарах уу?'), findsNothing);
+    pending.complete(response(held!, {}));
+    await settleSave(tester);
+    expect(find.text('Profile destination'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the head makes room for the field that is typed in',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    await render(tester, width: 360, height: 640, textScale: 2);
+    expect(find.text('Профайл засах'), findsOneWidget);
+    final name = find.byType(EditableText).first;
+    await tester.ensureVisible(name);
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(name);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(find.text('Профайл засах'), findsNothing);
+    expect(find.byType(GlassBack), findsOneWidget);
+    expect(
+        tester.getRect(name).top,
+        greaterThan(
+            tester.getRect(find.byKey(const ValueKey('form'))).top));
+    expect(tester.getRect(name).bottom, lessThan(340));
+    expect(tester.takeException(), isNull);
+  });
 
   for (final preset in NightOwlAvatars.all) {
     testWidgets(

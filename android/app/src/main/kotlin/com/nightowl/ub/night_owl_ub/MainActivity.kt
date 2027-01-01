@@ -1,10 +1,13 @@
 package com.nightowl.ub.night_owl_ub
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -21,8 +24,8 @@ import java.io.ByteArrayOutputStream
  *
  * Also the Android side of the other channels, most of them made for iOS first
  * (ios/Runner): "night_owl/screen" here, which keeps the screen on while a
- * video call or a live is open (in a call also CallService.kt and the
- * proximity sensor), and in their own files the sounds of a call
+ * video call or a live is open (in a call also CallService.kt with its notice
+ * and the proximity sensor), and in their own files the sounds of a call
  * (CallSound.kt) and of a new message or notice (SystemSound.kt), the sound of
  * videos beside other apps (SoundFocus.kt), sign in with Google
  * (GoogleSignInChannel.kt), smaller photos (PictureChannel.kt), smaller and
@@ -41,6 +44,15 @@ class MainActivity : FlutterActivity() {
     private var contacts: ContactsChannel? = null
     private var callFilter: CallVideoFilter? = null
     private var proximity: PowerManager.WakeLock? = null
+    private var askingNotices: MethodChannel.Result? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Made anew, the activity still holds the sign-in link it was started
+        // with. Its code was used up the first time, and the app would say that
+        // the link is no good although somebody is signed in.
+        if (savedInstanceState != null) intent?.data = null
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -57,7 +69,9 @@ class MainActivity : FlutterActivity() {
         callFilter = CallVideoFilter().also { it.register(messenger) }
         MethodChannel(messenger, "night_owl/screen").setMethodCallHandler { call, result ->
             val on = call.arguments as? Boolean
-            if (on == null) {
+            if (call.method == "notices") {
+                askNotices(result)
+            } else if (on == null) {
                 result.notImplemented()
             } else when (call.method) {
                 "keepAwake" -> {
@@ -156,10 +170,28 @@ class MainActivity : FlutterActivity() {
         proximity = power.newWakeLock(level, "NightOwl:call").apply { acquire() }
     }
 
+    /** Whether notices may be shown. Asks the person first, as Android 13+ wants. */
+    private fun askNotices(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        askingNotices?.success(false)
+        askingNotices = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTICES)
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int, permissions: Array<String>, grantResults: IntArray,
     ) {
         if (voice?.onPermissionsResult(requestCode) == true) return
+        if (requestCode == NOTICES) {
+            askingNotices?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            askingNotices = null
+            return
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
@@ -216,5 +248,9 @@ class MainActivity : FlutterActivity() {
         } catch (_: SecurityException) {
             false
         }
+    }
+
+    private companion object {
+        const val NOTICES = 0x4E4E
     }
 }

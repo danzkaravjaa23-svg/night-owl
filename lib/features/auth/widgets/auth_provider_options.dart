@@ -108,7 +108,7 @@ class _AuthProviderOptionsState extends State<AuthProviderOptions> {
                     Semantics(
                         liveRegion: true,
                         child: Text(
-                            tr('Apple, Google нэвтрэлтийг шалгаж чадсангүй.'),
+                            tr('Нэвтрэх нэмэлт аргуудыг шалгаж чадсангүй.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 color: Theme.of(context).brightness ==

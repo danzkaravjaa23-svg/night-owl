@@ -15,6 +15,7 @@ import 'package:night_owl_ub/core/constants/community_rules.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_radii.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
+import 'package:night_owl_ub/core/widgets/night_owl_brand.dart';
 import 'package:night_owl_ub/core/widgets/policy_links.dart';
 import 'package:night_owl_ub/core/widgets/policy_screen.dart';
 import 'package:night_owl_ub/features/auth/screens/auth_landing_screen.dart';
@@ -64,6 +65,7 @@ void main() {
         }));
   });
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     requests = [];
     reply = null;
     launchReply = null;
@@ -276,6 +278,111 @@ void main() {
     expect(find.byType(AuthLandingScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Back waits while an account is made, and the phone may keep it',
+      (tester) async {
+    await render(tester, '/auth');
+    await tap(tester, find.text('Шинээр бүртгүүлэх'));
+    await tester.pumpAndSettle();
+    await fill(tester);
+    await tap(tester, agreement());
+    final pending = Completer<http.Response>();
+    http.Request? held;
+    reply = (request) {
+      held = request;
+      return pending.future;
+    };
+    await tap(tester, submit());
+    await waitForRequest(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    Iterable<Object?> kept() => tester.testTextInput.log
+        .where((call) => call.method == 'TextInput.finishAutofillContext')
+        .map((call) => call.arguments);
+    expect(kept(), isEmpty);
+    pending.complete(response(held!, registeredUser()));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmailCodeScreen), findsOneWidget,
+        reason: 'the mail is on its way');
+    expect(kept(), [true]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('/auth fits 360 at double text', (tester) async {
+    await render(tester, '/auth', size: const Size(360, 640), scale: 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final login in [true, false]) {
+    final route = login ? '/auth/login' : '/auth/register';
+    final title = find.text(login ? 'Тавтай морил' : 'Night Owl-д нэгдээрэй');
+    final foot = find.text(login ? 'Шинэ хэрэглэгч үү? ' : 'Бүртгэлтэй юу? ');
+    const bars = FakeViewPadding(top: 24, bottom: 48);
+
+    testWidgets('$route: the greeting makes room for the form', (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view.padding = tester.view.viewPadding = bars;
+      for (final (height, scale, owl, words) in [
+        (740.0, 1.0, true, true),
+        (640.0, 1.0, false, true),
+        (640.0, 1.3, false, false),
+      ]) {
+        final reason = '$height at $scale';
+        await render(tester, route, size: Size(360, height), scale: scale);
+        expect(find.byType(NightOwlMark), owl ? findsOneWidget : findsNothing,
+            reason: reason);
+        expect(title, words ? findsOneWidget : findsNothing, reason: reason);
+        expect(foot, findsOneWidget);
+        if (login) {
+          expect(submit().hitTestable(), findsOneWidget,
+              reason: 'without scrolling, $reason');
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    for (final (height, scale) in [
+      (640.0, 1.0),
+      (640.0, 1.3),
+      (640.0, 2.0),
+      (740.0, 1.0),
+      (740.0, 2.0),
+    ]) {
+      testWidgets(
+          '$route: the field that is typed in is seen with its name, '
+          '$height at $scale', (tester) async {
+        addTearDown(tester.view.reset);
+        tester.view.padding = tester.view.viewPadding = bars;
+        await render(tester, route, size: Size(360, height), scale: scale);
+        final names = [if (!login) 'Нэр', 'Имэйл', 'Нууц үг'];
+        for (final (i, name) in names.indexed) {
+          final field = find.byType(TextFormField).at(i);
+          await tester.showKeyboard(field);
+          // Given to the phone as one form.
+          expect(tester.testTextInput.setClientArgs!['fields'],
+              hasLength(names.length));
+          tester.view.padding = const FakeViewPadding(top: 24);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          await tester.pumpAndSettle();
+          final form = tester.getRect(find.byType(SingleChildScrollView));
+          expect(form.bottom, height - 300);
+          expect(tester.getRect(find.text(name)).top,
+              greaterThanOrEqualTo(form.top),
+              reason: name);
+          expect(tester.getRect(field).bottom, lessThanOrEqualTo(form.bottom),
+              reason: name);
+          expect(foot, findsNothing);
+          FocusManager.instance.primaryFocus?.unfocus();
+          tester.view.padding = bars;
+          tester.view.viewInsets = FakeViewPadding.zero;
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('an address that has an account is not promised a mail',
       (tester) async {
@@ -537,10 +644,8 @@ void main() {
             expect(lastEntry.hitTestable(), findsOneWidget);
             if (!ios) expect(apple(), findsNothing);
             if (route.endsWith('register')) {
-              final heading = find.text('Night Owl-д нэгдээрэй');
-              expect(tester.getRect(heading).left, greaterThanOrEqualTo(20));
-              expect(tester.getRect(heading).right, lessThanOrEqualTo(300));
-              expect(tester.widget<Text>(heading).textAlign, TextAlign.center);
+              expect(find.text('Night Owl-д нэгдээрэй'), findsNothing,
+                  reason: 'the form needs the room');
               for (final policy in [AppPolicy.terms, AppPolicy.privacy]) {
                 await tap(tester, find.text(policy.title));
                 await tester.pumpAndSettle();
