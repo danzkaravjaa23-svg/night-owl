@@ -24,7 +24,10 @@ void main() {
         tester.widget<VideoView>(find.byType(VideoView)).speed!.value;
     expect(speed(), 1);
 
-    final gesture = await tester.startGesture(const Offset(400, 300));
+    // Beside the middle: a test has no player, and a video that failed has the
+    // button to try again there.
+    const beside = Offset(300, 200);
+    final gesture = await tester.startGesture(beside);
     await tester.pump(const Duration(milliseconds: 700));
     expect(speed(), 2);
     expect(find.byKey(const ValueKey('video-speed-pill')), findsOneWidget);
@@ -34,7 +37,7 @@ void main() {
     expect(find.byKey(const ValueKey('video-speed-pill')), findsNothing);
     expect(taps, 0, reason: 'a held press is not a tap on the post');
 
-    await tester.tapAt(const Offset(400, 300));
+    await tester.tapAt(beside);
     await tester.pump(const Duration(milliseconds: 300));
     expect(taps, 1);
     expect(speed(), 1);

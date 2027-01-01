@@ -17,6 +17,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../providers/saved_provider.dart';
 import '../services/saved_collections_service.dart';
 import '../../../core/l10n/tr.dart';
@@ -70,19 +71,22 @@ class _CoverTile extends StatelessWidget {
         ),
       );
     }
-    if (isVideoUrl(url.split('?').first)) {
-      return NetworkVideo(url: url, posterOnly: true, showPosterIcon: false);
-    }
-    return AuthorizedImage(
-      imageUrl: url,
-      fit: BoxFit.cover,
-      memCacheWidth: 300,
-      placeholder: (_, __) => ColoredBox(color: AppColors.bgSurface),
-      errorWidget: (_, __, ___) => ColoredBox(
-        color: AppColors.bgSurface,
-        child: Center(
-            child: Icon(AppIcons.imageBroken, color: AppColors.textTertiary)),
-      ),
+    return PostGridThumbnail(
+      url: url,
+      fallback: isVideoUrl(url.split('?').first)
+          ? NetworkVideo(url: url, posterOnly: true, showPosterIcon: false)
+          : AuthorizedImage(
+              imageUrl: url,
+              fit: BoxFit.cover,
+              memCacheWidth: 300,
+              placeholder: (_, __) => ColoredBox(color: AppColors.bgSurface),
+              errorWidget: (_, __, ___) => ColoredBox(
+                color: AppColors.bgSurface,
+                child: Center(
+                    child: Icon(AppIcons.imageBroken,
+                        color: AppColors.textTertiary)),
+              ),
+            ),
     );
   }
 }

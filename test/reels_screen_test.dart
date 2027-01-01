@@ -658,6 +658,26 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a reel stopped by hand stays so after the notification shade',
+      (tester) async {
+    await render(tester);
+    StoryVideoView front() =>
+        players(tester).where((video) => video.active).single;
+    await tester.tapAt(const Offset(200, 450)); // the first one is for sound
+    await tester.pump();
+    await tester.tapAt(const Offset(200, 450));
+    await tester.pump();
+    expect(front().paused!.value, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(players(tester).every((video) => !video.active), isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(front().paused!.value, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('holding a reel plays it at 2x; the menu keeps a chosen speed',
       (tester) async {
     await render(tester);

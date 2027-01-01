@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// that asked has let go.
 class ScreenAwake {
   static const channel = MethodChannel('night_owl/screen');
+
+  /// The one count of the app: a video that stops must not darken the screen
+  /// of a call.
+  static final shared = ScreenAwake();
 
   final bool Function() _hasNativeSide;
   int _holders = 0;
@@ -46,7 +52,35 @@ class ScreenAwake {
   }
 }
 
-final screenAwakeProvider = Provider<ScreenAwake>((_) => ScreenAwake());
+final screenAwakeProvider = Provider<ScreenAwake>((_) => ScreenAwake.shared);
+
+/// Holds the screen while a video plays. An iPhone's player does that by
+/// itself, Android's does not. Not without end: a short video repeats for ever,
+/// also for somebody who has fallen asleep.
+class VideoAwake {
+  static const _longest = Duration(minutes: 10);
+  bool _playing = false;
+  Timer? _held;
+
+  /// Told at every tick of the player; only a change counts.
+  void playing(bool on) {
+    if (on == _playing) return;
+    _playing = on;
+    if (on) {
+      ScreenAwake.shared.hold();
+      _held = Timer(_longest, _letGo);
+    } else {
+      _letGo();
+    }
+  }
+
+  void _letGo() {
+    if (_held == null) return;
+    _held!.cancel();
+    _held = null;
+    ScreenAwake.shared.release();
+  }
+}
 
 /// Both phones answer the channel; the web and desktop builds do not.
 bool _iosOrAndroid() =>

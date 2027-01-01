@@ -4,7 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../../../core/services/media_access.dart';
-import '../../../core/widgets/video_view_io.dart' show videoFileCache;
+import '../../../core/services/screen_awake.dart';
+import '../../../core/services/sound_focus.dart';
+import '../../../core/widgets/video_view_io.dart'
+    show seenThrough, videoFileCache, videoFileKeep;
 import 'story_video_status.dart';
 
 const _kTmpPrefix = 'nightowl_story_';
@@ -152,6 +155,10 @@ class StoryVideoView extends StatefulWidget {
 
 class _StoryVideoViewState extends State<StoryVideoView> {
   VideoPlayerController? _ctrl;
+  final _awake = VideoAwake();
+
+  /// The Storage video that is streamed and has no copy yet.
+  String? _streamed;
   bool _ready = false;
   bool _failed = false;
   Timer? _loadTimer;
@@ -161,11 +168,16 @@ class _StoryVideoViewState extends State<StoryVideoView> {
   bool get _isPausedByUser => widget.paused?.value ?? false;
   bool get _isMuted => widget.muted?.value ?? true;
 
+  /// What can be heard of it; nothing while somebody else on the phone has the
+  /// sound.
+  double get _volume => _isMuted || SoundFocus.silenced.value ? 0 : 1;
+
   @override
   void initState() {
     super.initState();
     widget.paused?.addListener(_onPausedChanged);
     widget.muted?.addListener(_onMutedChanged);
+    SoundFocus.silenced.addListener(_onSilenced);
     widget.seek?.addListener(_onSeek);
     widget.speed?.addListener(_onSpeed);
     _open();
@@ -208,8 +220,8 @@ class _StoryVideoViewState extends State<StoryVideoView> {
 
   /// Reels and stories from our Storage play from a copy kept on the device
   /// (the same cache as post videos), so watching one again, or scrolling
-  /// back to it, downloads nothing. A slow first download streams instead
-  /// while the copy finishes for next time.
+  /// back to it, downloads nothing. On a slow line it is streamed instead, and
+  /// copied once it was seen through.
   void _open() {
     final generation = ++_openGeneration;
     _ready = false;
@@ -217,6 +229,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     _loadTimer?.cancel();
     _durationSent = false;
     _endedSent = false;
+    _streamed = null;
     final url = widget.url;
     final object = protectedStorageObject(url);
     final cache = videoFileCache;
@@ -224,16 +237,16 @@ class _StoryVideoViewState extends State<StoryVideoView> {
       _start(url);
       return;
     }
+    final key = '${object.bucket}/${object.path}';
     () async {
       String? local;
       try {
-        local =
-            await cache(url, '${object.bucket}/${object.path}', download: true)
-                .timeout(const Duration(seconds: 4));
+        local = await cache(url, key, download: true);
       } catch (_) {
-        // No cache (full disk, slow network): stream it as before.
+        // No cache (full disk): stream it as before.
       }
       if (!mounted || generation != _openGeneration) return;
+      if (local == null) _streamed = key;
       setState(() => _start(local ?? url));
     }();
   }
@@ -248,7 +261,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     _loadTimer = Timer(const Duration(seconds: 15), () => _fail(c));
     // Initialize-ээс өмнөх тохиргоог controller хадгалж, бэлэн болмогц хэрэглэнэ
     _quiet(c.setLooping(widget.loop));
-    _quiet(c.setVolume(!widget.active || _isMuted ? 0 : 1));
+    _quiet(c.setVolume(widget.active ? _volume : 0));
     if (widget.active && !_isPausedByUser) _quiet(c.play());
     c.addListener(_onTick);
     c.initialize().then<void>((_) {
@@ -281,6 +294,8 @@ class _StoryVideoViewState extends State<StoryVideoView> {
   void _close() {
     _openGeneration++; // a pending cache lookup must not start a player
     _loadTimer?.cancel();
+    _awake.playing(false);
+    SoundFocus.heard(this, false);
     final c = _ctrl;
     _ctrl = null;
     if (c == null) return;
@@ -304,6 +319,13 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     if (v.isInitialized) _loadTimer?.cancel();
     // Хойшлогдсон play() (seek await) дараа ирсэн pause-ийг дарахаас сэргийлнэ
     if (v.isPlaying && (!widget.active || _isPausedByUser)) _quiet(c.pause());
+    _awake.playing(c.value.isPlaying);
+    SoundFocus.heard(this, c.value.isPlaying && !_isMuted);
+    final streamed = _streamed;
+    if (streamed != null && seenThrough(v)) {
+      _streamed = null;
+      videoFileKeep(widget.url, streamed);
+    }
     if (v.isInitialized != _ready) setState(() => _ready = v.isInitialized);
     if (!v.isInitialized) return;
     final d = v.duration;
@@ -345,8 +367,14 @@ class _StoryVideoViewState extends State<StoryVideoView> {
   void _onMutedChanged() {
     final c = _ctrl;
     if (c == null || !widget.active || _failed) return;
-    _quiet(c.setVolume(_isMuted ? 0 : 1));
+    _quiet(c.setVolume(_volume));
     if (!_isMuted && !c.value.isPlaying && !_isPausedByUser) _quiet(c.play());
+    _onTick();
+  }
+
+  void _onSilenced() {
+    final c = _ctrl;
+    if (c != null && widget.active && !_failed) _quiet(c.setVolume(_volume));
   }
 
   @override
@@ -379,7 +407,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     if (widget.active == old.active) return;
     // Идэвхтэй нь дуутай тоглож, идэвхгүй нь чимээгүй зогсоно
     if (widget.active && !_isPausedByUser) {
-      _quiet(c.setVolume(_isMuted ? 0 : 1));
+      _quiet(c.setVolume(_volume));
       _quiet(c.play());
     } else {
       _quiet(c.pause());
@@ -391,6 +419,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
   void dispose() {
     widget.paused?.removeListener(_onPausedChanged);
     widget.muted?.removeListener(_onMutedChanged);
+    SoundFocus.silenced.removeListener(_onSilenced);
     widget.seek?.removeListener(_onSeek);
     widget.speed?.removeListener(_onSpeed);
     _close();

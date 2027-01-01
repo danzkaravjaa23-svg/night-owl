@@ -77,7 +77,8 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
           .select('post_id, created_at')
           .eq('user_id', me)
           .order('created_at', ascending: false)
-          .limit(100);
+          .limit(100)
+          .timeout(const Duration(seconds: 15));
       if (!_isCurrent(request)) return;
       final ids = (saves as List).map((e) => e['post_id'] as String).toList();
       if (ids.isEmpty) {
@@ -91,7 +92,8 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
       final posts = await SupabaseService.client
           .from('posts')
           .select('id, media_url')
-          .inFilter('id', ids);
+          .inFilter('id', ids)
+          .timeout(const Duration(seconds: 15));
       if (!_isCurrent(request)) return;
       final pmap = {
         for (final p in (posts as List).cast<Map<String, dynamic>>())

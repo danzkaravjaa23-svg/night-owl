@@ -191,7 +191,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           .select(
               '*, profiles!user_id (id, username, full_name, avatar_url, is_verified)')
           .eq('id', postId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 15));
       if (!_isCurrent(request)) return;
       if (raw == null) {
         // Deleted or hidden since: not shown from memory either.
@@ -212,7 +213,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             .select('post_id')
             .eq('post_id', postId)
             .eq('user_id', me)
-            .maybeSingle();
+            .maybeSingle()
+            .timeout(const Duration(seconds: 15));
         liked = l != null;
       }
       if (!_isCurrent(request)) return;
@@ -313,6 +315,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
 
     _commentCtrl.clear();
+    // Without the live channel nobody tells the list what I wrote.
+    if (ref.read(commentsProvider(postId)).hasError) {
+      ref.invalidate(commentsProvider(postId));
+    }
     showPublicationFeedback(context, SavedContentKind.comment, result.status);
     HapticFeedback.lightImpact();
     // Scroll to bottom after new comment
@@ -544,6 +550,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   // Read again after a deletion: the page must not jump.
                   commentsAsync.when(
                     skipLoadingOnRefresh: commentsAsync.hasValue,
+                    skipError: true,
                     loading: () =>
                         const SliverToBoxAdapter(child: CommentsSkeleton()),
                     error: (e, _) => SliverToBoxAdapter(
@@ -1516,7 +1523,7 @@ class _CommentInput extends StatelessWidget {
                   hintStyle: AppTextStyles.bodyMd
                       .copyWith(color: AppColors.textTertiary),
                   hideCounter: true,
-                ),
+                ).copyWith(hintMaxLines: 1),
               ),
             ),
           ),

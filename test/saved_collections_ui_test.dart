@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,9 +8,12 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:night_owl_ub/core/constants/app_constants.dart';
+import 'package:night_owl_ub/core/services/media_access.dart';
 import 'package:night_owl_ub/core/theme/app_colors.dart';
 import 'package:night_owl_ub/core/theme/app_icons.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
+import 'package:night_owl_ub/core/widgets/network_video.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/feed/providers/saved_provider.dart';
 import 'package:night_owl_ub/features/feed/screens/saved_collection_screen.dart';
@@ -383,7 +387,9 @@ void main() {
   });
 
   group('collection screen', () {
+    String? media;
     setUp(() async {
+      media = null;
       SharedPreferences.setMockInitialValues({});
       await Supabase.initialize(
         url: 'https://example.test',
@@ -393,7 +399,7 @@ void main() {
           final rows = request.url.path.endsWith('/posts')
               ? [
                   for (final id in ['p1', 'p2'])
-                    {'id': id, 'media_url': null},
+                    {'id': id, 'media_url': media},
                 ]
               : [];
           return http.Response(jsonEncode(rows), 200,
@@ -407,7 +413,8 @@ void main() {
     tearDown(() async => Supabase.instance.dispose());
 
     Future<GoRouter> pumpScreen(
-        WidgetTester tester, _FakeCollections fake, String id) async {
+        WidgetTester tester, _FakeCollections fake, String id,
+        {List<Override> overrides = const []}) async {
       final router = GoRouter(initialLocation: '/saved/$id', routes: [
         GoRoute(
             path: '/saved',
@@ -422,12 +429,32 @@ void main() {
       ]);
       addTearDown(router.dispose);
       await tester.pumpWidget(ProviderScope(
-          overrides: _overrides(fake),
+          overrides: [..._overrides(fake), ...overrides],
           child:
               MaterialApp.router(theme: AppTheme.dark, routerConfig: router)));
       await tester.pumpAndSettle();
       return router;
     }
+
+    testWidgets('a saved video shows its small picture, and needs no player',
+        (tester) async {
+      media = '${AppConstants.backendUrl}/storage/v1/object/public/posts/'
+          '11111111-2222-4333-8444-555555555555/'
+          'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee_0.mp4';
+      final asked = <String>[];
+      final fake = _FakeCollections();
+      final coffee = fake.seed('Кофе шопууд', posts: ['p1', 'p2']);
+      await pumpScreen(tester, fake, coffee.id, overrides: [
+        authorizedMediaSignerProvider.overrideWithValue((url) {
+          asked.add(url);
+          return Completer<String>().future;
+        }),
+      ]);
+      expect(asked, hasLength(2));
+      expect(asked, everyElement(endsWith('_0.mp4.thumb.jpg')));
+      expect(find.byType(NetworkVideo), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
 
     testWidgets('shows the posts with the name and count', (tester) async {
       final fake = _FakeCollections();

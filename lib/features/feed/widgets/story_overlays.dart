@@ -118,7 +118,10 @@ class StoryMusicLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Positioned(
-        top: MediaQuery.of(context).padding.top + 66,
+        // Under the name and the time: 35 high, and higher in larger text.
+        top: MediaQuery.of(context).padding.top +
+            31 +
+            MediaQuery.textScalerOf(context).scale(10) * 3.5,
         left: 12,
         child: GestureDetector(
           onTap: onTap,

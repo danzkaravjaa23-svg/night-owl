@@ -71,6 +71,8 @@ void main() {
   });
   test('video URLs retain their type when query strings are present', () {
     expect(isVideoUrl('https://example.com/video.MP4?token=xyz'), isTrue);
+    expect(isVideoUrl('/cache/old phone.3gp'), isTrue);
+    expect(isVideoUrl('/cache/from an iphone.qt'), isTrue);
     expect(isVideoUrl('https://example.com/photo.jpg?name=video.mp4'), isFalse);
   });
   test('native PNG input becomes a resized JPEG', () async {

@@ -34,6 +34,8 @@ import '../providers/feed_provider.dart';
 import '../providers/stories_provider.dart';
 import '../providers/saved_provider.dart';
 import '../providers/repost_provider.dart';
+import '../../../core/services/media_access.dart'
+    show authorizedMediaClockProvider;
 import '../../../core/services/supabase_service.dart';
 import '../widgets/tagged_text.dart';
 import '../widgets/live_story_bar.dart';
@@ -70,14 +72,19 @@ class FeedScreen extends ConsumerStatefulWidget {
   ConsumerState<FeedScreen> createState() => _FeedScreenState();
 }
 
-class _FeedScreenState extends ConsumerState<FeedScreen> {
+class _FeedScreenState extends ConsumerState<FeedScreen>
+    with WidgetsBindingObserver {
   final _scrollCtrl = ScrollController();
   final _refreshKey = GlobalKey<RefreshIndicatorState>();
   // Орох анимац зөвхөн эхний build дээр — scroll-оор буцахад дахин тоглохгүй
   // (setState хэрэггүй: дараагийн itemBuilder-ууд шинэ утгыг нь уншина)
   bool _introDone = false;
   bool _followingOnly = false;
+  bool _storyOpen = false;
   Timer? _introTimer;
+
+  /// When the app was left.
+  DateTime? _leftAt;
 
   /// The bar at the top leaves on the way down and is back on the way up, as
   /// in Instagram: more of a post fits on the screen.
@@ -86,12 +93,31 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scrollCtrl.addListener(_onScroll);
     // Tapping "Нийтлэл" again: back to the top, then fresh posts with the
     // pull-to-refresh spinner showing, so the refresh is seen.
     ref.listenManual(feedTabReselectProvider, (_, __) => _onReselect());
     _introTimer =
         Timer(const Duration(milliseconds: 900), () => _introDone = true);
+  }
+
+  /// After a while away the evening has moved on. Somebody who was reading
+  /// further down keeps the place.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final now = ref.read(authorizedMediaClockProvider)();
+    if (state == AppLifecycleState.paused) _leftAt = now;
+    final left = _leftAt;
+    if (state != AppLifecycleState.resumed || left == null) return;
+    _leftAt = null;
+    if (now.difference(left) < const Duration(minutes: 20)) return;
+    if (!_scrollCtrl.hasClients || _scrollCtrl.offset <= 0) {
+      _refresh();
+    } else {
+      ref.invalidate(storiesProvider);
+      ref.invalidate(activeLivesProvider);
+    }
   }
 
   void _onScroll() {
@@ -116,6 +142,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _introTimer?.cancel();
     _scrollCtrl.removeListener(_onScroll);
     _scrollCtrl.dispose();
@@ -195,7 +222,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             ),
           ),
           Expanded(
-            child: _barBackAtTop(RefreshIndicator(
+            child: TickerMode(
+                enabled: !_storyOpen,
+                child: _barBackAtTop(RefreshIndicator(
               key: _refreshKey,
               color: AppColors.accentText,
               backgroundColor: AppColors.bgElevated,
@@ -212,7 +241,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                               padding:
                                   const EdgeInsets.only(top: 6, bottom: 2),
                               child: LiveStoryBar(
-                                  key: TourSpot.stories, rings: rings)))),
+                                  key: TourSpot.stories,
+                                  rings: rings,
+                                  onStory: (open) {
+                                    if (mounted) {
+                                      setState(() => _storyOpen = open);
+                                    }
+                                  })))),
                   SliverToBoxAdapter(
                     child: _FeedToolbar(
                       followingOnly: _followingOnly,
@@ -309,8 +344,11 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                               }
                             },
                           );
-                          return !_introDone && postIdx < 4
-                              ? AppEntrance(index: postIdx, child: card)
+                          return postIdx < 4
+                              ? AppEntrance(
+                                  index: postIdx,
+                                  still: _introDone,
+                                  child: card)
                               : card;
                         },
                       ),
@@ -325,7 +363,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                           height: MediaQuery.paddingOf(context).bottom)),
                 ],
               ),
-            )),
+            ))),
           ),
         ]),
       ),
@@ -1335,15 +1373,69 @@ ValueNotifier<bool> get _feedMuted => feedSoundMuted;
 /// Instagram clamps feed media between 4:5 (portrait) and 1.91:1 (landscape).
 double _clampFeedRatio(double r) => r.clamp(0.8, 1.91).toDouble();
 
-/// Whether at least [share] of this widget's height is inside the viewport.
-bool _mostlyVisible(BuildContext context, {double share = 0.6}) {
-  final box = context.findRenderObject();
-  if (box is! RenderBox || !box.hasSize || !box.attached) return false;
-  final screen = MediaQuery.sizeOf(context).height;
-  final top = box.localToGlobal(Offset.zero).dy;
-  final bottom = top + box.size.height;
-  final visible = (bottom.clamp(0.0, screen) - top.clamp(0.0, screen));
-  return box.size.height > 0 && visible / box.size.height >= share;
+/// Follows where the video of a post stands while the feed moves. It has a
+/// player only near the screen: each one holds a decoder and its next seconds
+/// also while it stands still, and a cheap phone has few decoders.
+mixin _OnScreen<T extends StatefulWidget> on State<T> {
+  ScrollPosition? _position;
+  bool _near = false;
+  bool _visible = false;
+
+  /// [share] of its height is on the screen, its middle [off] the screen's.
+  void _placed(double share, double off);
+
+  /// The feed moved: where that brought the video is known after the frame.
+  bool _looks = false;
+  void _look() {
+    if (_looks) return;
+    _looks = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _looks = false;
+      _check();
+    });
+  }
+
+  void _show(bool visible) {
+    if (visible != _visible) setState(() => _visible = visible);
+  }
+
+  void _check() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return;
+    final height = box.size.height;
+    if (height <= 0) return;
+    final screen = MediaQuery.sizeOf(context).height;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final bottom = top + height;
+    final near = top < screen + 200 && bottom > -200;
+    if (near != _near) setState(() => _near = near);
+    _placed((bottom.clamp(0.0, screen) - top.clamp(0.0, screen)) / height,
+        ((top + bottom - screen) / 2).abs());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = Scrollable.maybeOf(context)?.position;
+    if (next != _position) {
+      _position?.removeListener(_look);
+      _position = next?..addListener(_look);
+    }
+    _look();
+  }
+
+  @override
+  void didUpdateWidget(covariant T oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _look();
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_look);
+    super.dispose();
+  }
 }
 
 /// Feed photo at its own shape (clamped like Instagram), never cropped to 4:3.
@@ -1389,7 +1481,7 @@ class _FeedImageState extends State<_FeedImage> {
 
 /// Feed video: whole, in its own shape; only one taller than 4:5 is cut there,
 /// as a tall photo is, and a tap shows all of it. Plays silently while mostly
-/// on screen (Instagram).
+/// on screen and nearest to its middle (Instagram).
 class _FeedVideo extends StatefulWidget {
   final String url;
   final bool muted;
@@ -1398,9 +1490,10 @@ class _FeedVideo extends StatefulWidget {
   State<_FeedVideo> createState() => _FeedVideoState();
 }
 
-class _FeedVideoState extends State<_FeedVideo> {
-  ScrollPosition? _position;
-  bool _visible = false;
+class _FeedVideoState extends State<_FeedVideo> with _OnScreen {
+  /// The ones mostly on the screen, by how far they are off its middle. Two
+  /// wide videos fit there, and both would be heard.
+  static final _shown = <_FeedVideoState, double>{};
   double? _shape; // as it is drawn
 
   void _learn(Size size) {
@@ -1414,58 +1507,61 @@ class _FeedVideoState extends State<_FeedVideo> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final next = Scrollable.maybeOf(context)?.position;
-    if (next != _position) {
-      _position?.removeListener(_check);
-      _position = next?..addListener(_check);
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
     // The first post is laid out before images above it settle; look again
     // so the top video starts without needing a scroll.
     Future<void>.delayed(const Duration(milliseconds: 400), _check);
   }
 
   @override
-  void didUpdateWidget(covariant _FeedVideo oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
-  }
-
-  void _check() {
-    if (!mounted) return;
-    final visible = _mostlyVisible(context);
-    if (visible != _visible) setState(() => _visible = visible);
+  void _placed(double share, double off) {
+    if (share >= .6) {
+      _shown[this] = off;
+    } else {
+      _shown.remove(this);
+      _show(false);
+    }
+    _FeedVideoState? first;
+    for (final video in _shown.keys) {
+      if (first == null || _shown[video]! < _shown[first]!) first = video;
+    }
+    for (final video in _shown.keys) {
+      video._show(video == first);
+    }
   }
 
   @override
   void dispose() {
-    _position?.removeListener(_check);
+    _shown.remove(this);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AspectRatio(
-        aspectRatio:
-            math.max(4 / 5, (_shape = photoShapes[widget.url]) ?? 0),
-        // The video keeps playing while two fingers hold it larger.
-        child: PinchZoom(
-            child: NetworkVideo(
-          url: widget.url,
-          cover: true,
-          onSize: _learn,
-          // Its still picture comes long before it and has the same shape: the
-          // posts below do not move when the video starts.
-          placeholder: PostGridThumbnail(
-              url: widget.url,
-              onSize: _learn,
-              fallback: Container(color: AppColors.bgSurface)),
-          autoplay: true,
-          active: _visible,
-          muted: widget.muted,
-          showControls: false,
-          showPlayBadge: false,
-        )),
-      );
+  Widget build(BuildContext context) {
+    // Its still picture comes long before it and has the same shape: the
+    // posts below do not move when the video starts.
+    final still = PostGridThumbnail(
+        url: widget.url,
+        onSize: _learn,
+        fallback: Container(color: AppColors.bgSurface));
+    return AspectRatio(
+      aspectRatio: math.max(4 / 5, (_shape = photoShapes[widget.url]) ?? 0),
+      // The video keeps playing while two fingers hold it larger.
+      child: PinchZoom(
+          child: !_near
+              ? still
+              : NetworkVideo(
+                  url: widget.url,
+                  cover: true,
+                  onSize: _learn,
+                  placeholder: still,
+                  autoplay: true,
+                  active: _visible,
+                  muted: widget.muted,
+                  showControls: false,
+                  showPlayBadge: false,
+                )),
+    );
+  }
 }
 
 // ─── Олон зурагтай пост carousel ───
@@ -1476,9 +1572,13 @@ class _PostCarousel extends StatefulWidget {
   State<_PostCarousel> createState() => _PostCarouselState();
 }
 
-class _PostCarouselState extends State<_PostCarousel> {
+class _PostCarouselState extends State<_PostCarousel> with _OnScreen {
   final _ctrl = PageController();
   int _page = 0;
+
+  /// As long as the button of its video can be pressed.
+  @override
+  void _placed(double share, double off) => _show(share >= .15);
 
   @override
   void dispose() {
@@ -1508,7 +1608,10 @@ class _PostCarouselState extends State<_PostCarousel> {
             itemBuilder: (_, i) {
               final url = widget.urls[i];
               if (_isVideoUrl(url)) {
-                return PinchZoom(child: NetworkVideo(url: url));
+                return !_near
+                    ? const SizedBox.shrink()
+                    : PinchZoom(
+                        child: NetworkVideo(url: url, active: _visible));
               }
               return PinchZoom(
                   child: AuthorizedImage(

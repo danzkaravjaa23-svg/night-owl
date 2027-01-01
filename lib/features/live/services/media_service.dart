@@ -198,7 +198,9 @@ class MediaService {
           .from('profiles')
           .select('username, full_name, avatar_url')
           .eq('id', userId)
-          .maybeSingle();
+          .maybeSingle()
+          // The phone rings only once this is known, or given up.
+          .timeout(const Duration(seconds: 3));
       final name = UserProfile.nameToShow(
           profile?['username'] as String?, profile?['full_name'] as String?);
       return (

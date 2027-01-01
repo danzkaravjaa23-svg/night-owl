@@ -57,6 +57,14 @@ class StoryViewerScreen extends StatefulWidget {
   State<StoryViewerScreen> createState() => _StoryViewerScreenState();
 }
 
+/// The phone's own bars are back. Android 7 to 9 do not know edgeToEdge: they
+/// would stay hidden there in the whole app, and are told in the older way.
+void _showBars() {
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
+      overlays: SystemUiOverlay.values);
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+}
+
 class _StoryViewerScreenState extends State<StoryViewerScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   /// The rings as they are now: my own story may be changed or deleted here.
@@ -93,6 +101,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   final ValueNotifier<bool> _videoMuted = ValueNotifier<bool>(kIsWeb);
   bool _userMuted = false; // хэрэглэгч speaker-ээр өөрөө хаасан
   bool _soundUnlocked = !kIsWeb;
+
+  /// How far the video is, and where it is sent back to.
+  final _videoProgress = ValueNotifier<double>(0);
+  final _videoSeek = ValueNotifier<double?>(null);
+
+  /// Whether the clock gives this story its time. A video that plays takes its
+  /// own: on a slow line it stands still, and its bar with it.
+  bool _timed = true;
 
   // Доош чирж хаах
   double _dragY = 0, _dragX = 0;
@@ -139,8 +155,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     // (stop() дуудахад .then() callback давхар ажиллаж story-г хурдасгадаг
     //  байсныг status listener-ээр зассан.)
     _progressCtrl.addStatusListener((s) {
-      if (s == AnimationStatus.completed && mounted) _nextStory();
+      if (s == AnimationStatus.completed &&
+          _progressCtrl.value == 1.0 &&
+          mounted) {
+        _nextStory();
+      }
     });
+    _videoProgress.addListener(_followVideo);
     _replyFocus.addListener(() {
       if (_replyFocus.hasFocus) _pause();
     });
@@ -185,7 +206,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     _musicPlayer.dispose();
     _videoPaused.dispose();
     _videoMuted.dispose();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _videoProgress.dispose();
+    _videoSeek.dispose();
+    _showBars();
     super.dispose();
   }
 
@@ -574,7 +597,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     if (_replyFocus.hasFocus) closeKeyboard();
     _musicPlayer.resume();
     _videoPaused.value = false;
-    if (!_waiting) _progressCtrl.forward();
+    if (!_waiting && _timed) _progressCtrl.forward();
   }
 
   // Эхний хэрэглэгчийн gesture дээр дууг нээнэ (autoplay unlock)
@@ -654,8 +677,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     _progressCtrl.duration = Duration(seconds: secs.toInt());
     if (_waiting) {
       _shown = null; // also when it was here before: it loads again
-    } else {
+      _timed = true;
+    } else if (_timed) {
       _progressCtrl.forward(); // the same story from its beginning
+    } else {
+      _videoSeek
+        ..value = null
+        ..value = 0;
     }
     _syncMusic();
     if (widget.highlight != null) return;
@@ -667,7 +695,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   void _mediaShown({bool failed = false}) {
     if (!_waiting) return;
     _shown = _currentStory.id;
-    if (!_videoPaused.value) _progressCtrl.forward();
+    if (_timed && !_videoPaused.value) _progressCtrl.forward();
     if (failed || widget.highlight != null) return;
     StoryService.markViewed(_currentStory.id);
   }
@@ -679,24 +707,31 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         _mediaShown(failed: failed);
       });
 
-  // Видеоны metadata-аас бодит урт ирэхэд progress-ийг тааруулна
+  /// The video is there. Its length is kept for a clock that may have to go on
+  /// for it.
   void _onVideoDuration(double secs) {
     if (!mounted) return;
-    final d = Duration(milliseconds: (secs.clamp(1, 120) * 1000).round());
-    if (_progressCtrl.duration != d) {
-      final wasAnimating = _progressCtrl.isAnimating;
-      final v = _progressCtrl.value;
-      _progressCtrl.stop();
-      _progressCtrl.duration = d;
-      if (wasAnimating) _progressCtrl.forward(from: v);
-    }
+    _timed = false;
+    _progressCtrl
+      ..stop()
+      ..duration = Duration(milliseconds: (secs.clamp(1, 120) * 1000).round());
     _mediaShown();
   }
 
-  // Видео дуусмагц дараагийн story руу (progress-оос түрүүлж дуусвал)
-  void _onVideoEnded() {
+  /// It will not come, or it broke off: the clock takes over, so that it does
+  /// not hold up the others.
+  void _onVideoFailed() {
     if (!mounted) return;
-    _progressCtrl.value = 1.0; // status listener _nextStory дуудна
+    _timed = true;
+    if (_waiting) return _mediaShown(failed: true);
+    if (!_videoPaused.value) _progressCtrl.forward();
+  }
+
+  void _followVideo() {
+    if (_timed) return;
+    // As long as it takes until the player tells the next one.
+    _progressCtrl.animateTo(_videoProgress.value,
+        duration: const Duration(milliseconds: kIsWeb ? 250 : 100));
   }
 
   // Лайкийн төлөвийг ачаална — хэрэглэгч түрүүлж дарсан бол дарж бичихгүй
@@ -824,7 +859,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   Future<void> _openOver(String path) async {
     _unlockSound();
     _pause();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _showBars();
     await context.push(path);
     if (!mounted || _closed) return;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
@@ -934,9 +969,16 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       loop: false,
                       paused: _videoPaused,
                       muted: _videoMuted,
+                      progress: _videoProgress,
+                      seek: _videoSeek,
                       onDuration: _onVideoDuration,
-                      onEnded: _onVideoEnded,
-                      onFailed: () => _mediaShown(failed: true))
+                      // Not once more when a tap has just gone on from it.
+                      onEnded: () {
+                        if (mounted && story.id == _currentStory.id) {
+                          _nextStory();
+                        }
+                      },
+                      onFailed: _onVideoFailed)
                   // The frame it had in the editor: filling a taller screen
                   // would cut off its left and right edges.
                   : Center(
@@ -1242,12 +1284,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                   child: InkWell(
                                     key: const ValueKey('story-shared-post'),
                                     borderRadius: BorderRadius.circular(AppRadii.pill),
-                                    onTap: () async {
-                                      _pause();
-                                      await context
-                                          .push('/post/${story.sharedPostId}');
-                                      if (mounted && !_closed) _resume();
-                                    },
+                                    onTap: () => _openOver(
+                                        '/post/${story.sharedPostId}'),
                                     child: _storyPill(Icons.grid_view_rounded,
                                         tr('Нийтлэлийг харах')),
                                   ),
@@ -1359,7 +1397,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                     'quick-reactions'),
                                                 padding: const EdgeInsets.only(
                                                     bottom: 14),
-                                                child: Row(
+                                                // Six pictures in one line:
+                                                // larger text is for words.
+                                                child: MediaQuery
+                                                    .withNoTextScaling(
+                                                        child: Row(
                                                     mainAxisAlignment:
                                                         MainAxisAlignment
                                                             .spaceEvenly,
@@ -1379,7 +1421,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                                                 style: const TextStyle(
                                                                     fontSize:
                                                                         30))),
-                                                    ]))
+                                                    ])))
                                             : const SizedBox.shrink(
                                                 key: ValueKey('no-reactions')),
                                       )),

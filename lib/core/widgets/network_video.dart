@@ -10,12 +10,11 @@ import 'video_view_stub.dart'
 bool isVideoUrl(String? url) {
   if (url == null) return false;
   final u = (Uri.tryParse(url)?.path ?? url).toLowerCase();
-  return u.endsWith('.mp4') ||
-      u.endsWith('.mov') ||
-      u.endsWith('.webm') ||
-      u.endsWith('.m4v') ||
-      u.endsWith('.avi') ||
-      u.endsWith('.mkv');
+  // The last four from older phones, which the picker hands over too.
+  return const [
+    '.mp4', '.mov', '.webm', '.m4v', '.avi', '.mkv', //
+    '.3gp', '.3gpp', '.3g2', '.qt'
+  ].any(u.endsWith);
 }
 
 /// Сүлжээний видео.
@@ -52,6 +51,10 @@ class NetworkVideo extends StatefulWidget {
 
   /// Drawn until the video itself can be.
   final Widget? placeholder;
+
+  /// It fills the screen (phones): the seek line stands clear of Android's
+  /// buttons, and a tap stops the video or goes on.
+  final bool fullPage;
   const NetworkVideo({
     super.key,
     required this.url,
@@ -67,6 +70,7 @@ class NetworkVideo extends StatefulWidget {
     this.showPlayBadge = true,
     this.onSize,
     this.placeholder,
+    this.fullPage = false,
   });
 
   @override
@@ -108,7 +112,8 @@ class _NetworkVideoState extends State<NetworkVideo> {
             showPlayBadge: widget.showPlayBadge,
             onSize: widget.onSize,
             placeholder: widget.placeholder,
-            speed: _speed));
+            speed: _speed,
+            fullPage: widget.fullPage));
     if (widget.posterOnly) return video;
     // A tap still goes to the post (open, like); only a held press is ours.
     return GestureDetector(

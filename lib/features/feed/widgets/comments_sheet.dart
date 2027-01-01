@@ -349,6 +349,10 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     }
     _ctrl.clear();
     setState(() => _replyTo = null);
+    // Without the live channel nobody tells the list what I wrote.
+    if (ref.read(commentsProvider(postId)).hasError) {
+      ref.invalidate(commentsProvider(postId));
+    }
     HapticFeedback.lightImpact();
     if (result.status != 'approved') {
       _say(publicationFeedback(SavedContentKind.comment, result.status));
@@ -428,15 +432,17 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
             child: Scaffold(
                 backgroundColor: Colors.transparent,
                 resizeToAvoidBottomInset: false,
-                body: Column(children: [
+                body: LayoutBuilder(builder: (_, box) => Column(children: [
           Text(tr('Сэтгэгдэл'), style: AppTextStyles.labelLg),
           const SizedBox(height: 8),
           Expanded(
             child: comments.when(
-              loading: () => const Align(
-                  alignment: Alignment.topCenter, child: CommentsSkeleton()),
+              // What is there stays when only the live channel broke.
+              skipError: true,
+              loading: () => const SingleChildScrollView(
+                  child: CommentsSkeleton()),
               error: (_, __) => Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  child: SingleChildScrollView(child: Column(children: [
                 Text(tr('Сэтгэгдэл ачаалж чадсангүй'),
                     style: AppTextStyles.bodySm
                         .copyWith(color: AppColors.textSecondary)),
@@ -445,20 +451,20 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                     onPressed: () =>
                         ref.invalidate(commentsProvider(widget.postId)),
                     child: Text(tr('Дахин оролдох'))),
-              ])),
+              ]))),
               data: (all) {
                 final list = orderedComments(
                     all.where((c) => c.moderationStatus != 'rejected').toList(),
                     pinned: rules?.pinned);
                 if (list.isEmpty) {
                   return Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    child: SingleChildScrollView(child: Column(children: [
                       Text(tr('Сэтгэгдэл алга байна'), style: AppTextStyles.h3),
                       const SizedBox(height: 6),
                       Text(tr('Эхний сэтгэгдлийг та бичээрэй.'),
                           style: AppTextStyles.bodySm
                               .copyWith(color: AppColors.textSecondary)),
-                    ]),
+                    ])),
                   );
                 }
                 return ListView.builder(
@@ -504,6 +510,11 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               },
             ),
           ),
+          // With large text, over the keyboard of a small phone, a few lines
+          // are higher than all that is left. Then this part scrolls.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: box.maxHeight * .8),
+            child: SingleChildScrollView(reverse: true, child: Column(children: [
           if (_replyTo != null)
             Container(
               color: AppColors.bgSurface,
@@ -590,6 +601,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                     onSubmitted: (_) => _send(),
                     decoration: InputDecoration(
                       hintText: tr('Сэтгэгдэл бичих…'),
+                      hintMaxLines: 1,
                       counterText: '',
                       isDense: true,
                       filled: true,
@@ -619,7 +631,8 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
             ),
           ),
           ],
-        ]))),
+          ]))),
+        ])))),
       ),
     );
   }

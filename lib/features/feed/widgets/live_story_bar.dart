@@ -19,7 +19,11 @@ import '../../../core/l10n/tr.dart';
 /// are actual story authors; unavailable live broadcasts are not advertised.
 class LiveStoryBar extends ConsumerWidget {
   final List<StoryRing> rings;
-  const LiveStoryBar({super.key, required this.rings});
+
+  /// True while a story is open. The page under it is seen through the fade,
+  /// so it goes on living, and its sound with it.
+  final ValueChanged<bool>? onStory;
+  const LiveStoryBar({super.key, required this.rings, this.onStory});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,6 +43,7 @@ class LiveStoryBar extends ConsumerWidget {
       final fresh = unexpiredRings(rings);
       final index = fresh.indexWhere((ring) => ring.userId == userId);
       if (index >= 0) {
+        onStory?.call(true);
         await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
           opaque: false,
           pageBuilder: (_, __, ___) =>
@@ -46,6 +51,7 @@ class LiveStoryBar extends ConsumerWidget {
           transitionsBuilder: (_, animation, __, child) =>
               FadeTransition(opacity: animation, child: child),
         ));
+        onStory?.call(false);
       }
       if (context.mounted) ref.invalidate(storiesProvider);
     }

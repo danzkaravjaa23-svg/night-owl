@@ -80,6 +80,20 @@ void main() {
     });
   }
 
+  testWidgets('an answer that never comes ends the wait; the next try works',
+      (tester) async {
+    reply = (_) => Completer<http.Response>().future;
+    final feed = FeedNotifier();
+    await tester.pump(const Duration(seconds: 16));
+    expect(feed.state.hasError, isTrue);
+    expect(feed.isFetching.value, isFalse);
+    reply = (_) async => http.Response(fullPage, 200, headers: headers);
+    unawaited(feed.loadFeed(refresh: true));
+    await tester.pump();
+    expect(feed.state.valueOrNull, hasLength(20));
+    feed.dispose();
+  });
+
   test(
       'initial failure and retry both release loading, including disposal in flight',
       () async {

@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_owl_ub/core/services/sound_focus.dart';
 import 'package:night_owl_ub/core/utils/web_audio.dart';
+import 'package:night_owl_ub/core/widgets/video_view_io.dart';
+import 'package:night_owl_ub/features/feed/widgets/story_video_io.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
@@ -43,6 +46,9 @@ class _Player extends VideoPlayerPlatform {
   Future<void> setMixWithOthers(bool mixWithOthers) async {}
   @override
   Future<Duration> getPosition(int playerId) async => Duration.zero;
+  @override
+  Widget buildViewWithOptions(VideoViewOptions options) =>
+      const SizedBox.expand();
 }
 
 void main() {
@@ -115,6 +121,42 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     expect(SoundFocus.mix(false), isTrue);
   });
+
+  const clip = 'https://media.test/clip.mp4';
+  for (final MapEntry(key: name, value: video) in {
+    'of a post': const VideoView(url: clip, autoplay: true),
+    'of a reel or a story':
+        StoryVideoView(url: clip, height: 300, muted: ValueNotifier(false)),
+  }.entries) {
+    testWidgets('a video $name is silent while the sound is somebody else\'s',
+        (tester) async {
+      final previous = VideoPlayerPlatform.instance;
+      final player = _Player();
+      VideoPlayerPlatform.instance = player;
+      addTearDown(() => VideoPlayerPlatform.instance = previous);
+      Future<void> settle() async {
+        for (var i = 0; i < 5; i++) {
+          await tester.pump();
+        }
+      }
+
+      await tester.pumpWidget(MaterialApp(home: video));
+      await settle();
+      expect(player.playing, isTrue);
+      expect(player.volume, 1);
+      expect(asked, ['ask']);
+      await phone(true);
+      await settle();
+      expect(player.volume, 0);
+      expect(player.playing, isTrue);
+      await phone(false);
+      await settle();
+      expect(player.volume, 1);
+      await tester.pumpWidget(const SizedBox());
+      await settle();
+      expect(asked.last, 'leave', reason: 'somebody\'s music goes on');
+    });
+  }
 
   test('a song is silent while the sound is somebody else\'s', () async {
     final previous = VideoPlayerPlatform.instance;

@@ -152,7 +152,8 @@ class CommentService {
             if (parentId != null) 'parent_id': parentId,
           })
           .select('moderation_status')
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 15));
       return (error: null, status: savedModerationStatus(saved));
     } catch (e) {
       // Words a person can read, not the exception's own text.

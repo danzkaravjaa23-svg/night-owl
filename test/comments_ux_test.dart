@@ -241,6 +241,62 @@ void main() {
       expect(asked, 2);
     });
 
+    testWidgets('comments stay when only their live channel breaks',
+        (tester) async {
+      respond = (r) async => r.method == 'POST'
+          ? json(r, {'moderation_status': 'pending'}, 201)
+          : json(r, []);
+      var asked = 0;
+      final live = StreamController<List<Comment>>()..add([_comment('c1')]);
+      addTearDown(() => unawaited(live.close()));
+      await openSheet(tester, overrides: [
+        commentsProvider.overrideWith((_, __) => asked++ == 0
+            ? live.stream
+            : Stream.value([_comment('c1'), _comment('mine', user: me)]))
+      ]);
+      live.addError(StateError('timed out'));
+      await tester.pumpAndSettle();
+      expect(find.text('Сэтгэгдэл ачаалж чадсангүй'), findsNothing);
+      expect(find.text('body of c1'), findsOneWidget);
+
+      // Nobody tells the list about the next one: it is read again.
+      await tester.enterText(
+          find.byKey(const ValueKey('comment-sheet-input')), 'Nice place');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('comment-sheet-send')));
+      await tester.pumpAndSettle();
+      expect(asked, 2);
+      expect(find.text('body of mine'), findsOneWidget);
+    });
+
+    for (final some in [true, false]) {
+      testWidgets(
+          'large text, the keyboard and ${some ? 'an' : 'no'} earlier comment '
+          'fit a small phone', (tester) async {
+        await openSheet(tester, overrides: [
+          commentsProvider.overrideWith(
+              (_, __) => Stream.value([if (some) _comment('c1')]))
+        ]);
+        final input = find.byKey(const ValueKey('comment-sheet-input'));
+        tester.view
+          ..physicalSize = const Size(360, 640)
+          ..padding = const FakeViewPadding(top: 24)
+          ..viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(input).height, lessThan(90),
+            reason: 'the hint stays on one line');
+        await tester.enterText(input, 'one\ntwo\nthree\nfour\nfive');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.getRect(input).bottom, lessThanOrEqualTo(340),
+            reason: 'above the keyboard');
+      });
+    }
+
     testWidgets('the author keeps one comment on top, and lets it go',
         (tester) async {
       String? pinned = 'c2';

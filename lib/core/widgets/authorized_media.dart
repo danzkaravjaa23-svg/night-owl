@@ -44,12 +44,16 @@ class AuthorizedMedia extends ConsumerStatefulWidget {
   final String url;
   final Widget Function(String) builder;
   final Widget Function()? placeholder, error;
+
+  /// Instead of [error], where it matters what went wrong.
+  final Widget Function(Object)? failed;
   const AuthorizedMedia(
       {super.key,
       required this.url,
       required this.builder,
       this.placeholder,
-      this.error});
+      this.error,
+      this.failed});
   @override
   ConsumerState<AuthorizedMedia> createState() => _AuthorizedMediaState();
 }
@@ -229,7 +233,8 @@ class _AuthorizedMediaState extends ConsumerState<AuthorizedMedia>
     }
     if (_source != null) return widget.builder(_source!);
     if (_error != null) {
-      return widget.error?.call() ??
+      return widget.failed?.call(_error!) ??
+          widget.error?.call() ??
           IconButton(
               tooltip: tr('Медиа дахин ачаалах'),
               onPressed: () {
@@ -304,9 +309,8 @@ class AuthorizedImage extends StatelessWidget {
         placeholder: () =>
             placeholder?.call(context, imageUrl) ??
             SizedBox(width: width, height: height),
-        error: () =>
-            errorWidget?.call(
-                context, imageUrl, StateError(tr('Медиа үзэх боломжгүй'))) ??
+        failed: (error) =>
+            errorWidget?.call(context, imageUrl, error) ??
             const Icon(Icons.lock_outline),
         builder: image);
   }

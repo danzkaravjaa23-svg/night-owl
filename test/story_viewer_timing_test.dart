@@ -230,6 +230,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the bars of the phone come back on every Android',
+      (tester) async {
+    final asked = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform, (call) async {
+      if (call.method.startsWith('SystemChrome.setEnabled')) {
+        asked.add('${call.method.split('.').last} ${call.arguments}');
+      }
+      return null;
+    });
+    await open(tester, _ring([_story('only', 'Ганц түүх')]));
+    expect(asked, ['setEnabledSystemUIMode SystemUiMode.immersive']);
+    asked.clear();
+    await tester.pumpWidget(const SizedBox());
+    expect(asked, [
+      // All that Android 7 to 9 understand.
+      'setEnabledSystemUIOverlays [SystemUiOverlay.top, SystemUiOverlay.bottom]',
+      'setEnabledSystemUIMode SystemUiMode.edgeToEdge'
+    ]);
+  });
+
   testWidgets('a poll is answered once, on the story, and shows the others',
       (tester) async {
     await open(

@@ -9,6 +9,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/photo_viewer.dart' show ZoomPhoto;
 import '../../../core/widgets/pinch_zoom.dart';
 import '../../../core/widgets/swipe_back.dart';
 import '../../../models/post.dart';
@@ -52,6 +53,9 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
       PageController(initialPage: widget.initialIndex);
   late int _current = widget.initialIndex;
   bool _muted = false;
+
+  /// The photo in front is zoomed: a finger moves it, not the pages.
+  bool _zoomed = false;
 
   /// The posts with what was done here: a page that was swiped away is built
   /// again from them.
@@ -105,11 +109,12 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
       backgroundColor: Colors.black,
       body: SwipeBack(
         key: const ValueKey('viewer-swipe-back'),
-        enabled: Navigator.of(context).canPop(),
+        enabled: !_zoomed && Navigator.of(context).canPop(),
         onBack: () => Navigator.of(context).maybePop(),
         child: Stack(children: [
           PageView.builder(
             controller: _pages,
+            physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
             scrollDirection: Axis.vertical,
             itemCount: _posts.length,
             onPageChanged: (i) => setState(() => _current = i),
@@ -126,6 +131,8 @@ class _FeedViewerScreenState extends State<FeedViewerScreen> {
               onLikers: () => _openLikers(_posts[i]),
               onCommented: (by) => _commented(i, by),
               onSwipeBack: () => Navigator.of(context).maybePop(),
+              zoomed: _zoomed,
+              onZoomed: (zoomed) => setState(() => _zoomed = zoomed),
             ),
           ),
           // 2 px less on each side: the 40 px circle keeps its place inside
@@ -167,6 +174,8 @@ class _ViewerPage extends StatefulWidget {
   /// A carousel keeps its sideways swipes; pulling right past its first
   /// photo goes back like the rest of the viewer.
   final VoidCallback? onSwipeBack;
+  final bool zoomed;
+  final ValueChanged<bool> onZoomed;
   const _ViewerPage({
     super.key,
     required this.post,
@@ -178,6 +187,8 @@ class _ViewerPage extends StatefulWidget {
     required this.onLikers,
     required this.onCommented,
     this.onSwipeBack,
+    required this.zoomed,
+    required this.onZoomed,
   });
 
   @override
@@ -271,14 +282,14 @@ class _ViewerPageState extends State<_ViewerPage> {
             muted: widget.muted,
             showControls: false,
             showPlayBadge: false,
+            fullPage: true,
             placeholder: PostGridThumbnail(
                 url: url,
                 fit: BoxFit.contain,
                 fallback: const SizedBox.shrink()),
           ))
-        : InteractiveViewer(
-            minScale: 1,
-            maxScale: 4,
+        : ZoomPhoto(
+            onZoomed: widget.onZoomed,
             child: Center(
               child: AuthorizedImage(
                 imageUrl: url,
@@ -305,8 +316,10 @@ class _ViewerPageState extends State<_ViewerPage> {
                     // Clamped, so a pull past the first photo is reported
                     // instead of bouncing.
                     child: PageView(
-                        physics: const PageScrollPhysics(
-                            parent: ClampingScrollPhysics()),
+                        physics: widget.zoomed
+                            ? const NeverScrollableScrollPhysics()
+                            : const PageScrollPhysics(
+                                parent: ClampingScrollPhysics()),
                         children: [for (final u in urls) media(u)]),
                   ),
       ),

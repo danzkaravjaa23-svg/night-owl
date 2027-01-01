@@ -66,6 +66,55 @@ void main() {
     expect(find.text('feed'), findsNothing);
   });
 
+  testWidgets('one finger moves a zoomed photo, not the pages around it',
+      (tester) async {
+    await open(tester, showing: [
+      for (var i = 0; i < 2; i++)
+        Post(
+            id: 'photo$i',
+            userId: 'u',
+            caption: 'photo $i',
+            mediaUrl: 'https://fixture.test/$i.jpg',
+            createdAt: DateTime.utc(2026, 12, 12))
+    ]);
+    const middle = Offset(400, 250);
+    Future<void> pinch(double from, double to) async {
+      final left = await tester.startGesture(middle - Offset(from, 0));
+      final right = await tester.startGesture(middle + Offset(from, 0));
+      for (var i = 0; i < 10; i++) {
+        await left.moveBy(Offset((from - to) / 10, 0));
+        await right.moveBy(Offset((to - from) / 10, 0));
+      }
+      await left.up();
+      await right.up();
+      await tester.pumpAndSettle();
+    }
+
+    double top() => tester
+        .getTopLeft(find
+            .descendant(
+                of: find.byType(InteractiveViewer),
+                matching: find.byType(Center))
+            .first)
+        .dy;
+    await pinch(20, 80);
+    final before = top();
+    expect(before, lessThan(-100), reason: 'zoomed, and it stays so');
+    await tester.timedDragFrom(
+        middle, const Offset(0, -200), const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(top(), lessThan(before - 100));
+    await tester.flingFrom(middle, const Offset(300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('photo 0'), findsOneWidget);
+
+    await pinch(150, 20);
+    await tester.flingFrom(middle, const Offset(0, -400), 1500);
+    await tester.pumpAndSettle();
+    expect(find.text('photo 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('close and sound are 44 px targets with names', (tester) async {
     final semantics = tester.ensureSemantics();
     await open(tester);

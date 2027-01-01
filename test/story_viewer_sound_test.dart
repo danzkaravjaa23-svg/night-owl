@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +10,8 @@ import 'package:http/testing.dart';
 import 'package:night_owl_ub/core/constants/story_music.dart';
 import 'package:night_owl_ub/core/utils/web_audio.dart';
 import 'package:night_owl_ub/features/feed/screens/story_viewer_screen.dart';
+import 'package:night_owl_ub/features/feed/widgets/story_overlays.dart'
+    show StoryMusicLabel;
 import 'package:night_owl_ub/features/feed/widgets/story_video.dart';
 import 'package:night_owl_ub/models/story.dart';
 import 'package:night_owl_ub/models/user_profile.dart';
@@ -30,6 +33,9 @@ class _SoundPlatform extends VideoPlayerPlatform {
   /// How long everything is, and what a player waits for before it is ready.
   Duration length = const Duration(seconds: 30);
   Completer<void>? loading;
+
+  /// Where every player is.
+  Duration position = Duration.zero;
 
   /// Players created for a bundled track, oldest first.
   List<int> get tracks => [
@@ -79,9 +85,10 @@ class _SoundPlatform extends VideoPlayerPlatform {
   @override
   Future<void> setMixWithOthers(bool mixWithOthers) async {}
   @override
-  Future<void> seekTo(int playerId, Duration position) async {}
+  Future<void> seekTo(int playerId, Duration position) async =>
+      this.position = position;
   @override
-  Future<Duration> getPosition(int playerId) async => Duration.zero;
+  Future<Duration> getPosition(int playerId) async => position;
   @override
   Widget buildViewWithOptions(VideoViewOptions options) =>
       const SizedBox.expand();
@@ -195,20 +202,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the time of a video runs only once it is there',
+  testWidgets('the bar of a video goes as far as the video, and no further',
       (tester) async {
     player
-      ..length = const Duration(seconds: 15) // as saved with the story
+      ..length = const Duration(seconds: 20)
       ..loading = Completer<void>();
     await open(tester, [_story('clip', video: true), _story('next')]);
     await tester.pump(const Duration(seconds: 6));
     expect(progress(tester), 0);
     player.loading!.complete();
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
+    await step(tester);
+    player.position = const Duration(seconds: 4);
+    await step(tester);
+    expect(progress(tester), closeTo(0.2, 0.01));
+    // The line is slow: it stands still for longer than all of it takes.
+    await tester.pump(const Duration(seconds: 30));
+    await step(tester);
+    expect(progress(tester), closeTo(0.2, 0.01));
+    expect(find.byType(StoryVideoView), findsOneWidget);
+
+    // On the left of the first story: from its beginning.
+    await tester.tapAt(const Offset(40, 420));
+    await step(tester);
+    expect(player.position, Duration.zero);
+    expect(progress(tester), closeTo(0, 0.01));
+
+    // Its own end leads on.
+    player.position = player.length;
+    player._streams[1]!.add(VideoEvent(eventType: VideoEventType.completed));
+    await step(tester);
+    expect(find.byType(StoryVideoView), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a video that breaks off does not hold up the next story',
+      (tester) async {
+    player.length = const Duration(seconds: 20);
+    await open(tester, [_story('clip', video: true), _story('next')]);
+    player.position = const Duration(seconds: 4);
+    await step(tester);
+    player._streams[1]!.addError(
+        PlatformException(code: 'VideoError', message: 'connection lost'));
+    await step(tester);
+    expect(find.text('Видео ачаалж чадсангүй'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 14));
+    expect(find.text('Видео ачаалж чадсангүй'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
-    expect(progress(tester), closeTo(0.2, 0.02));
+    await step(tester);
+    expect(find.text('Видео ачаалж чадсангүй'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the name of the song stands clear of larger text',
+      (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, [_story('photo', song: kStorySongs.first)]);
+    expect(
+        tester.getRect(find.byType(StoryMusicLabel)).top,
+        greaterThanOrEqualTo(
+            tester.getRect(find.byKey(const ValueKey('story-time'))).bottom));
     expect(tester.takeException(), isNull);
   });
 

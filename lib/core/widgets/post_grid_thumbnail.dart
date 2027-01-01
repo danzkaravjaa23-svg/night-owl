@@ -1,4 +1,8 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart'
+    show HttpExceptionWithStatus;
+import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 
 import '../l10n/tr.dart';
 import '../services/media_access.dart';
@@ -58,13 +62,23 @@ class PostGridThumbnail extends StatefulWidget {
       this.fit = BoxFit.cover,
       this.onSize});
 
-  /// Thumbnails that failed in this session; their tiles use the fallback.
+  /// Thumbnails that do not exist; their tiles use the fallback.
   @visibleForTesting
   static final missing = <String>{};
 
   @override
   State<PostGridThumbnail> createState() => _PostGridThumbnailState();
 }
+
+/// Whether the server said that there is no such picture. One that failed with
+/// the connection is asked for again the next time; a browser does not say why
+/// a picture failed.
+bool _saysMissing(Object error) =>
+    kIsWeb ||
+    error is StateError || // the signer: gone, or not mine to see
+    error is StorageException && error.statusCode == '404' ||
+    error is HttpExceptionWithStatus &&
+        const {400, 404}.contains(error.statusCode);
 
 class _PostGridThumbnailState extends State<PostGridThumbnail> {
   void _markMissing(String thumb) {
@@ -89,8 +103,8 @@ class _PostGridThumbnailState extends State<PostGridThumbnail> {
         memCacheWidth: 400,
         onSize: widget.onSize,
         placeholder: (_, __) => ground(),
-        errorWidget: (_, __, ___) {
-          _markMissing(thumb);
+        errorWidget: (_, __, error) {
+          if (_saysMissing(error)) _markMissing(thumb);
           return ground();
         });
     if (!widget.playIcon) return image;

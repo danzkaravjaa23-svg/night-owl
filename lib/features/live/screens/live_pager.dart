@@ -26,7 +26,10 @@ class _LivePagerState extends ConsumerState<LivePager> {
     super.initState();
     _ask();
     // Others begin and end while this one is watched.
-    _again = Timer.periodic(const Duration(seconds: 30), (_) => _ask());
+    _again = Timer.periodic(const Duration(seconds: 30), (_) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) _ask();
+    });
   }
 
   @override

@@ -32,12 +32,25 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
   final _usernames = <String, String>{};
   final _asked = <String>{};
   StreamSubscription<List<Map<String, dynamic>>>? _sub;
+  Timer? _again;
   List<Map<String, dynamic>> _rows = const [];
   bool _sending = false;
 
   @override
   void initState() {
     super.initState();
+    _listen();
+  }
+
+  /// The channel can close or fail (another network, the app was away). The
+  /// comments that are there stay, and it is joined again after a short pause.
+  void _listenAgain() => _again ??= Timer(const Duration(seconds: 5), () {
+        _again = null;
+        _sub?.cancel();
+        _listen();
+      });
+
+  void _listen() {
     _sub = SupabaseService.client
         .from('live_comments')
         .stream(primaryKey: ['id'])
@@ -48,7 +61,7 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
           if (!mounted) return;
           setState(() => _rows = rows.reversed.toList());
           _resolveNames(rows);
-        }, onError: (Object _) {});
+        }, onError: (Object _) => _listenAgain(), onDone: _listenAgain);
   }
 
   Future<void> _resolveNames(List<Map<String, dynamic>> rows) async {
@@ -116,6 +129,7 @@ class _LiveCommentsState extends ConsumerState<LiveComments> {
 
   @override
   void dispose() {
+    _again?.cancel();
     _sub?.cancel();
     _text.dispose();
     super.dispose();

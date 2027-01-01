@@ -167,6 +167,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     _registerStoryVideo();
     widget.paused?.addListener(_onPausedChanged);
     widget.muted?.addListener(_onMutedChanged);
+    widget.seek?.addListener(_onSeek);
   }
 
   html.VideoElement _createElement() {
@@ -253,6 +254,12 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     }
   }
 
+  void _onSeek() {
+    final v = _video, to = widget.seek?.value;
+    if (v == null || to == null || !v.duration.isFinite) return;
+    v.currentTime = v.duration * to;
+  }
+
   void _onMutedChanged() {
     final v = _video;
     if (v == null || !widget.active || _failed) return;
@@ -270,6 +277,10 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     if (old.muted != widget.muted) {
       old.muted?.removeListener(_onMutedChanged);
       widget.muted?.addListener(_onMutedChanged);
+    }
+    if (old.seek != widget.seek) {
+      old.seek?.removeListener(_onSeek);
+      widget.seek?.addListener(_onSeek);
     }
     if (old.speed != widget.speed) {
       old.speed?.removeListener(_onSpeed);
@@ -301,6 +312,7 @@ class _StoryVideoViewState extends State<StoryVideoView> {
     _subs.clear();
     widget.paused?.removeListener(_onPausedChanged);
     widget.muted?.removeListener(_onMutedChanged);
+    widget.seek?.removeListener(_onSeek);
     widget.speed?.removeListener(_onSpeed);
     final v = _video;
     _video = null;

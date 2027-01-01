@@ -39,6 +39,9 @@ class VideoView extends StatelessWidget {
   /// Playback speed (1 = normal); a press held on a video sets it to 2.
   final ValueListenable<double>? speed;
 
+  /// Phones only.
+  final bool fullPage;
+
   const VideoView({
     super.key,
     required this.url,
@@ -55,6 +58,7 @@ class VideoView extends StatelessWidget {
     this.onSize,
     this.placeholder,
     this.speed,
+    this.fullPage = false,
   });
 
   @override

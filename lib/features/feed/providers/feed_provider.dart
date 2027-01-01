@@ -89,7 +89,7 @@ class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
             'p_before': _cursor?.toIso8601String(),
             'p_before_id': _cursorId,
           },
-        );
+        ).timeout(const Duration(seconds: 15));
         rows = (data as List).cast<Map<String, dynamic>>();
       } else {
         if (followingOnly) {
@@ -108,7 +108,8 @@ class FeedNotifier extends StateNotifier<AsyncValue<List<Post>>> {
         }
         final data = await q
             .order('created_at', ascending: false)
-            .limit(AppConstants.feedPageSize);
+            .limit(AppConstants.feedPageSize)
+            .timeout(const Duration(seconds: 15));
         rows = (data as List).cast<Map<String, dynamic>>();
       }
 

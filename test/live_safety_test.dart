@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
+import 'package:night_owl_ub/core/services/screen_awake.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/calls/screens/call_screen.dart'
     show roomConnectorProvider;
@@ -67,17 +68,27 @@ class _Blocks extends BlockMutationService {
 }
 
 class _Media extends MediaService {
+  /// This phone has no connection.
+  bool offline = false;
   @override
   Future<MediaGrant> grant(String kind, String id) async {
     joined.add(id);
+    if (offline) throw const MediaFailure('Сүлжээ алга.');
     return const MediaGrant(url: 'wss://example.test', token: 't');
   }
 
   final joined = <String>[];
+  List<LiveItem> lives = const [
+    LiveItem(id: 'next', userId: 'n', title: '', viewers: 1, username: 'n')
+  ];
+  int asked = 0;
   @override
-  Future<List<LiveItem>> activeLives({String? userId}) async => const [
-        LiveItem(id: 'next', userId: 'n', title: '', viewers: 1, username: 'n')
-      ];
+  Future<List<LiveItem>> activeLives({String? userId}) async {
+    asked++;
+    if (offline) throw const MediaFailure('Сүлжээ алга.');
+    return lives;
+  }
+
   final removed = <String>[];
   @override
   Future<void> removeViewer(String liveId, String userId) async =>
@@ -95,13 +106,31 @@ class _Room extends Fake implements lk.Room {
       lk.EventsListener<lk.RoomEvent>(events, synchronized: synchronized);
   @override
   final events = lk.EventsEmitter<lk.RoomEvent>();
+  final others = <String, lk.RemoteParticipant>{};
   @override
   UnmodifiableMapView<String, lk.RemoteParticipant> get remoteParticipants =>
-      UnmodifiableMapView(const {});
+      UnmodifiableMapView(others);
   @override
   Future<void> disconnect() async {}
   @override
   Future<bool> dispose() async => true;
+}
+
+/// The person who is live, without a camera.
+class _Host extends Fake implements lk.RemoteParticipant {
+  @override
+  String get identity => _host;
+  @override
+  List<lk.RemoteTrackPublication<lk.RemoteVideoTrack>>
+      get videoTrackPublications => const [];
+}
+
+class _Awake extends ScreenAwake {
+  final log = <String>[];
+  @override
+  void hold() => log.add('hold');
+  @override
+  void release() => log.add('release');
 }
 
 void main() {
@@ -109,8 +138,14 @@ void main() {
   late _Reports reports;
   late _Blocks blocks;
   late _Media media;
+  late _Awake awake;
+  late List<_Room> rooms;
+  late int commentsRead;
 
   setUp(() async {
+    awake = _Awake();
+    rooms = [];
+    commentsRead = 0;
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
     reports = _Reports();
@@ -120,8 +155,11 @@ void main() {
       url: 'https://example.test',
       anonKey: 'test-only-anon-key',
       debug: false,
-      httpClient: MockClient((request) async => http.Response(
-          jsonEncode(switch (request.url.pathSegments.last) {
+      httpClient: MockClient((request) async {
+        final table = request.url.pathSegments.last;
+        if (table == 'live_comments') commentsRead++;
+        return http.Response(
+          jsonEncode(switch (table) {
             'live_streams' => [
                 {'id': _live, 'user_id': _host, 'is_live': true}
               ],
@@ -150,7 +188,8 @@ void main() {
           }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
-          request: request)),
+          request: request);
+      }),
       authOptions: const FlutterAuthClientOptions(
           autoRefreshToken: false,
           detectSessionInUri: false,
@@ -171,8 +210,12 @@ void main() {
         overrides: [
           sessionUserIdProvider.overrideWithValue(_me),
           mediaServiceProvider.overrideWithValue(media),
+          screenAwakeProvider.overrideWithValue(awake),
           roomConnectorProvider.overrideWithValue(
-              (grant, {required camera, microphone = true}) async => _Room()),
+              (grant, {required camera, microphone = true}) async {
+            rooms.add(_Room());
+            return rooms.last;
+          }),
           reportSubmissionServiceProvider.overrideWithValue(reports),
           blockMutationServiceProvider.overrideWithValue(blocks),
           blockedIdsProvider.overrideWith((_) async => blockedIds),
@@ -234,6 +277,125 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Блоклох'));
     await settleSheet(tester);
     expect(blocks.blocked, [_rude]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  const goesOn = [
+    LiveItem(
+        id: _live, userId: _host, title: '', viewers: 1, username: 'dj_owl')
+  ];
+  const wait = Duration(seconds: 4);
+
+  testWidgets('a viewer who lost the connection is back as soon as it is there',
+      (tester) async {
+    await watch(tester);
+    media
+      ..lives = goesOn
+      ..offline = true;
+    // ignore: invalid_use_of_internal_member
+    rooms.single.events.emit(lk.RoomDisconnectedEvent());
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Холбогдож байна…'), findsOneWidget);
+    expect(find.text('Live дууслаа'), findsNothing);
+    media.offline = false;
+    await tester.pump(wait);
+    await tester.pump();
+    expect(rooms, hasLength(2));
+    expect(find.byType(LiveComments), findsOneWidget);
+
+    // Without a connection for longer, the person is asked.
+    media.offline = true;
+    // ignore: invalid_use_of_internal_member
+    rooms.last.events.emit(lk.RoomDisconnectedEvent());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(wait);
+    }
+    await tester.pump();
+    expect(find.byKey(const ValueKey('live-viewer-retry')), findsOneWidget);
+    expect(rooms, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a host who is gone for a moment has not ended the live',
+      (tester) async {
+    await watch(tester);
+    final room = rooms.single;
+    void gone() {
+      room.others.clear();
+      // ignore: invalid_use_of_internal_member
+      room.events.emit(lk.ParticipantDisconnectedEvent(participant: _Host()));
+    }
+
+    room.others[_host] = _Host();
+    media.lives = goesOn;
+    gone();
+    await tester.pump();
+    await tester.pump();
+    expect(media.asked, 1);
+    expect(find.text('Live дууслаа'), findsNothing);
+    room.others[_host] = _Host();
+    await tester.pump(wait);
+    await tester.pump(wait);
+    expect(media.asked, 1, reason: 'the host is back');
+    expect(awake.log, ['hold']);
+
+    media.lives = const [];
+    gone();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Live дууслаа'), findsOneWidget);
+    expect(media.joined, [_live]);
+    // Somebody may have fallen asleep over it.
+    expect(awake.log, ['hold', 'release']);
+    await tester.pumpWidget(const SizedBox());
+    expect(awake.log, ['hold', 'release']);
+  });
+
+  testWidgets('the list of lives is not asked for behind another app',
+      (tester) async {
+    media.offline = true; // only the questions count here
+    await watch(tester, page: const LivePager(liveId: _live));
+    expect(media.asked, 1);
+    void go(List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    go(const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused
+    ]);
+    await tester.pump(const Duration(minutes: 2));
+    expect(media.asked, 1);
+    go(const [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed
+    ]);
+    await tester.pump(const Duration(seconds: 30));
+    expect(media.asked, 2);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a broken channel of the comments is joined again',
+      (tester) async {
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          sessionUserIdProvider.overrideWithValue(_me),
+          mediaServiceProvider.overrideWithValue(media),
+          blockedIdsProvider.overrideWith((_) async => <String>{}),
+        ],
+        child: const MaterialApp(
+            home: Scaffold(body: LiveComments(liveId: _live)))));
+    await tester.pump();
+    await tester.pump();
+    expect(commentsRead, 1);
+    // No answer to the joining: given up after ten seconds.
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.textContaining('Муухай үг'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(commentsRead, 2);
+    expect(find.textContaining('Муухай үг'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

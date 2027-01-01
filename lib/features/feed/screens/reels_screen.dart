@@ -1279,8 +1279,6 @@ class _ReelPageState extends State<_ReelPage>
       _holding = false;
       _syncSpeed();
     }
-    // Дахин идэвхжихэд pause төлөвийг цэвэрлэнэ
-    if (widget.active && !old.active) _paused.value = false;
     if (!widget.active && old.active) _left();
     _syncSpin();
   }
@@ -1627,7 +1625,7 @@ class _ReelPageState extends State<_ReelPage>
               if (!widget.isOwn)
                 widget.following
                     ? Container(
-                        height: 32,
+                        constraints: const BoxConstraints(minHeight: 32),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
@@ -1700,7 +1698,8 @@ class _ReelPageState extends State<_ReelPage>
               const SizedBox(width: 8),
               Flexible(
                   child: SizedBox(
-                      height: 16,
+                      height:
+                          MediaQuery.textScalerOf(context).scale(12) * 4 / 3,
                       child: _MusicMarquee(text: tr('@{0} · эх дуу', [username])))),
             ]),
           ])),

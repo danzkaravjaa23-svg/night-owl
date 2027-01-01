@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:night_owl_ub/core/services/media_access.dart';
 import 'package:night_owl_ub/core/widgets/authorized_media.dart';
 import 'package:night_owl_ub/core/widgets/video_view_io.dart' as native;
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
@@ -24,8 +25,11 @@ import 'package:night_owl_ub/features/feed/screens/feed_screen.dart';
 import 'package:night_owl_ub/features/feed/screens/feed_viewer_screen.dart';
 import 'package:night_owl_ub/features/feed/screens/post_detail_screen.dart';
 import 'package:night_owl_ub/features/feed/screens/reels_screen.dart';
+import 'package:night_owl_ub/features/feed/screens/story_viewer_screen.dart';
 import 'package:night_owl_ub/features/feed/widgets/story_video.dart';
 import 'package:night_owl_ub/models/post.dart';
+import 'package:night_owl_ub/models/story.dart';
+import 'package:night_owl_ub/models/user_profile.dart';
 
 /// Every video is as large as its address says: ".../1080x1350.mp4".
 class _Player extends VideoPlayerPlatform {
@@ -33,13 +37,19 @@ class _Player extends VideoPlayerPlatform {
 
   /// The videos wait for this before they can be shown.
   Completer<void>? held;
+
+  /// The players that exist, and those that run.
+  final alive = <int>{}, playing = <int>{};
   @override
   Future<void> init() async {}
   @override
   Future<int?> create(DataSource dataSource) async {
     final id = _events.length + 1;
+    alive.add(id);
     final size = RegExp(r'(\d+)x(\d+)').firstMatch(dataSource.uri!)!;
-    final events = _events[id] = StreamController<VideoEvent>();
+    // With an answer of its own a player is let go under the clock of the test.
+    final events =
+        _events[id] = StreamController<VideoEvent>(onCancel: () async {});
     final ready = VideoEvent(
         eventType: VideoEventType.initialized,
         duration: const Duration(seconds: 15),
@@ -53,11 +63,16 @@ class _Player extends VideoPlayerPlatform {
   @override
   Stream<VideoEvent> videoEventsFor(int playerId) => _events[playerId]!.stream;
   @override
-  Future<void> dispose(int playerId) async => _events[playerId]!.close();
+  Future<void> dispose(int playerId) async {
+    alive.remove(playerId);
+    playing.remove(playerId);
+    await _events[playerId]!.close();
+  }
+
   @override
-  Future<void> play(int playerId) async {}
+  Future<void> play(int playerId) async => playing.add(playerId);
   @override
-  Future<void> pause(int playerId) async {}
+  Future<void> pause(int playerId) async => playing.remove(playerId);
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
   @override
@@ -95,8 +110,10 @@ void main() {
       'https://media.test/${size.width.toInt()}x${size.height.toInt()}.mp4';
   late List<Map<String, dynamic>> posts;
   late _Player player;
+  late int postsRead, storiesRead;
 
   setUp(() async {
+    postsRead = storiesRead = 0;
     GoogleFonts.config.allowRuntimeFetching = false;
     VideoPlayerPlatform.instance = player = _Player();
     native.videoFileCache = null;
@@ -109,14 +126,19 @@ void main() {
         debug: false,
         authOptions: const FlutterAuthClientOptions(
             autoRefreshToken: false, localStorage: EmptyLocalStorage()),
-        httpClient: MockClient((request) async => http.Response(
-            jsonEncode(request.url.path.endsWith('/posts') ? posts : []), 200,
-            headers: {'content-type': 'application/json'}, request: request)));
+        httpClient: MockClient((request) async {
+          final feed = request.url.path.endsWith('/posts');
+          if (feed) postsRead++;
+          return http.Response(jsonEncode(feed ? posts : []), 200,
+              headers: {'content-type': 'application/json'}, request: request);
+        }));
   });
   tearDown(() async => Supabase.instance.dispose());
 
   Future<void> show(WidgetTester tester, Widget page, Size screen,
-      {double dock = 0, List<Override> overrides = const []}) async {
+      {double dock = 0,
+      List<StoryRing> stories = const [],
+      List<Override> overrides = const []}) async {
     tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -128,7 +150,10 @@ void main() {
         overrides: [
           sessionUserIdProvider.overrideWithValue(null),
           currentProfileProvider.overrideWith((_) async => null),
-          storiesProvider.overrideWith((_) async => []),
+          storiesProvider.overrideWith((_) async {
+            storiesRead++;
+            return stories;
+          }),
           savedPostIdsProvider.overrideWith((_) async => {}),
           upcomingEventsProvider.overrideWith((_) async => []),
           ...overrides,
@@ -283,6 +308,134 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(frame().height, 384);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  Future<void> step(WidgetTester tester) async {
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Map<String, dynamic> post(int i, Map<String, dynamic> media) => {
+        'id': 'post-$i',
+        'user_id': 'u',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'profiles': {'id': 'u', 'username': 'owl'},
+        ...media
+      };
+  Map<String, dynamic> wide(int i) => post(i, {
+        'media_url': 'https://media.test/$i/1920x1080.mp4',
+        'media_type': 'video'
+      });
+  final feed = find.byType(CustomScrollView);
+
+  testWidgets(
+      'of the videos on the screen one plays, and only near ones have a player',
+      (tester) async {
+    posts = [for (var i = 0; i < 8; i++) wide(i)];
+    await show(tester, const FeedScreen(), const Size(384, 832));
+    final first = player.playing.single;
+    await tester.drag(feed, const Offset(0, -900));
+    await step(tester);
+    expect(player.playing, hasLength(1));
+    expect(player.playing.single, isNot(first));
+    expect(player.alive.length, lessThan(6), reason: 'of eight posts');
+    await tester.pumpWidget(const SizedBox());
+    await step(tester);
+    expect(player.alive, isEmpty);
+  });
+
+  testWidgets('a video among photos stops when its post is scrolled away',
+      (tester) async {
+    posts = [
+      post(0, {
+        'media_urls': [
+          url(const Size(1920, 1080)),
+          'https://media.test/photo.jpg'
+        ]
+      }),
+      for (var i = 1; i < 5; i++)
+        post(i, {'media_url': 'https://media.test/$i.jpg'})
+    ];
+    await show(tester, const FeedScreen(), const Size(384, 832));
+    expect(player.playing, isEmpty);
+    await tester.tap(find.byTooltip('Тоглуулах'));
+    await step(tester);
+    expect(player.playing, hasLength(1));
+    await tester.drag(feed, const Offset(0, -900));
+    await step(tester);
+    expect(player.playing, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a story opened from the feed stops what plays under it',
+      (tester) async {
+    posts = [wide(0)];
+    await show(tester, const FeedScreen(), const Size(384, 832), stories: [
+      StoryRing(
+          userId: 'friend',
+          author: UserProfile(id: 'friend', username: 'friend'),
+          stories: [
+            Story(
+                id: 'story',
+                userId: 'friend',
+                mediaUrl: 'https://media.test/story.jpg',
+                mediaType: 'image',
+                duration: 15,
+                expiresAt: DateTime.now().add(const Duration(hours: 2)),
+                createdAt: DateTime.now())
+          ])
+    ]);
+    final playing = player.playing.single;
+    await tester.tap(find.byKey(const ValueKey('story-ring-friend')));
+    await step(tester);
+    final story = find.byType(StoryViewerScreen);
+    expect(story, findsOneWidget);
+    expect(player.playing, isEmpty);
+    Navigator.of(tester.element(story)).pop();
+    await step(tester);
+    expect(story, findsNothing);
+    expect(player.playing, {playing}, reason: 'it goes on, and is not anew');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('after a while away the feed is fresh, or keeps the place',
+      (tester) async {
+    posts = [for (var i = 0; i < 8; i++) wide(i)];
+    var now = DateTime.utc(2027, 1, 1, 22);
+    await show(tester, const FeedScreen(), const Size(384, 832), overrides: [
+      authorizedMediaClockProvider.overrideWithValue(() => now),
+    ]);
+    Future<void> away(Duration time) async {
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      now = now.add(time);
+      for (final state in const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await step(tester);
+    }
+
+    expect((postsRead, storiesRead), (1, 1));
+    await away(const Duration(minutes: 5));
+    expect((postsRead, storiesRead), (1, 1));
+    await away(const Duration(minutes: 30));
+    expect((postsRead, storiesRead), (2, 2));
+    await tester.drag(feed, const Offset(0, -600));
+    await step(tester);
+    await away(const Duration(minutes: 30));
+    expect((postsRead, storiesRead), (2, 3),
+        reason: 'somebody was reading further down');
     await tester.pumpWidget(const SizedBox());
   });
 

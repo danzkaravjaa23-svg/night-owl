@@ -41,6 +41,12 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
   /// Which join counts: leaving makes one that is still on its way void.
   int _turn = 0;
 
+  /// The next look after a break, and how often it is joined again by itself
+  /// before the person is asked.
+  Timer? _look;
+  int _tries = 0;
+  static const _pause = Duration(seconds: 4);
+
   /// In another app, or the screen is dark.
   bool _away = false;
 
@@ -116,17 +122,64 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
       room.addListener(_onRoom);
       _events = room.createListener()
         ..on<lk.ParticipantDisconnectedEvent>((event) {
-          if (event.participant.identity == _hostId) _ended();
+          if (event.participant.identity == _hostId) _ask();
         })
-        ..on<lk.RoomDisconnectedEvent>((_) => _ended());
+        ..on<lk.RoomDisconnectedEvent>((_) => _lost());
       setState(() => _stage = _Stage.watching);
+      if (_tries == 0) return;
+      // After a break the host may be missing as well.
+      _tries = 0;
+      _ask();
     } catch (error) {
       if (!current()) return;
+      if (_tries > 0) {
+        _tries--;
+        _look = Timer(_pause, _ask);
+        return;
+      }
       setState(() {
         _stage = _Stage.failed;
         _error =
             error is MediaFailure ? error.message : tr('Live-д нэгдэж чадсангүй.');
       });
+    }
+  }
+
+  bool get _hostHere =>
+      _room?.remoteParticipants.values
+          .any((participant) => participant.identity == _hostId) ??
+      false;
+
+  /// My own connection is gone.
+  void _lost() {
+    if (!mounted || _stage == _Stage.ended) return;
+    setState(() {
+      _leave();
+      _stage = _Stage.connecting;
+    });
+    _tries = 4;
+    _ask();
+  }
+
+  /// The host is not in the room, or I am not. Either of us may have lost the
+  /// connection for a moment: only the server knows whether the live is over.
+  Future<void> _ask() async {
+    final turn = _turn, host = _hostId;
+    if (host != null && !_hostHere) {
+      try {
+        final lives =
+            await ref.read(mediaServiceProvider).activeLives(userId: host);
+        if (!mounted || turn != _turn) return;
+        if (!lives.any((live) => live.id == widget.liveId)) return _ended();
+      } catch (_) {
+        if (!mounted || turn != _turn) return; // no answer says nothing
+      }
+    }
+    if (_room == null) {
+      _join();
+    } else if (host != null && !_hostHere) {
+      _look?.cancel();
+      _look = Timer(_pause, _ask);
     }
   }
 
@@ -156,11 +209,13 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
   void _ended() {
     if (!mounted || _stage == _Stage.ended) return;
     setState(() => _stage = _Stage.ended);
+    _awake.release();
     _leave();
   }
 
   void _leave() {
     _turn++;
+    _look?.cancel();
     final room = _room;
     _room = null;
     _events?.dispose();
@@ -174,7 +229,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _awake.release();
+    if (_stage != _Stage.ended) _awake.release();
     _leave();
     super.dispose();
   }

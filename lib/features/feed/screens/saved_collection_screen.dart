@@ -378,19 +378,22 @@ class _SavedCollectionScreenState extends ConsumerState<SavedCollectionScreen> {
           child: Stack(fit: StackFit.expand, children: [
             if (url == null)
               ColoredBox(color: AppColors.bgSurface)
-            else if (video)
-              NetworkVideo(url: url, posterOnly: true, showPosterIcon: false)
             else
-              AuthorizedImage(
-                  imageUrl: url,
-                  fit: BoxFit.cover,
-                  memCacheWidth: 360,
-                  placeholder: (_, __) =>
-                      ColoredBox(color: AppColors.bgSurface),
-                  errorWidget: (_, __, ___) => ColoredBox(
-                      color: AppColors.bgSurface,
-                      child: Icon(AppIcons.imageBroken,
-                          color: AppColors.textTertiary))),
+              PostGridThumbnail(
+                  url: url,
+                  fallback: video
+                      ? NetworkVideo(
+                          url: url, posterOnly: true, showPosterIcon: false)
+                      : AuthorizedImage(
+                          imageUrl: url,
+                          fit: BoxFit.cover,
+                          memCacheWidth: 360,
+                          placeholder: (_, __) =>
+                              ColoredBox(color: AppColors.bgSurface),
+                          errorWidget: (_, __, ___) => ColoredBox(
+                              color: AppColors.bgSurface,
+                              child: Icon(AppIcons.imageBroken,
+                                  color: AppColors.textTertiary)))),
             if (video)
               const Positioned(
                   top: AppSpacing.x2,
