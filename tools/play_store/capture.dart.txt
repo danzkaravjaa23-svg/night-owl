@@ -665,6 +665,8 @@ void main() {
   for (final MapEntry(key: name, value: scene) in scenes.entries) {
     if (_only.isNotEmpty && !_only.split(',').contains(name)) continue;
     testWidgets(name, (tester) async {
+      // Tests draw shadows as thick black lines unless told otherwise.
+      debugDisableShadows = false;
       tester.view.devicePixelRatio = _density;
       tester.view.physicalSize = _screen * _density;
       tester.view.padding = const FakeViewPadding(top: 14 * _density);
@@ -695,6 +697,7 @@ void main() {
       _unknown.clear();
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 2));
+      debugDisableShadows = true;
     });
   }
 }
