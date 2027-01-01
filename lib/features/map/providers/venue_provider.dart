@@ -124,16 +124,26 @@ double _distanceMeters(Venue a, Venue b) {
 List<Venue> mergeVenueCatalog(List<Venue> community, List<Venue> supplement) {
   final result =
       community.where((v) => !v.isDemo && v.communityEnabled).toList();
+  // Worked out once for each place: done again for every pair of them it was
+  // more than a million times, and the phone stood still for seconds.
+  final keys = [for (final v in result) _nameKey(v.name)];
   for (final place in supplement) {
     if (place.communityEnabled || !place.hasLocation || place.isDemo) continue;
-    final index = result.indexWhere((v) =>
-        v.id == place.id ||
-        (v.sourceUrl != null && v.sourceUrl == place.sourceUrl) ||
-        (_nameKey(v.name).isNotEmpty &&
-            _nameKey(v.name) == _nameKey(place.name) &&
-            _distanceMeters(v, place) <= 100));
+    final key = _nameKey(place.name);
+    var index = -1;
+    for (var i = 0; i < result.length && index < 0; i++) {
+      final v = result[i];
+      if (v.id == place.id ||
+          (v.sourceUrl != null && v.sourceUrl == place.sourceUrl) ||
+          (key.isNotEmpty &&
+              keys[i] == key &&
+              _distanceMeters(v, place) <= 100)) {
+        index = i;
+      }
+    }
     if (index < 0) {
       result.add(place);
+      keys.add(key);
     } else {
       result[index] = result[index].withSupplementalDetails(place);
     }
@@ -178,6 +188,12 @@ final venuesProvider = FutureProvider<List<Venue>>((ref) async {
   }
   return merged;
 });
+
+/// The places that came with the app, for the time the server takes to answer:
+/// without a network that is eight seconds.
+final bundledVenuesProvider = Provider.autoDispose<List<Venue>>((ref) =>
+    mergeVenueCatalog(const [],
+        ref.watch(osmVenueCatalogProvider).valueOrNull ?? const []));
 
 /// Every id the place [id] has on the map, [id] first. A registered place
 /// takes over the pin of its map record, and what people wrote, saved and
@@ -276,8 +292,10 @@ class CheckInNotifier extends StateNotifier<String?> {
     ++_request;
     try {
       // Server transaction serializes per user and expires any previous venue.
-      final result = await SupabaseService.client
-          .rpc('check_in_venue', params: {'p_venue_id': venueId});
+      final result = await SupabaseService.client.rpc('check_in_venue',
+          params: {
+            'p_venue_id': venueId
+          }).timeout(const Duration(seconds: 15));
       final row = (result as List).single as Map;
       final expiry = DateTime.tryParse(row['expires_at']?.toString() ?? '');
       if (expiry == null || row['venue_id'] != venueId) {
@@ -309,7 +327,8 @@ class CheckInNotifier extends StateNotifier<String?> {
       await SupabaseService.client
           .from('checkins')
           .delete()
-          .match({'user_id': user.id, 'venue_id': venueId});
+          .match({'user_id': user.id, 'venue_id': venueId})
+          .timeout(const Duration(seconds: 15));
       if (mounted && state == venueId) _setCurrent(null, null);
       return null;
     } catch (_) {

@@ -112,8 +112,8 @@ class _Page extends ConsumerWidget {
     const under = SizedBox(height: AppSpacing.x3);
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.page, AppSpacing.x2, AppSpacing.page, AppSpacing.x8),
+      padding: EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.x2,
+          AppSpacing.page, AppSpacing.x8 + MediaQuery.paddingOf(context).bottom),
       children: [
         _Total(data),
         under,

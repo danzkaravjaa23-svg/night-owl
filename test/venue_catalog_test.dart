@@ -44,8 +44,38 @@ Venue osm(
       'phone': 'mapped phone',
     });
 
+/// A place that counts how often its name is read.
+class _Counted extends Venue {
+  static var reads = 0;
+  _Counted(int i)
+      : super(
+            id: 'osm:node:${i + 1}',
+            name: 'Place $i',
+            type: 'pub',
+            lat: 47.9 + i * .001,
+            lng: 106.9,
+            communityEnabled: false,
+            createdAt: DateTime(2026));
+
+  @override
+  String get name {
+    reads++;
+    return super.name;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a name is worked out once for a place, not for every pair of them', () {
+    _Counted.reads = 0;
+    final merged = mergeVenueCatalog(
+        const [], [for (var i = 0; i < 200; i++) _Counted(i)]);
+    expect(merged, hasLength(200));
+    // The sorting reads some thousand; every pair was sixty thousand, and with
+    // the nine hundred of the app more than a million.
+    expect(_Counted.reads, lessThan(20000));
+  });
 
   test(
       'bundled real catalog parses with complete provenance and no community capabilities',

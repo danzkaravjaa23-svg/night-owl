@@ -162,7 +162,11 @@ class _ReviewPlaceScreenState extends ConsumerState<ReviewPlaceScreen> {
             }
             const gap = SizedBox(height: AppSpacing.x3);
             return ListView(
-                padding: const EdgeInsets.all(AppSpacing.page),
+                padding: EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    AppSpacing.page,
+                    AppSpacing.page,
+                    AppSpacing.page + MediaQuery.paddingOf(context).bottom),
                 children: [
               Text(snapshot.data!['name'] as String,
                   style: AppTextStyles.title),

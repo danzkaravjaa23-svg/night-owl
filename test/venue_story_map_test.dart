@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
 import 'package:night_owl_ub/features/map/providers/venue_story_activity_resolver.dart';
@@ -119,7 +120,6 @@ void main() {
     expect(first, greaterThan(0));
     await tester.pump(const Duration(seconds: 6));
     expect(phase.value, closeTo(first, .001));
-    expect(phase.isAnimating, isTrue);
     await tester.pump(const Duration(milliseconds: 500));
     expect(phase.value, greaterThan(first));
     expect(tester.state(find.byType(GoogleMapView)), same(mapState));
@@ -133,6 +133,64 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     expect(tester.hasRunningAnimations, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the owls move twenty times a second and rest under a window',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(map({'a': 0, 'b': 15}, reduced: false));
+    await tester.pump();
+    final phase = tester
+        .widget<VenueStoryBadge>(find.byType(VenueStoryBadge).first)
+        .phase;
+    var steps = 0;
+    phase.addListener(() => steps++);
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(steps, inInclusiveRange(18, 20), reason: 'not with every frame');
+
+    showModalBottomSheet<void>(
+        context: tester.element(find.byType(GoogleMapView)),
+        builder: (_) => const Text('window'));
+    await tester.pump(const Duration(seconds: 1));
+    final covered = phase.value;
+    await tester.pump(const Duration(seconds: 2));
+    expect(phase.value, covered);
+    Navigator.pop(tester.element(find.text('window')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(phase.value, isNot(covered));
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('moving the map keeps the pins it has', (tester) async {
+    await tester.pumpWidget(map({'a': 0, 'b': 15}));
+    await tester.pumpAndSettle();
+    final controller =
+        tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+    controller.move(const LatLng(47.9185, 106.919), 16);
+    await tester.pumpAndSettle();
+    MarkerLayer pins() => tester.widget(find.byType(MarkerLayer));
+    final before = pins();
+    final at = tester.getCenter(find.byType(VenueStoryBadge).first);
+    controller.move(const LatLng(47.9187, 106.919), 16.2);
+    await tester.pumpAndSettle();
+    expect(pins(), same(before));
+    expect(tester.getCenter(find.byType(VenueStoryBadge).first), isNot(at),
+        reason: 'they follow the map all the same');
+    // The same numbers asked for again are no reason either; others are.
+    await tester.pumpWidget(map({'a': 0, 'b': 15}));
+    expect(pins(), same(before));
+    await tester.pumpWidget(map({'a': 6, 'b': 15}));
+    expect(pins(), isNot(same(before)));
+    expect(
+        tester
+            .widgetList<VenueStoryBadge>(find.byType(VenueStoryBadge))
+            .map((badge) => badge.level),
+        containsAll([VenueStoryLevel.lively, VenueStoryLevel.onFire]));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('ready activity refreshes preserve the shared motion phase',
@@ -196,7 +254,6 @@ void main() {
           reason: 'The badge clock stays stopped independently of tile fades.');
       await tester.pumpWidget(map(counts, reduced: false));
       await tester.pump();
-      expect(phase.isAnimating, isTrue);
     }
     await tester.pump(const Duration(milliseconds: 500));
     expect(phase.value, greaterThan(0));

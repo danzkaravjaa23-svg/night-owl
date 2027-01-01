@@ -19,7 +19,7 @@ import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../events/providers/event_provider.dart'
-    show EventItem, upcomingSince;
+    show EventItem, eventClock, upcomingSince;
 import '../../events/widgets/events_rail.dart' show showEventDetailSheet;
 import '../providers/venue_provider.dart';
 import '../services/place_reviews.dart';
@@ -87,7 +87,8 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
               'id, name, district, venue_type, description, cover_url, lat, lng, '
               'rating, review_count, owner_id, phone, open_time, close_time, moderation_status')
           .eq('id', widget.venueId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 15));
       final ev = await SupabaseService.client
           .from('events')
           .select(
@@ -95,7 +96,8 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
           .eq('venue_id', widget.venueId)
           .gte('starts_at', upcomingSince(DateTime.now()))
           .order('starts_at', ascending: true)
-          .limit(10);
+          .limit(10)
+          .timeout(const Duration(seconds: 15));
       if (mounted) {
         setState(() {
           _venue = v;
@@ -110,8 +112,21 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
           _loading = false;
           _error = true;
         });
+        if (_venue != null) _message(tr('Шинэчилж чадсангүй'));
       }
     }
+  }
+
+  void _message(String message) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _call(String phone) async {
+    try {
+      if (await launchUrl(Uri.parse('tel:$phone'))) return;
+    } catch (_) {
+      // Android throws on a tablet that has nothing to call with.
+    }
+    if (mounted) _message(tr('Нээж чадсангүй'));
   }
 
   void _goBack() =>
@@ -161,17 +176,10 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
         : await notifier.checkIn(widget.venueId);
     if (!mounted) return;
     setState(() => _checkinBusy = false);
-    final messenger = ScaffoldMessenger.of(context);
-    if (err != null) {
-      messenger.showSnackBar(SnackBar(content: Text(err)));
-    } else {
-      // checkin_count-ыг дахин татна (trigger шинэчилсэн бол шууд тусна)
-      ref.read(refreshVenueCatalogProvider)();
-      messenger.showSnackBar(SnackBar(
-          content: Text(checkedIn
-              ? tr('Та энэ газраас гарлаа')
-              : tr('Тэмдэглэлээ (4 цаг). Таны нэр хэнд ч харагдахгүй.'))));
-    }
+    _message(err ??
+        (checkedIn
+            ? tr('Та энэ газраас гарлаа')
+            : tr('Тэмдэглэлээ (4 цаг). Таны нэр хэнд ч харагдахгүй.')));
   }
 
   @override
@@ -182,7 +190,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
     // Skeleton only on the first load: a refresh keeps the loaded page (and
     // its scroll offset / RefreshIndicator spinner) mounted until it settles.
     if (_loading && _venue == null) return _skeleton();
-    if (_error || _notFound) return _problemView();
+    if ((_error && _venue == null) || _notFound) return _problemView();
 
     final name = _venue?['name'] as String? ?? tr('Газар');
     final type = _venue?['venue_type'] as String?;
@@ -328,9 +336,10 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
           const SizedBox(width: 8),
           Text(avg.toStringAsFixed(1), style: AppTextStyles.h3),
           const SizedBox(width: 6),
-          Text(tr('({0} үнэлгээ)', [count]),
-              style: AppTextStyles.bodySm
-                  .copyWith(color: AppColors.textSecondary)),
+          Flexible(
+              child: Text(tr('({0} үнэлгээ)', [count]),
+                  style: AppTextStyles.bodySm
+                      .copyWith(color: AppColors.textSecondary))),
         ]),
         // Цагийн хуваарь + утас
         if (_venue?['open_time'] != null &&
@@ -348,7 +357,7 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
             (_venue!['phone'] as String).isNotEmpty) ...[
           const SizedBox(height: 8),
           _Tap(
-            onTap: () => launchUrl(Uri.parse('tel:${_venue!['phone']}')),
+            onTap: () => _call(_venue!['phone'] as String),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.phone, size: 15, color: AppColors.accentText),
               const SizedBox(width: 6),
@@ -453,8 +462,11 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
         child: SizedBox(
           height: 44,
           child: Row(children: [
-            Text(title.toUpperCase(), style: AppTextStyles.sectionLabel),
-            const Spacer(),
+            Expanded(
+                child: Text(title.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.sectionLabel)),
             if (onSeeAll != null)
               _Tap(
                   behavior: HitTestBehavior.opaque,
@@ -590,14 +602,15 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
           onPressed: _toggleCheckIn);
 
   Widget _eventTile(Map<String, dynamic> e) {
-    final starts = DateTime.tryParse(e['starts_at'] as String? ?? '')?.toLocal();
-    final dateStr = starts == null
+    final starts = DateTime.tryParse(e['starts_at'] as String? ?? '');
+    final clock = starts == null ? null : eventClock(starts);
+    final dateStr = clock == null
         ? ''
         : tr('{0}-р сарын {1}, {2}:{3}', [
-            starts.month,
-            starts.day,
-            starts.hour.toString().padLeft(2, '0'),
-            starts.minute.toString().padLeft(2, '0'),
+            clock.month,
+            clock.day,
+            clock.hour.toString().padLeft(2, '0'),
+            clock.minute.toString().padLeft(2, '0'),
           ]);
     final price = e['price'] as int? ?? 0;
     return _Tap(

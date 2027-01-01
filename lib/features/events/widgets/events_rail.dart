@@ -184,20 +184,20 @@ class _EventCard extends StatelessWidget {
       showEventDetailSheet(context, event);
 
   static String _dateStr(DateTime d) {
-    final l = d.toLocal();
+    final l = eventClock(d);
     final h = l.hour.toString().padLeft(2, '0');
     final m = l.minute.toString().padLeft(2, '0');
     return tr('{0}-р сарын {1}, {2}:{3}', [l.month, l.day, h, m]);
   }
 
   static String _timeStr(DateTime d) {
-    final l = d.toLocal();
+    final l = eventClock(d);
     return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final d = event.startsAt.toLocal();
+    final d = eventClock(event.startsAt);
     return _Tap(
       onTap: () => _showDetail(context),
       child: Container(

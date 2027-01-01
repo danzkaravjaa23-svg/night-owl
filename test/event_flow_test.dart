@@ -152,6 +152,15 @@ void main() {
     expect(() => row['title'] = 'changed', throwsUnsupportedError);
   });
 
+  test('times are the clock of Ulaanbaatar, wherever the phone is', () {
+    final at = eventMoment(2027, 1, 1, 21, 0);
+    expect(at, DateTime.utc(2027, 1, 1, 13));
+    for (final seen in [at, at.toLocal()]) {
+      final clock = eventClock(seen);
+      expect((clock.day, clock.hour, clock.minute), (1, 21, 0));
+    }
+  });
+
   test('past/current dates and invalid admission prices cannot form a draft',
       () {
     for (final date in [DateTime.utc(2026, 11, 2), DateTime.utc(2026, 11, 3)]) {
@@ -532,7 +541,8 @@ void main() {
     pending.complete();
     await tester.pumpAndSettle();
     expect(service.rows.single['title'], 'Original event');
-    expect((service.rows.single['starts_at'] as String).endsWith('Z'), isTrue);
+    // Nine in the evening, as the clock proposed it.
+    expect(service.rows.single['starts_at'], endsWith('T13:00:00.000Z'));
     expect(tester.widget<TextField>(find.byType(TextField).first).enabled,
         isFalse);
     await tester.tap(find.text('Дахин шалгах'));

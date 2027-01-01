@@ -30,6 +30,9 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
   FeatherCode? _code;
   int _left = 0;
   bool _loading = false, _failed = false, _over = false;
+
+  /// False behind another app or the lock, where nobody is shown the code.
+  bool _seen = true;
   Timer? _tick;
 
   @override
@@ -39,7 +42,7 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
     _awake.hold();
     _load();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_code == null || _failed) return;
+      if (!_seen || _over) return;
       if (_left > 1) {
         setState(() => _left--);
       } else {
@@ -59,6 +62,10 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
   // The clock stood still while the phone was locked.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Inactive is still in sight: the notifications are pulled down, or another
+    // app has the other half of the screen.
+    _seen = state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
     if (state == AppLifecycleState.resumed) _load();
   }
 
@@ -77,7 +84,11 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
     } on FeatherShiftOver {
       if (mounted) setState(() => _failed = _over = true);
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (!mounted) return;
+      setState(() {
+        _failed = true;
+        _left = 5; // nobody stands by to ask again
+      });
     } finally {
       _loading = false;
     }
@@ -108,7 +119,7 @@ class _VenueCodeScreenState extends ConsumerState<VenueCodeScreen>
           fallbackLocation: AppRoutes.feathers),
       body: SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.x6),
             child: _failed
                 // An old code would only send the guest away empty-handed.

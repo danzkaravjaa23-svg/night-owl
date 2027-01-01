@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -31,6 +32,9 @@ PlaceReview _review(String id, String user,
 class _FakeService implements PlaceReviewService {
   List<PlaceReview> stored;
   String status = 'approved';
+
+  /// Holds the answer about a review that has arrived.
+  Completer<void>? answer;
   final saves = <Map<String, Object?>>[];
   final deleted = <String>[];
   _FakeService(this.stored);
@@ -62,6 +66,7 @@ class _FakeService implements PlaceReviewService {
       _review(existing?.id ?? 'mine', _me, rating: rating, comment: comment),
       ...stored.where((r) => r.userId != _me),
     ];
+    await answer?.future;
     return status;
   }
 
@@ -150,6 +155,38 @@ void main() {
         startsWith(
             'https://example.test/storage/v1/object/public/posts/$_me/review_'));
     client.dispose();
+  });
+
+  test('a review that arrived without an answer is changed, not refused',
+      () async {
+    final requests = <http.Request>[];
+    final client = SupabaseClient('https://example.test', 'test-only-key',
+        httpClient: MockClient((request) async {
+      requests.add(request);
+      final first = request.method == 'POST';
+      return http.Response(
+          jsonEncode(first
+              ? {'code': '23505', 'message': 'duplicate key value'}
+              : {'id': 'r1', 'moderation_status': 'pending'}),
+          first ? 409 : 200,
+          headers: {'content-type': 'application/json'},
+          request: request);
+    }), authOptions: const AuthClientOptions(autoRefreshToken: false));
+    addTearDown(client.dispose);
+    await client.auth.recoverSession(jsonEncode(_session()));
+    expect(
+        await PlaceReviewService(client)
+            .save(_place, rating: 4, comment: 'Дахин'),
+        'pending');
+    final sent = requests
+        .where((r) => r.url.path == '/rest/v1/venue_reviews')
+        .toList();
+    expect(sent.map((r) => r.method), ['POST', 'PATCH']);
+    expect(
+        sent.last.url.queryParameters,
+        allOf(containsPair('place_ref', 'eq.osm:node:4242'),
+            containsPair('user_id', 'eq.$_me')));
+    expect((jsonDecode(sent.last.body) as Map)['comment'], 'Дахин');
   });
 
   test('a registered place keeps the reviews of its map record', () async {
@@ -248,6 +285,85 @@ void main() {
     // Back on the list, with mine on it and the button to change it.
     expect(find.text('Хөгжим гоё'), findsOneWidget);
     expect(find.text('Миний сэтгэгдлийг засах'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  final write = find.byKey(const ValueKey('place-review-write'));
+  final composer = find.byType(PlaceReviewComposer);
+  final leave = find.byKey(const ValueKey('leave-confirm'));
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('back asks before something written is lost', (tester) async {
+    await open(tester, []);
+    await tester.tap(write);
+    await tester.pumpAndSettle();
+    await back(tester);
+    expect(composer, findsNothing, reason: 'nothing is written yet');
+
+    await tester.tap(write);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('review-text')), 'Хөгжим гоё');
+    await tester.pump();
+    await back(tester);
+    expect(leave, findsOneWidget);
+    await tester.tap(find.text('Үргэлжлүүлэх'));
+    await tester.pumpAndSettle();
+    expect(find.text('Хөгжим гоё'), findsOneWidget);
+    await back(tester);
+    await tester.tap(leave);
+    await tester.pumpAndSettle();
+    expect(composer, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('back waits for a review on its way; the list is asked again '
+      'though no answer came', (tester) async {
+    final service = await open(tester, []);
+    final answer = service.answer = Completer<void>();
+    await tester.tap(write);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-star-4')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('review-submit')));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(composer, findsOneWidget);
+    expect(leave, findsNothing);
+
+    answer.completeError(TimeoutException('fixture'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Хадгалж чадсангүй'), findsOneWidget);
+    await back(tester);
+    await tester.tap(leave);
+    await tester.pumpAndSettle();
+    expect(find.text('Миний сэтгэгдлийг засах'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a second tap does not open the photos twice', (tester) async {
+    final previous = pickReviewPhotos;
+    addTearDown(() => pickReviewPhotos = previous);
+    final window = Completer<List<Uint8List>>();
+    var opened = 0;
+    pickReviewPhotos = ({required bool camera, required int limit}) {
+      opened++;
+      return window.future;
+    };
+    await open(tester, []);
+    await tester.tap(write);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-add-photo')));
+    await tester.tap(find.byKey(const ValueKey('review-take-photo')));
+    expect(opened, 1);
+    window.complete([Uint8List.fromList(_png)]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('review-photo-new-0')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -16,6 +16,7 @@ import '../../../models/venue.dart';
 import '../providers/venue_provider.dart';
 import '../services/location_service.dart';
 import '../services/nearby_places.dart';
+import 'map_tiles.dart';
 import '../../../core/l10n/tr.dart';
 
 /// A point on the map, with the name of the place there when one was chosen.
@@ -34,9 +35,11 @@ Future<LatLng?> pickLocation(BuildContext context,
                 initial: initial, title: title, hint: hint, confirm: confirm)))
         ?.at;
 
-/// The same, offering the places around the pin by name.
+/// The same, offering the places around the pin by name. With [locate] the map
+/// opens at once and goes to where the person is when the phone has found it.
 Future<PickedPlace?> pickPlace(BuildContext context,
         {LatLng? here,
+        bool locate = false,
         required String title,
         required String hint,
         required String confirm}) =>
@@ -45,6 +48,7 @@ Future<PickedPlace?> pickPlace(BuildContext context,
         LocationPickerScreen(
             initial: here,
             here: here,
+            locate: locate,
             title: title,
             hint: hint,
             confirm: confirm,
@@ -59,6 +63,9 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
 
   /// Where the person is, when that is known already.
   final LatLng? here;
+
+  /// Whether to look for it as soon as the map is open.
+  final bool locate;
   final String? title, hint, confirm;
 
   /// Whether to offer the places around the pin.
@@ -67,6 +74,7 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
       {super.key,
       this.initial,
       this.here,
+      this.locate = false,
       this.title,
       this.hint,
       this.confirm,
@@ -86,6 +94,12 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   late LatLng? _here = widget.here;
   bool _locating = false;
 
+  /// The place of the person is not exact: no name there goes along by itself.
+  bool _rough = false;
+
+  /// The map was moved by hand, or to a place that was tapped.
+  bool _touched = false;
+
   /// What the person tapped in the row of places: one of them, which is
   /// forgotten when the map is moved away from it, or only the point.
   Venue? _tapped;
@@ -97,6 +111,15 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   Timer? _rest;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.locate) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _recenter(asked: false));
+    }
+  }
+
+  @override
   void dispose() {
     _rest?.cancel();
     _map.dispose();
@@ -105,6 +128,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
 
   void _moved(MapCamera camera, bool byHand) {
     _center = camera.center;
+    if (byHand) _touched = true;
     if (!widget.places) return;
     final tapped = _tapped;
     if (byHand && tapped != null && !isAt(tapped, _center, metres: 25)) {
@@ -120,28 +144,35 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     setState(() {
       _tapped = venue;
       _onlyPoint = false;
+      _touched = true;
     });
     _map.move(LatLng(venue.lat!, venue.lng!), _map.camera.zoom);
   }
 
-  /// Back to where the person is.
-  Future<void> _recenter() async {
+  /// Back to where the person is. When nobody [asked] for it, only as long as
+  /// the map has not been put somewhere else meanwhile.
+  Future<void> _recenter({bool asked = true}) async {
     if (_locating) return;
     setState(() => _locating = true);
     try {
       final fix = await LocationService.current();
       if (!mounted) return;
       final here = LatLng(fix.latitude, fix.longitude);
+      if (asked) _touched = false;
       setState(() {
         _here = here;
-        _tapped = null;
+        _rough = fix.rough;
+        if (!_touched) _tapped = null;
       });
-      _map.move(here, _map.camera.zoom < 16 ? 16 : _map.camera.zoom);
+      if (!_touched) {
+        _map.move(here, _map.camera.zoom < 16 ? 16 : _map.camera.zoom);
+      }
     } on LocationFailure catch (failure) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(failure.refused
-          ? permissionHint(failure.message, lift: 72)
-          : SnackBar(content: Text(failure.message)));
+      final settings = failure.settings;
+      ScaffoldMessenger.of(context).showSnackBar(settings == null
+          ? SnackBar(content: Text(failure.message))
+          : permissionHint(failure.message, lift: 72, open: settings));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -164,8 +195,13 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       _nearFrom = venues;
     }
     final near = _near!;
-    final place = _onlyPoint ? null : _tapped ?? placeAt(near);
     final here = _here;
+    // Until the phone has answered the pin stands on the middle of the city.
+    final waits = widget.locate && _locating && here == null && !_touched;
+    final place =
+        _onlyPoint ? null : _tapped ?? (_rough || waits ? null : placeAt(near));
+    final hint = widget.hint ??
+        tr('Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.');
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
@@ -180,13 +216,13 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             initialZoom: widget.initial == null ? 13 : 16,
             minZoom: 10,
             maxZoom: 19,
-            interactionOptions: const InteractionOptions(
-                flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+            interactionOptions: InteractionOptions(flags: mapGestures(context)),
             onPositionChanged: _moved,
           ),
           children: [
             TileLayer(
               urlTemplate: AppConstants.mapTileUrl,
+              tileProvider: mapTiles,
               maxNativeZoom: 19,
               userAgentPackageName: 'com.nightowl.ub.night_owl_ub',
             ),
@@ -214,15 +250,25 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
           top: 12,
           right: 12,
           child: IgnorePointer(
+            ignoring: !_rough,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                   color: AppColors.bgElevated.withValues(alpha: .92),
                   borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Text(
-                  widget.hint ??
-                      tr('Газрын зургийг хөдөлгөж улаан цэгийг газрынхаа яг дээр тавина уу.'),
-                  style: AppTextStyles.bodySm),
+              child: _rough
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                          Text('${LocationFailure.rough().message} $hint',
+                              style: AppTextStyles.bodySm),
+                          PhoneSettingsButton(color: AppColors.accentText),
+                        ])
+                  : Text(
+                      widget.locate && here != null && !_touched
+                          ? tr('Улаан цэг таны байгаа газар дээр байна. Доороос газрын нэрийг сонгоно уу.')
+                          : hint,
+                      style: AppTextStyles.bodySm),
             ),
           ),
         ),
@@ -264,7 +310,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                       key: const ValueKey('location-picker-confirm'),
                       style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(52)),
-                      onPressed: () => _confirm(place),
+                      onPressed: waits ? null : () => _confirm(place),
                       icon: const Icon(Icons.check_rounded),
                       label: Text(widget.confirm ?? tr('Энэ байршлыг сонгох')),
                     ),

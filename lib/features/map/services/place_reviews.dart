@@ -84,6 +84,7 @@ class PlaceReviews {
 }
 
 class PlaceReviewService {
+  static const _patience = Duration(seconds: 15);
   final SupabaseClient client;
   PlaceReviewService([SupabaseClient? client])
       : client = client ?? SupabaseService.client;
@@ -102,7 +103,8 @@ class PlaceReviewService {
             '${placeColumn((id: ref))}.eq."$ref"'
         ].join(','))
         .order('created_at', ascending: false)
-        .limit(100);
+        .limit(100)
+        .timeout(_patience);
     return PlaceReviews([
       for (final row in (rows as List).cast<Map<String, dynamic>>())
         PlaceReview.fromJson(row)
@@ -128,37 +130,45 @@ class PlaceReviewService {
     for (var i = 0; i < newPhotos.length; i++) {
       final jpeg = await prepareReviewPhoto(newPhotos[i]);
       final path = '$me/review_${_token()}_$i.jpg';
-      await client.storage.from('posts').uploadBinary(path, jpeg,
-          fileOptions: const FileOptions(
-              contentType: 'image/jpeg', cacheControl: '31536000'));
+      // Half a megabyte: a minute is enough for ten kilobytes a second.
+      await client.storage
+          .from('posts')
+          .uploadBinary(path, jpeg,
+              fileOptions: const FileOptions(
+                  contentType: 'image/jpeg', cacheControl: '31536000'))
+          .timeout(const Duration(minutes: 1));
       photos.add(client.storage.from('posts').getPublicUrl(path));
     }
     final text = comment.trim();
-    final Map<String, dynamic> saved;
+    final written = {
+      'rating': rating,
+      'comment': text.isEmpty ? null : text,
+      'photos': photos,
+    };
+    Future<Map<String, dynamic>> change(String column, String value) => client
+        .from('venue_reviews')
+        .update(written)
+        .eq(column, value)
+        .eq('user_id', me)
+        .select('id, moderation_status')
+        .single()
+        .timeout(_patience);
+    Map<String, dynamic> saved;
     if (existing == null) {
-      saved = await client
-          .from('venue_reviews')
-          .insert({
-            placeColumn(place): place.id,
-            'user_id': me,
-            'rating': rating,
-            'comment': text.isEmpty ? null : text,
-            'photos': photos,
-          })
-          .select('id, moderation_status')
-          .single();
+      try {
+        saved = await client
+            .from('venue_reviews')
+            .insert({placeColumn(place): place.id, 'user_id': me, ...written})
+            .select('id, moderation_status')
+            .single()
+            .timeout(_patience);
+      } on PostgrestException catch (error) {
+        // Sent before: it arrived, and only the answer was lost.
+        if (error.code != '23505') rethrow;
+        saved = await change(placeColumn(place), place.id);
+      }
     } else {
-      saved = await client
-          .from('venue_reviews')
-          .update({
-            'rating': rating,
-            'comment': text.isEmpty ? null : text,
-            'photos': photos,
-          })
-          .eq('id', existing.id)
-          .eq('user_id', me)
-          .select('id, moderation_status')
-          .single();
+      saved = await change('id', existing.id);
     }
     // Photos taken off the review are not needed any more.
     final dropped = existing?.photos.where((p) => !keptPhotos.contains(p));
@@ -173,7 +183,8 @@ class PlaceReviewService {
         .from('venue_reviews')
         .delete()
         .eq('id', review.id)
-        .eq('user_id', me);
+        .eq('user_id', me)
+        .timeout(_patience);
     await _removeFiles(review.photos);
   }
 
@@ -186,7 +197,7 @@ class PlaceReviewService {
     ];
     if (paths.isEmpty) return;
     try {
-      await client.storage.from('posts').remove(paths);
+      await client.storage.from('posts').remove(paths).timeout(_patience);
     } catch (_) {}
   }
 

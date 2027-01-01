@@ -4,6 +4,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/owl_loading.dart';
+import '../../../core/widgets/permission_hint.dart';
 import '../../map/services/location_service.dart';
 import '../../map/services/nearby_places.dart';
 import '../../../models/venue.dart';
@@ -84,6 +85,9 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
   List<JsonRow>? _near;
   bool _nearLoading = false;
   String? _nearError;
+
+  /// The page of the phone's settings that helps against [_nearError].
+  Future<bool> Function()? _nearSettings;
   late final VenueNearLoader? _nearLoader =
       widget.near ?? (widget.loader == null ? DiscoveryService().near : null);
 
@@ -100,19 +104,29 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
   Future<void> _loadNear({bool ask = false}) async {
     setState(() {
       _nearLoading = true;
-      _nearError = null;
+      _nearError = _nearSettings = null;
     });
     try {
       final at = ask
           ? await LocationService.current()
           : await LocationService.ifAllowed();
+      // Around a rough place the wrong ones would be called near.
+      if (at != null && at.rough) {
+        if (ask) throw LocationFailure.rough();
+        return;
+      }
       final near = at == null
           ? null
           : await _nearLoader!(at.latitude, at.longitude)
               .timeout(const Duration(seconds: 15));
       if (mounted) setState(() => _near = near);
     } on LocationFailure catch (error) {
-      if (mounted) setState(() => _nearError = error.message);
+      if (mounted) {
+        setState(() {
+          _nearError = error.message;
+          _nearSettings = error.settings;
+        });
+      }
     } catch (error) {
       if (mounted && ask) setState(() => _nearError = discoveryError(error));
     } finally {
@@ -248,6 +262,8 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
     if (_nearLoader == null) return const [];
     final near = _near;
     if (near == null) {
+      final said = Text(_nearError ?? tr('Байгаа газраасаа сонгоно'));
+      final settings = _nearSettings;
       return [
         ListTile(
             key: const ValueKey('venues-near-ask'),
@@ -255,7 +271,14 @@ class _DiscoveryVenuePickerState extends State<DiscoveryVenuePicker> {
                 ? const OwlLoading(compact: true, size: 24)
                 : const Icon(Icons.near_me_outlined),
             title: Text(tr('Ойролцоох газрууд')),
-            subtitle: Text(_nearError ?? tr('Байгаа газраасаа сонгоно')),
+            subtitle: settings == null
+                ? said
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                        said,
+                        PhoneSettingsButton(color: null, open: settings),
+                      ]),
             onTap: _nearLoading ? null : () => _loadNear(ask: true)),
       ];
     }

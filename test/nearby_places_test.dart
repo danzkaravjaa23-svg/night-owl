@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_map/flutter_map.dart';
@@ -13,6 +15,9 @@ import 'package:night_owl_ub/features/map/widgets/location_picker.dart';
 import 'package:night_owl_ub/models/venue.dart';
 
 const _here = LatLng(47.90890, 106.90704);
+
+LocationFix _fix({bool rough = false}) =>
+    (latitude: _here.latitude, longitude: _here.longitude, rough: rough);
 
 /// [north] metres north of [_here].
 Venue _venue(String id, String name, double north, {bool own = false}) => Venue(
@@ -66,7 +71,8 @@ void main() {
   group('the picker', () {
     PickedPlace? picked;
 
-    Future<void> open(WidgetTester tester, {LatLng? here = _here}) async {
+    Future<void> open(WidgetTester tester,
+        {LatLng? here = _here, bool locate = false}) async {
       picked = null;
       await tester.pumpWidget(ProviderScope(
           overrides: [venuesProvider.overrideWith((ref) async => _all)],
@@ -75,6 +81,7 @@ void main() {
                   builder: (context) => TextButton(
                       onPressed: () async => picked = await pickPlace(context,
                           here: here,
+                          locate: locate,
                           title: 'Байршил илгээх',
                           hint: 'hint',
                           confirm: 'Илгээх'),
@@ -132,8 +139,7 @@ void main() {
     });
 
     testWidgets('the round button comes back to where I am', (tester) async {
-      LocationService.currentOverride =
-          () async => (latitude: _here.latitude, longitude: _here.longitude);
+      LocationService.currentOverride = () async => _fix();
       await open(tester, here: null);
       expect(find.text('Sugar Lounge'), findsNothing);
       final button = find.byKey(const ValueKey('location-picker-recenter'));
@@ -148,6 +154,60 @@ void main() {
       expect(picked, (at: _here, name: 'Sugar Lounge'));
     });
 
+    testWidgets('it is open at once and goes to me when I am found',
+        (tester) async {
+      final found = Completer<LocationFix>();
+      LocationService.currentOverride = () => found.future;
+      await open(tester, here: null, locate: true);
+      expect(find.text('hint'), findsOneWidget);
+      // The pin stands on the middle of the city: nothing to send yet.
+      await send(tester);
+      expect(picked, isNull);
+      found.complete(_fix());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining('таны байгаа газар дээр'), findsOneWidget);
+      await send(tester);
+      expect(picked, (at: _here, name: 'Sugar Lounge'));
+    });
+
+    testWidgets('moved by hand meanwhile, it stays where it was put',
+        (tester) async {
+      final found = Completer<LocationFix>();
+      LocationService.currentOverride = () => found.future;
+      await open(tester, here: null, locate: true);
+      await tester.drag(find.byType(FlutterMap), const Offset(0, 200));
+      await tester.pump(const Duration(seconds: 2));
+      final camera =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+      final put = camera.camera.center;
+      found.complete(_fix());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(camera.camera.center, put);
+      await send(tester);
+      expect(picked!.at, put);
+    });
+
+    testWidgets('only roughly found, no place goes along by itself',
+        (tester) async {
+      LocationService.currentOverride = () async => _fix(rough: true);
+      await open(tester, here: null, locate: true);
+      expect(find.textContaining(LocationFailure.rough().message),
+          findsOneWidget);
+      expect(find.text('Тохиргоо нээх'), findsOneWidget);
+      expect(find.text('Sugar Lounge'), findsOneWidget);
+      await send(tester);
+      expect(picked, (at: _here, name: null));
+
+      // Named by the person it does.
+      await open(tester, here: null, locate: true);
+      await tester.tap(find.byKey(const ValueKey('location-place-sugar')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await send(tester);
+      expect(picked!.name, 'Sugar Lounge');
+    });
+
     testWidgets('it says why the place is not known', (tester) async {
       LocationService.currentOverride =
           () async => throw const LocationFailure('Зөвшөөрөл алга');
@@ -160,7 +220,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('refused for good, one tap opens the settings of the phone',
+    for (final (why, failure, page) in const [
+      (
+        'refused for good',
+        LocationFailure('Зөвшөөрөл алга', refused: true),
+        'openAppSettings'
+      ),
+      (
+        'switched off',
+        LocationFailure('Зөвшөөрөл алга', off: true),
+        'openLocationSettings'
+      ),
+    ]) {
+      testWidgets('$why, one tap opens the settings of the phone',
         (tester) async {
       final asked = <String>[];
       const phone = MethodChannel('flutter.baseflow.com/geolocator');
@@ -170,21 +242,21 @@ void main() {
         return true;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(phone, null));
-      LocationService.currentOverride = () async =>
-          throw const LocationFailure('Зөвшөөрөл алга', refused: true);
+      LocationService.currentOverride = () async => throw failure;
       await open(tester, here: null);
       await tester.tap(find.byKey(const ValueKey('location-picker-recenter')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 750));
       await tester.tap(find.text('Тохиргоо'));
       await tester.pump();
-      expect(asked, ['openAppSettings']);
+      expect(asked, [page]);
       // It goes by itself: a bar with a button would stay otherwise.
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
       expect(find.text('Зөвшөөрөл алга'), findsNothing);
       expect(tester.takeException(), isNull);
-    });
+      });
+    }
   });
 
   group('the message', () {

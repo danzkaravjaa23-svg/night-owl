@@ -32,6 +32,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   final _priceCtrl = TextEditingController();
   String? _venueId;
   String? _venueName;
+
+  /// The moment it starts; what is seen of it is the clock of Ulaanbaatar.
   DateTime? _when;
   Uint8List? _cover;
   bool _busy = false;
@@ -148,11 +150,12 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     });
     try {
       _session.check();
-      final now = DateTime.now();
+      final now = eventClock(DateTime.now());
       final last = now.add(const Duration(days: 365));
+      final chosen = _when == null ? null : eventClock(_when!);
       final initial =
-          _when != null && _when!.isAfter(now) && _when!.isBefore(last)
-              ? _when!
+          chosen != null && chosen.isAfter(now) && chosen.isBefore(last)
+              ? chosen
               : now;
       final d = await showDatePicker(
           context: context,
@@ -163,12 +166,12 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       _session.check();
       final t = await showTimePicker(
           context: context,
-          initialTime: _when == null
+          initialTime: chosen == null
               ? const TimeOfDay(hour: 21, minute: 0)
-              : TimeOfDay.fromDateTime(_when!));
+              : TimeOfDay.fromDateTime(chosen));
       if (t == null || !mounted) return;
       _session.check();
-      final selected = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+      final selected = eventMoment(d.year, d.month, d.day, t.hour, t.minute);
       if (!selected.isAfter(DateTime.now())) {
         throw PublicationFailure(
             tr('Эвент эхлэх огноо, цаг ирээдүйд байх ёстой'));
@@ -338,10 +341,11 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final whenStr = _when == null
+    final when = _when == null ? null : eventClock(_when!);
+    final whenStr = when == null
         ? tr('Огноо · цаг сонгох')
-        : '${_when!.year}/${_when!.month}/${_when!.day}  '
-            '${_when!.hour.toString().padLeft(2, '0')}:${_when!.minute.toString().padLeft(2, '0')}';
+        : '${when.year}/${when.month}/${when.day}  '
+            '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}';
     return PopScope(
         canPop:
             _allowExit || _invalidated || (!_hasDraft && !_busy && !_picking),

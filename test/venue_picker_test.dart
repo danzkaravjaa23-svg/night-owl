@@ -336,7 +336,7 @@ void main() {
   testWidgets('the places around the phone come first, with how far they are',
       (tester) async {
     LocationService.ifAllowedOverride =
-        () async => (latitude: 47.92, longitude: 106.91);
+        () async => (latitude: 47.92, longitude: 106.91, rough: false);
     addTearDown(() => LocationService.ifAllowedOverride = null);
     final asked = <(double, double)>[];
     await tester.pumpWidget(MaterialApp(
@@ -363,6 +363,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Хажуугийн бар'), findsNothing);
     expect(find.text('А газар'), findsOneWidget);
+  });
+
+  testWidgets('around a rough place nothing is called near', (tester) async {
+    const rough = (latitude: 47.92, longitude: 106.91, rough: true);
+    LocationService.ifAllowedOverride = () async => rough;
+    LocationService.currentOverride = () async => rough;
+    addTearDown(() {
+      LocationService.ifAllowedOverride = null;
+      LocationService.currentOverride = null;
+    });
+    var asked = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: DiscoveryVenuePicker(
+                near: (_, __) async {
+                  asked++;
+                  return const [];
+                },
+                loader: (
+                        {required query, required offset, required limit}) async =>
+                    [
+                      {'ref': 'a', 'name': 'А газар'}
+                    ]))));
+    await tester.pumpAndSettle();
+    expect(find.text('Тохиргоо нээх'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('venues-near-ask')));
+    await tester.pumpAndSettle();
+    expect(find.text(LocationFailure.rough().message), findsOneWidget);
+    expect(find.text('Тохиргоо нээх'), findsOneWidget);
+    expect(asked, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('without the phone\'s place a row asks for it', (tester) async {

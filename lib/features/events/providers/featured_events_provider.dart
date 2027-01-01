@@ -51,7 +51,9 @@ class EventFeatureService {
 
   Future<dynamic> _rpc(String name, [Map<String, dynamic>? params]) async {
     try {
-      return await client.rpc(name, params: params);
+      return await client
+          .rpc(name, params: params)
+          .timeout(const Duration(seconds: 15));
     } on PostgrestException catch (error) {
       // Only a missing RPC is a deployment mismatch. Permission/network/query
       // failures must remain failures, rather than looking like an empty rail.

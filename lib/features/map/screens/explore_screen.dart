@@ -39,6 +39,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  /// For Android's back: the pulled-up part goes down again. False when the
+  /// map is there already.
+  bool _down() {
+    if (!_scroll.hasClients || _scroll.offset < 1) return false;
+    _scrollTo(0);
+    return true;
+  }
+
   void _scrollTo(double offset) {
     if (!_scroll.hasClients) return;
     offset = math.min(offset, _scroll.position.maxScrollExtent);
@@ -72,6 +80,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       child: MapScreen(
                           embedded: true,
                           foot: dock,
+                          onBack: _down,
                           pull: (small) => ListenableBuilder(
                               listenable: _scroll,
                               builder: (_, arrow) {

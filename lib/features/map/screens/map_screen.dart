@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,7 @@ import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/permission_hint.dart';
 import '../../../core/widgets/sculpted_icon.dart';
+import '../../../core/widgets/tab_stack.dart';
 import '../../../models/venue.dart';
 import '../../../models/venue_story_activity.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -50,7 +52,8 @@ final _venueDescriptionProvider =
       .from('venues')
       .select('description')
       .eq('id', id)
-      .maybeSingle();
+      .maybeSingle()
+      .timeout(const Duration(seconds: 15));
   final description = row?['description']?.toString().trim();
   return description == null || description.isEmpty ? null : description;
 });
@@ -65,13 +68,22 @@ class MapScreen extends ConsumerStatefulWidget {
   /// the list: the way to what comes under this page. Small where there is
   /// little room for it.
   final Widget Function(bool small)? pull;
+
+  /// Puts back what the page around this one has open when Android's back is
+  /// pressed; false when there is nothing.
+  final bool Function()? onBack;
   const MapScreen(
-      {super.key, this.embedded = false, this.foot = 0, this.pull});
+      {super.key,
+      this.embedded = false,
+      this.foot = 0,
+      this.pull,
+      this.onBack});
   @override
   ConsumerState<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends ConsumerState<MapScreen> {
+class _MapScreenState extends ConsumerState<MapScreen>
+    with WidgetsBindingObserver, TabShown {
   static const _light = Color(0xFFF5F5FC), _violet = Color(0xFF7654D6);
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
   Color get _background => _dark ? AppColors.bgBaseDark : AppColors.bgBaseLight;
@@ -104,6 +116,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   String? _selectedId;
   String? _expandedVenueId;
   bool _dismissedSelection = false, _showList = false, _onlySaved = false;
+
+  /// A card lies over the map. A search or a single place opens one too.
+  bool _cardShown = false;
   LatLng? _myLocation;
   bool _locating = false, _saving = false;
 
@@ -159,10 +174,62 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     _map.fitAround(center.latitude, center.longitude, radiusMeters: _radius);
   }
 
+  /// The map still shows the circle around me, as "Танд ойр" left it.
+  bool get _onMyCircle {
+    final me = _myLocation, shown = _map.aroundShown;
+    return me != null &&
+        shown != null &&
+        shown.radius == _radius &&
+        _distance.distance(me, LatLng(shown.lat, shown.lng)) < 50;
+  }
+
+  // Writing them all down again for every frame in which the keyboard rises
+  // was most of the work of this page.
+  List<Venue> _pinned = const [];
+  String _pins = '[]';
+
+  /// [venues] as the map takes them.
+  String _pinsOf(List<Venue> venues) {
+    if (!listEquals(_pinned, venues)) {
+      _pinned = venues;
+      _pins = jsonEncode([
+        for (final venue in venues)
+          {
+            'id': venue.id,
+            'name': venue.name,
+            'lat': venue.lat,
+            'lng': venue.lng,
+            'type': venue.type
+          }
+      ]);
+    }
+    return _pins;
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _locateIfAllowed());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = TickerMode.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(placesShownProvider.notifier).state = shown;
+    });
+  }
+
+  @override
+  void onTabShown() => unawaited(_refreshLocation());
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && ref.read(placesShownProvider)) {
+      unawaited(_refreshLocation());
+    }
   }
 
   /// Someone who allowed location earlier sees their own neighbourhood at
@@ -196,6 +263,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchFit?.cancel();
     _search.dispose();
     _searchFocus.dispose();
@@ -284,24 +352,27 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void _message(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message)));
 
+  /// Why my place is not known, with the way out where the phone has one.
+  void _say(LocationFailure failure) {
+    final settings = failure.settings;
+    if (settings == null) return _message(failure.message);
+    // Said again after every tap, and not one after the other.
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(permissionHint(failure.message, open: settings));
+  }
+
   /// "Танд ойр": the first tap shows the 5 km around me, the next ones the
   /// 1 km and the 100 m, then 5 km again. After looking elsewhere on the
   /// map, a tap first comes back to the circle that was showing.
   Future<void> _locate() async {
     if (_locating) return;
-    final me = _myLocation;
-    if (me != null) {
+    if (_myLocation != null) {
       // Switch circle only while the map still shows this one around me;
       // after a look elsewhere (a place, a search, a drag) come back first.
-      final shown = _map.aroundShown;
-      final onMyCircle = shown != null &&
-          shown.radius == _radius &&
-          _distance.distance(me, LatLng(shown.lat, shown.lng)) < 50;
-      if (onMyCircle) {
-        setState(() => _radius = _nextRadius(_radius));
-      }
+      if (_onMyCircle) setState(() => _radius = _nextRadius(_radius));
       _showNearby();
-      unawaited(_refreshLocation());
+      unawaited(_refreshLocation(tapped: true));
       return;
     }
     setState(() => _locating = true);
@@ -318,13 +389,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       if (venues.isNotEmpty && _nearbyCount(venues) == 0) {
         _message(tr('Таны эргэн тойрны 5 км-т бүртгэлтэй газар алга. '
             'Газрын зургийг жижигрүүлж бусад газрыг үзээрэй.'));
+      } else if (position.rough) {
+        _say(LocationFailure.rough());
       }
     } on LocationFailure catch (error) {
-      if (!mounted) return;
-      error.refused
-          ? ScaffoldMessenger.of(context)
-              .showSnackBar(permissionHint(error.message))
-          : _message(error.message);
+      if (mounted) _say(error);
     } catch (_) {
       if (mounted) _message(tr('Байршил авч чадсангүй. Дахин оролдоно уу.'));
     } finally {
@@ -332,14 +401,28 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     }
   }
 
-  /// Moves my dot when I have walked on; the map itself stays put.
-  Future<void> _refreshLocation() async {
-    final position = await LocationService.ifAllowed();
-    final before = _myLocation;
-    if (!mounted || position == null || before == null) return;
-    final now = LatLng(position.latitude, position.longitude);
-    if (_distance.distance(before, now) > 100) {
-      setState(() => _myLocation = now);
+  /// Reads again where I am: exactly after a tap, and by itself only to see
+  /// whether I have gone somewhere else, as that reading is a street off. The
+  /// map comes along while it still shows the circle around me.
+  Future<void> _refreshLocation({bool tapped = false}) async {
+    if (_myLocation == null) return;
+    try {
+      final position = tapped
+          ? await LocationService.current()
+          : await LocationService.ifAllowed();
+      final before = _myLocation;
+      if (!mounted || position == null || before == null) return;
+      if (position.rough && !tapped) return;
+      final now = LatLng(position.latitude, position.longitude);
+      if (_distance.distance(before, now) > (tapped ? 5 : 100)) {
+        final comesAlong = _onMyCircle && (tapped || _selectedId == null);
+        setState(() => _myLocation = now);
+        if (comesAlong) _showNearby();
+      }
+      if (position.rough) _say(LocationFailure.rough());
+    } on LocationFailure catch (error) {
+      // Not found again: the last place stays, and nobody is told.
+      if (mounted && error.settings != null) _say(error);
     }
   }
 
@@ -463,7 +546,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final bookmarks = bookmarkState.valueOrNull ?? <String>{};
     final savedUnavailable =
         _onlySaved && (bookmarkState.isLoading || bookmarkState.hasError);
-    final all = state.valueOrNull ?? <Venue>[];
+    // The places that came with the app do not wait for the server.
+    final List<Venue> all = state.valueOrNull ??
+        (state.isLoading ? ref.watch(bundledVenuesProvider) : const <Venue>[]);
     final query = _query.trim().toLowerCase();
     // Everything the type, "saved" and the search leave, whatever its rhythm.
     final matching = all
@@ -514,13 +599,19 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             state.hasError ||
             catalogStatus.notice != null
         ? null
-        : located.where((venue) => venue.id == _selectedId).firstOrNull ??
+        : located
+                .where((venue) =>
+                    venue.id == _selectedId ||
+                    // Registered: known by another id once the server answers.
+                    venue.catalogAliases.contains(_selectedId))
+                .firstOrNull ??
             // Only a search, or a view narrowed to a single place,
             // opens a card by itself. Otherwise the map stays clear
             // until a place is tapped: no arbitrary first place.
             (!_dismissedSelection && (query.isNotEmpty || located.length == 1)
                 ? located.firstOrNull
                 : null);
+    _cardShown = selected != null && !_showList;
     final page = PageStorage(
         bucket: _scrollMemory,
         child: Scaffold(
@@ -553,7 +644,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             room * (expanded ? .82 : .62));
                         final attributionGap = 12 +
                             MediaQuery.textScalerOf(context).scale(10) * 1.4;
-                        final waiting = state.isLoading && !state.hasValue;
+                        final waiting =
+                            state.isLoading && !state.hasValue && all.isEmpty;
                         final pull =
                             selected == null && !waiting ? widget.pull : null;
                         // The zoom buttons, "Танд ойр" and the way down stand
@@ -577,16 +669,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                   bottomInset: selected == null
                                       ? 0
                                       : cardHeight + attributionGap,
-                                  markersJson: jsonEncode([
-                                    for (final venue in located)
-                                      {
-                                        'id': venue.id,
-                                        'name': venue.name,
-                                        'lat': venue.lat,
-                                        'lng': venue.lng,
-                                        'type': venue.type
-                                      }
-                                  ]),
+                                  markersJson: _pinsOf(located),
                                   onVenueTap: (id) {
                                     final venue = located
                                         .where((venue) => venue.id == id)
@@ -641,7 +724,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                               located.isNotEmpty)
                             Positioned(
                               left: 16,
-                              right: 16,
+                              right: 74,
                               top: 12,
                               child: _notice(catalogStatus.notice!,
                                   retry: true,
@@ -855,15 +938,31 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     if (asked) _fitSearchSoon();
   }
 
-  /// Android's back closes the search before it leaves the page.
+  void _closeCard() => setState(() {
+        _selectedId = null;
+        _expandedVenueId = null;
+        _dismissedSelection = true;
+      });
+
+  /// Android's back takes away what lies over the map, one thing at a press,
+  /// before it leaves the page.
   Future<bool> _back() async {
-    if (!_searching ||
-        !TickerMode.of(context) || // another tab is in front
+    if (!TickerMode.of(context) || // another tab is in front
         ModalRoute.isCurrentOf(context) == false ||
         Navigator.of(context, rootNavigator: true).canPop()) {
       return false;
     }
-    _endSearch(close: true);
+    if (_searching) {
+      _endSearch(close: true);
+    } else if (_cardShown) {
+      _closeCard();
+    } else if (widget.onBack?.call() ?? false) {
+      // The page around this one had something open.
+    } else if (_showList) {
+      setState(() => _showList = false);
+    } else {
+      return false;
+    }
     return true;
   }
 
@@ -1196,7 +1295,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       {Map<String, VenueStoryActivity>? activities,
       Map<VenueStoryLevel, int>? rhythm,
       VenueStoryLevel? level}) {
-    if (state.isLoading && !state.hasValue) {
+    if (state.isLoading && !state.hasValue && venues.isEmpty) {
       return Center(
           child: OwlLoading(
               message: tr('Газрын мэдээлэл уншиж байна…'), onDark: _dark));
@@ -1214,23 +1313,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           .compareTo(_metersFromMe(b) ?? double.infinity));
     }
     final nearby = located ? _nearbyCount(venues) : 0;
-    return RefreshIndicator(
-        onRefresh: () async {
-          ref.read(refreshVenueCatalogProvider)();
-          try {
-            await ref.read(venuesProvider.future);
-          } catch (_) {
-            // The retained rows and explicit refresh error remain visible.
-          }
-        },
-        child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            // Scrolling through what the search found puts the keyboard
-            // away; it covered half of the list.
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.fromLTRB(
-                20, 12, 20, 24 + widget.foot + (widget.pull == null ? 0 : 56)),
-            children: [
+    final head = <Widget>[
               // The same rhythm chips as over the map: a level chosen
               // there is seen here, and can be changed here.
               if (rhythm != null)
@@ -1263,8 +1346,29 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 _notice(level != null
                     ? _noneAt(level)
                     : tr('Хайлтад тохирох газар алга.')),
-              for (final venue in venues)
-                Padding(
+    ];
+    return RefreshIndicator(
+        onRefresh: () async {
+          ref.read(refreshVenueCatalogProvider)();
+          try {
+            await ref.read(venuesProvider.future);
+          } catch (_) {
+            // The retained rows and explicit refresh error remain visible.
+          }
+        },
+        // Only the rows in sight are made, not nine hundred with every letter.
+        child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            // Scrolling through what the search found puts the keyboard
+            // away; it covered half of the list.
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.fromLTRB(
+                20, 12, 20, 24 + widget.foot + (widget.pull == null ? 0 : 56)),
+            itemCount: head.length + venues.length,
+            itemBuilder: (context, at) {
+              if (at < head.length) return head[at];
+              final venue = venues[at - head.length];
+              return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Material(
                       color: _surface,
@@ -1325,9 +1429,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                         active: _isSaved(venue, bookmarks),
                                         onDark: _dark,
                                         size: 22)),
-                              ])))),
-                ),
-            ]));
+                              ])))));
+            }));
   }
 
   Widget _listRhythm(VenueStoryActivity activity) => Padding(
@@ -1527,11 +1630,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                     constraints: const BoxConstraints(
                                         minWidth: 44, minHeight: 44),
                                     padding: EdgeInsets.zero,
-                                    onPressed: () => setState(() {
-                                          _selectedId = null;
-                                          _expandedVenueId = null;
-                                          _dismissedSelection = true;
-                                        }),
+                                    onPressed: _closeCard,
                                     icon: Icon(AppIcons.close,
                                         size: 19, color: secondary)),
                               ]),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -15,6 +16,9 @@ import 'package:night_owl_ub/models/venue.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _center = LatLng(47.9188126, 106.9168967);
+
+LocationFix _at(LatLng at, {bool rough = false}) =>
+    (latitude: at.latitude, longitude: at.longitude, rough: rough);
 
 Venue _venue(String id, double lat, double lng, {String? name}) => Venue(
     id: id,
@@ -107,8 +111,7 @@ void main() {
   testWidgets('an allowed location opens the map on the 5 km around me',
       (tester) async {
     const me = LatLng(47.912, 106.94);
-    LocationService.ifAllowedOverride =
-        () async => (latitude: me.latitude, longitude: me.longitude);
+    LocationService.ifAllowedOverride = () async => _at(me);
     final camera = await open(tester, _city());
     expect(camera().center.latitude, closeTo(me.latitude, .02));
     expect(camera().center.longitude, closeTo(me.longitude, .02));
@@ -141,8 +144,7 @@ void main() {
       (tester) async {
     LocationService.ifAllowedOverride = () async => null;
     const me = LatLng(47.93, 106.91);
-    LocationService.currentOverride =
-        () async => (latitude: me.latitude, longitude: me.longitude);
+    LocationService.currentOverride = () async => _at(me);
     final camera = await open(tester, _city());
     final control = find.byKey(const ValueKey('nearby-places'));
 
@@ -194,8 +196,7 @@ void main() {
       (tester) async {
     LocationService.ifAllowedOverride = () async => null;
     const me = LatLng(47.93, 106.91);
-    LocationService.currentOverride =
-        () async => (latitude: me.latitude, longitude: me.longitude);
+    LocationService.currentOverride = () async => _at(me);
     final camera = await open(tester, _city());
     await tester.tap(find.byTooltip('Миний байршил'));
     await tester.pumpAndSettle();
@@ -219,7 +220,7 @@ void main() {
   testWidgets('nothing is counted while the places are still loading',
       (tester) async {
     LocationService.ifAllowedOverride =
-        () async => (latitude: 47.912, longitude: 106.94);
+        () async => _at(const LatLng(47.912, 106.94));
     final places = Completer<List<Venue>>();
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(390, 844);
@@ -230,6 +231,7 @@ void main() {
         overrides: [
           sessionUserIdProvider.overrideWithValue(null),
           venuesProvider.overrideWith((_) => places.future),
+          osmVenueCatalogProvider.overrideWith((_) async => []),
         ],
         child: MaterialApp(
             theme: AppTheme.dark, home: const MapScreen(embedded: true))));
@@ -248,8 +250,7 @@ void main() {
   testWidgets('after opening a place a tap comes back to the same circle',
       (tester) async {
     const me = LatLng(47.912, 106.94);
-    LocationService.ifAllowedOverride =
-        () async => (latitude: me.latitude, longitude: me.longitude);
+    LocationService.ifAllowedOverride = () async => _at(me);
     final camera = await open(tester, _city());
     final wide = camera().zoom;
 
@@ -280,8 +281,7 @@ void main() {
   testWidgets('an open place card leaves only the bare location button',
       (tester) async {
     const me = LatLng(47.912, 106.94);
-    LocationService.ifAllowedOverride =
-        () async => (latitude: me.latitude, longitude: me.longitude);
+    LocationService.ifAllowedOverride = () async => _at(me);
     await open(tester, _city());
     expect(find.text('Танд ойр 💜'), findsOneWidget);
 
@@ -309,12 +309,122 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  GoogleMapView map(WidgetTester tester) =>
+      tester.widget(find.byType(GoogleMapView));
+
+  testWidgets('back from the street, the dot and the circle are where I am now',
+      (tester) async {
+    var me = const LatLng(47.912, 106.94);
+    LocationService.ifAllowedOverride = () async => _at(me);
+    final camera = await open(tester, _city());
+    final pins = map(tester).markersJson;
+    me = const LatLng(47.925, 106.90);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(map(tester).userLocation, me);
+    expect(camera().center.longitude, closeTo(me.longitude, .001));
+    expect(identical(map(tester).markersJson, pins), isTrue,
+        reason: 'the same places are not written down again');
+
+    // A rough reading is no better than what is known.
+    LocationService.ifAllowedOverride =
+        () async => _at(const LatLng(47.90, 106.95), rough: true);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(map(tester).userLocation, me);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tap finds the exact place, also when a near one was known',
+      (tester) async {
+    LocationService.ifAllowedOverride =
+        () async => _at(const LatLng(47.912, 106.94));
+    final camera = await open(tester, _city());
+    const exact = LatLng(47.9124, 106.9405); // some fifty metres off
+    LocationService.currentOverride = () async => _at(exact);
+    await tester.tap(find.byKey(const ValueKey('nearby-places')));
+    await tester.pumpAndSettle();
+    expect(map(tester).userLocation, exact);
+    expect(map(tester).nearbyRadius, 1000);
+    expect(camera().center.longitude, closeTo(exact.longitude, .0001));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a place that is only roughly known is said, with the settings',
+      (tester) async {
+    LocationService.ifAllowedOverride = () async => null;
+    LocationService.currentOverride =
+        () async => _at(const LatLng(47.912, 106.94), rough: true);
+    await open(tester, _city());
+    await tester.tap(find.byTooltip('Миний байршил'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(find.text(LocationFailure.rough().message), findsOneWidget);
+    expect(find.text('Тохиргоо'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the places of the app are there while the server is awaited',
+      (tester) async {
+    LocationService.ifAllowedOverride = () async => null;
+    Venue place(String id, String name, double lng, {String? also}) => Venue(
+        id: id,
+        name: name,
+        type: 'pub',
+        lat: 47.918,
+        lng: lng,
+        communityEnabled: also != null,
+        catalogAliases: [if (also != null) also],
+        createdAt: DateTime(2026));
+    final server = Completer<List<Venue>>();
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          sessionUserIdProvider.overrideWithValue(null),
+          venuesProvider.overrideWith((_) => server.future),
+          osmVenueCatalogProvider.overrideWith((_) async => [
+                place('osm:node:2', 'Second', 106.925),
+                place('osm:node:1', 'First', 106.915),
+              ]),
+        ],
+        child: MaterialApp(
+            theme: AppTheme.dark, home: const MapScreen(embedded: true))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect([
+      for (final pin in jsonDecode(map(tester).markersJson) as List) pin['id']
+    ], ['osm:node:1', 'osm:node:2']);
+    expect(find.textContaining('хайж байна'), findsNothing);
+
+    await tester.tap(find.byTooltip('Бүх газрыг жагсаалтаар харах'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('First'));
+    await tester.pumpAndSettle();
+    expect(map(tester).selectedId, 'osm:node:1');
+    // The server has it as a place of its own: its card stays open.
+    server.complete([
+      place('registered', 'First', 106.915, also: 'osm:node:1'),
+      place('osm:node:2', 'Second', 106.925),
+    ]);
+    await tester.pumpAndSettle();
+    expect(map(tester).selectedId, 'registered');
+    expect(find.byKey(const ValueKey('selected-venue-card')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('far away, the places are shown when they arrive after me',
       (tester) async {
     // Allowed location, 200 km from every listed place.
     const me = LatLng(49.49, 105.92);
-    LocationService.ifAllowedOverride =
-        () async => (latitude: me.latitude, longitude: me.longitude);
+    LocationService.ifAllowedOverride = () async => _at(me);
     final places = Completer<List<Venue>>();
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(390, 844);
@@ -325,6 +435,7 @@ void main() {
         overrides: [
           sessionUserIdProvider.overrideWithValue(null),
           venuesProvider.overrideWith((_) => places.future),
+          osmVenueCatalogProvider.overrideWith((_) async => _city()),
         ],
         child: MaterialApp(
             theme: AppTheme.dark, home: const MapScreen(embedded: true))));
@@ -350,7 +461,7 @@ void main() {
       (tester) async {
     LocationService.ifAllowedOverride = () async => null;
     LocationService.currentOverride =
-        () async => (latitude: 49.4867, longitude: 105.9228);
+        () async => _at(const LatLng(49.4867, 105.9228));
     await open(tester, _city());
     await tester.tap(find.byTooltip('Миний байршил'));
     await tester.pump();
@@ -365,7 +476,7 @@ void main() {
   testWidgets('someone far away keeps the city view when the map opens',
       (tester) async {
     LocationService.ifAllowedOverride =
-        () async => (latitude: 49.4867, longitude: 105.9228);
+        () async => _at(const LatLng(49.4867, 105.9228));
     final camera = await open(tester, _city());
     // Their dot is known, but the map stays where the places are.
     expect(camera().center.latitude, closeTo(_center.latitude, .01));

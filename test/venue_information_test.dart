@@ -253,7 +253,7 @@ void main() {
     const venueId = '20000000-0000-4000-8000-000000000003';
     late http.Client transport;
     final requests = <http.Request>[];
-    var reviewsFail = false;
+    var reviewsFail = false, venuesFail = false;
 
     http.Response json(http.Request request, Object? body,
             [int status = 200]) =>
@@ -262,10 +262,14 @@ void main() {
 
     setUp(() async {
       requests.clear();
-      reviewsFail = false;
+      reviewsFail = venuesFail = false;
       transport = MockClient((request) async {
         requests.add(request);
         if (request.url.path.endsWith('/venues')) {
+          if (venuesFail) {
+            return json(
+                request, {'code': 'XX000', 'message': 'Read failed'}, 400);
+          }
           return json(request, [
             {
               'id': venueId,
@@ -309,7 +313,7 @@ void main() {
       transport.close();
     });
 
-    Future<void> openPage(WidgetTester tester) async {
+    Future<void> openPage(WidgetTester tester, {double scale = 1}) async {
       await tester.pumpWidget(ProviderScope(
           overrides: [
             sessionUserIdProvider.overrideWithValue(account),
@@ -318,8 +322,9 @@ void main() {
           child: MaterialApp(
               theme: AppTheme.dark,
               builder: (context, child) => MediaQuery(
-                  data:
-                      MediaQuery.of(context).copyWith(disableAnimations: true),
+                  data: MediaQuery.of(context).copyWith(
+                      disableAnimations: true,
+                      textScaler: TextScaler.linear(scale)),
                   child: child!),
               home: const VenueDetailScreen(venueId: venueId))));
       await tester.pumpAndSettle();
@@ -337,6 +342,35 @@ void main() {
       expect(asked['starts_at'], allOf(startsWith('gte.'), endsWith('Z')));
       expect(asked['order'], startsWith('starts_at.asc'));
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a page that is there stays when it cannot be loaded again',
+        (tester) async {
+      await openPage(tester);
+      expect(find.text('Fixture lounge'), findsOneWidget);
+      venuesFail = true;
+      await tester
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+          .onRefresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Fixture lounge'), findsOneWidget);
+      expect(find.text('Шинэчилж чадсангүй'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('very large text leaves the way to all reviews on the page',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await openPage(tester, scale: 2);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.text('Бүгд →')).right, lessThan(360));
       await tester.pumpWidget(const SizedBox());
     });
 

@@ -60,8 +60,11 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                     messages: settings['dm_policy'] as String));
             // Same rhythm as Settings: 28 between sections, 12 label → card.
             return ListView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.page,
-                    AppSpacing.x3, AppSpacing.page, AppSpacing.x8),
+                padding: EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    AppSpacing.x3,
+                    AppSpacing.page,
+                    AppSpacing.x8 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   if (_busy)
                     const Padding(

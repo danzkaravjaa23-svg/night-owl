@@ -1,10 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/retry.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
@@ -17,6 +16,7 @@ import '../../../core/widgets/sculpted_icon.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../models/venue_story_activity.dart';
 import 'map_controller.dart';
+import 'map_tiles.dart';
 import 'venue_map_label_layout.dart';
 import 'venue_story_badge.dart';
 import '../../../core/l10n/tr.dart';
@@ -226,16 +226,6 @@ class GoogleMapView extends StatefulWidget {
 
 class _VenueMapState extends State<GoogleMapView> {
   final _map = MapController();
-
-  // One HTTP client and one tile provider for the life of the map. The
-  // library's default makes a new provider on every rebuild and aborts the
-  // request of a tile it drops; an aborted request resolves to a
-  // transparent picture, and a tile that is wanted again in that moment
-  // then stays blank (seen at the zoom the map opens on). Requests here
-  // always finish, so a tile is either its picture or a reported error.
-  late final http.Client _tileClient = RetryClient(http.Client());
-  late final NetworkTileProvider _tileProvider = NetworkTileProvider(
-      httpClient: _tileClient, abortObsoleteRequests: false);
   bool _ready = false;
   bool _tileError = false;
   int _tileRetry = 0;
@@ -305,7 +295,6 @@ class _VenueMapState extends State<GoogleMapView> {
     _dismissGroupSheet();
     _detach(widget.controller);
     _map.dispose();
-    _tileClient.close();
     super.dispose();
   }
 
@@ -512,8 +501,8 @@ class _VenueMapState extends State<GoogleMapView> {
               maxZoom: 19,
               backgroundColor:
                   dark ? AppColors.bgSurfaceDark : AppColors.bgSurfaceLight,
-              interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+              interactionOptions:
+                  InteractionOptions(flags: mapGestures(context)),
               onMapReady: () {
                 _ready = true;
                 final pending = _pending;
@@ -561,7 +550,7 @@ class _VenueMapState extends State<GoogleMapView> {
                 child: TileLayer(
                     key: ValueKey(_tileRetry),
                     urlTemplate: AppConstants.mapTileUrl,
-                    tileProvider: _tileProvider,
+                    tileProvider: mapTiles,
                     maxNativeZoom: 19,
                     userAgentPackageName: 'com.nightowl.ub.night_owl_ub',
                     keepBuffer: 2,
@@ -709,12 +698,20 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final _phase =
       AnimationController(vsync: this, duration: const Duration(seconds: 6));
+  Timer? _clock;
+  ModalRoute<dynamic>? _page;
+  NavigatorState? _root;
   bool _foreground = true;
+
+  /// The pins as they are drawn. Moving the map asks for them with every
+  /// frame: only other places, numbers or words make them anew.
+  Widget? _layer;
   double? _cachedZoom;
   String? _cachedSelected;
   List<VenueMapMarker>? _cachedVenues;
   bool? _cachedHasActivity;
   double? _cachedLabelHeight;
+  String? _cachedLanguage;
   List<VenueMarkerGroup> _groups = [];
   Set<String> _visibleLabelIds = {};
   static const _labelWidth = 148.0;
@@ -735,18 +732,29 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
         !TickerMode.of(context) ||
         AppMotion.reduced(context) ||
         widget.activityCounts == null) {
-      _phase.stop();
-      _phase.value = 0;
-    } else if (!_phase.isAnimating) {
+      _clock?.cancel();
+      _clock = null;
+      if (_phase.value != 0) _phase.value = 0;
+    } else {
       // One shared, paint-only clock keeps visible emotions alive. Data
       // refreshes preserve its phase and never rebuild tiles/camera per frame.
-      _phase.repeat();
+      // A round takes six seconds, in steps of a twentieth of a second: a
+      // ticker would draw the map again with every frame of the screen.
+      _clock ??= Timer.periodic(const Duration(milliseconds: 50), (_) {
+        if (!_covered) _phase.value = (_phase.value + 1 / 120) % 1;
+      });
     }
   }
+
+  /// Under a window or another page nobody watches the owls.
+  bool get _covered =>
+      _page?.isCurrent == false || (_root?.canPop() ?? false);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _page = ModalRoute.of(context);
+    _root = Navigator.maybeOf(context, rootNavigator: true);
     _syncMotion();
   }
 
@@ -754,6 +762,13 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
   void didUpdateWidget(_VenueMarkerLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncMotion();
+    // The taps are not among them: they are looked up when they happen.
+    if (oldWidget.dark != widget.dark ||
+        oldWidget.userLocation != widget.userLocation ||
+        !mapEquals(oldWidget.activityCounts, widget.activityCounts) ||
+        !mapEquals(oldWidget.activityPostCounts, widget.activityPostCounts)) {
+      _layer = null;
+    }
   }
 
   @override
@@ -765,6 +780,7 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _clock?.cancel();
     _phase.dispose();
     super.dispose();
   }
@@ -784,7 +800,9 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
         _cachedSelected != widget.selectedId ||
         _cachedVenues != widget.venues ||
         _cachedHasActivity != hasActivity ||
-        _cachedLabelHeight != _labelHeight) {
+        _cachedLabelHeight != _labelHeight ||
+        _cachedLanguage != appLanguage) {
+      _layer = null;
       _groups = VenueMarkerGrouping.group(widget.venues,
           zoom: zoom, selectedId: widget.selectedId);
       final close = zoom >= VenueMarkerGrouping.individualZoom;
@@ -796,7 +814,10 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
               width: group.isCluster ? 64 : 60,
               above: group.isCluster ? (hasActivity ? 40 : 24) : pinHeight,
               below: group.isCluster ? (hasActivity ? 40 : 24) : 0,
-              labelWidth: _widthOf(_labelOf(group)),
+              // Only what can be shown is measured: it is the slow part.
+              labelWidth: close || !group.isCluster
+                  ? _widthOf(_labelOf(group))
+                  : null,
               hasLabel: close || !group.isCluster),
       ],
           zoom: zoom,
@@ -809,8 +830,9 @@ class _VenueMarkerLayerState extends State<_VenueMarkerLayer>
       _cachedVenues = widget.venues;
       _cachedHasActivity = hasActivity;
       _cachedLabelHeight = _labelHeight;
+      _cachedLanguage = appLanguage;
     }
-    return Stack(children: [
+    return _layer ??= Stack(children: [
       MarkerLayer(markers: [
         for (final group in _groups)
           if (group.isCluster)

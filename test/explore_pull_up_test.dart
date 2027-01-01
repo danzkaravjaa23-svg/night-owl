@@ -118,6 +118,7 @@ void main() {
           featuredEventsProvider.overrideWith((_) async => []),
           reelsProvider.overrideWith((_) async => []),
           venuesProvider.overrideWith((_) => places.future),
+          osmVenueCatalogProvider.overrideWith((_) async => []),
         ],
         child: MaterialApp(
             theme: AppTheme.dark,

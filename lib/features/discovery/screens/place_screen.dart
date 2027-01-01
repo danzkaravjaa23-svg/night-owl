@@ -220,7 +220,9 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
                     }
                   },
                   child: ListView(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.x6),
+                      padding: EdgeInsets.only(
+                          bottom: AppSpacing.x6 +
+                              MediaQuery.paddingOf(context).bottom),
                       children: [
                         if (venue['cover_url'] != null)
                           AspectRatio(

@@ -71,6 +71,7 @@ String discoveryError(Object error) {
 }
 
 class DiscoveryService {
+  static const _patience = Duration(seconds: 15);
   final SupabaseClient client;
   DiscoveryService({SupabaseClient? client})
       : client = client ?? SupabaseService.client;
@@ -97,8 +98,11 @@ class DiscoveryService {
         'p_venue': venue
       }).timeout(const Duration(seconds: 15));
   Future<List<JsonRow>> creators({String? interest, String query = ''}) async =>
-      _rows(await client.rpc('discover_creators',
-          params: {'p_interest': interest, 'p_query': query, 'p_limit': 20}));
+      _rows(await client.rpc('discover_creators', params: {
+        'p_interest': interest,
+        'p_query': query,
+        'p_limit': 20
+      }).timeout(_patience));
   Future<JsonRow> privacy() async {
     if (me == null) throw StateError(tr('Нэвтэрнэ үү'));
     return await client
@@ -133,7 +137,8 @@ class DiscoveryService {
       .from('place_collections')
       .select('*, collection_places(venue_ref,note,venue_catalog(*))')
       .eq('user_id', user)
-      .order('created_at', ascending: false));
+      .order('created_at', ascending: false)
+      .timeout(_patience));
   Future<String> createCollection(String title, {bool public = true}) async {
     if (me == null) throw StateError(tr('Нэвтэрнэ үү'));
     final row = await client
@@ -165,7 +170,8 @@ class DiscoveryService {
       .from('venue_catalog')
       .select('*, venues!venue_id(description, open_time, close_time)')
       .eq('ref', ref)
-      .maybeSingle();
+      .maybeSingle()
+      .timeout(_patience);
   Future<List<JsonRow>> venuePosts(List<String> refs) async =>
       _rows(await client
           .from('posts')
@@ -173,7 +179,8 @@ class DiscoveryService {
               'id,user_id,caption,media_url,media_type,profiles!user_id(username,avatar_url)')
           .inFilter('venue_ref', refs)
           .order('created_at', ascending: false)
-          .limit(30));
+          .limit(30)
+          .timeout(_patience));
   Future<List<JsonRow>> catalog(
       {String query = '',
       bool reviewed = false,
@@ -191,7 +198,8 @@ class DiscoveryService {
     return _rows(await q
         .order('name', ascending: true)
         .order('ref', ascending: true)
-        .range(offset, offset + limit - 1));
+        .range(offset, offset + limit - 1)
+        .timeout(_patience));
   }
 
   /// The twenty places nearest to a point, within a kilometre or so of it.
@@ -201,13 +209,17 @@ class DiscoveryService {
     final up = km / 111, across = km / (111 * math.cos(lat * math.pi / 180));
     final at = LatLng(lat, lng);
     const distance = Distance(calculator: Haversine());
+    // The middle of the box stands in the address of the request, where a log
+    // may keep it: only to about a hundred metres is it where the person is.
+    double rounded(double degrees) => (degrees * 1000).roundToDouble() / 1000;
+    final midLat = rounded(lat), midLng = rounded(lng);
     final rows = _rows(await client
         .from('venue_catalog')
         .select()
-        .gte('lat', lat - up)
-        .lte('lat', lat + up)
-        .gte('lng', lng - across)
-        .lte('lng', lng + across)
+        .gte('lat', midLat - up)
+        .lte('lat', midLat + up)
+        .gte('lng', midLng - across)
+        .lte('lng', midLng + across)
         .limit(1000));
     return ([
       for (final row in rows)

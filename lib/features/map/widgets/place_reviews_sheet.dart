@@ -8,6 +8,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/ask_leave.dart';
 import '../../../core/widgets/authorized_media.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -74,8 +75,10 @@ class _PlaceReviewsSheetState extends ConsumerState<PlaceReviewsSheet> {
             fullscreenDialog: true,
             builder: (_) => PlaceReviewComposer(
                 place: widget.place, name: widget.name, existing: mine)));
-    if (status == null || !mounted) return;
+    if (!mounted) return;
+    // Also without an answer: it may be saved, and only that was lost.
     ref.invalidate(placeReviewsProvider(widget.place));
+    if (status == null) return;
     setState(() => _answer = switch (status) {
           'pending' => tr('Шалгалтад илгээлээ. Баталсны дараа бусдад харагдана.'),
           'deleted' => tr('Сэтгэгдлийг устгалаа.'),
@@ -167,7 +170,8 @@ class _PlaceReviewsSheetState extends ConsumerState<PlaceReviewsSheet> {
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 32),
+                  padding: EdgeInsets.fromLTRB(
+                      20, 12, 12, 32 + MediaQuery.paddingOf(context).bottom),
                   itemCount: reviews.count,
                   separatorBuilder: (_, __) =>
                       Divider(height: 24, color: AppColors.hairline),
@@ -326,10 +330,17 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
   late final _text = TextEditingController(text: widget.existing?.comment);
   late final List<String> _kept = [...?widget.existing?.photos];
   final List<Uint8List> _added = [];
-  bool _busy = false;
+  bool _busy = false, _picking = false;
   String? _error;
 
   int get _room => maxReviewPhotos - _kept.length - _added.length;
+
+  /// Something here would be lost with the page.
+  bool get _changed =>
+      _rating != (widget.existing?.rating ?? 0) ||
+      _text.text != (widget.existing?.comment ?? '') ||
+      _kept.length != (widget.existing?.photos.length ?? 0) ||
+      _added.isNotEmpty;
 
   @override
   void dispose() {
@@ -338,18 +349,31 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
   }
 
   Future<void> _addPhotos({required bool camera}) async {
-    if (_busy || _room <= 0) return;
+    // The phone opens one window for photos and answers a second with an error.
+    if (_busy || _picking || _room <= 0) return;
+    _picking = true;
     FocusScope.of(context).unfocus();
     try {
       final picked = await pickReviewPhotos(camera: camera, limit: _room);
       if (!mounted || picked.isEmpty) return;
-      setState(() => _added.addAll(picked.take(_room)));
+      setState(() {
+        _added.addAll(picked.take(_room));
+        _error = null;
+      });
     } catch (_) {
       if (mounted) {
         setState(() => _error =
             tr('Зураг авч чадсангүй. Зөвшөөрлөө шалгаад дахин оролдоно уу.'));
       }
+    } finally {
+      _picking = false;
     }
+  }
+
+  /// Back was pressed on something written. What is being sent arrives first.
+  Future<void> _leave() async {
+    if (_busy) return;
+    if (await askToLeave(context) && mounted) Navigator.pop(context);
   }
 
   Future<void> _save() async {
@@ -423,10 +447,16 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
       for (var i = 0; i < _added.length; i++)
         _PhotoTile(
             key: ValueKey('review-photo-new-$i'),
-            image: Image.memory(_added[i], fit: BoxFit.cover),
+            image:
+                Image.memory(_added[i], fit: BoxFit.cover, cacheWidth: 300),
             onRemove: _busy ? null : () => setState(() => _added.removeAt(i))),
     ];
-    return Scaffold(
+    return PopScope(
+      canPop: !_busy && !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
         backgroundColor: AppColors.bgBase,
@@ -475,6 +505,7 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
             TextField(
               key: const ValueKey('review-text'),
               controller: _text,
+              onChanged: (_) => setState(() {}), // back asks from now on
               enabled: !_busy,
               maxLines: 5,
               minLines: 3,
@@ -526,6 +557,7 @@ class _PlaceReviewComposerState extends ConsumerState<PlaceReviewComposer> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

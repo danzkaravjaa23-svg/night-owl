@@ -500,6 +500,51 @@ void main() {
     expect(awake.held, 0);
   });
 
+  testWidgets('the code comes back by itself, and is not asked for unseen',
+      (tester) async {
+    final service = _Service();
+    await show(tester, const VenueCodeScreen(venueRef: _place), service,
+        more: [screenAwakeProvider.overrideWithValue(_Awake())]);
+    Future<void> seconds(int count) async {
+      for (var i = 0; i < count; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump();
+    }
+
+    service.fail = true;
+    await seconds(3);
+    expect(find.text('Дахин оролдох'), findsOneWidget);
+    service.fail = false;
+    await seconds(6);
+    expect(find.byKey(const ValueKey('venue-code')), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    final asked = service.codes;
+    await seconds(60);
+    expect(service.codes, asked);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(service.codes, asked + 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('with very large text staff can still sign out', (tester) async {
+    final service = _Service()..until = DateTime(2026, 12, 26, 6, 5);
+    await show(tester, const VenueCodeScreen(venueRef: _place), service,
+        width: 360,
+        height: 640,
+        scale: 2,
+        more: [screenAwakeProvider.overrideWithValue(_Awake())]);
+    expect(tester.takeException(), isNull);
+    final leave = find.byKey(const ValueKey('staff-leave'));
+    await tester.ensureVisible(leave);
+    await tester.pumpAndSettle();
+    await tester.tap(leave);
+    await tester.pumpAndSettle();
+    expect(service.calls, ['out $_place']);
+  });
+
   testWidgets('the cards on other pages', (tester) async {
     const page = Scaffold(
         body: Column(children: [

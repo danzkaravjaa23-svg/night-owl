@@ -354,7 +354,9 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FilledButton.tonalIcon(
         onPressed: () async {
-          final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+          // Android throws on a tablet that has nothing to call with.
+          final ok = await launchUrl(uri, mode: LaunchMode.externalApplication)
+              .catchError((_) => false);
           if (!ok && context.mounted) {
             ScaffoldMessenger.of(context)
                 .showSnackBar(SnackBar(content: Text(tr('Нээж чадсангүй'))));

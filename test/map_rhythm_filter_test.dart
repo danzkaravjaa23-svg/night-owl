@@ -190,6 +190,32 @@ void main() {
     expect(find.text('Place p2'), findsWidgets);
   });
 
+  testWidgets('behind another tab the map asks for no rhythm', (tester) async {
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    var asked = 0;
+    await open(tester, () async {
+      asked++;
+      return _rows();
+    },
+        around: (map) => ValueListenableBuilder<bool>(
+            valueListenable: shown,
+            builder: (_, on, child) => TickerMode(enabled: on, child: child!),
+            child: map));
+    expect(asked, 1);
+    shown.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 5));
+    expect(asked, 1);
+    // Seen again it has what is new, and nothing is gone meanwhile.
+    shown.value = true;
+    await tester.pump();
+    expect(countOn(tester, VenueStoryLevel.onFire), '1');
+    await settle(tester);
+    expect(asked, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a level that no place has says so and keeps every place',
       (tester) async {
     await open(tester, () async => [_row('p1', 6)]);

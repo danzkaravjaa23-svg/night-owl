@@ -38,6 +38,15 @@ class EventItem {
 
 final eventServiceProvider = Provider<EventService>((ref) => EventService());
 
+/// The clock on the wall in Ulaanbaatar (UTC+8, no summer time) at a moment,
+/// whatever zone the phone is set to. Only its digits count.
+DateTime eventClock(DateTime at) => at.toUtc().add(const Duration(hours: 8));
+
+/// The moment at which that clock shows [year], [month] …
+DateTime eventMoment(int year, int month, int day, int hour, int minute) =>
+    DateTime.utc(year, month, day, hour, minute)
+        .subtract(const Duration(hours: 8));
+
 /// Explicit UTC avoids interpreting the device's wall clock as backend UTC.
 String upcomingSince(DateTime now) =>
     now.subtract(const Duration(hours: 3)).toUtc().toIso8601String();
@@ -103,6 +112,7 @@ Map<String, dynamic> eventDraft({
 }
 
 class EventService extends ContentPublicationService {
+  static const _patience = Duration(seconds: 15);
   final http.Client? _eventHttp;
   EventService({super.client, super.httpClient, super.requestTimeout})
       : _eventHttp = httpClient;
@@ -142,7 +152,8 @@ class EventService extends ContentPublicationService {
             'id, title, description, cover_url, starts_at, price, venue_id, organizer_id, attendee_count, moderation_status')
         .gte('starts_at', now)
         .order('starts_at', ascending: true)
-        .limit(30);
+        .limit(30)
+        .timeout(_patience);
     final rows = (data as List).cast<Map<String, dynamic>>();
     if (rows.isEmpty) return [];
 
@@ -157,7 +168,8 @@ class EventService extends ContentPublicationService {
       final vs = await client
           .from('venues')
           .select('id, name')
-          .inFilter('id', venueIds);
+          .inFilter('id', venueIds)
+          .timeout(_patience);
       vmap = {
         for (final v in (vs as List).cast<Map<String, dynamic>>())
           v['id'] as String: v['name'] as String
@@ -167,7 +179,8 @@ class EventService extends ContentPublicationService {
       final os = await client
           .from('profiles')
           .select('id, username')
-          .inFilter('id', orgIds);
+          .inFilter('id', orgIds)
+          .timeout(_patience);
       omap = {
         for (final o in (os as List).cast<Map<String, dynamic>>())
           o['id'] as String: o['username'] as String? ?? ''
@@ -197,7 +210,8 @@ class EventService extends ContentPublicationService {
         .from('events')
         .select('venue_id')
         .eq('id', eventId)
-        .maybeSingle();
+        .maybeSingle()
+        .timeout(_patience);
     return row?['venue_id'] as String?;
   }
 

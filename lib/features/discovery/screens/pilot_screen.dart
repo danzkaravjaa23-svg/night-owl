@@ -129,8 +129,11 @@ class _PilotScreenState extends ConsumerState<PilotScreen> {
             Widget count(Object? value) =>
                 Text('$value', style: AppTextStyles.h3);
             return ListView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.page,
-                    AppSpacing.x2, AppSpacing.page, AppSpacing.x8),
+                padding: EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    AppSpacing.x2,
+                    AppSpacing.page,
+                    AppSpacing.x8 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   if (_busy)
                     const Padding(

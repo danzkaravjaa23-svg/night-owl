@@ -20,6 +20,7 @@ import 'package:night_owl_ub/features/map/providers/venue_provider.dart';
 import 'package:night_owl_ub/features/map/screens/explore_screen.dart';
 import 'package:night_owl_ub/features/shell/app_tour.dart';
 import 'package:night_owl_ub/features/shell/main_shell.dart';
+import 'package:night_owl_ub/models/venue.dart';
 
 /// Sends Android's system back through the platform channel.
 Future<void> systemBack(WidgetTester tester) async {
@@ -174,8 +175,7 @@ void main() {
     });
   }
 
-  testWidgets('Android back closes the search of the map, then goes to the feed',
-      (tester) async {
+  Future<void> openPlaces(WidgetTester tester, {int places = 0}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -190,12 +190,57 @@ void main() {
     ]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(overrides: [
-      venuesProvider.overrideWith((_) async => []),
+      venuesProvider.overrideWith((_) async => [
+            for (var i = 0; i < places; i++)
+              Venue(
+                  id: 'v$i',
+                  name: 'Venue $i',
+                  type: 'pub',
+                  lat: 47.91 + i * .01,
+                  lng: 106.91 + i * .01,
+                  createdAt: DateTime(2026)),
+          ]),
       featuredVenuesProvider.overrideWith((_) async => []),
       featuredEventsProvider.overrideWith((_) async => []),
       reelsProvider.overrideWith((_) async => []),
     ], child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('Android back takes one thing at a press off the map: the card, '
+      'the pulled-up places, the list', (tester) async {
+    await openPlaces(tester, places: 3);
+    final list = find.byTooltip('Бүх газрыг жагсаалтаар харах');
+    final card = find.byKey(const ValueKey('selected-venue-card'));
+    final arrow = find.byKey(const ValueKey('explore-pull-up'));
+    await tester.tap(list);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Venue 1'));
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    await systemBack(tester);
+    expect(card, findsNothing);
+
+    await tester.tap(list);
+    await tester.pumpAndSettle();
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    expect(arrow.hitTestable(), findsNothing);
+    await systemBack(tester);
+    expect(arrow.hitTestable(), findsOneWidget);
+    expect(list, findsNothing, reason: 'the list is still open');
+    await systemBack(tester);
+    expect(list, findsOneWidget);
+    expect(find.byType(ExploreScreen), findsOneWidget);
+    await systemBack(tester);
+    expect(find.text('Feed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Android back closes the search of the map, then goes to the feed',
+      (tester) async {
+    await openPlaces(tester);
     await tester.tap(find.byTooltip('Газар хайх'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
