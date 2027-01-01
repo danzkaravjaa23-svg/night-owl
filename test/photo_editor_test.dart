@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -166,6 +167,67 @@ void main() {
         if (pixel.r > 200 && pixel.g > 200) white++;
       }
       expect(white, greaterThan(200), reason: 'white letters are on it');
+    });
+
+    testWidgets('back ends the drawing, then asks before the work is lost',
+        (tester) async {
+      Future<void> back() async {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+
+      final editor = find.byType(PhotoEditScreen);
+      await open(tester, _green());
+      await back();
+      expect(editor, findsNothing, reason: 'nothing was done yet');
+
+      await open(tester, _green());
+      await tester.tap(find.byKey(const ValueKey('photo-draw')));
+      await tester.pump();
+      await tester.dragFrom(tester.getCenter(find.byType(InteractiveViewer)),
+          const Offset(60, 0));
+      await back();
+      expect(editor, findsOneWidget);
+      expect(find.byKey(const ValueKey('photo-undo')), findsNothing);
+      await back();
+      await tester.tap(find.text('Үргэлжлүүлэх'));
+      await tester.pumpAndSettle();
+      expect(editor, findsOneWidget);
+      // X asks the same.
+      await tester.tap(find.byTooltip('Болих'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('leave-confirm')));
+      await tester.pumpAndSettle();
+      expect(editor, findsNothing);
+      expect(result, isNull);
+    });
+
+    testWidgets('the keyboard for the words leaves the crop as it was',
+        (tester) async {
+      // The app draws under the buttons of the phone, as on Android 15.
+      tester.view
+        ..viewPadding = const FakeViewPadding(bottom: 48)
+        ..padding = const FakeViewPadding(bottom: 48);
+      addTearDown(tester.view.reset);
+      await open(tester, img.encodePng(img.Image(width: 100, height: 400)));
+      final frame = tester.getRect(find.byType(InteractiveViewer));
+      tester.view
+        ..viewInsets = const FakeViewPadding(bottom: 320)
+        ..padding = FakeViewPadding.zero;
+      await tester.pump();
+      expect(tester.getRect(find.byType(InteractiveViewer)), frame);
+    });
+
+    test('a photo that was never on the screen is given back as it is',
+        () async {
+      final photo = _green();
+      final edit = PhotoEditorController(photo);
+      final decoded = Completer<void>();
+      edit.addListener(decoded.complete);
+      await decoded.future;
+      expect(edit.editable, isTrue);
+      expect(await edit.render(), same(photo));
+      edit.dispose();
     });
 
     testWidgets('an owl sticker can be added and removed', (tester) async {

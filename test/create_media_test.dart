@@ -8,11 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as image;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:night_owl_ub/core/router/app_router.dart' show AppRoutes;
 import 'package:night_owl_ub/core/theme/app_fonts.dart';
+import 'package:night_owl_ub/core/utils/lost_pick.dart';
 import 'package:night_owl_ub/features/feed/screens/create_story_screen.dart';
 import 'package:night_owl_ub/features/feed/widgets/story_video.dart';
 import 'package:night_owl_ub/features/post/screens/create_post_screen.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
+import 'package:night_owl_ub/features/post/services/lost_post.dart';
+import 'package:night_owl_ub/features/post/utils/post_media.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
@@ -38,11 +43,23 @@ class _Publisher extends ContentPublicationService {
   PublicationSession captureSession() => _session;
 }
 
+/// A recording of a minute in 4K, without its bytes.
+class _Large extends PickedMediaFile {
+  const _Large(super.file, super.previewUrl, super.isVideo);
+  @override
+  int get size => 600 * 1024 * 1024;
+}
+
 /// The phone's own picker. Each call takes the next of [answers]; none left
 /// means the person backed out.
 class _Picker extends ImagePickerPlatform {
   final calls = <String>[];
   final answers = <List<XFile>>[];
+
+  /// What came after Android had closed the app.
+  LostDataResponse lost = LostDataResponse.empty();
+  @override
+  Future<LostDataResponse> getLostData() async => lost;
 
   List<XFile> _answer(String call) {
     calls.add(call);
@@ -65,6 +82,7 @@ class _Picker extends ImagePickerPlatform {
 class _Player extends VideoPlayerPlatform {
   Duration length = const Duration(seconds: 15);
   final _streams = <int, StreamController<VideoEvent>>{};
+  final playing = <int>{};
 
   @override
   Future<void> init() async {}
@@ -84,9 +102,9 @@ class _Player extends VideoPlayerPlatform {
   @override
   Future<void> dispose(int playerId) async => _streams[playerId]!.close();
   @override
-  Future<void> play(int playerId) async {}
+  Future<void> play(int playerId) async => playing.add(playerId);
   @override
-  Future<void> pause(int playerId) async {}
+  Future<void> pause(int playerId) async => playing.remove(playerId);
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
   @override
@@ -206,6 +224,136 @@ void main() {
             videoOnly: true, publicationService: _Publisher()));
     expect(picker.calls, ['video gallery']);
     expect(find.text('Богино видео хуваалцах'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('what Android closed behind the camera comes back',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const me = '10000000-0000-0000-0000-000000000001';
+    // The composer is left with the camera in front, and never told.
+    picker.answers.add([file('a.jpg')]);
+    await open(
+        tester,
+        CreatePostScreen(
+            publicationService: _Publisher(),
+            camera: ({required bool video}) =>
+                Completer<List<PickedMediaFile>>().future));
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty,
+        reason: 'the picker answered');
+    await tester.enterText(find.byType(TextField), 'Өнөө шөнө');
+    await tester.tap(find.byKey(const ValueKey('post-add-camera')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Зураг авах'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // The app starts anew, and the plugin has the photo.
+    final taken = file('taken.jpg');
+    picker.lost = LostDataResponse(
+        file: taken, files: [taken], type: RetrieveType.image);
+    final lost = (await LostPick.take(me))!;
+    final router = GoRouter(initialLocation: '/feed', routes: [
+      GoRoute(
+          path: '/feed', builder: (_, __) => const Scaffold(body: Text('Feed'))),
+      GoRoute(
+          path: AppRoutes.createPost,
+          builder: (_, state) => CreatePostScreen(
+              publicationService: _Publisher(),
+              lost: state.extra as LostMedia?)),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(
+        key: UniqueKey(), child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpAndSettle();
+    // For a chat, and with nothing to put back, it opens nothing.
+    openLostPost(router, (kind: 'chat:7', note: lost.note, files: lost.files));
+    openLostPost(router, (kind: 'post', note: const {}, files: const []));
+    await tester.pumpAndSettle();
+    expect(find.byType(CreatePostScreen), findsNothing);
+
+    openLostPost(router, lost);
+    await tester.pumpAndSettle();
+    expect(find.text('Өнөө шөнө'), findsOneWidget);
+    expect(find.text('Хуваалцах (2)'), findsOneWidget);
+
+    // The camera was left without a photo.
+    router.go('/feed');
+    await tester.pumpAndSettle();
+    openLostPost(router, (kind: 'post', note: lost.note, files: const []));
+    await tester.pumpAndSettle();
+    expect(find.text('Өнөө шөнө'), findsOneWidget);
+    expect(find.text('Хуваалцах'), findsOneWidget);
+    expect(picker.calls, ['media 10'], reason: 'the picker is not asked again');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('what was just recorded is taken whatever its size',
+      (tester) async {
+    final clip = file('uhd.mp4');
+    final large = _Large(clip, clip.path, true);
+    await open(
+        tester,
+        CreatePostScreen(
+            videoOnly: true,
+            publicationService: _Publisher(),
+            mediaPicker: (
+                    {bool multiple = true,
+                    int? limit,
+                    bool imagesOnly = false}) async =>
+                [large],
+            camera: ({required bool video}) async => [large]));
+    await tester.tap(find.text('Видео сонгох'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('400MB хүртэл MP4'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('post-record-video')));
+    await tester.pumpAndSettle();
+    expect(find.text('Видео сонгох'), findsNothing);
+    expect(find.textContaining('400MB хүртэл MP4'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a video that is tried out stops for a call and for sending',
+      (tester) async {
+    // The phone keeps the clip as it is.
+    const video = MethodChannel('night_owl/video');
+    final phone = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(video, (_) async => null);
+    addTearDown(() => phone.setMockMethodCallHandler(video, null));
+    final call = ValueNotifier(false);
+    addTearDown(call.dispose);
+    final clip = file('clip.mp4');
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            home: ValueListenableBuilder(
+                valueListenable: call,
+                builder: (_, on, page) =>
+                    TickerMode(enabled: !on, child: page!),
+                child: CreatePostScreen(
+                    videoOnly: true,
+                    publicationService: _Publisher(),
+                    mediaPicker: (
+                            {bool multiple = true,
+                            int? limit,
+                            bool imagesOnly = false}) async =>
+                        [PickedMediaFile(clip, clip.path, true)])))));
+    await tester.tap(find.text('Видео сонгох'));
+    await tester.pumpAndSettle();
+    final play = find.byIcon(Icons.play_circle_fill);
+    await tester.tap(play);
+    await tester.pump();
+    expect(player.playing, isNotEmpty);
+    call.value = true;
+    await tester.pump();
+    expect(player.playing, isEmpty);
+    call.value = false;
+    await tester.pump();
+    await tester.tap(play);
+    await tester.pump();
+    expect(player.playing, isNotEmpty);
+    await tester.tap(find.byKey(const ValueKey('post-publish')));
+    await tester.pump();
+    expect(player.playing, isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 

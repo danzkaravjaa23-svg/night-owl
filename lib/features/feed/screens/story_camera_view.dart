@@ -349,13 +349,15 @@ class _StoryCameraViewState extends State<StoryCameraView>
   void _stopRecording() {
     final camera = _camera;
     if (!_recording || camera == null) return;
+    setState(() => _stopAsked = true);
     // Let go before the camera had begun: it stops as soon as it has.
-    if (_recordedFrom == null) {
-      _stopAsked = true;
-      return;
-    }
-    _finish(camera);
+    if (_recordedFrom != null) _finish(camera);
   }
+
+  /// X and back (also a touch on the edge of the screen) end a recording and
+  /// show it, as leaving the app does. Pressed again they close the page, for
+  /// a camera that never answers.
+  bool get _endsFirst => _recording && !_stopAsked;
 
   Future<void> _finish(CameraController camera) async {
     if (_busy) return;
@@ -401,8 +403,13 @@ class _StoryCameraViewState extends State<StoryCameraView>
     if (_none) return widget.fallback(_why, _refused);
     final camera = _camera;
     final size = camera?.value.previewSize;
-    return DarkSystemUi(
-        child: Scaffold(
+    return PopScope(
+        canPop: !_endsFirst,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _stopRecording();
+        },
+        child: DarkSystemUi(
+            child: Scaffold(
       backgroundColor: Colors.black,
       resizeToAvoidBottomInset: false,
       body: Stack(fit: StackFit.expand, children: [
@@ -439,7 +446,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                     icon: AppIcons.close,
                     onMedia: true,
                     tooltip: tr('Хаах'),
-                    onTap: widget.onClose),
+                    onTap: _endsFirst ? _stopRecording : widget.onClose),
                 const Spacer(),
                 if (_recording)
                   _Pill(
@@ -530,7 +537,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
           ),
         ),
       ]),
-    ));
+    )));
   }
 
   Widget _shutter() {

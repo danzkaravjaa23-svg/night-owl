@@ -386,16 +386,57 @@ void main() {
       expect(awake.log, ['hold', 'release']);
     });
 
+    for (final back in [false, true]) {
+      testWidgets('${back ? 'back' : 'X'} in a recording ends it and keeps it',
+          (tester) async {
+        await open(tester);
+        await record(tester);
+        if (back) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.byTooltip('Хаах').first);
+        }
+        await until(tester, () => drafts.discarded.isNotEmpty);
+        expect(camera.log, contains('stop'));
+        // Handed over, as after the red button.
+        expect(drafts.discarded.single, endsWith('shot.mp4'));
+        expect(find.byType(CreateStoryScreen), findsOneWidget);
+      });
+    }
+
     // On Android a recording outlives its camera and keeps the microphone.
-    testWidgets('X in a recording ends it before the camera is closed',
+    testWidgets('a page that goes in a recording ends it before the camera',
         (tester) async {
-      await open(tester);
+      final router = await open(tester);
       await record(tester);
-      await tester.tap(find.byTooltip('Хаах').first);
+      router.go('/feed');
       await work(tester);
       expect(last(2), ['stop', 'close']);
       expect(awake.log, ['hold', 'release']);
       expect(find.byType(CreateStoryScreen), findsNothing);
+    });
+
+    testWidgets('while what was chosen is made ready, X and back say so',
+        (tester) async {
+      final picker = _Picker();
+      ImagePickerPlatform.instance = picker;
+      await open(tester);
+      await tester.tap(key('story-camera-gallery'));
+      await tester.pump();
+      final wait = find.textContaining('дуусахыг хүлээнэ үү');
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(wait, findsOneWidget);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(wait, findsNothing);
+      await tester.tap(find.byTooltip('Хаах').first, warnIfMissed: false);
+      await tester.pump();
+      expect(wait, findsOneWidget);
+      expect(find.byType(CreateStoryScreen), findsOneWidget);
+      picker.chosen.complete(const []);
+      await work(tester);
     });
 
     testWidgets('in a recording the flash button is a light', (tester) async {

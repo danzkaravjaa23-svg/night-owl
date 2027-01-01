@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -8,6 +9,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/ask_leave.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../models/story.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -38,7 +40,8 @@ class HighlightEditScreen extends ConsumerStatefulWidget {
 
 class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
   late final _title = TextEditingController(text: widget.highlight?.title);
-  late final _chosen = {...widget.chosen, ...?widget.highlight?.storyIds};
+  late final _before = {...widget.chosen, ...?widget.highlight?.storyIds};
+  late final _chosen = {..._before};
   late Future<List<Story>> _stories = _load();
   bool _busy = false;
   String? _error;
@@ -56,6 +59,10 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
     super.dispose();
   }
 
+  bool get _changed =>
+      _title.text.trim() != (widget.highlight?.title ?? '') ||
+      !setEquals(_chosen, _before);
+
   void _toggle(String id) => setState(() {
         if (_chosen.remove(id)) return;
         if (_chosen.length < HighlightsService.maxStories) _chosen.add(id);
@@ -68,11 +75,15 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
       _busy = true;
       _error = null;
     });
+    // The page may be left before the answer; the profile shows it all the
+    // same.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await change(ref.read(highlightsServiceProvider));
-      if (!mounted) return;
-      final me = ref.read(sessionUserIdProvider);
-      if (me != null) ref.invalidate(highlightsProvider(me));
+      final me = container.read(sessionUserIdProvider);
+      if (me != null) container.invalidate(highlightsProvider(me));
+      // Back was pressed meanwhile: another page is in front.
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
@@ -125,7 +136,13 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+      canPop: _busy || !_changed,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || !await askToLeave(context) || !context.mounted) return;
+        Navigator.of(context).pop();
+      },
+      child: Scaffold(
         backgroundColor: AppColors.bgBase,
         appBar: AppHeader.title(
             title:
@@ -149,6 +166,8 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
                 controller: _title,
                 maxLength: HighlightsService.maxTitle,
                 textInputAction: TextInputAction.done,
+                // Whether the page asks before it is left.
+                onChanged: (_) => setState(() {}),
                 style: AppTextStyles.bodyMd,
                 decoration: InputDecoration(
                     labelText: tr('Нэр'), hintText: tr('Жишээ нь: Зун, Найзууд')),
@@ -221,7 +240,7 @@ class _HighlightEditScreenState extends ConsumerState<HighlightEditScreen> {
                     label: tr('Хадгалах'), busy: _busy, onPressed: _save)),
           ]),
         ),
-      );
+      ));
 
   Widget _tile(Story story) {
     final chosen = _chosen.contains(story.id);

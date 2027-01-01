@@ -213,6 +213,16 @@ class _SongSheet extends StatefulWidget {
 class _SongSheetState extends State<_SongSheet> {
   String? _listening;
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A call covers the sheet: nothing under it may be heard.
+    if (!TickerMode.valuesOf(context).enabled && _listening != null) {
+      widget.preview.stop();
+      _listening = null;
+    }
+  }
+
   void _listen(StorySong song) {
     if (_listening == song.url) {
       widget.preview.stop();

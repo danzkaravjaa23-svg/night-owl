@@ -47,6 +47,19 @@ void main() {
     expect(withoutCameraInfo(other), same(other));
   });
 
+  test('a smaller photo is mixed from all of its pixels', () async {
+    // Lines one pixel wide, white and black: half as large they are grey.
+    final lines = img.Image(width: 64, height: 64);
+    for (final pixel in lines) {
+      final light = pixel.x.isEven ? 255 : 0;
+      pixel.setRgb(light, light, light);
+    }
+    final small = img.decodeJpg(
+        await compressToJpeg(img.encodePng(lines), maxDim: 32))!;
+    expect(small.width, 32);
+    expect(small.getPixel(16, 16).r, inInclusiveRange(100, 155));
+  });
+
   testWidgets('the whole picture keeps its size and colours', (tester) async {
     final jpeg = await tester.runAsync(() async {
       final image = await _redBlue();

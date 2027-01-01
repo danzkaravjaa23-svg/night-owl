@@ -140,6 +140,11 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
       final away = DateTime.now().difference(since);
       _awaySince = null;
       _awayTimer?.cancel();
+      // Back from the settings, where the camera may be allowed now. An iPhone
+      // starts the app anew then, Android lets it go on.
+      if (_stage == _Stage.preview && _camera == null) {
+        unawaited(_flip(turn: false));
+      }
       if (_stage != _Stage.live) return;
       // The phone may have stopped the app, and the timer with it.
       if (away < awayFor) {
@@ -200,6 +205,9 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
 
   Future<void> _openCamera() async {
     try {
+      // Before the next one: many phones cannot open two at once, and the
+      // plugin hands over a black picture then instead of an error.
+      await _camera?.stop();
       final opened = await ref.read(cameraOpenerProvider)(front: _front);
       if (!mounted || ref.read(callLayerProvider) != null) {
         // Left, or a call came in, while the camera was opening: nobody would
@@ -207,11 +215,10 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
         await opened.stop();
         return;
       }
-      final old = _camera;
       _camera = opened;
-      await old?.stop();
       _error = null;
     } catch (_) {
+      _camera = null;
       _error = tr('Камер нээж чадсангүй. Тохиргоонд камер, микрофоны '
           'зөвшөөрлийг шалгана уу.');
     }
@@ -221,7 +228,8 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
   // opened another camera on top of it, and the first was never closed.
   bool _flipping = false;
 
-  Future<void> _flip() async {
+  /// Without [turn] the same camera is asked for once more.
+  Future<void> _flip({bool turn = true}) async {
     if (_flipping) return;
     _flipping = true;
     try {
@@ -232,7 +240,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen>
         await switchCameraTo(camera, front: front);
         _front = front;
       } else {
-        _front = !_front;
+        if (turn) _front = !_front;
         await _openCamera();
       }
     } finally {

@@ -29,6 +29,13 @@ Future<Uint8List> readPostPhoto(PickedMediaFile media) async => Uint8List(0);
 Future<PickedMediaFile> editedPostPhoto(Uint8List jpeg) async =>
     const PickedMediaFile(null, '', false);
 
+PickedMediaFile postMediaAt(String path) =>
+    const PickedMediaFile(null, '', false);
+
+Future<void> sweepPickedMedia(
+    {List<String>? folders,
+    Duration olderThan = const Duration(days: 1)}) async {}
+
 /// Only phones have a camera the app can open.
 bool get canOpenPostCamera => false;
 

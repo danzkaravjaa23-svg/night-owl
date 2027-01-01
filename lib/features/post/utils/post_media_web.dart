@@ -86,6 +86,13 @@ Future<PickedMediaFile> editedPostPhoto(Uint8List jpeg) async {
   return PickedMediaFile(file, html.Url.createObjectUrl(file), false);
 }
 
+/// Only Android closes the app behind its picker.
+PickedMediaFile postMediaAt(String path) => throw UnsupportedError(path);
+
+Future<void> sweepPickedMedia(
+    {List<String>? folders,
+    Duration olderThan = const Duration(days: 1)}) async {}
+
 /// Only phones have a camera the app can open.
 bool get canOpenPostCamera => false;
 

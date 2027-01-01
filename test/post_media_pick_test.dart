@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:night_owl_ub/features/post/utils/post_media.dart';
@@ -32,6 +34,46 @@ class _RecordingPicker extends ImagePickerPlatform {
 void main() {
   late _RecordingPicker picker;
   setUp(() => ImagePickerPlatform.instance = picker = _RecordingPicker());
+
+  test('what the pickers left is deleted after a day, and nothing else',
+      () async {
+    final cache = Directory.systemTemp.createTempSync('nightowl-sweep-');
+    addTearDown(() => cache.deleteSync(recursive: true));
+    const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    for (final left in [
+      '$uuid/film.mp4',
+      '${uuid}1234567890.jpg',
+      'scaled_photo.jpg',
+      'night_owl_edit_1.jpg',
+      'REC123.mp4',
+      'CAP123.jpg',
+    ]) {
+      File('${cache.path}/$left').createSync(recursive: true);
+    }
+    for (final kept in [
+      'video/a.mp4',
+      'pictures/$uuid.jpg',
+      'nightOwlVideos/b',
+      'libCachedImageData/c',
+      'RECENT.json',
+    ]) {
+      File('${cache.path}/$kept').createSync(recursive: true);
+    }
+    await sweepPickedMedia(folders: [cache.path]);
+    expect(cache.listSync(), hasLength(11), reason: 'all of it is new');
+    await sweepPickedMedia(folders: [cache.path], olderThan: Duration.zero);
+    String name(FileSystemEntity entry) =>
+        entry.uri.pathSegments.lastWhere((part) => part.isNotEmpty);
+    expect(
+        cache.listSync().map(name),
+        unorderedEquals([
+          'video',
+          'pictures',
+          'nightOwlVideos',
+          'libCachedImageData',
+          'RECENT.json',
+        ]));
+  });
 
   test('a new post asks the gallery for up to 10 photos or videos', () async {
     expect(await pickPostMedia(limit: 10), isEmpty);

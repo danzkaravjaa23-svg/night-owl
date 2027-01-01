@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/painting.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -14,7 +15,9 @@ import '../../../core/services/video_compress.dart';
 import '../../../core/utils/image_compress.dart';
 import '../../../core/l10n/tr.dart';
 
-const _videoExts = {'mp4', 'mov', 'm4v', 'webm', '3gp', 'mkv', 'avi'};
+const _videoExts = {
+  'mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', '3gpp', '3g2', 'qt' //
+};
 
 const _mimeByExt = {
   'jpg': 'image/jpeg',
@@ -28,7 +31,10 @@ const _mimeByExt = {
   'm4v': 'video/mp4',
   'mov': 'video/quicktime',
   'webm': 'video/webm',
+  'qt': 'video/quicktime',
   '3gp': 'video/3gpp',
+  '3gpp': 'video/3gpp',
+  '3g2': 'video/3gpp2',
   'mkv': 'video/x-matroska',
   'avi': 'video/x-msvideo',
 };
@@ -117,6 +123,45 @@ Future<PickedMediaFile> editedPostPhoto(Uint8List jpeg) async {
       '${DateTime.now().microsecondsSinceEpoch}.jpg';
   await File(path).writeAsBytes(jpeg, flush: true);
   return PickedMediaFile(XFile(path), path, false);
+}
+
+/// The file at [path] again, which was chosen before Android closed the app.
+PickedMediaFile postMediaAt(String path) =>
+    PickedMediaFile(XFile(path), path, _videoExts.contains(_ext(path)));
+
+/// What the pickers and cameras leave on an Android phone for good, by name:
+/// the copy of each chosen file (a folder named by a UUID), what the phone's
+/// camera took (a file named so), photos made smaller, the shots of a story
+/// camera that was left, and the photos edited for a post.
+final _leftBehind = RegExp(r'^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+    r'|scaled_|night_owl_edit_|REC.*\.mp4$|CAP.*\.jpg$)');
+
+/// Deletes what of it is older than a day; a film that was too long for a
+/// story can be 2 GB. Android does it only once the phone is nearly full.
+/// Tests give their own [folders] and age.
+Future<void> sweepPickedMedia(
+    {List<String>? folders,
+    Duration olderThan = const Duration(days: 1)}) async {
+  if (folders == null && !Platform.isAndroid) return;
+  final before = DateTime.now().subtract(olderThan);
+  try {
+    // Dart writes the edited photos in another folder than the pickers.
+    for (final folder in folders ??
+        [(await getTemporaryDirectory()).path, Directory.systemTemp.path]) {
+      for (final entry in await Directory(folder).list().toList()) {
+        if (!_leftBehind.hasMatch(_basename(entry.path))) continue;
+        try {
+          if ((await entry.stat()).modified.isBefore(before)) {
+            await entry.delete(recursive: true);
+          }
+        } catch (_) {
+          // It stays; the others go all the same.
+        }
+      }
+    }
+  } catch (error) {
+    debugPrint('sweepPickedMedia failed: $error');
+  }
 }
 
 /// Whether this phone can take a photo or a video for a post.

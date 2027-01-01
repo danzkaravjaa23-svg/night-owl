@@ -13,7 +13,9 @@ Uint8List _encode(({Uint8List bytes, int maxDim, num quality}) request) {
   if (resized.width > request.maxDim || resized.height > request.maxDim) {
     resized = image.copyResize(resized,
       width: resized.width >= resized.height ? request.maxDim : null,
-      height: resized.height > resized.width ? request.maxDim : null);
+      height: resized.height > resized.width ? request.maxDim : null,
+      // The default leaves pixels out: hair and letters come out jagged.
+      interpolation: image.Interpolation.average);
   }
   // The encoder would write back where and when the photo was taken.
   resized.exif = image.ExifData();

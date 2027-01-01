@@ -1354,6 +1354,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('while a video is made smaller it says so, not 0%',
+        (tester) async {
+      fakeVideoPlayer(tester);
+      final making = Completer<void>();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(phoneVideo,
+          (call) async {
+        if (call.method == 'compress') await making.future;
+        return null;
+      });
+      publisher.pendingUpload = Completer<String>();
+      publisher.failure = const PublicationFailure('fixture publish error');
+      await pump(
+          tester,
+          CreatePostScreen(
+              publicationService: publisher,
+              mediaPicker: ({bool multiple = true, int? limit, bool imagesOnly = false}) async => [media, video]));
+      await pickPost(tester);
+      await tapPublish(tester, 'Хуваалцах (2)');
+      await tester.pump();
+      expect(find.text('0%'), findsOneWidget, reason: 'the photo is sent');
+      publisher.pendingUpload!.complete('https://fixture.test/media.png');
+      await tester.pump();
+      expect(find.text('Медиа бэлдэж байна… 2/2'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      making.complete();
+      await tester.pumpAndSettle();
+      expect(publisher.rows, hasLength(1));
+    });
+
     testWidgets('a video filter is put on the uploaded video, or nothing is',
         (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;

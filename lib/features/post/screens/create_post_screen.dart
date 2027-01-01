@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../../../core/widgets/content_review_notice.dart';
@@ -16,6 +17,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/lost_pick.dart';
 import '../../../core/utils/phone_app.dart';
 import '../../../core/widgets/camera_choice.dart';
 import '../../../core/widgets/gradient_button.dart';
@@ -62,8 +64,12 @@ class CreatePostScreen extends ConsumerStatefulWidget {
   /// Opens the camera for a photo or a video; replaced in tests.
   final Future<List<PickedMediaFile>> Function({required bool video})? camera;
   final VenueCatalogLoader? venueLoader;
+
+  /// What was in the composer that Android closed (openLostPost).
+  final LostMedia? lost;
   const CreatePostScreen(
       {super.key,
+      this.lost,
       this.videoOnly = false,
       this.publicationService,
       this.mediaPicker,
@@ -104,8 +110,17 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   // Message of a publish attempt for _pendingRow that got no answer: that
   // insert may have committed, so a later refusal must not unlock the draft.
   String? _unconfirmed;
+
+  /// Null while nothing goes out: a file is being made ready, or the server
+  /// saves the post.
   double? _uploadProgress;
   int _uploadIndex = 0;
+
+  /// The addresses of what was sent of [_sentOf] (each file with its filter),
+  /// in that order. Another try goes on after them, as far as the same files
+  /// are still chosen.
+  final _sent = <String>[];
+  List<(PickedMediaFile, int)> _sentOf = const [];
 
   bool get _hasMedia => _media.isNotEmpty;
 
@@ -146,14 +161,29 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     super.initState();
     _publisher = widget.publicationService ?? ContentPublicationService();
     _session = _publisher.captureSession();
+    final lost = widget.lost;
+    if (lost != null) _captionCtrl.text = '${lost.note['caption'] ?? ''}';
     _captionCtrl.addListener(_draftChanged);
     // On a phone its own picker is the first step. Backing out of it leaves
     // the form, for the camera or for words only.
-    if (isPhoneApp && widget.mediaPicker == null) {
+    if (lost != null || isPhoneApp && widget.mediaPicker == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _chooseMedia();
+        if (mounted) lost == null ? _chooseMedia() : _putBack(lost);
       });
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A call covers the page: nothing under it may be heard.
+    final onstage = TickerMode.valuesOf(context).enabled;
+    if (!onstage) _pausePreview();
+  }
+
+  void _pausePreview() {
+    _videoCtrl?.pause();
+    _videoPlaying = false;
   }
 
   void _draftChanged() {
@@ -219,6 +249,35 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   bool get _cameraHere => widget.camera != null || canOpenPostCamera;
 
+  /// Writes down what is here, should Android close the app behind the camera
+  /// or the picker that opens now. Not waited for: it is written long before
+  /// the other app is there.
+  void _noteDraft({required bool append}) {
+    final me = _session.ownerId;
+    if (me == null) return;
+    unawaited(LostPick.opens(me, widget.videoOnly ? 'reel' : 'post', {
+      'caption': _captionCtrl.text,
+      'files': [
+        if (append)
+          for (final file in _media) file.previewUrl
+      ],
+    }));
+  }
+
+  /// Puts that back, with what was chosen or taken meanwhile.
+  Future<void> _putBack(LostMedia lost) async {
+    setState(() => _picking = true);
+    try {
+      await _acceptMedia([
+        for (final path in lost.note['files'] as List? ?? const [])
+          postMediaAt('$path'),
+        for (final file in lost.files) postMediaAt(file.path),
+      ], append: false, taken: true);
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
   /// A photo or a video straight from the camera.
   Future<void> _useCamera({required bool video, bool append = false}) async {
     if (!_canEdit) {
@@ -237,14 +296,16 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       _error = null;
     });
     try {
+      _noteDraft(append: append);
       final taken = await (widget.camera ?? openPostCamera)(video: video);
-      await _acceptMedia(taken, append: append);
+      await _acceptMedia(taken, append: append, taken: true);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(permissionHint(
             tr('Камер нээж чадсангүй. Утасны тохиргооноос зөвшөөрлөө шалгана уу.')));
       }
     } finally {
+      unawaited(LostPick.answered());
       if (mounted) setState(() => _picking = false);
     }
   }
@@ -269,6 +330,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       _error = null;
     });
     try {
+      _noteDraft(append: append);
       // Reels use the gallery's single-video picker. A post's gallery stops
       // at the free slots ("up to N"); a post is a carousel of photos and
       // videos, so adding offers photos only once it holds its five videos.
@@ -283,13 +345,16 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     } catch (_) {
       if (mounted) _fail(tr('Медиа сонгож чадсангүй. Дахин оролдоно уу.'));
     } finally {
+      unawaited(LostPick.answered());
       if (mounted) setState(() => _picking = false);
     }
   }
 
-  /// Puts what was chosen in the draft, as far as the limits allow.
+  /// Puts what was chosen in the draft, as far as the limits allow. What was
+  /// just [taken] may be of any size: it is nowhere else, and a minute of it
+  /// is made as small as any other.
   Future<void> _acceptMedia(List<PickedMediaFile> picked,
-      {required bool append}) async {
+      {required bool append, bool taken = false}) async {
     // Said now, not after minutes of making it smaller. The web cannot tell
     // the length, and takes nothing over the limit anyway.
     final tooLong = {
@@ -325,10 +390,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           !supported ||
           tooLong.contains(file) ||
           file.size <= 0 ||
-          file.size >
-              (file.isVideo
-                  ? _pickableVideoMb * 1024 * 1024
-                  : _maxImageBytes)) {
+          (!taken &&
+              file.size >
+                  (file.isVideo
+                      ? _pickableVideoMb * 1024 * 1024
+                      : _maxImageBytes))) {
         revokePreviewUrl(file.previewUrl);
       } else {
         accepted.add(file);
@@ -462,7 +528,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           : tr('Зураг, видео сонгох эсвэл бичвэрээ бичнэ үү'));
       return;
     }
-    final media = List<PickedMediaFile>.of(_media);
     final caption = _captionCtrl.text.trim();
     final textStyle = _textStyle;
     final venueName = _venueName;
@@ -470,16 +535,30 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     final venueId = _venueId;
     final video = _isVideoPost;
     final song = _musicAllowed ? _song : null;
+    _pausePreview();
     setState(() {
       _loading = true;
       _error = null;
-      _uploadProgress = 0;
+      _uploadProgress = null;
       _uploadIndex = 0;
     });
     try {
       if (_pendingRow == null) {
+        // New names for every try: the server takes none twice, and a file
+        // whose answer was lost may be there.
         final id = ContentPublicationService.newId();
-        final urls = <String>[];
+        final files = [
+          for (final file in _media) (file, _videoFilters[file] ?? 0)
+        ];
+        var same = 0;
+        while (same < _sent.length &&
+            same < files.length &&
+            files[same] == _sentOf[same]) {
+          same++;
+        }
+        _sent.removeRange(same, _sent.length);
+        _sentOf = files;
+        final urls = textOnly ? <String>[] : _sent;
         if (textOnly) {
           // The words are the picture; there is nothing else to upload.
           final card = await _publisher.prepareTextPost(caption, textStyle);
@@ -495,21 +574,22 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           await _uploadThumbnail(
               () => _publisher.prepareTextThumbnail(card), path);
         }
-        for (var i = 0; i < media.length; i++) {
+        for (var i = _sent.length; i < files.length; i++) {
           _session.check();
           if (!mounted) return;
           setState(() {
             _uploadIndex = i;
-            _uploadProgress = 0;
+            _uploadProgress = null;
           });
-          final file = media[i];
+          final (file, filter) = files[i];
           final video = file.isVideo
               ? await preparePostVideo(file,
-                  filter: kPhotoFilters[_videoFilters[file] ?? 0].matrix)
+                  filter: kPhotoFilters[filter].matrix)
               : null;
           final blob = video?.blob ?? await _publisher.preparePostImage(file);
           _session.check();
           if (!mounted) return;
+          setState(() => _uploadProgress = 0);
           final ext = video?.ext ?? 'jpg';
           urls.add(await _publisher.uploadPost(_session, blob,
               path: '${_session.ownerId}/${id}_$i.$ext',
@@ -574,6 +654,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         // the row stays frozen instead, with that attempt's message.
         if (_unconfirmed == null) {
           _pendingRow = null;
+          _sent.clear();
         } else {
           message = _unconfirmed!;
         }
@@ -1041,6 +1122,21 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             label: Text(tr('Зураг сонгох'))),
       ]);
 
+  /// What the upload is at, for the words under its ring. A video is made
+  /// smaller for up to three minutes before anything of it goes out.
+  String get _step {
+    final several = _media.length > 1;
+    if (_uploadProgress == null &&
+        _pendingRow == null &&
+        _media[_uploadIndex].isVideo) {
+      final which = several ? ' ${_uploadIndex + 1}/${_media.length}' : '';
+      return '${tr('Медиа бэлдэж байна…')}$which';
+    }
+    return several
+        ? tr('Илгээж байна {0}/{1}...', [_uploadIndex + 1, _media.length])
+        : tr('Илгээж байна...');
+  }
+
   Widget _buildPreview() {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -1247,10 +1343,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   Text('${((_uploadProgress ?? 0) * 100).toStringAsFixed(0)}%',
                       style: AppTextStyles.h2.copyWith(color: Colors.white)),
                 const SizedBox(height: 4),
-                Text(
-                    _media.length > 1
-                        ? tr('Илгээж байна {0}/{1}...', [_uploadIndex + 1, _media.length])
-                        : tr('Илгээж байна...'),
+                Text(_step,
                     style:
                         AppTextStyles.bodyMd.copyWith(color: Colors.white70)),
               ])),

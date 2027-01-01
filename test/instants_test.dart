@@ -1,16 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/core/widgets/app_avatar.dart';
 import 'package:night_owl_ub/core/widgets/dark_system_ui.dart';
 import 'package:night_owl_ub/features/instants/instants_row.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthClientOptions, SupabaseClient;
 
 // 1x1 transparent PNG.
 final _png = base64Decode(
@@ -170,6 +176,66 @@ void main() {
     expect(service.sent, [_png]);
     expect(find.byKey(const ValueKey('instant-send')), findsNothing);
     expect(find.textContaining('Яг Одоо илгээгдлээ'), findsOneWidget);
+  });
+
+  testWidgets('on a small phone with large text the photo makes room',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final photo = img.encodePng(img.Image(width: 300, height: 400));
+    await tester.pumpWidget(
+        _app(_FakeService(), const [], takePhoto: () async => photo));
+    final row = tester.element(find.byType(InstantsRow));
+    await tester.runAsync(() => precacheImage(MemoryImage(photo), row));
+    await tester.tap(find.byKey(const ValueKey('instant-camera')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(Image).last).height, greaterThan(50));
+    expect(tester.getRect(find.byKey(const ValueKey('instant-send'))).bottom,
+        lessThanOrEqualTo(640));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a photo has time by its size to be sent', (tester) async {
+    // Its helper isolate does not run on the clock of the test.
+    final client = (await tester.runAsync(() async => SupabaseClient(
+        'https://example.test', 'fixture-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          await Future<void>.delayed(const Duration(seconds: 90));
+          return http.Response('null', 200, request: request);
+        }))))!;
+    addTearDown(client.dispose);
+    var sent = false;
+    unawaited(InstantsService(client)
+        .send(Uint8List(300000))
+        .then((_) => sent = true));
+    await tester.pump(const Duration(seconds: 91));
+    expect(sent, isTrue);
+  });
+
+  test('a grainy photo is made smaller instead of being refused', () async {
+    final grain = math.Random(3);
+    final dark = img.Image(width: 1080, height: 1440);
+    for (final pixel in dark) {
+      pixel.r = pixel.g = pixel.b = 40 + grain.nextInt(60);
+    }
+    final photo = img.encodeJpg(dark, quality: 95);
+    expect(photo.length, greaterThan(700000));
+    int? sent;
+    final client = SupabaseClient('https://example.test', 'fixture-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          sent = base64Decode(
+                  (jsonDecode(request.body) as Map)['p_image'] as String)
+              .length;
+          return http.Response('null', 200, request: request);
+        }));
+    addTearDown(client.dispose);
+    await InstantsService(client).send(photo);
+    expect(sent, lessThanOrEqualTo(700000));
   });
 
   testWidgets('a photo that may have arrived is not offered to be sent again',

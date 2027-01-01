@@ -40,6 +40,9 @@ class _Highlights extends HighlightsService {
   final kept = <StoryHighlight>[];
   final saved = <String>[];
   Object? refuse;
+
+  /// What saving waits for.
+  Completer<void>? hold;
   int _next = 0;
 
   @override
@@ -55,6 +58,7 @@ class _Highlights extends HighlightsService {
       {String? id,
       required String title,
       required List<String> stories}) async {
+    await hold?.future;
     if (refuse != null) throw refuse!;
     saved.add('$id $title $stories');
     kept
@@ -214,6 +218,41 @@ void main() {
     await tap(tester, find.text('Хадгалах'));
     expect(highlights.saved, ['null Зун [two]']);
     expect(find.byType(HighlightEditScreen), findsNothing);
+    expect(find.text('Зун'), findsOneWidget);
+  });
+
+  testWidgets('leaving asks before the name is lost; once saved it is kept',
+      (tester) async {
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await step(tester);
+    }
+
+    await show(tester, row(mine: true));
+    final page = find.byType(HighlightEditScreen);
+    await tap(tester, key('highlight-new'));
+    await back();
+    expect(page, findsNothing, reason: 'nothing was changed yet');
+
+    await tap(tester, key('highlight-new'));
+    await tester.enterText(key('highlight-title'), 'Зун');
+    await tap(tester, key('highlight-story-two'));
+    await back();
+    await tap(tester, find.text('Үргэлжлүүлэх'));
+    expect(page, findsOneWidget);
+
+    // Back while it is being saved: it goes on, and closes nothing else.
+    highlights.hold = Completer();
+    await tester.tap(find.text('Хадгалах'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20)); // still sliding away
+    expect(page, findsOneWidget);
+    highlights.hold!.complete();
+    await step(tester);
+    expect(page, findsNothing);
+    expect(key('highlight-new'), findsOneWidget);
     expect(find.text('Зун'), findsOneWidget);
   });
 

@@ -328,23 +328,29 @@ class PhotoEditorController extends ChangeNotifier {
         _frame.height / unit);
   }
 
-  /// The edited photo as a JPEG, or [photo] itself when nothing was done.
-  Future<Uint8List> render({int maxSide = 1600, int quality = 86}) async {
+  /// Whether nothing was done to the photo. One that was never shown has no
+  /// frame yet, and so no crop.
+  bool get untouched {
     final picture = image;
-    if (picture == null) return photo;
+    if (picture == null || _frame.isEmpty) return true;
     final crop = _cropRect();
     final full = Offset.zero & turnedSize(picture, turns);
-    final untouched = turns == 0 &&
+    return turns == 0 &&
         filter == 0 &&
         !marked &&
         (crop.left - full.left).abs() < 1.5 &&
         (crop.top - full.top).abs() < 1.5 &&
         (crop.right - full.right).abs() < 1.5 &&
         (crop.bottom - full.bottom).abs() < 1.5;
-    if (untouched) return photo;
+  }
+
+  /// The edited photo as a JPEG, or [photo] itself when nothing was done.
+  Future<Uint8List> render({int maxSide = 1600, int quality = 86}) async {
+    final picture = image;
+    if (picture == null || untouched) return photo;
     return cropPictureToJpeg(picture,
         quarterTurns: turns,
-        crop: crop,
+        crop: _cropRect(),
         filter: kPhotoFilters[filter].matrix,
         draw: marked ? paintMarks : null,
         maxSide: maxSide,

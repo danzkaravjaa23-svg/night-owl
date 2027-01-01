@@ -37,6 +37,9 @@ class _Publisher extends ContentPublicationService {
   final rows = <Map<String, dynamic>>[];
   int uploads = 0;
   Object? failure;
+
+  /// The upload that breaks on the way, by its number.
+  int? broken;
   _Publisher(this.imageBytes);
 
   @override
@@ -56,7 +59,7 @@ class _Publisher extends ContentPublicationService {
       {required String path,
       required String contentType,
       void Function(double)? onProgress}) async {
-    uploads++;
+    if (++uploads == broken) throw const PublicationFailure(_refused);
     return 'https://fixture.test/$path';
   }
 
@@ -186,6 +189,40 @@ void main() {
     expect(publisher.uploads, 2);
     expect(find.text('Feed fixture'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('after a break in the network only the rest is sent',
+      (tester) async {
+    publisher.broken = 2;
+    await pump(
+        tester,
+        CreatePostScreen(
+            publicationService: publisher,
+            mediaPicker: (
+                    {bool multiple = true,
+                    int? limit,
+                    bool imagesOnly = false}) async =>
+                [
+                  for (var i = 0; i < 3; i++)
+                    PickedMediaFile(null, media.previewUrl, false)
+                ]));
+    await tester.tap(find.text('Зураг, видео сонгох (10 хүртэл)'));
+    await tester.pumpAndSettle();
+    final share = find.byKey(const ValueKey('post-publish'));
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    expect(publisher.uploads, 2);
+    expect(publisher.rows, isEmpty);
+
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    expect(publisher.uploads, 4);
+    final urls = publisher.rows.single['media_urls'] as List;
+    expect([for (final url in urls) '$url'.split('_').last],
+        ['0.jpg', '1.jpg', '2.jpg']);
+    // The server takes no name twice, and the broken one may be there.
+    expect('${urls[1]}'.split('_').first, isNot('${urls[0]}'.split('_').first));
+    expect(find.text('Feed fixture'), findsOneWidget);
   });
 
   testWidgets('a refusal after an unanswered post attempt keeps the same row',

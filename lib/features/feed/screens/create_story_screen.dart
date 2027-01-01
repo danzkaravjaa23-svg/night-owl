@@ -582,8 +582,18 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     return page.completed;
   }
 
+  void _sayWait() {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    _toast(tr('Илгээх эсвэл файл сонгох үйлдэл дуусахыг хүлээнэ үү.'));
+  }
+
+  /// Whether back leaves at once. The camera may still hold it up: it ends its
+  /// recording first.
+  bool get _mayLeave =>
+      _allowExit || (_bytes == null && !_busy && !_picking);
+
   Future<void> _requestClose() async {
-    if (_busy || _picking) return;
+    if (_busy || _picking) return _sayWait();
     if (_bytes != null &&
         _drafts.supported &&
         _owner.isNotEmpty &&
@@ -1332,18 +1342,23 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final working = _busy || _picking;
     return PopScope(
-      canPop: _allowExit || (_bytes == null && !_busy && !_picking),
+      canPop: _mayLeave,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop || _mayLeave) return;
         // Android's back, or a line drawn from the edge of the screen.
         if (_canEdit && (_drawMode || _filterBar)) {
           return setState(() => _drawMode = _filterBar = false);
         }
         _requestClose();
       },
-      child: AbsorbPointer(
-          absorbing: _busy || _picking,
+      // A video is made ready for up to three minutes: a touch is answered.
+      child: GestureDetector(
+        onTap: working ? _sayWait : null,
+        excludeFromSemantics: true,
+        child: AbsorbPointer(
+          absorbing: working,
           child: _bytes != null
               ? _editorScreen()
               // A call has the camera and the microphone.
@@ -1358,7 +1373,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                       onDrafts: _saved.isEmpty ? null : _draftsSheet,
                       awake: ref.read(screenAwakeProvider),
                       fallback: _pickerScreen)
-                  : _pickerScreen()),
+                  : _pickerScreen())),
     );
   }
 

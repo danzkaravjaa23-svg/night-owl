@@ -38,6 +38,7 @@ class ImageUploader {
       source: ImageSource.camera,
       imageQuality: AppConstants.imageQuality,
       maxWidth: AppConstants.imageMaxWidth.toDouble(),
+      maxHeight: 1920,
     );
     if (xFile == null) return null;
     return withoutCameraInfo(await xFile.readAsBytes());
@@ -49,10 +50,11 @@ class ImageUploader {
     return picked == null ? null : readVideo(picked);
   }
 
-  /// Records up to a minute with the phone's camera.
+  /// Records up to a minute with the phone's camera. A story may be 60
+  /// seconds; cameras write a little more than they are asked for.
   static Future<({Uint8List bytes, String ext})?> recordVideo() async {
     final recorded = await _picker.pickVideo(
-        source: ImageSource.camera, maxDuration: const Duration(seconds: 60));
+        source: ImageSource.camera, maxDuration: const Duration(seconds: 59));
     return recorded == null ? null : readVideo(recorded);
   }
 
@@ -65,7 +67,9 @@ class ImageUploader {
         maxWidth: maxSide,
         maxHeight: maxSide);
     if (file == null) return null;
-    const videos = {'mp4', 'mov', 'm4v', 'webm', '3gp', 'mkv', 'avi'};
+    const videos = {
+      'mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', '3gpp', '3g2', 'qt' //
+    };
     final ext = file.name.split('.').last.toLowerCase();
     return (file: file, isVideo: videos.contains(ext));
   }

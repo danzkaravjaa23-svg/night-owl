@@ -417,12 +417,16 @@ class _SendPreviewState extends ConsumerState<_SendPreview> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.6),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadii.lg),
-                child: Image.memory(widget.bytes, fit: BoxFit.contain),
+            // It gives way: on a small phone with large text the buttons under
+            // it would lie below the edge.
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.lg),
+                  child: Image.memory(widget.bytes, fit: BoxFit.contain),
+                ),
               ),
             ),
             const SizedBox(height: 14),

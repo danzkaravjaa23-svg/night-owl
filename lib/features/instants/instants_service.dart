@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/image_compress.dart';
 import '../auth/providers/auth_provider.dart';
 import '../../core/l10n/tr.dart';
 
@@ -134,16 +135,29 @@ class InstantsService {
     return senders;
   }
 
+  /// What the server takes.
+  static const _maxBytes = 700000;
+
   Future<void> send(Uint8List bytes, {String mime = 'image/jpeg'}) async {
-    if (bytes.length > 700000) {
+    if (bytes.length > _maxBytes) {
+      // A photo in the dark is full of grain and comes out large.
+      try {
+        bytes = await compressToJpeg(bytes, maxDim: 1080, quality: 0.7);
+        mime = 'image/jpeg';
+      } catch (_) {
+        // Said below.
+      }
+    }
+    if (bytes.length > _maxBytes) {
       throw InstantSendException(
           tr('Зураг хэт том байна. Дахин дарж үзнэ үү.'));
     }
     try {
+      // The same time by size as a post (post_media_io.dart).
       await client.rpc('send_instant', params: {
         'p_image': base64Encode(bytes),
         'p_mime': mime,
-      }).timeout(_timeout);
+      }).timeout(Duration(seconds: 120 + bytes.length ~/ 64000));
     } on PostgrestException catch (e) {
       throw InstantSendException(e.code == '54000'
           ? tr('Өнөөдөр хэт олон "Яг Одоо" илгээлээ. Маргааш дахин оролдоорой.')

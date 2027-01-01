@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import 'ask_leave.dart';
 import 'photo_editor.dart';
 import '../l10n/tr.dart';
 
@@ -47,21 +48,35 @@ class _PhotoEditScreenState extends State<PhotoEditScreen> {
     }
   }
 
+  Future<void> _close() async {
+    if (!_edit.untouched && !await askToLeave(context)) return;
+    if (mounted) Navigator.of(context).pop();
+  }
+
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+  Widget build(BuildContext context) => PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _busy) return;
+        // Android's back, or a line drawn from the edge of the screen.
+        _edit.tool == PhotoTool.draw ? _edit.use(PhotoTool.crop) : _close();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
           backgroundColor: Colors.black,
           resizeToAvoidBottomInset: false,
           body: SafeArea(
+            // The keyboard for the words would make the picture taller, and
+            // that starts the crop over.
+            maintainBottomViewPadding: true,
             child: Column(children: [
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.x1),
                 child: Row(children: [
                   IconButton(
                       tooltip: tr('Болих'),
-                      onPressed:
-                          _busy ? null : () => Navigator.of(context).pop(),
+                      onPressed: _busy ? null : _close,
                       icon: const Icon(Icons.close_rounded,
                           color: Colors.white, size: 28)),
                   const Spacer(),
@@ -89,5 +104,5 @@ class _PhotoEditScreenState extends State<PhotoEditScreen> {
             ]),
           ),
         ),
-      );
+      ));
 }
