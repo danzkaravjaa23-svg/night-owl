@@ -23,16 +23,19 @@ import java.io.ByteArrayOutputStream
  * (ios/Runner): "night_owl/screen" here, which keeps the screen on while a
  * video call or a live is open (in a call also CallService.kt and the
  * proximity sensor), and in their own files the sounds of a call
- * (CallSound.kt) and of a new message or notice (SystemSound.kt), sign in with
- * Google (GoogleSignInChannel.kt), smaller and filtered videos
- * (VideoChannel.kt), voice messages (VoiceChannel.kt), files in chats
- * (FilesChannel.kt), filters in a video call (CallVideoFilter.kt) and a friend
- * out of the phone's contacts (ContactsChannel.kt).
+ * (CallSound.kt) and of a new message or notice (SystemSound.kt), the sound of
+ * videos beside other apps (SoundFocus.kt), sign in with Google
+ * (GoogleSignInChannel.kt), smaller photos (PictureChannel.kt), smaller and
+ * filtered videos (VideoChannel.kt), voice messages (VoiceChannel.kt), files in
+ * chats (FilesChannel.kt), filters in a video call (CallVideoFilter.kt) and a
+ * friend out of the phone's contacts (ContactsChannel.kt).
  */
 class MainActivity : FlutterActivity() {
     private var callSound: CallSound? = null
     private var systemSound: SystemSound? = null
+    private var soundFocus: SoundFocus? = null
     private var video: VideoChannel? = null
+    private var picture: PictureChannel? = null
     private var voice: VoiceChannel? = null
     private var files: FilesChannel? = null
     private var contacts: ContactsChannel? = null
@@ -44,8 +47,10 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         callSound = CallSound(applicationContext).also { it.register(messenger) }
         systemSound = SystemSound(applicationContext).also { it.register(messenger) }
+        soundFocus = SoundFocus(applicationContext).also { it.register(messenger) }
         GoogleSignInChannel(this).register(messenger)
         video = VideoChannel(applicationContext).also { it.register(messenger) }
+        picture = PictureChannel(applicationContext).also { it.register(messenger) }
         voice = VoiceChannel(this).also { it.register(messenger) }
         files = FilesChannel(this).also { it.register(messenger) }
         contacts = ContactsChannel(this).also { it.register(messenger) }
@@ -109,8 +114,12 @@ class MainActivity : FlutterActivity() {
         callSound = null
         systemSound?.stop()
         systemSound = null
+        soundFocus?.close()
+        soundFocus = null
         video?.close()
         video = null
+        picture?.close()
+        picture = null
         voice?.close()
         voice = null
         files?.close()

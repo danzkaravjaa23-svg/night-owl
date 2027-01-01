@@ -50,6 +50,8 @@ import kotlin.math.roundToInt
  *   get smaller). With a matrix (a photo filter's 4x5 colour matrix, see
  *   lib/core/constants/photo_filters.dart) the colours are changed on the way.
  *   The original is then no substitute, so a failure is an error instead.
+ *   Where it was filmed is always left out; such a video is written anew also
+ *   when it is small enough.
  * - poster {path}: a small JPEG of an early frame, so grids never download the
  *   video, or null. The path may be an https address.
  */
@@ -118,8 +120,13 @@ class VideoChannel(private val context: Context) {
         if (matrix == null) result.success(null) else result.error("export", message, null)
     }
 
-    /** Main thread: Transformer works on the thread that made it. */
-    private fun export(video: Source, matrix: List<Float>?, result: MethodChannel.Result) {
+    /**
+     * Main thread: Transformer works on the thread that made it. [copy] takes
+     * picture and sound over as they are, only to leave out the place.
+     */
+    private fun export(
+        video: Source, matrix: List<Float>?, result: MethodChannel.Result, copy: Boolean = false,
+    ) {
         val output = File(folder, "nightowl-${UUID.randomUUID()}.mp4")
         var transformer: Transformer? = null
         var answered = false
@@ -131,33 +138,44 @@ class VideoChannel(private val context: Context) {
             transformer?.let(running::remove)
             val after = output.length()
             // Without a filter the original stays when it is already as small.
-            if (message == null && after > 0 && (matrix != null || after < video.bytes)) {
+            if (message == null && after > 0 &&
+                (matrix != null || video.located || after < video.bytes)
+            ) {
                 result.success(output.path)
             } else {
                 output.delete()
-                failed(matrix, message ?: "Nothing was written", result)
+                if (video.located && matrix == null && !copy) {
+                    export(video, null, result, copy = true)
+                } else {
+                    failed(matrix, message ?: "Nothing was written", result)
+                }
             }
         }
 
         try {
             folder.mkdirs()
             val effects = ArrayList<Effect>()
-            if (video.frameRate > 45) {
-                effects.add(FrameDropEffect.createDefaultFrameDropEffect(30f))
+            if (!copy) {
+                if (video.frameRate > 45) {
+                    effects.add(FrameDropEffect.createDefaultFrameDropEffect(30f))
+                }
+                video.smaller?.let { (width, height) ->
+                    effects.add(
+                        Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
+                    )
+                }
+                video.hdr?.let { effects.add(brighter(it)) }
+                if (matrix != null) effects.add(Colours(matrix))
             }
-            video.smaller?.let { (width, height) ->
-                effects.add(
-                    Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
-                )
-            }
-            video.hdr?.let { effects.add(brighter(it)) }
-            if (matrix != null) effects.add(Colours(matrix))
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(File(video.path))))
                 .setEffects(Effects(emptyList(), effects))
                 .build()
             val made = Transformer.Builder(context)
-                .setVideoMimeType(MimeTypes.VIDEO_H264)
-                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .apply {
+                    if (copy) return@apply
+                    setVideoMimeType(MimeTypes.VIDEO_H264)
+                    setAudioMimeType(MimeTypes.AUDIO_AAC)
+                }
                 .setEncoderFactory(
                     DefaultEncoderFactory.Builder(context)
                         .setRequestedVideoEncoderSettings(
@@ -173,8 +191,9 @@ class VideoChannel(private val context: Context) {
                         .build()
                 )
                 // Writes the index first, so a video starts before it is
-                // downloaded whole.
-                .setMuxerFactory(InAppMp4Muxer.Factory())
+                // downloaded whole. Not the place where it was filmed, which
+                // would otherwise be taken over from the original.
+                .setMuxerFactory(InAppMp4Muxer.Factory { it.clear() })
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) =
                         finish(null)
@@ -191,7 +210,9 @@ class VideoChannel(private val context: Context) {
             made.start(
                 Composition.Builder(EditedMediaItemSequence.Builder(video.tracks).addItem(item).build())
                     // An HDR recording is brought to ordinary colours.
-                    .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+                    .apply {
+                        if (!copy) setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+                    }
                     .build(),
                 output.path,
             )
@@ -219,6 +240,9 @@ class VideoChannel(private val context: Context) {
         val smaller: Pair<Int, Int>?
         val frameRate: Float
         val worthIt: Boolean
+
+        /** Whether it says where it was filmed. */
+        val located: Boolean
 
         /** The kind of HDR (C.COLOR_TRANSFER_...), null for an ordinary video. */
         val hdr: Int?
@@ -249,8 +273,9 @@ class VideoChannel(private val context: Context) {
                     number(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER).toInt()
                         .takeIf { it == C.COLOR_TRANSFER_ST2084 || it == C.COLOR_TRANSFER_HLG }
                 else null
-                // Already small enough for everyone who will watch it.
-                worthIt = smaller != null || seconds <= 0 ||
+                located = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION) != null
+                // Otherwise already small enough for everyone who will watch it.
+                worthIt = smaller != null || located || seconds <= 0 ||
                     bytes * 8 / seconds > VIDEO_BITS * 1.25f
             } finally {
                 reader.release()

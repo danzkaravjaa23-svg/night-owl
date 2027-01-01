@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:video_player/video_player.dart';
 
+import '../services/sound_focus.dart';
+
 /// Native дээр video_player (ExoPlayer)-оор дуу тоглуулна — web_audio_web.dart-тай
 /// ижил API. Алдааг залгиж debugPrint хийнэ.
 class WebAudio {
@@ -36,8 +38,23 @@ class WebAudio {
     }
     _ctrl = c;
     _wantPlaying = true;
+    SoundFocus.silenced.addListener(_applyVolume);
     unawaited(_start(c, gen, loop, volume));
   }
+
+  double get _heardVolume =>
+      _muted || SoundFocus.silenced.value ? 0 : _volume;
+
+  void _applyVolume() {
+    final c = _ctrl;
+    if (c != null && c.value.isInitialized) {
+      unawaited(_guard(() => c.setVolume(_heardVolume)));
+    }
+  }
+
+  /// Tells the phone whether this can be heard now.
+  void _tell() =>
+      SoundFocus.heard(this, _ctrl != null && _wantPlaying && !_muted);
 
   Future<void> _start(
       VideoPlayerController c, int gen, bool loop, double volume) async {
@@ -46,15 +63,14 @@ class WebAudio {
       if (gen != _gen) return;
       await c.setLooping(loop);
       if (gen != _gen) return;
-      await c.setVolume(_muted ? 0 : volume);
+      await c.setVolume(_heardVolume);
       if (gen != _gen || !_wantPlaying) return;
+      _tell();
       await c.play();
     } catch (e) {
       debugPrint('WebAudio.play failed: $e');
       if (gen == _gen && identical(_ctrl, c)) {
-        _ctrl = null;
-        _wantPlaying = false;
-        unawaited(_release(c));
+        stop();
       }
     }
   }
@@ -63,22 +79,23 @@ class WebAudio {
     _wantPlaying = false;
     final c = _ctrl;
     if (c != null && c.value.isInitialized) unawaited(_guard(c.pause));
+    _tell();
   }
 
   void resume() {
     final c = _ctrl;
     if (c == null) return;
     _wantPlaying = true;
-    if (c.value.isInitialized) unawaited(_guard(c.play));
+    if (!c.value.isInitialized) return;
+    _tell();
+    unawaited(_guard(c.play));
   }
 
   /// Silences or restores the sound without pausing the track.
   void setMuted(bool muted) {
     _muted = muted;
-    final c = _ctrl;
-    if (c != null && c.value.isInitialized) {
-      unawaited(_guard(() => c.setVolume(muted ? 0 : _volume)));
-    }
+    _applyVolume();
+    if (_ctrl?.value.isInitialized ?? false) _tell();
   }
 
   void stop() {
@@ -86,6 +103,8 @@ class WebAudio {
     _wantPlaying = false;
     final c = _ctrl;
     _ctrl = null;
+    SoundFocus.silenced.removeListener(_applyVolume);
+    _tell();
     if (c != null) unawaited(_release(c));
   }
 

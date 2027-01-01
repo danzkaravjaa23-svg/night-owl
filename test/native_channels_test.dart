@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:night_owl_ub/core/services/sound_focus.dart';
 import 'package:night_owl_ub/core/services/video_compress.dart';
+import 'package:night_owl_ub/core/utils/media_picker_setup.dart';
 import 'package:night_owl_ub/features/dm/services/chat_attachments.dart';
 import 'package:night_owl_ub/features/dm/services/chat_media.dart';
 
@@ -60,6 +62,24 @@ void main() {
       expect(activity, contains('$android('), reason: 'made in MainActivity');
       expect(_read('ios/Runner/$ios'), contains('"$channel"'));
     }
+  });
+
+  test('what only Android needs is there, and made with the activity', () {
+    final activity = _read('$_kotlin/MainActivity.kt');
+    for (final (channel, android) in [
+      (SoundFocus.channel, 'SoundFocus'),
+      (SharpImagePicker.channel, 'PictureChannel'),
+    ]) {
+      expect(_read('$_kotlin/$android.kt'), contains('"${channel.name}"'));
+      expect(activity, contains('$android('));
+    }
+  });
+
+  test('neither phone uploads the place where a video was filmed', () {
+    expect(_read('$_kotlin/VideoChannel.kt'),
+        contains('InAppMp4Muxer.Factory { it.clear() }'));
+    expect(_read('ios/Runner/AppDelegate.swift'),
+        contains('Not the place where it was filmed'));
   });
 
   test('Android asks for nothing that Google Play keeps for few apps', () {
