@@ -72,4 +72,19 @@ class SharpImagePicker extends ImagePickerAndroid {
           options: MediaOptions(
               allowMultiple: options.allowMultiple, limit: options.limit)),
       options.imageOptions);
+
+  /// What was lost was asked for without a size (above), so it gets one here.
+  @override
+  Future<LostDataResponse> getLostData() async {
+    final lost = await super.getLostData();
+    final files = lost.files;
+    if (files == null) return lost;
+    final smaller = await _all(files,
+        const ImageOptions(maxWidth: 1920, maxHeight: 1920, imageQuality: 90));
+    return LostDataResponse(
+        file: smaller.lastOrNull,
+        files: smaller,
+        exception: lost.exception,
+        type: lost.type);
+  }
 }
