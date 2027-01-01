@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, mapEquals, ValueListenable;
 import 'package:flutter/material.dart';
@@ -774,7 +775,9 @@ class _DmThreadScreenState extends State<_ScopedDmThread>
   Map<String, dynamic>? _pinnedMessage;
   final Map<String, GlobalKey> _messageKeys = {};
   String? _flashId;
-  static const _pinnedBarHeight = 48.0;
+  /// Two lines, and higher in large text.
+  double get _pinnedBarHeight =>
+      math.max(48, MediaQuery.textScalerOf(context).scale(12) * 3);
 
   Future<void> _loadPinnedMessage() async {
     try {

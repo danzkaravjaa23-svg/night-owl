@@ -515,9 +515,9 @@ class _StoryCameraViewState extends State<StoryCameraView>
                 height: 44,
                 child: _recording
                     ? null
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
+                    : FittedBox(
+                        fit: BoxFit.scaleDown, // large text on a small phone
+                        child: Row(children: [
                             _Bottom(
                                 key: const ValueKey('story-camera-live'),
                                 icon: Icons.sensors_rounded,
@@ -531,7 +531,7 @@ class _StoryCameraViewState extends State<StoryCameraView>
                                   label: tr('Ноорог'),
                                   onTap: _busy ? null : widget.onDrafts),
                             ],
-                          ]),
+                          ])),
               ),
             ]),
           ),

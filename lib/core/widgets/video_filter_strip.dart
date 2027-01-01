@@ -95,6 +95,8 @@ class VideoFilterStrip extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.x1),
                   Text(i == 0 ? tr('Эх') : kPhotoFilters[i].name,
+                      textScaler: MediaQuery.textScalerOf(context)
+                          .clamp(maxScaleFactor: 1.3),
                       style: AppTextStyles.labelSm.copyWith(
                           color: chosen ? ink : ink.withValues(alpha: .7))),
                 ]),

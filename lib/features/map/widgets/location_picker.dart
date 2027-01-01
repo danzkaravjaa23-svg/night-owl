@@ -288,7 +288,11 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                     child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          IgnorePointer(
+                          Expanded(
+                              child: IgnorePointer(
+                                  child: Align(
+                            alignment: Alignment.bottomLeft,
+                            heightFactor: 1,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
@@ -297,8 +301,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                                   style: AppTextStyles.bodyXs
                                       .copyWith(color: Colors.white)),
                             ),
-                          ),
-                          const Spacer(),
+                          ))),
                           _RecenterButton(busy: _locating, onTap: _recenter),
                         ]),
                   ),

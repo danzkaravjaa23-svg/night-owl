@@ -1826,6 +1826,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                                   ),
                                                   const SizedBox(height: 4),
                                                   Text(kPhotoFilters[i].name,
+                                                      textScaler: MediaQuery
+                                                              .textScalerOf(
+                                                                  context)
+                                                          .clamp(
+                                                              maxScaleFactor:
+                                                                  1.1),
                                                       style: TextStyle(
                                                           color: sel
                                                               ? Colors.white
