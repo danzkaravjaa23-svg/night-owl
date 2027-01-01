@@ -29,7 +29,7 @@ Text for **App access** (with the address and password in their own fields):
 The questionnaire is only visible in the Play Console. Category: social or communication. Facts for its questions:
 
 - People write to each other, send pictures, videos, files and voice messages, call each other and broadcast live. What they publish is visible at once.
-- It is moderated: a list of prohibited words, links and phone numbers are held back; reporting in the app for posts, stories, comments, reviews, profiles, messages, events, places and lives; content that several people report is hidden until a moderator decides; blocking and muting.
+- It is moderated: a list of prohibited words, links and phone numbers are held back; an automatic check sorts for the moderators and can hide the gravest things until a person decides (once it is switched on); reporting in the app for posts, stories, comments, reviews, profiles, messages, events, places and lives; content that several people report is hidden until a moderator decides; blocking and muting.
 - A person can show others a place: by choosing it for a post or story, checking in, or sending their own position in a chat. Never by itself.
 - The app's own content has no violence, no sex, no bad language, no gambling and no drugs. The list of places contains bars, pubs and clubs. No alcohol is sold or ordered.
 - No purchases, no prizes with a money value ("Өд" are points without a price that cannot be sent to anyone).
@@ -49,6 +49,11 @@ The questionnaire is only visible in the Play Console. Category: social or commu
 ## Data safety
 
 Collected, encrypted on the way, nothing shared or sold. Supabase and LiveKit process it for the app, which the form does not count as sharing, and neither does it count what people send to each other themselves.
+
+Two things of build 42 do not change the answers, but they belong to the same reasoning (both are off until the owner puts in their keys):
+
+- **OpenAI and Telegram** (`supabase/functions/moderator`): new posts, stories and comments of open accounts, and whatever is reported, are scored by OpenAI, and what looks wrong is told to the moderators' closed Telegram group. They work for the app, and the person agrees to it beside the rules box in the setup (`CommunityRules.autoCheck`).
+- **GIPHY** (`gif_search.dart`): the phone itself sends the words of a GIF search, and with them its IP address, to GIPHY. The person starts that search in a field that says "GIPHY-ээс хайх", with "Powered by GIPHY" under it. The form does not count what somebody sends off themselves and expects to. Nothing else of the chat goes there.
 
 | Data | Why | Required |
 |---|---|---|

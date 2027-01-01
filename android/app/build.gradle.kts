@@ -44,7 +44,15 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        if (nightowlTest) applicationIdSuffix = ".test"
+        if (nightowlTest) {
+            applicationIdSuffix = ".test"
+            // The test file is built for 64-bit phones only; the libraries for
+            // other processors would make it a quarter larger for nothing.
+            ndk {
+                abiFilters.clear()
+                abiFilters += "arm64-v8a"
+            }
+        }
         manifestPlaceholders["appLabel"] = if (nightowlTest) "Night Owl Test" else "Night Owl"
     }
 
