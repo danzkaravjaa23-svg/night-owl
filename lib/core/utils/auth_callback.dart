@@ -72,6 +72,13 @@ String oauthCallbackErrorMessage(String? code) => switch (code) {
         tr('Нэвтрэлт цуцлагдлаа. Дахин оролдох эсвэл өөр аргаар нэвтэрнэ үү.'),
       'provider_disabled' =>
         tr('Энэ нэвтрэх арга одоогоор идэвхгүй байна. Өөр аргаар нэвтэрнэ үү.'),
+      // No link at all: the server ended the session meanwhile (the password
+      // was changed elsewhere, the account deleted on another phone).
+      'refresh_token_not_found' ||
+      'refresh_token_already_used' ||
+      'session_not_found' ||
+      'session_expired' =>
+        tr('Нэвтрэх эрх дууссан байна. Дахин нэвтэрнэ үү.'),
       _ =>
         tr('Нэвтрэх холбоос хүчингүй эсвэл хугацаа нь дууссан байна. Дахин нэвтэрнэ үү.'),
     };

@@ -59,7 +59,7 @@ final _businessDataProvider = FutureProvider.autoDispose<_BusinessData>((ref) as
 });
 
 String _when(String startsAt) {
-  final d = DateTime.parse(startsAt).toLocal();
+  final d = eventClock(DateTime.parse(startsAt));
   String two(int n) => '$n'.padLeft(2, '0');
   return tr('{0}-р сарын {1}, {2}:{3}', [d.month, d.day, two(d.hour), two(d.minute)]);
 }
@@ -132,7 +132,9 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
           child: Text(tr('Мэдээлэл ачаалсангүй · Дахин оролдох')))),
         data: (data) => RefreshIndicator(onRefresh: () => ref.refresh(_businessDataProvider.future),
           child: ListView(physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20), children: [
+            padding: EdgeInsets.fromLTRB(
+                20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom),
+            children: [
               Text(tr('Таны газрууд. Таны үйл явдал.'), style: AppTextStyles.h2),
               const SizedBox(height: 12),
               Text(tr('Өөрийн газрын мэдээлэл, зураг, ажиллах цаг болон эвентээ нэг дор удирдаарай.'),

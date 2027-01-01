@@ -468,7 +468,10 @@ class ProfileContentTabs extends StatelessWidget {
         final labels = [for (final tab in tabs) tab.$1];
         final labelStyle = AppTextStyles.labelLg.copyWith(fontSize: 13);
         final labelWidth = constraints.maxWidth / labels.length - 8;
-        final stacked = labels.any((label) {
+        // Only for very large text, as in the admin panel: up to there icons
+        // stand alone, whether their names would fit or not.
+        final large = MediaQuery.textScalerOf(context).scale(14) > 20;
+        final stacked = large && labels.any((label) {
           final painter = TextPainter(
               text: TextSpan(text: label, style: labelStyle),
               textScaler: MediaQuery.textScalerOf(context),
@@ -619,9 +622,11 @@ class _ProfileStat extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTextStyles.h2.copyWith(height: 1.2)),
           const SizedBox(height: 4),
-          Text(label,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.caption.copyWith(height: 1.4)),
+          // Large text would break "Followers" in the middle.
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label,
+                  style: AppTextStyles.caption.copyWith(height: 1.4))),
         ]));
     return onPressed == null
         ? content

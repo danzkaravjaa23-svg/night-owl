@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/owl_loading.dart';
 import '../../../core/widgets/app_avatar.dart';
@@ -38,6 +39,9 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
   bool _loading = true;
   bool _error = false; // ачаалал бүтэлгүйтсэн эсэх (хоосон төлөвөөс ялгах)
   List<Map<String, dynamic>> _people = const [];
+  int _rows = 0; // how many of the list the server has sent
+  bool _more = false; // the last page was a full one: perhaps more follow
+  bool _loadingMore = false, _moreFailed = false;
   Set<String> _iFollow = {};
   Set<String> _requested = {};
   final _busy = <String>{}; // товч дарж байгаа id-ууд
@@ -64,6 +68,8 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
 
   void _resetList() {
     _people = const [];
+    _rows = 0;
+    _more = false;
     _iFollow = {};
     _requested = {};
     _loading = true;
@@ -101,20 +107,27 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     final wantFollowers = _followers;
     // Анхны/хоосон үед л бүтэн spinner; refresh үед хуучин мөрүүд харагдана
     setState(() {
-      _error = false;
+      _error = _moreFailed = false;
       if (_people.isEmpty) _loading = true;
     });
+    // No fewer than were shown: who is further down stays there.
+    const page = FollowService.pageSize;
+    final limit = (_rows ~/ page + 1) * page;
     try {
       final results = await Future.wait([
         wantFollowers
-            ? FollowService.getFollowers(widget.userId)
-            : FollowService.getFollowing(widget.userId),
+            ? FollowService.getFollowers(widget.userId, limit: limit)
+            : FollowService.getFollowing(widget.userId, limit: limit),
         FollowService.myFollowingIds(),
         _outgoingRequests(me),
       ]);
       if (!mounted || token != _reqToken || me != _me) return;
+      final sent = results[0] as FollowPage;
       setState(() {
-        _people = results[0] as List<Map<String, dynamic>>;
+        _people = sent.people;
+        _rows = sent.rows;
+        // Not "== limit": the server sends a thousand at most.
+        _more = _rows > 0 && _rows % page == 0;
         _iFollow = results[1] as Set<String>;
         _requested = results[2] as Set<String>;
         _loading = false;
@@ -125,6 +138,37 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
         _loading = false;
         _error = true;
       });
+    }
+  }
+
+  /// The next hundred, once the end of the list is near.
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_more) return;
+    final token = _reqToken;
+    setState(() {
+      _loadingMore = true;
+      _moreFailed = false;
+    });
+    try {
+      final sent = _followers
+          ? await FollowService.getFollowers(widget.userId, offset: _rows)
+          : await FollowService.getFollowing(widget.userId, offset: _rows);
+      if (!mounted || token != _reqToken) return;
+      // Somebody new at the top moves the pages, so one can come twice.
+      final shown = {for (final person in _people) person['id']};
+      setState(() {
+        _rows += sent.rows;
+        _more = sent.rows == FollowService.pageSize;
+        _people = [
+          ..._people,
+          for (final person in sent.people)
+            if (!shown.contains(person['id'])) person,
+        ];
+      });
+    } catch (_) {
+      if (mounted && token == _reqToken) setState(() => _moreFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -234,19 +278,39 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
       color: AppColors.neonCyan,
       backgroundColor: AppColors.bgElevated,
       onRefresh: _load,
-      child: _people.isEmpty
+      child: _people.isEmpty && !_more
           ? _emptyScrollable()
           : ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
                   20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
-              itemCount: _people.length + (_error ? 1 : 0),
+              itemCount: _people.length + (_error ? 1 : 0) + (_more ? 1 : 0),
               separatorBuilder: (_, __) => const SizedBox(height: 4),
-              itemBuilder: (_, i) => _error && i == 0
-                  ? _refreshError()
-                  : _row(_people[i - (_error ? 1 : 0)]),
+              itemBuilder: (_, i) {
+                if (_error && i == 0) return _refreshError();
+                final at = i - (_error ? 1 : 0);
+                return at < _people.length ? _row(_people[at]) : _end();
+              },
             ),
     );
+  }
+
+  Widget _end() {
+    if (_moreFailed) {
+      return Center(
+          child: TextButton(
+              onPressed: _loadMore, child: Text(tr('Дахин оролдох'))));
+    }
+    // Built only when it comes near.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadMore();
+    });
+    return const Padding(
+        padding: EdgeInsets.all(AppSpacing.x4),
+        child: Center(
+            child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2))));
   }
 
   Widget _refreshError() => Padding(

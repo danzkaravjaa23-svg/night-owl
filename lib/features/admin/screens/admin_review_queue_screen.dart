@@ -298,6 +298,8 @@ class _AdminReviewQueueState extends ConsumerState<AdminReviewQueueScreen> {
                 icon: const Icon(Icons.check),
                 label: Text(tr('Шалгаад зөвшөөрөх'))),
           OutlinedButton.icon(
+              // As wide as its words, like the button beside it.
+              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
               onPressed:
                   _busy || _loading ? null : () => _decide(item, 'rejected'),
               icon: const Icon(Icons.block),

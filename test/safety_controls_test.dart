@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:night_owl_ub/core/theme/app_theme.dart';
 import 'package:night_owl_ub/features/admin/screens/admin_records_screen.dart';
 import 'package:night_owl_ub/features/auth/providers/auth_provider.dart';
 import 'package:night_owl_ub/features/post/services/content_publication.dart';
@@ -13,6 +14,7 @@ import 'package:night_owl_ub/features/profile/screens/safety_list_screen.dart';
 import 'package:night_owl_ub/features/profile/services/report_submission_service.dart';
 import 'package:night_owl_ub/features/profile/services/safety_controls.dart';
 import 'package:night_owl_ub/features/profile/widgets/block_report_sheet.dart';
+import 'package:night_owl_ub/features/profile/widgets/mute_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -117,16 +119,19 @@ void main() {
   });
   tearDown(() async => Supabase.instance.dispose());
 
-  Future<void> pump(WidgetTester tester, Widget home) async {
-    tester.view.physicalSize = const Size(390, 1400);
+  Future<void> pump(WidgetTester tester, Widget home,
+      {Size size = const Size(390, 1400), double text = 1}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = text;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(ProviderScope(overrides: [
       sessionUserIdProvider.overrideWithValue(_me),
       safetyControlsProvider.overrideWithValue(controls),
       reportSubmissionServiceProvider.overrideWithValue(reports),
-    ], child: MaterialApp(home: home)));
+    ], child: MaterialApp(theme: AppTheme.dark, home: home)));
     await tester.pumpAndSettle();
   }
 
@@ -275,6 +280,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(controls.calls, ['mute $_other posts=false stories=false']);
     expect(find.text('Та хэнийг ч дуугүй болгоогүй байна.'), findsOneWidget);
+  });
+
+  for (final text in [1.0, 2.0]) {
+    testWidgets('a muted person can be read beside the button, text x$text',
+        (tester) async {
+      controls.mutes[_other] = const MuteState(posts: true);
+      await pump(tester, const SafetyListScreen(list: SafetyList.muted),
+          size: const Size(360, 1400), text: text);
+      final name = tester.getRect(find.text('night_owl'));
+      final undo =
+          tester.getRect(find.byKey(const ValueKey('safety-undo-$_other')));
+      expect(name.overlaps(undo), isFalse);
+      // On one line, not letter under letter.
+      expect(name.height, lessThan(30 * text));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the largest text on a low screen leaves the last switch in reach',
+      (tester) async {
+    await pump(
+        tester,
+        opener((context) =>
+            showMuteSheet(context, userId: _other, username: 'night_owl')),
+        size: const Size(360, 560),
+        text: 2);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final last = find.byKey(const ValueKey('mute-stories'));
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    expect(controls.calls, ['mute $_other posts=false stories=true']);
   });
 
   testWidgets('leaving before the answer does not call a change a failure',

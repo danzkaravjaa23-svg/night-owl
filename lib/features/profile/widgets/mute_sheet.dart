@@ -63,7 +63,7 @@ class _MuteSheetState extends ConsumerState<_MuteSheet> {
     final current = value ?? const MuteState();
     return SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
         child: Column(
             mainAxisSize: MainAxisSize.min,

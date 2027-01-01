@@ -172,7 +172,9 @@ class _AdminFeaturedEventsState
     final unseen = selected.difference(events.map((event) => event.id).toSet());
     final disabled =
         _saving != null || candidates.isLoading || selections.isLoading;
-    return ListView(padding: const EdgeInsets.all(AppSpacing.page), children: [
+    final padding = const EdgeInsets.all(AppSpacing.page) +
+        EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom);
+    return ListView(padding: padding, children: [
       AdminIntro(
           title: tr('Night Owl-ийн багийн сонголт'),
           subtitle:
@@ -275,7 +277,7 @@ class _AdminFeaturedEventsState
   }
 
   String _date(DateTime date) {
-    final local = date.toLocal();
+    final local = eventClock(date);
     return '${local.month}/${local.day} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 }

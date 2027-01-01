@@ -717,6 +717,8 @@ Future<bool?> _confirmBlock(BuildContext context, String username) {
   return showDialog<bool>(
     context: context,
     builder: (dCtx) => AlertDialog(
+      // Large text on a small phone is higher than the screen.
+      scrollable: true,
       backgroundColor: AppColors.bgElevated,
       title: Text(tr('@{0}-г блоклох уу?', [username])),
       content: Text(

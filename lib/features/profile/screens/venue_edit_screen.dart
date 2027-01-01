@@ -8,6 +8,7 @@ import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/image_uploader.dart';
 import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/ask_leave.dart';
 import '../../../core/widgets/content_review_notice.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/authorized_media.dart';
@@ -63,6 +64,17 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
   final _phoneCtrl = TextEditingController();
   final _openCtrl = TextEditingController();
   final _closeCtrl = TextEditingController();
+  late final _fields = [
+    _nameCtrl,
+    _districtCtrl,
+    _addressCtrl,
+    _descCtrl,
+    _latCtrl,
+    _lngCtrl,
+    _phoneCtrl,
+    _openCtrl,
+    _closeCtrl,
+  ];
   String _type = 'bar';
   String? _venueId;
   String? _coverUrl;
@@ -82,6 +94,13 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
   bool get _active => mounted && !_invalidated && _session.isCurrent;
   bool get _canEdit =>
       _active && !_loading && !_loadFailed && !_busy && !_picking;
+
+  /// What the form says now, and what it said when it opened.
+  String get _draft =>
+      [_type, for (final field in _fields) field.text].join('\n');
+  late String _opened = _draft;
+  bool get _changed =>
+      !_invalidated && (_coverBytes != null || _draft != _opened);
 
   @override
   void initState() {
@@ -112,17 +131,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
       _coverUrl = null;
       _venueId = null;
       _error = null;
-      for (final controller in [
-        _nameCtrl,
-        _districtCtrl,
-        _addressCtrl,
-        _descCtrl,
-        _latCtrl,
-        _lngCtrl,
-        _phoneCtrl,
-        _openCtrl,
-        _closeCtrl,
-      ]) {
+      for (final controller in _fields) {
         controller.clear();
       }
     });
@@ -168,7 +177,12 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
       if (!_session.isCurrent) _invalidateSession();
       if (_active) _loadFailed = true;
     }
-    if (_active) setState(() => _loading = false);
+    if (_active) {
+      setState(() {
+        _loading = false;
+        _opened = _draft;
+      });
+    }
   }
 
   Future<void> _pickCover() async {
@@ -246,12 +260,7 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
               ? ContentReviewStrings.inReview
               : tr('Хадгалагдлаа')),
           behavior: SnackBarBehavior.floating));
-      // Reload/deep link үед stack хоосон байж болно — бизнес самбар руу fallback
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(AppRoutes.business);
-      }
+      _close();
     } catch (error) {
       if (!_session.isCurrent) _invalidateSession();
       if (_active) {
@@ -263,6 +272,18 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
         });
       }
     }
+  }
+
+  // Reload/deep link үед stack хоосон байж болно — бизнес самбар руу fallback
+  void _close() =>
+      context.canPop() ? context.pop() : context.go(AppRoutes.business);
+
+  /// Back, and the button at the top. Leaving in the middle of a save would
+  /// drop it: nothing of it is written before the cover has arrived.
+  Future<void> _leave() async {
+    if (_busy) return;
+    if (_changed && !await askToLeave(context) || !mounted) return;
+    _close();
   }
 
   @override
@@ -282,13 +303,23 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge(_fields),
+      builder: (_, page) => PopScope(
+          canPop: !_busy && !_changed,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _leave();
+          },
+          child: page!),
+      child: _page(context));
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       // Нэгдсэн толгой (DS-06): pop хийх хуудасгүй бол Бизнес самбар руу
       appBar: AppHeader.title(
           title: _venueId != null ? tr('Газар засах') : tr('Газар үүсгэх'),
-          fallbackLocation: AppRoutes.business),
+          onBack: _leave),
       body: _invalidated
           ? Center(
               child: Padding(
@@ -434,14 +465,15 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
                           Row(children: [
                             Expanded(
                                 child: _field(_latCtrl, tr('Өргөрөг (lat)'),
-                                    number: true)),
+                                    keyboard: _decimals)),
                             const SizedBox(width: 12),
                             Expanded(
                                 child: _field(_lngCtrl, tr('Уртраг (lng)'),
-                                    number: true)),
+                                    keyboard: _decimals)),
                           ]),
                           const SizedBox(height: 14),
-                          _field(_phoneCtrl, tr('Холбоо барих утас'), number: true),
+                          _field(_phoneCtrl, tr('Холбоо барих утас'),
+                              keyboard: TextInputType.phone),
                           const SizedBox(height: 14),
                           Row(children: [
                             Expanded(
@@ -489,15 +521,15 @@ class _VenueEditScreenState extends ConsumerState<VenueEditScreen> {
         ]),
       );
 
+  static const _decimals = TextInputType.numberWithOptions(decimal: true);
+
   Widget _field(TextEditingController c, String hint,
-          {int lines = 1, bool number = false}) =>
+          {int lines = 1, TextInputType keyboard = TextInputType.text}) =>
       TextField(
           controller: c,
           enabled: _canEdit,
           maxLines: lines,
-          keyboardType: number
-              ? const TextInputType.numberWithOptions(decimal: true)
-              : TextInputType.text,
+          keyboardType: keyboard,
           style: AppTextStyles.bodyMd.copyWith(color: AppColors.textPrimary),
           // Дүрс/хүрээ/дүүргэлтийг апп даяарх InputDecorationTheme-ээс өвлөнө
           // A floating label keeps the field's name visible once filled.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -116,22 +118,41 @@ final notificationsProvider = StreamProvider<List<AppNotification>>((ref) {
     return Stream.value(const []);
   }
 
-  return SupabaseService.client
+  final out = StreamController<List<AppNotification>>();
+  Timer? retry;
+  // As the messages do: one refusal (no network, a sign-in that ran out while
+  // the app was away) ends such a list for good, so it is asked for again.
+  void resubscribe() {
+    retry ??= Timer(const Duration(seconds: 5), ref.invalidateSelf);
+  }
+
+  final sub = SupabaseService.client
       .from('notifications')
       .stream(primaryKey: ['id'])
       .eq('user_id', me)
       .order('created_at', ascending: false)
       // Room for the message rows older servers wrote, which are skipped.
       .limit(100)
-      .map(activityNotifications);
+      .listen((rows) => out.add(activityNotifications(rows)),
+          onError: (_) => resubscribe(), onDone: resubscribe);
+  ref.onDispose(() {
+    retry?.cancel();
+    sub.cancel();
+    out.close();
+  });
+  return out.stream;
 });
 
 // ─── Unread count ───
 final unreadNotifCountProvider = Provider<int>((ref) {
+  // Nobody is told of a list that is being asked for when it begins anew for
+  // another account, so the account is watched as well.
+  ref.watch(sessionUserIdProvider);
   final notifs = ref.watch(notificationsProvider);
-  // A refreshed provider may carry the previous account's AsyncValue data.
-  if (notifs.isLoading || notifs.hasError) return 0;
-  return notifs.valueOrNull?.where((n) => !n.isRead).length ?? 0;
+  // After an account switch the provider may still carry the previous
+  // account's rows (reloading); a plain resubscribe keeps the last number.
+  if (notifs.isReloading || !notifs.hasValue) return 0;
+  return notifs.requireValue.where((n) => !n.isRead).length;
 });
 
 // ─── Mark all as read ───

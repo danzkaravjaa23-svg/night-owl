@@ -666,6 +666,14 @@ void main() {
     testWidgets(
         'confirmed success clears only the owner and keeps a completion message',
         (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'search.recent.$owner': ['karaoke'],
+        'user_settings.$owner.sound': false,
+        'intro_seen_by': owner,
+        'user_settings.$other.sound': false,
+        'push.pending_unregister': true,
+        'language': 'en',
+      });
       await render(tester);
       service.onClear = () => container.read(session.notifier).state = null;
       await confirm(tester);
@@ -673,6 +681,11 @@ void main() {
       expect(service.requests, 1);
       expect(service.signOuts, 1);
       expect(find.text('Бүртгэл устгагдлаа.'), findsOneWidget);
+      expect((await SharedPreferences.getInstance()).getKeys(), {
+        'user_settings.$other.sound',
+        'push.pending_unregister',
+        'language',
+      });
       expect(tester.takeException(), isNull);
     });
 

@@ -145,7 +145,7 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
     final options = _options;
     return SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: AppSpacing.x4),
         child: Column(
           mainAxisSize: MainAxisSize.min,

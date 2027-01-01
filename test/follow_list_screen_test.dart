@@ -175,6 +175,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the next hundred come as the end is near, nobody twice',
+      (tester) async {
+    // 130 people; somebody new at the top has moved the second page by one.
+    final asked = <String>[];
+    intercept = (request) async {
+      final query = request.url.queryParameters;
+      if (!(query['select'] ?? '').contains('profiles!follower_id')) {
+        return null;
+      }
+      asked.add('${query['offset']}+${query['limit']}');
+      final from = int.parse(query['offset']!);
+      final to = from + int.parse(query['limit']!);
+      // Short ones: over 10 kB the client reads an answer in an isolate, for
+      // which the clock of a widget test does not wait.
+      return _response(request, [
+        for (var i = from == 0 ? 0 : from - 1; i < to && i < 130; i++)
+          {
+            'profiles': {'id': 'id-$i', 'username': 'person_$i'}
+          }
+      ]);
+    };
+    await render(tester);
+    expect(asked, ['0+100']);
+    await tester.scrollUntilVisible(find.text('person_129'), 600);
+    expect(asked, ['0+100', '100+100']);
+    await tester.scrollUntilVisible(find.text('person_99'), -600);
+    expect(find.text('person_99'), findsOneWidget);
+    // Asked for again, nobody further down goes missing.
+    await tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pumpAndSettle();
+    expect(asked.last, '0+200');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a late tab response cannot replace the selected list',
       (tester) async {
     await render(tester);

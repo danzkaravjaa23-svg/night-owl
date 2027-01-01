@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -176,4 +177,31 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the question is whole with the largest text on a small phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [blockMutationServiceProvider.overrideWithValue(_Blocks())],
+        child: MaterialApp(
+            home: Scaffold(
+                body: Builder(
+                    builder: (context) => TextButton(
+                        onPressed: () => showUserOptionsSheet(context,
+                            userId: _target, username: 'target'),
+                        child: const Text('Open')))))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('@target-г блоклох'));
+    await tester.pumpAndSettle();
+    final words = tester.renderObject<RenderParagraph>(
+        find.textContaining('залгах боломжгүй', findRichText: true));
+    expect(words.size.height, greaterThanOrEqualTo(words.textSize.height));
+    expect(find.text('Блоклох').hitTestable(), findsOneWidget);
+  });
 }

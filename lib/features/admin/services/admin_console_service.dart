@@ -86,7 +86,8 @@ class _AuthAdminSession extends AdminConsoleSession {
         invalidate(const AdminConsoleFailure('session_changed'));
       }
     }, onError: (Object _) {
-      invalidate(const AdminConsoleFailure('authentication'));
+      // A renewal that failed on a weak signal does not change who is signed
+      // in; a session that has really ended comes as an event.
     });
   }
 
@@ -184,6 +185,9 @@ class AdminConsoleService {
       throw const AdminConsoleFailure('invalid');
     }
     session.check();
+    // Back after an hour: the sign-in is renewed in this very moment, and the
+    // request goes out with the old one.
+    final early = client.auth.currentSession?.isExpired ?? false;
     final connection = _httpClient ?? http.Client();
     try {
       final headers = Map<String, String>.from(client.auth.headers)
@@ -222,7 +226,10 @@ class AdminConsoleService {
                             : code == 'PT409' || code == '40001'
                                 ? 'conflict'
                                 : 'network');
-        if (failure.code == 'authentication' || failure.code == 'denied') {
+        // Too early: the page, and the reason typed on it, stay for a second
+        // try.
+        if (failure.code == 'denied' ||
+            failure.code == 'authentication' && !early) {
           _invalidateAccount(session, failure);
         }
         throw failure;

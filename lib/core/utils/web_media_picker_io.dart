@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'image_uploader.dart' show VideoTooLargeException;
 
-// Native (Android/iOS) дээр image_picker-ээр сонгоно. Цуцалсан/алдаа бол null.
+// Native (Android/iOS) дээр image_picker-ээр сонгоно. Цуцалсан бол null.
 final ImagePicker _picker = ImagePicker();
 
 Future<Uint8List?> pickImageBytes() => _pickImage(ImageSource.gallery);
@@ -31,18 +31,14 @@ Future<({Uint8List bytes, String ext})?> pickVideoBytes() async {
   }
 }
 
+/// Throws when the picture cannot be read (one that is only in the cloud,
+/// without a network): null would look like a change of mind.
 Future<Uint8List?> _pickImage(ImageSource source) async {
-  try {
-    final x = await _picker.pickImage(
-      source: source,
-      maxWidth: 2048,
-      maxHeight: 2048,
-      imageQuality: 85,
-    );
-    if (x == null) return null;
-    return await x.readAsBytes();
-  } catch (e) {
-    debugPrint('pickImage($source) failed: $e');
-    return null;
-  }
+  final x = await _picker.pickImage(
+    source: source,
+    maxWidth: 2048,
+    maxHeight: 2048,
+    imageQuality: 85,
+  );
+  return x?.readAsBytes();
 }

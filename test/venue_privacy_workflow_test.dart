@@ -190,6 +190,73 @@ void main() {
     });
   }
 
+  testWidgets('Back asks before an edited place is thrown away',
+      (tester) async {
+    respond = (r) async => json(r, venueRow());
+    await renderVenue(tester);
+    expect(
+        tester
+            .widget<TextField>(
+                find.widgetWithText(TextField, 'Холбоо барих утас'))
+            .keyboardType,
+        TextInputType.phone);
+    await tester.enterText(find.byType(TextField).first, 'Changed name');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Буцах'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Үргэлжлүүлэх'));
+    await tester.pumpAndSettle();
+    expect(find.text('Changed name'), findsOneWidget);
+    await tester.tap(find.byTooltip('Буцах'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Гарах'));
+    await tester.pumpAndSettle();
+    expect(find.text('BUSINESS DESTINATION'), findsOneWidget);
+    expect(venueWrites(), isEmpty);
+
+    // Nothing changed, nothing asked.
+    await tester.pumpWidget(const SizedBox());
+    await renderVenue(tester);
+    await tester.tap(find.byTooltip('Буцах'));
+    await tester.pumpAndSettle();
+    expect(find.text('BUSINESS DESTINATION'), findsOneWidget);
+  });
+
+  testWidgets('Back of the phone is held while a place is changed or saved',
+      (tester) async {
+    final arrived = Completer<void>();
+    respond = (r) async {
+      if (r.url.path.startsWith('/storage/')) {
+        await arrived.future;
+        return json(r, {'Key': 'cover'});
+      }
+      return json(
+          r,
+          r.method == 'GET'
+              ? venueRow()
+              : [
+                  {'id': venue}
+                ]);
+    };
+    bool held() => !tester
+        .widget<PopScope>(find.byWidgetPredicate((w) => w is PopScope))
+        .canPop;
+    await renderVenue(tester);
+    expect(held(), isFalse);
+    await pickCover(tester);
+    expect(held(), isTrue);
+    await save(tester);
+    await tester.tap(find.byTooltip('Буцах'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Гарах'), findsNothing);
+    expect(find.text('BUSINESS DESTINATION'), findsNothing);
+    arrived.complete();
+    await tester.pumpAndSettle();
+    expect((jsonDecode(venueWrites().single.body) as Map)['cover_url'],
+        contains('/venues/$first/cover_'));
+    expect(find.text('BUSINESS DESTINATION'), findsOneWidget);
+  });
+
   testWidgets('who is no admin edits their own place, and adds none',
       (tester) async {
     respond = (r) async => json(r, null);
@@ -296,8 +363,8 @@ void main() {
       };
       tester.view.physicalSize = const Size(500, 1600);
       tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
           overrides: [
             sessionUserIdProvider.overrideWithValue(first),
@@ -305,6 +372,12 @@ void main() {
           ],
           child: const MaterialApp(home: BusinessScreen())));
       await tester.pumpAndSettle();
+      // The last row ends above the phone's buttons.
+      expect(
+          (tester.widget<ListView>(find.byType(ListView)).padding!
+                  as EdgeInsets)
+              .bottom,
+          68);
       expect(find.text('Идэвхтэй check-in'),
           guests == null ? findsNothing : findsOneWidget);
       expect(find.text('3'), guests == null ? findsNothing : findsOneWidget);

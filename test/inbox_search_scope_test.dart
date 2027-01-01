@@ -12,10 +12,12 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:night_owl_ub/features/dm/widgets/chat_composer.dart';
+import 'package:night_owl_ub/core/constants/app_constants.dart';
 import 'package:night_owl_ub/core/services/screen_cache.dart';
 import 'package:night_owl_ub/features/instants/instants_service.dart';
 import 'package:night_owl_ub/features/dm/screens/dm_list_screen.dart';
 import 'package:night_owl_ub/core/theme/app_text_styles.dart';
+import 'package:night_owl_ub/core/widgets/authorized_media.dart';
 import 'package:night_owl_ub/core/widgets/gradient_button.dart';
 import 'package:night_owl_ub/features/notifications/activity_chime.dart';
 import 'package:night_owl_ub/features/notifications/screens/notifications_screen.dart';
@@ -404,6 +406,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 шинэ'), findsNothing);
     expect(router.canPop(), isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a remembered notice opens while the list is asked for again',
+      (tester) async {
+    final answered = Completer<void>();
+    var again = false;
+    intercept = (r) async {
+      if (r.url.path != '/rest/v1/notifications') return null;
+      // Never marked as read, so it is remembered as new.
+      if (r.method == 'PATCH') return _reply(r, {'message': 'denied'}, 403);
+      if (again) await answered.future;
+      return null;
+    };
+    await mount(tester, const NotificationsScreen());
+    await tester.pumpWidget(const SizedBox());
+    again = true;
+    requests.clear();
+    final router =
+        await mount(tester, const NotificationsScreen(), settle: false);
+    await tester
+        .tap(find.textContaining('A private notification', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Destination'), findsOneWidget);
+    expect(requests.where((r) => r.method == 'PATCH'), isEmpty);
+    // A connection that brings nothing is given up, and can be tried again.
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pump();
+    expect(find.text('Шинэчлэхэд алдаа гарлаа'), findsOneWidget);
+    answered.complete();
+    await tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pumpAndSettle();
+    // The list has come: now all of it is marked.
+    expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a notice shows the small picture beside the post, of a video too',
+      (tester) async {
+    const post = '40000000-0000-4000-8000-000000000001';
+    const video = '${AppConstants.backendUrl}'
+        '/storage/v1/object/public/posts/$_a/${post}_0.mp4';
+    final signed = Completer<void>();
+    intercept = (r) async {
+      if (r.url.path.startsWith('/storage/')) await signed.future;
+      return switch (r.url.path) {
+        '/rest/v1/notifications' when r.method == 'GET' => _reply(r, [
+            {..._notif('A private notification'), 'post_id': post}
+          ]),
+        '/rest/v1/posts' => _reply(r, [
+            {'id': post, 'media_url': video}
+          ]),
+        _ => null,
+      };
+    };
+    await mount(tester, const NotificationsScreen(), settle: false);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+    expect(tester.widget<AuthorizedImage>(find.byType(AuthorizedImage)).imageUrl,
+        '$video.thumb.jpg');
     await tester.pumpWidget(const SizedBox());
   });
 

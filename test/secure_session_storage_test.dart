@@ -23,6 +23,27 @@ void main() {
         await const FlutterSecureStorage().read(key: _key), 'legacy-session');
   });
 
+  test('a session saved while the Keychain was away is the newer one',
+      () async {
+    FlutterSecureStorage.setMockInitialValues({_key: 'the-account-before'});
+    SharedPreferences.setMockInitialValues({_key: 'signed-in-since'});
+    final storage = SecureSessionStorage(persistSessionKey: _key);
+    await storage.initialize();
+    expect(await storage.accessToken(), 'signed-in-since');
+    expect((await SharedPreferences.getInstance()).getString(_key), isNull);
+  });
+
+  testWidgets('a key store that fails for a moment signs nobody out',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = SecureSessionStorage(
+        persistSessionKey: _key, secure: _ShakyKeychain());
+    final ready = storage.initialize();
+    await tester.pump(const Duration(seconds: 1));
+    await ready;
+    expect(await storage.accessToken(), 'kept-session');
+  });
+
   test('saves, reads and removes the session in the Keychain only', () async {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
@@ -36,11 +57,14 @@ void main() {
     expect(await storage.hasAccessToken(), isFalse);
   });
 
-  test('falls back to preferences when the Keychain is unavailable', () async {
+  testWidgets('falls back to preferences when the Keychain is unavailable',
+      (tester) async {
     SharedPreferences.setMockInitialValues({_key: 'legacy-session'});
     final storage = SecureSessionStorage(
         persistSessionKey: _key, secure: _BrokenKeychain());
-    await storage.initialize();
+    final ready = storage.initialize();
+    await tester.pump(const Duration(seconds: 1));
+    await ready;
     expect(await storage.accessToken(), 'legacy-session',
         reason: 'the user stays signed in');
     await storage.persistSession('refreshed');
@@ -49,6 +73,23 @@ void main() {
     await storage.removePersistedSession();
     expect(await storage.hasAccessToken(), isFalse);
   });
+}
+
+/// Answers from the third time on.
+class _ShakyKeychain extends Fake implements FlutterSecureStorage {
+  int _asked = 0;
+  @override
+  Future<String?> read(
+      {required String key,
+      IOSOptions? iOptions,
+      AndroidOptions? aOptions,
+      LinuxOptions? lOptions,
+      WebOptions? webOptions,
+      MacOsOptions? mOptions,
+      WindowsOptions? wOptions}) async {
+    if (++_asked < 3) throw PlatformException(code: 'unavailable');
+    return 'kept-session';
+  }
 }
 
 class _BrokenKeychain extends Fake implements FlutterSecureStorage {

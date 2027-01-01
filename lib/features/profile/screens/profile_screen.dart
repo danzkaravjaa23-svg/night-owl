@@ -990,22 +990,27 @@ class _PostsGridState extends State<_PostsGrid> {
         ),
       ),
       // Footer — алдаа/дуусаагүй байдлаас хамаарна
-      SliverToBoxAdapter(
-        child: _error
-            ? _retryBlock()
-            : _hasMore
-                ? Builder(builder: (_) {
-                    WidgetsBinding.instance
-                        .addPostFrameCallback((_) => _loadMore());
-                    return shown.isEmpty
-                        ? PostGridSkeleton(
-                            shape: widget.reelsOnly ? 9 / 16 : 3 / 4)
-                        : const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(child: OwlLoading(size: 28)));
-                  })
-                : const SizedBox(height: 24),
-      ),
+      SliverLayoutBuilder(builder: (_, place) {
+        // It is built wherever it stands, but asks for the next page only once
+        // it is near the screen: else page after page came at the start.
+        if (_hasMore && !_error && place.remainingCacheExtent > 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _loadMore();
+          });
+        }
+        return SliverToBoxAdapter(
+          child: _error
+              ? _retryBlock()
+              : !_hasMore
+                  ? const SizedBox(height: 24)
+                  : shown.isEmpty
+                      ? PostGridSkeleton(
+                          shape: widget.reelsOnly ? 9 / 16 : 3 / 4)
+                      : const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: OwlLoading(size: 28))),
+        );
+      }),
     ]);
   }
 

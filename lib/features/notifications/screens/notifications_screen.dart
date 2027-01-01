@@ -18,6 +18,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_icon_button.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/network_video.dart';
+import '../../../core/widgets/post_grid_thumbnail.dart';
 import '../../../core/widgets/premium_surface.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/screen_cache.dart';
@@ -70,6 +71,9 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
   /// Rows being marked read by the opening of the list (in flight).
   final _markingIds = <String>{};
   bool get _markingSeen => _markingIds.isNotEmpty;
+
+  /// While these requests run, others wait: a dead connection must end them.
+  static const _patience = Duration(seconds: 15);
 
   /// The list as it was last time: shown at once on the next visit while
   /// the fresh rows load.
@@ -131,7 +135,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
           .update({'is_read': true})
           .eq('user_id', owner)
           .eq('is_read', false)
-          .lte('created_at', _notifs.first['created_at'] as String);
+          .lte('created_at', _notifs.first['created_at'] as String)
+          .timeout(_patience);
       if (!_active) return;
       setState(() => _seenOnServer.addAll(ids));
       ref.invalidate(notificationsProvider);
@@ -163,7 +168,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
           // Messages live in their own tab (see activityNotifications).
           .neq('type', 'message')
           .order('created_at', ascending: false)
-          .limit(50);
+          .limit(50)
+          .timeout(_patience);
       if (!mounted || !_active) return;
       setState(() {
         _notifs = (data as List).cast<Map<String, dynamic>>();
@@ -266,7 +272,7 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
     }
     setState(() => _markingAll = true);
     try {
-      await markAllNotifsRead(ownerId: owner);
+      await markAllNotifsRead(ownerId: owner).timeout(_patience);
       if (!mounted || !_active) return;
       setState(
           () => _notifs = _notifs.map((n) => {...n, 'is_read': true}).toList());
@@ -281,18 +287,17 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
   Future<void> _onTapNotif(Map<String, dynamic> n) async {
     final id = n['id'] as String;
     final owner = widget.ownerId;
-    if (!_active ||
-        owner == null ||
-        _markingAll ||
-        _loadInFlight ||
-        !_openingIds.add(id)) {
+    if (!_active || owner == null || _markingAll || !_openingIds.add(id)) {
       return;
     }
     setState(() {});
     try {
       if (n['is_read'] != true &&
-          (_seenOnServer.contains(id) || _markingIds.contains(id))) {
-        // Read on the server by the opening of the list: no request.
+          (_loadInFlight ||
+              _seenOnServer.contains(id) ||
+              _markingIds.contains(id))) {
+        // Read on the server by the opening of the list, if not yet then as
+        // soon as it has loaded: no request.
         setState(() => _notifs = _notifs
             .map((item) => item['id'] == id ? {...item, 'is_read': true} : item)
             .toList());
@@ -302,7 +307,8 @@ class _NotificationsScreenState extends ConsumerState<_AccountNotifications> {
               .from('notifications')
               .update({'is_read': true})
               .eq('id', id)
-              .eq('user_id', owner);
+              .eq('user_id', owner)
+              .timeout(_patience);
           if (!mounted || !_active) return;
           setState(() => _notifs = _notifs
               .map((item) =>
@@ -792,7 +798,7 @@ class _NotifTile extends StatelessWidget {
   }
 }
 
-// ─── Постын thumbnail 44×44 (зураг → cover, видео/байхгүй → icon tile) ───
+// ─── Постын thumbnail 44×44 (жижиг зураг → эх зураг → icon tile) ───
 class _PostThumb extends StatelessWidget {
   final String? url;
   final Color color;
@@ -810,19 +816,25 @@ class _PostThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isVideo = isVideoUrl(url?.split('?').first);
-    if (url == null || isVideo) {
-      return _iconTile(
-          isVideo ? Icons.play_arrow_rounded : Icons.image_outlined);
-    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.sm),
-      child: AuthorizedImage(
-        imageUrl: url!, width: 44, height: 44, fit: BoxFit.cover,
-        memCacheWidth: 120, // жижиг decode — жагсаалт хурдан
-        fadeInDuration: const Duration(milliseconds: 150),
-        placeholder: (_, __) =>
-            Container(width: 44, height: 44, color: AppColors.bgSurface),
-        errorWidget: (_, __, ___) => _iconTile(AppIcons.imageBroken),
+      child: SizedBox.square(
+        dimension: 44,
+        child: PostGridThumbnail(
+          url: url,
+          fallback: url == null || isVideo
+              ? _iconTile(
+                  isVideo ? Icons.play_arrow_rounded : Icons.image_outlined)
+              : AuthorizedImage(
+                  imageUrl: url!, width: 44, height: 44, fit: BoxFit.cover,
+                  memCacheWidth: 120, // жижиг decode — жагсаалт хурдан
+                  fadeInDuration: const Duration(milliseconds: 150),
+                  placeholder: (_, __) => Container(
+                      width: 44, height: 44, color: AppColors.bgSurface),
+                  errorWidget: (_, __, ___) =>
+                      _iconTile(AppIcons.imageBroken),
+                ),
+        ),
       ),
     );
   }

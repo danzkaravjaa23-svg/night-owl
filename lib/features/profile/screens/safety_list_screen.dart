@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/gradient_button.dart';
 import '../../discovery/services/discovery_service.dart';
 import '../services/block_report_service.dart';
 import '../services/safety_controls.dart';
@@ -108,6 +109,36 @@ class _SafetyListScreenState extends ConsumerState<SafetyListScreen> {
         _ => null,
       };
 
+  Widget _row(SafetyAccount account) {
+    final detail = _detail(account);
+    final undo = OutlineButton(
+        key: ValueKey('safety-undo-${account.id}'),
+        label: _undoLabel(account),
+        size: GradientButtonSize.sm,
+        fullWidth: false,
+        onPressed: _busy.contains(account.id) ? null : () => _undo(account));
+    // Beside the button large text would leave the name no room.
+    final under = MediaQuery.textScalerOf(context).scale(14) > 18;
+    return ListTile(
+      key: ValueKey('safety-${account.id}'),
+      leading: AppAvatar(
+          imageUrl: account.avatarUrl,
+          initial: account.username.isEmpty
+              ? '?'
+              : account.username[0].toUpperCase(),
+          size: 44),
+      title: Text(
+          account.username.isEmpty ? tr('Хэрэглэгч') : account.username),
+      subtitle: detail == null && !under
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [if (detail != null) Text(detail), if (under) undo]),
+      trailing: under ? null : undo,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(widget.list.title)),
@@ -138,27 +169,7 @@ class _SafetyListScreenState extends ConsumerState<SafetyListScreen> {
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyMd
                             .copyWith(color: AppColors.textSecondary))),
-              for (final account in accounts)
-                ListTile(
-                  key: ValueKey('safety-${account.id}'),
-                  leading: AppAvatar(
-                      imageUrl: account.avatarUrl,
-                      initial: account.username.isEmpty
-                          ? '?'
-                          : account.username[0].toUpperCase(),
-                      size: 44),
-                  title: Text(account.username.isEmpty
-                      ? tr('Хэрэглэгч')
-                      : account.username),
-                  subtitle:
-                      _detail(account) == null ? null : Text(_detail(account)!),
-                  trailing: OutlinedButton(
-                      key: ValueKey('safety-undo-${account.id}'),
-                      onPressed: _busy.contains(account.id)
-                          ? null
-                          : () => _undo(account),
-                      child: Text(_undoLabel(account))),
-                ),
+              for (final account in accounts) _row(account),
             ]);
           },
         ),

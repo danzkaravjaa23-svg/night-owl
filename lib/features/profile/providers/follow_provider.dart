@@ -29,8 +29,14 @@ final followStatesProvider =
   };
 });
 
+/// A part of a list of people. [rows] is how many the server sent, so the list
+/// knows whether more follow even when one of them has no profile.
+typedef FollowPage = ({List<Map<String, dynamic>> people, int rows});
+
 // ─── Follow service ───────────────────────────────────────────────────────────
 class FollowService {
+  static const pageSize = 100;
+
   /// Нэст хийсэн `profiles` мөрийг цэвэр map болгож задлана
   static List<Map<String, dynamic>> _flatten(List data) {
     final out = <Map<String, dynamic>>[];
@@ -42,27 +48,29 @@ class FollowService {
   }
 
   /// Followers list (who follows targetUserId)
-  static Future<List<Map<String, dynamic>>> getFollowers(
-      String userId, {int limit = 100}) async {
+  static Future<FollowPage> getFollowers(
+      String userId, {int offset = 0, int limit = pageSize}) async {
     final data = await SupabaseService.client
         .from('follows')
         .select('follower_id, created_at, profiles!follower_id (id, username, avatar_url, is_verified, full_name)')
         .eq('following_id', userId)
         .order('created_at', ascending: false)
-        .limit(limit);
-    return _flatten(data as List);
+        .order('follower_id')
+        .range(offset, offset + limit - 1);
+    return (people: _flatten(data), rows: data.length);
   }
 
   /// Following list (who targetUserId follows)
-  static Future<List<Map<String, dynamic>>> getFollowing(
-      String userId, {int limit = 100}) async {
+  static Future<FollowPage> getFollowing(
+      String userId, {int offset = 0, int limit = pageSize}) async {
     final data = await SupabaseService.client
         .from('follows')
         .select('following_id, created_at, profiles!following_id (id, username, avatar_url, is_verified, full_name)')
         .eq('follower_id', userId)
         .order('created_at', ascending: false)
-        .limit(limit);
-    return _flatten(data as List);
+        .order('following_id')
+        .range(offset, offset + limit - 1);
+    return (people: _flatten(data), rows: data.length);
   }
 
   /// Миний дагаж буй хүмүүсийн id-ууд (жагсаалтад товч зурахад)

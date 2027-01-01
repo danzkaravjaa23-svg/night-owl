@@ -228,6 +228,26 @@ void main() {
     await tester.ensureVisible(find.text('Профайл засах'));
     expect(tester.takeException(), isNull);
   });
+  testWidgets('only very large text turns the tabs into a list of names',
+      (tester) async {
+    Future<double> height(double scale) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: MediaQuery(
+                  data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+                  child: Center(
+                      child: SizedBox(
+                          width: 360,
+                          child: ProfileContentTabs(
+                              selected: 0, onChanged: (_) {})))))));
+      return tester.getSize(find.byType(ProfileContentTabs)).height;
+    }
+
+    expect(await height(1.3), lessThan(60));
+    expect(find.text('Хадгалсан'), findsNothing);
+    expect(await height(2), greaterThan(180));
+    expect(find.text('Хадгалсан'), findsOneWidget);
+  });
   testWidgets('verification is shown only for verified profile data',
       (tester) async {
     await tester.pumpWidget(MaterialApp(

@@ -253,11 +253,12 @@ void main() {
     Future<_Calls> open(WidgetTester tester,
         {bool dark = true,
         double width = 390,
+        double height = 800,
         double scale = 1,
         TargetPlatform platform = TargetPlatform.android}) async {
       AppColors.isDarkMode = dark;
       addTearDown(() => AppColors.isDarkMode = true);
-      tester.view.physicalSize = Size(width, 800);
+      tester.view.physicalSize = Size(width, height);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -425,6 +426,18 @@ void main() {
         expect(find.byKey(const ValueKey('share-copy')), findsOneWidget);
       });
     }
+
+    testWidgets('on a low screen with the largest text it scrolls',
+        (tester) async {
+      final calls = await open(tester, width: 360, height: 440, scale: 2);
+      expect(tester.takeException(), isNull);
+      final last = find.byKey(const ValueKey('share-system'));
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(calls.system.single, same(_content));
+    });
   });
 
   group('where the phone share sheet comes from', () {

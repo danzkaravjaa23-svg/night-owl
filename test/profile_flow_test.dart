@@ -298,6 +298,7 @@ void main() {
               .toList());
     };
     await render(tester);
+    expect(cursors, isEmpty, reason: 'the next page waits until it is near');
     for (var i = 0; i < 12; i++) {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
       await tester.pumpAndSettle();

@@ -235,10 +235,31 @@ void main() {
       () async {
     await signIn(owner, expired: true);
     respond = (_) async => jsonResponse({'code': 'PGRST301'}, 401);
+    final early = capture();
     await expectLater(
-        service.summary(capture()), throwsA(failure('authentication')));
+        service.summary(early), throwsA(failure('authentication')));
     expect(requests.single.url.path, '/rest/v1/rpc/admin_console_summary');
     expect(client.auth.currentUser!.id, owner);
+    // It is renewed in a moment: the page stays for a second try. One that is
+    // refused while it is good does not.
+    expect(early.isCurrent, isTrue);
+    await signIn(owner, label: 'renewed');
+    final refused = capture();
+    await expectLater(
+        service.summary(refused), throwsA(failure('authentication')));
+    expect(refused.isCurrent, isFalse);
+  });
+  test('a renewal without a network leaves the console open', () async {
+    final session = capture();
+    final closed = <AdminConsoleFailure>[];
+    final listening = session.invalidations.listen(closed.add);
+    addTearDown(listening.cancel);
+    await Future<void>.delayed(Duration.zero);
+    // ignore: invalid_use_of_internal_member
+    client.auth.notifyException(AuthRetryableFetchException());
+    await Future<void>.delayed(Duration.zero);
+    expect(closed, isEmpty);
+    expect((await service.summary(session)).actorId, owner);
   });
   test('malformed page is an error, never a fake empty result', () async {
     respond = (_) async => jsonResponse({'items': [], 'has_more': 'false'});

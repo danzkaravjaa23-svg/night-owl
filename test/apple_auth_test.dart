@@ -183,6 +183,14 @@ void main() {
           oauthCallbackErrorMessage('unexpected'));
     });
 
+    test('a session that the server ended is not called a bad link', () {
+      const ended = AuthException('Invalid Refresh Token: Not Found',
+          statusCode: '400', code: 'refresh_token_not_found');
+      final said = oauthCallbackErrorMessage(authCallbackCode(ended));
+      expect(said, contains('эрх дууссан'));
+      expect(said, isNot(contains('холбоос')));
+    });
+
     test(
         'an e-mail link opened without its verifier asks for a password sign-in',
         () {
