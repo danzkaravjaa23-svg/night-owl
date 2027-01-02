@@ -49,7 +49,7 @@ Future<void> _pumpDm(WidgetTester tester) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late Set<String> archived;
+  late Set<String> archived, spam;
   late bool stateFails;
   late List<Map<String, dynamic>> archiveCalls;
   late List<Map<String, dynamic>> muteCalls;
@@ -69,6 +69,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
     archived = {_anna};
+    spam = {};
     stateFails = false;
     archiveCalls = [];
     muteCalls = [];
@@ -110,12 +111,14 @@ void main() {
           if (path == '/rest/v1/rpc/my_chat_state') {
             if (stateFails) return _reply(request, {'message': 'offline'}, 503);
             return _reply(request, [
-              for (final id in archived)
+              for (final id in {...archived, ...spam})
                 {
                   'partner_id': id,
                   'pinned_at': null,
                   'hidden_at': null,
-                  'archived_at': '2026-12-01T00:00:00Z',
+                  if (archived.contains(id))
+                    'archived_at': '2026-12-01T00:00:00Z',
+                  if (spam.contains(id)) 'spam_at': '2026-12-01T00:00:00Z',
                 }
             ]);
           }
@@ -124,6 +127,12 @@ void main() {
             archiveCalls.add(body);
             final id = body['p_partner'] as String;
             body['p_archived'] == true ? archived.add(id) : archived.remove(id);
+            return _reply(request, null);
+          }
+          if (path == '/rest/v1/rpc/spam_chat') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            final id = body['p_partner'] as String;
+            body['p_spam'] == true ? spam.add(id) : spam.remove(id);
             return _reply(request, null);
           }
           if (path == '/rest/v1/rpc/mute_chat') {
@@ -206,6 +215,43 @@ void main() {
     expect(find.text('anna'), findsOneWidget);
     expect(find.text('bold'), findsOneWidget);
     expect(find.byKey(const ValueKey('archived-chats')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a chat goes to the spam and comes back', (tester) async {
+    archived = {};
+    await _pumpDm(tester);
+    final entry = find.byKey(const ValueKey('spam-chats'));
+    expect(entry, findsNothing);
+    await tester.longPress(find.text('anna'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-spam')));
+    await tester.pumpAndSettle();
+    expect(spam, {_anna});
+    expect(find.text('anna'), findsNothing);
+    expect(find.text('bold'), findsOneWidget);
+    // Its two unread messages are not told, neither above nor on the entry.
+    expect(find.textContaining('шинэ'), findsNothing);
+    expect(
+        find.descendant(of: entry, matching: find.text('1')), findsOneWidget);
+
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.text('anna'), findsOneWidget);
+    expect(find.text('bold'), findsNothing);
+    await tester.longPress(find.text('anna'));
+    await tester.pumpAndSettle();
+    // Quiet and put away already: neither is offered once more.
+    for (final gone in ['chat-archive', 'chat-mute']) {
+      expect(find.byKey(ValueKey(gone)), findsNothing);
+    }
+    await tester.tap(find.byKey(const ValueKey('chat-spam')));
+    await tester.pumpAndSettle();
+    expect(spam, isEmpty);
+    expect(find.text('anna'), findsOneWidget);
+    expect(find.text('bold'), findsOneWidget);
+    expect(entry, findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

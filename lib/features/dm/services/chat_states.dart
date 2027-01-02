@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../../core/services/screen_cache.dart';
 import '../../../core/services/supabase_service.dart';
 
-/// The chats I pinned, archived, muted or deleted: the rows of
+/// The chats I pinned, archived, muted, deleted or put among the spam: the rows of
 /// `my_chat_state` by partner.
 typedef ChatStates = Map<String, Map<String, dynamic>>;
 
@@ -42,7 +42,7 @@ Future<ChatStates> loadChatStates(
 
 /// A change the server has just accepted, in case it cannot be asked next.
 void noteChatState(String me, String partner,
-    {bool? pinned, bool? archived, bool hide = false}) {
+    {bool? pinned, bool? archived, bool? spam, bool hide = false}) {
   final known = knownChatStates(me);
   if (known == null) return;
   final now = DateTime.now().toUtc().toIso8601String();
@@ -51,10 +51,15 @@ void noteChatState(String me, String partner,
     partner: {
       ...?known[partner],
       'partner_id': partner,
-      // The server takes the pin off a chat that is archived or deleted.
-      if (pinned != null || archived == true || hide)
+      // The server takes the pin off a chat that is put away or deleted.
+      if (pinned != null || archived == true || spam == true || hide)
         'pinned_at': pinned == true ? now : null,
       if (archived != null) 'archived_at': archived ? now : null,
+      if (spam != null) ...{
+        'spam_at': spam ? now : null,
+        'muted_at': spam ? now : null,
+        'archived_at': null,
+      },
       if (hide) 'hidden_at': now,
     },
   });

@@ -77,9 +77,47 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
   List<Map<String, dynamic>> _convos = [];
   List<Map<String, dynamic>> _groups = [];
 
-  /// Chats I archived: out of the main list until I restore them.
-  List<Map<String, dynamic>> _archived = [];
-  bool _showArchived = false;
+  /// Chats I archived or put among the spam: out of the main list until I
+  /// take them back.
+  List<Map<String, dynamic>> _archived = [], _spam = [];
+  _Folder? _folder;
+
+  /// Groups have no archive; those among the spam are marked by the server.
+  bool _isSpam(Map<String, dynamic> group) =>
+      ref
+          .read(groupStatesProvider)
+          .valueOrNull?[group['id'] as String]
+          ?.spam ??
+      false;
+
+  /// The folder on screen; one that became empty is closed.
+  _Folder? get _open => switch (_folder) {
+        _Folder.archive when _archived.isNotEmpty => _Folder.archive,
+        _Folder.spam when _spam.isNotEmpty || _groups.any(_isSpam) =>
+          _Folder.spam,
+        _ => null,
+      };
+
+  /// Every chat in its list, the pinned ones first.
+  void _place(List<Map<String, dynamic>> chats) {
+    bool away(Map<String, dynamic> c) =>
+        c['spam'] == true || c['archived'] == true;
+    _convos = [
+      for (final pinned in [true, false])
+        for (final c in chats)
+          if (!away(c) && (c['pinned'] == true) == pinned) c
+    ];
+    _archived = [
+      for (final c in chats)
+        if (c['spam'] != true && c['archived'] == true) c
+    ];
+    _spam = [
+      for (final c in chats)
+        if (c['spam'] == true) c
+    ];
+    if (_open == null) _folder = null;
+  }
+
   bool _loading = true;
   bool _error = false;
   bool _loadInFlight = false;
@@ -161,45 +199,29 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     _liveTimer = Timer(_liveDelay, _reloadLive);
   }
 
-  /// Shows a pin, archive or delete at once; the reload that follows
+  /// Shows a pin, archive, spam or delete at once; the reload that follows
   /// confirms it.
   void _applyLocalChatState(String partnerId,
-      {bool? pinned, bool hide = false, bool? archived}) {
+      {bool? pinned, bool hide = false, bool? archived, bool? spam}) {
     if (!_active) return;
-    final all = [..._convos, ..._archived];
-    final moved = [
-      for (final c in all)
-        if (!(hide && c['partner_id'] == partnerId))
-          c['partner_id'] != partnerId
-              ? c
-              : {
-                  ...c,
-                  if (pinned != null) 'pinned': pinned,
-                  if (archived != null) 'archived': archived,
-                  if (archived == true) 'pinned': false,
-                },
-    ];
-    final main = [
-      for (final c in moved)
-        if (c['archived'] != true) c
-    ];
-    final archive = [
-      for (final c in moved)
-        if (c['archived'] == true) c
-    ];
-    setState(() {
-      _convos = [
-        ...main.where((c) => c['pinned'] == true),
-        ...main.where((c) => c['pinned'] != true),
-      ];
-      _archived = archive;
-      if (archive.isEmpty) _showArchived = false;
-    });
+    setState(() => _place([
+          for (final c in [..._convos, ..._archived, ..._spam])
+            if (!(hide && c['partner_id'] == partnerId))
+              c['partner_id'] != partnerId
+                  ? c
+                  : {
+                      ...c,
+                      if (pinned != null) 'pinned': pinned,
+                      if (archived != null) 'archived': archived,
+                      if (spam != null) ...{'spam': spam, 'archived': false},
+                      if (archived == true || spam == true) 'pinned': false,
+                    },
+        ]));
   }
 
-  /// Android's back leaves the search or the archive before the page.
+  /// Android's back leaves the search or a folder before the page.
   Future<bool> _back() async {
-    if ((_search.isEmpty && !_showArchived) ||
+    if ((_search.isEmpty && _open == null) ||
         !TickerMode.of(context) || // another tab is in front
         ModalRoute.isCurrentOf(context) == false ||
         Navigator.of(context, rootNavigator: true).canPop()) {
@@ -207,7 +229,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     }
     _searchCtrl.clear();
     setState(() {
-      if (_search.isEmpty) _showArchived = false;
+      if (_search.isEmpty) _folder = null;
       _search = '';
     });
     return true;
@@ -453,36 +475,16 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
             ...c,
             'pinned': state[c['partner_id']]?['pinned_at'] != null,
             'archived': state[c['partner_id']]?['archived_at'] != null,
+            'spam': state[c['partner_id']]?['spam_at'] != null,
           },
     ];
-    final pinned = [
-      for (final c in conversations)
-        if (c['pinned'] == true) c
-    ];
-    conversations = [
-      ...pinned,
-      for (final c in conversations)
-        if (c['pinned'] != true) c,
-    ];
-    final archived = [
-      for (final c in conversations)
-        if (c['archived'] == true) c
-    ];
-    if (archived.isNotEmpty) {
-      conversations = [
-        for (final c in conversations)
-          if (c['archived'] != true) c
-      ];
-    }
     setState(() {
-      _convos = conversations;
-      _archived = archived;
-      if (archived.isEmpty) _showArchived = false;
       _groups = groups;
+      _place(conversations);
       _loading = false;
       _error = groupError;
     });
-    unawaited(_refreshRequestChips(conversations, ownerId));
+    unawaited(_refreshRequestChips(_convos, ownerId));
   }
 
   /// The list comes with usernames only. For people who never chose one
@@ -622,12 +624,18 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     }
   }
 
-  /// The rows on screen: the main list, the archive when it is open, and
-  /// every chat (archived ones too) while searching.
+  /// The rows on screen: the main list, the folder that is open, and every
+  /// chat (those put away too) while searching.
   List<Map<String, dynamic>> get _filtered {
-    if (_search.isEmpty) return _showArchived ? _archived : _convos;
+    if (_search.isEmpty) {
+      return switch (_open) {
+        _Folder.archive => _archived,
+        _Folder.spam => _spam,
+        null => _convos,
+      };
+    }
     final query = _search.toLowerCase();
-    return [..._convos, ..._archived].where((c) {
+    return [..._convos, ..._archived, ..._spam].where((c) {
       final partner = c['partner'] as Map?;
       final username = partner?['username'] as String? ?? '';
       return username.toLowerCase().contains(query) ||
@@ -639,7 +647,13 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
 
   List<Map<String, dynamic>> get _filteredGroups {
     final query = _search.trim().toLowerCase();
-    if (query.isEmpty) return _groups;
+    if (query.isEmpty) {
+      return switch (_open) {
+        _Folder.archive => const [],
+        _Folder.spam => _groups.where(_isSpam).toList(),
+        null => _groups.where((g) => !_isSpam(g)).toList(),
+      };
+    }
     return _groups
         .where((g) =>
             (g['name'] as String? ?? '').toLowerCase().contains(query) ||
@@ -689,6 +703,8 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
     // Filtered once for this build, not at every place it is asked for.
     final filtered = _filtered;
     final filteredGroups = _filteredGroups;
+    final open = _open;
+    final spamCount = _spam.length + _groups.where(_isSpam).length;
 
     final page = Scaffold(
       backgroundColor: AppColors.bgBase,
@@ -765,10 +781,13 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
                 // Notes / online rail — контенттой хамт гүйлгэгдэнэ (Instagram-маяг)
-                if (_search.isEmpty && _showArchived)
-                  _ArchiveHeader(
-                      count: _archived.length,
-                      onBack: () => setState(() => _showArchived = false))
+                if (_search.isEmpty && open != null)
+                  _FolderHeader(
+                      folder: open,
+                      count: open == _Folder.spam
+                          ? spamCount
+                          : _archived.length,
+                      onBack: () => setState(() => _folder = null))
                 else if (_search.isEmpty) ...[
                   // Notes rail sits right under search, no heading
                   // (Instagram Direct); pull down to refresh.
@@ -784,13 +803,13 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                   ),
                 // Groups I am asked to join: answered here, also by somebody
                 // who has no chat yet.
-                if (_search.isEmpty && !_showArchived)
+                if (_search.isEmpty && open == null)
                   GroupInvitesSection(onJoined: _reloadLive),
                 if (_error && (_convos.isNotEmpty || _groups.isNotEmpty))
                   _RefreshError(onRetry: _load),
                 if (_loading) ...[
                   // The words are known already: they do not move later.
-                  if (_search.isEmpty && !_showArchived)
+                  if (_search.isEmpty && open == null)
                     _sectionHeader(tr('Мессежүүд'), top: 12),
                   const _ListSkeleton()
                 ] else if (_error && _convos.isEmpty && _groups.isEmpty)
@@ -800,7 +819,8 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                       child: _ErrorState(onRetry: _load))
                 else if (filtered.isEmpty &&
                     filteredGroups.isEmpty &&
-                    (_archived.isEmpty || _search.isNotEmpty))
+                    (_archived.isEmpty && spamCount == 0 ||
+                        _search.isNotEmpty))
                   _peopleOr(ConstrainedBox(
                       constraints: BoxConstraints(
                           minHeight: MediaQuery.of(context).size.height * 0.45),
@@ -811,7 +831,7 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                             setState(() => _search = '');
                           })))
                 else ...[
-                  if (filteredGroups.isNotEmpty && !_showArchived) ...[
+                  if (filteredGroups.isNotEmpty) ...[
                     _sectionHeader(tr('Групп чат'),
                         trailing: '${filteredGroups.length}'),
                     for (final g in filteredGroups)
@@ -820,15 +840,24 @@ class _DmListScreenState extends ConsumerState<_AccountDmList>
                           group: g,
                           onChanged: _reloadLive),
                   ],
-                  if (_archived.isNotEmpty && _search.isEmpty && !_showArchived)
-                    _ArchiveRow(
-                        count: _archived.length,
-                        unread: _archived
-                            .where((c) => c['is_read'] == false)
-                            .length,
-                        onTap: () => setState(() => _showArchived = true)),
+                  if (_search.isEmpty && open == null) ...[
+                    if (_archived.isNotEmpty)
+                      _FolderRow(
+                          folder: _Folder.archive,
+                          count: _archived.length,
+                          unread: _archived
+                              .where((c) => c['is_read'] == false)
+                              .length,
+                          onTap: () =>
+                              setState(() => _folder = _Folder.archive)),
+                    if (spamCount > 0)
+                      _FolderRow(
+                          folder: _Folder.spam,
+                          count: spamCount,
+                          onTap: () => setState(() => _folder = _Folder.spam)),
+                  ],
                   if (filtered.isNotEmpty) ...[
-                    if (!_showArchived || _search.isNotEmpty)
+                    if (open == null || _search.isNotEmpty)
                       _sectionHeader(tr('Мессежүүд'), top: 12),
                     for (final c in filtered)
                       _ConvoTile(
@@ -863,7 +892,7 @@ class _ConvoTile extends StatefulWidget {
   final Map<String, dynamic> convo;
   final VoidCallback onChanged;
   final void Function(String partnerId,
-      {bool? pinned, bool hide, bool? archived})? onLocalState;
+      {bool? pinned, bool hide, bool? archived, bool? spam})? onLocalState;
   final String ownerId;
   const _ConvoTile(
       {super.key,
@@ -983,6 +1012,22 @@ class _ConvoTileState extends State<_ConvoTile> {
     }
   }
 
+  Future<void> _spam(BuildContext context, String partnerId, bool spam) async {
+    try {
+      await SupabaseService.client.rpc('spam_chat', params: {
+        'p_partner': partnerId,
+        'p_spam': spam,
+      }).timeout(const Duration(seconds: 10));
+      noteChatState(ownerId, partnerId, spam: spam);
+      if (!_active) return;
+      widget.onLocalState?.call(partnerId, spam: spam);
+      onChanged();
+      if (context.mounted) _toldSpam(context, spam);
+    } catch (_) {
+      if (context.mounted) _toldFailed(context);
+    }
+  }
+
   /// No push and no chime for this person's messages (they still arrive).
   Future<void> _mute(BuildContext context, String partnerId, bool muted) async {
     final ok = await ProviderScope.containerOf(context, listen: false)
@@ -1060,7 +1105,7 @@ class _ConvoTileState extends State<_ConvoTile> {
                         context.push('/creator/$partnerId');
                       }
                     }),
-                if (convo['archived'] != true)
+                if (convo['archived'] != true && convo['spam'] != true)
                   _OptTile(
                       icon: convo['pinned'] == true
                           ? Icons.push_pin_outlined
@@ -1073,35 +1118,44 @@ class _ConvoTileState extends State<_ConvoTile> {
                         await _chatState(context, partnerId,
                             pinned: convo['pinned'] != true);
                       }),
-                _OptTile(
-                    key: const ValueKey('chat-archive'),
-                    icon: convo['archived'] == true
-                        ? Icons.unarchive_outlined
-                        : Icons.archive_outlined,
-                    label: convo['archived'] == true
-                        ? tr('Архиваас гаргах')
-                        : tr('Архивлах'),
-                    onTap: () async {
+                _SpamTile(
+                    spam: convo['spam'] == true,
+                    onTap: () {
                       Navigator.pop(sheetCtx);
-                      await _archive(
-                          context, partnerId, convo['archived'] != true);
+                      _spam(context, partnerId, convo['spam'] != true);
                     }),
-                Builder(builder: (_) {
-                  final muted =
-                      ProviderScope.containerOf(context, listen: false)
-                          .read(mutedChatsProvider)
-                          .contains(partnerId);
-                  return _OptTile(
-                      key: const ValueKey('chat-mute'),
-                      icon: muted
-                          ? Icons.notifications_active_outlined
-                          : Icons.notifications_off_outlined,
-                      label: muted ? tr('Мэдэгдлийг нээх') : tr('Мэдэгдлийг хаах'),
+                // What is among the spam is quiet and put away already.
+                if (convo['spam'] != true) ...[
+                  _OptTile(
+                      key: const ValueKey('chat-archive'),
+                      icon: convo['archived'] == true
+                          ? Icons.unarchive_outlined
+                          : Icons.archive_outlined,
+                      label: convo['archived'] == true
+                          ? tr('Архиваас гаргах')
+                          : tr('Архивлах'),
                       onTap: () async {
                         Navigator.pop(sheetCtx);
-                        await _mute(context, partnerId, !muted);
-                      });
-                }),
+                        await _archive(
+                            context, partnerId, convo['archived'] != true);
+                      }),
+                  Builder(builder: (_) {
+                    final muted =
+                        ProviderScope.containerOf(context, listen: false)
+                            .read(mutedChatsProvider)
+                            .contains(partnerId);
+                    return _OptTile(
+                        key: const ValueKey('chat-mute'),
+                        icon: muted
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_off_outlined,
+                        label: muted ? tr('Мэдэгдлийг нээх') : tr('Мэдэгдлийг хаах'),
+                        onTap: () async {
+                          Navigator.pop(sheetCtx);
+                          await _mute(context, partnerId, !muted);
+                        });
+                  }),
+                ],
                 _OptTile(
                     icon: Icons.delete_outline_rounded,
                     label: tr('Чатыг устгах'),
@@ -1399,6 +1453,34 @@ class _OptTile extends StatelessWidget {
       );
 }
 
+/// Puts a chat among the spam or takes it back.
+class _SpamTile extends StatelessWidget {
+  final bool spam;
+  final VoidCallback onTap;
+  const _SpamTile({required this.spam, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => _OptTile(
+      key: const ValueKey('chat-spam'),
+      icon: spam ? Icons.inbox_outlined : Icons.report_gmailerrorred_rounded,
+      label: spam ? tr('Спамаас гаргах') : tr('Спам руу оруулах'),
+      onTap: onTap);
+}
+
+void _toldSpam(BuildContext context, bool spam) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(
+      content: Text(spam
+          ? tr('Спам руу орууллаа. Мэдэгдэл ирэхгүй. Жагсаалтын "Спам"-аас олно.')
+          : tr('Чатыг спамаас гаргалаа')),
+      duration: const Duration(seconds: 3)));
+
+void _toldFailed(BuildContext context) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('Амжилтгүй боллоо. Дахин оролдоно уу.'),
+            style: const TextStyle(color: Colors.white)),
+        backgroundColor: AppColors.dangerFill));
+
 class _EmptyState extends StatelessWidget {
   final bool isSearching;
   final VoidCallback onClearSearch;
@@ -1552,6 +1634,54 @@ class _GroupTileState extends ConsumerState<_GroupTile> {
     reload();
   }
 
+  Future<void> _ask(Future<void> Function() change, {bool? spam}) async {
+    try {
+      await change();
+      if (!mounted) return;
+      if (spam != null) _toldSpam(context, spam);
+      widget.onChanged();
+    } catch (_) {
+      if (mounted) _toldFailed(context);
+    }
+  }
+
+  void _showOptions(String name, GroupState? state) {
+    final id = group['id'] as String;
+    final muted = state?.muted ?? false, spam = state?.spam ?? false;
+    showAppSheet<void>(
+        context: context,
+        builder: (sheetCtx) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AppSheetHeader(title: name),
+              _OptTile(
+                  icon: AppIcons.message,
+                  label: tr('Чат нээх'),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    _open(name);
+                  }),
+              _SpamTile(
+                  spam: spam,
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    _ask(() => GroupService.spam(id, !spam), spam: !spam);
+                  }),
+              if (!spam)
+                _OptTile(
+                    key: const ValueKey('chat-mute'),
+                    icon: muted
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_off_outlined,
+                    label:
+                        muted ? tr('Мэдэгдлийг нээх') : tr('Мэдэгдлийг хаах'),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _ask(() => GroupService.mute(id, !muted));
+                    }),
+              const SizedBox(height: 12),
+            ])));
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = group['name'] as String? ?? tr('Групп');
@@ -1566,6 +1696,7 @@ class _GroupTileState extends ConsumerState<_GroupTile> {
     // Convo мөртэй ижил бүтэц — ДАВХАРЛАСАН групп avatar (stacked) + chevron
     return InkWell(
       onTap: () => _open(name),
+      onLongPress: () => _showOptions(name, state),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         child: Row(children: [
@@ -1724,16 +1855,33 @@ class _ActivityPill extends StatelessWidget {
       );
 }
 
-/// Entry to the archived chats, above the main list.
-class _ArchiveRow extends StatelessWidget {
+/// Where chats are kept that left the main list.
+enum _Folder {
+  archive('archived-chats', Icons.archive_outlined),
+  spam('spam-chats', Icons.report_gmailerrorred_rounded);
+
+  final String rowKey;
+  final IconData icon;
+  const _Folder(this.rowKey, this.icon);
+
+  String get title => this == spam ? tr('Спам') : tr('Архивласан чат');
+}
+
+/// Entry to a folder, above the main list. What is unread among the spam is
+/// not told.
+class _FolderRow extends StatelessWidget {
+  final _Folder folder;
   final int count, unread;
   final VoidCallback onTap;
-  const _ArchiveRow(
-      {required this.count, required this.unread, required this.onTap});
+  const _FolderRow(
+      {required this.folder,
+      required this.count,
+      this.unread = 0,
+      required this.onTap});
 
   @override
   Widget build(BuildContext context) => InkWell(
-        key: const ValueKey('archived-chats'),
+        key: ValueKey(folder.rowKey),
         onTap: onTap,
         // Never lower than a finger: the words alone made it about 42.
         child: ConstrainedBox(
@@ -1741,11 +1889,10 @@ class _ArchiveRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
               child: Row(children: [
-                Icon(Icons.archive_outlined,
-                    size: 20, color: AppColors.textSecondary),
+                Icon(folder.icon, size: 20, color: AppColors.textSecondary),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: Text(tr('Архивласан чат'),
+                    child: Text(folder.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyMd.copyWith(
@@ -1778,11 +1925,13 @@ class _ArchiveRow extends StatelessWidget {
       );
 }
 
-/// Title of the archive view, with the way back to the main list.
-class _ArchiveHeader extends StatelessWidget {
+/// Title of an open folder, with the way back to the main list.
+class _FolderHeader extends StatelessWidget {
+  final _Folder folder;
   final int count;
   final VoidCallback onBack;
-  const _ArchiveHeader({required this.count, required this.onBack});
+  const _FolderHeader(
+      {required this.folder, required this.count, required this.onBack});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1794,7 +1943,7 @@ class _ArchiveHeader extends StatelessWidget {
               onPressed: onBack,
               icon: Icon(AppIcons.back, color: AppColors.textPrimary)),
           Expanded(
-              child: Text(tr('Архивласан чат'),
+              child: Text(folder.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.labelLg.copyWith(

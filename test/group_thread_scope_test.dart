@@ -943,7 +943,7 @@ void main() {
 
   testWidgets('the maker names a group, anybody quiets it', (tester) async {
     final calls = <(String, Map)>[];
-    states = {_group: (unread: 0, muted: false)};
+    states = {_group: (unread: 0, muted: false, spam: false)};
     addTearDown(() => states = const {});
     intercept = (r) async {
       if (!r.url.path.contains('/rpc/')) return null;

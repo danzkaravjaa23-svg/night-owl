@@ -75,6 +75,7 @@ void main() {
   var failConversations = false;
   var silent = false; // the server never answers
   var hasGroup = false;
+  final spamCalls = <Map>[];
   var conversationRequests = 0;
   late List<Map<String, dynamic>> conversations;
 
@@ -126,6 +127,10 @@ void main() {
           // Read with every load; without it the load has failed.
           if (path == '/rest/v1/rpc/my_chat_state') {
             return _reply(request, const <Object>[]);
+          }
+          if (path == '/rest/v1/rpc/spam_group') {
+            spamCalls.add(jsonDecode(request.body) as Map);
+            return _reply(request, null);
           }
           expect(request.method, 'GET',
               reason: 'Message state fixtures must never send or change data');
@@ -234,6 +239,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('A group goes to the spam and comes back', (tester) async {
+    hasGroup = true;
+    spamCalls.clear();
+    final states = StreamController<Map<String, GroupState>>();
+    addTearDown(states.close);
+    await _pumpDm(tester, groups: states.stream);
+    Future<void> press() async {
+      await tester.longPress(find.text('Fixture group'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-spam')));
+      await tester.pumpAndSettle();
+    }
+
+    await press();
+    states.add({_group: (unread: 3, muted: true, spam: true)});
+    await tester.pumpAndSettle();
+    expect(find.text('Fixture group'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('spam-chats')));
+    await tester.pumpAndSettle();
+    expect(find.text('Fixture group'), findsOneWidget);
+    await press();
+    states.add({_group: (unread: 3, muted: false, spam: false)});
+    await tester.pumpAndSettle();
+    expect(find.text('Fixture group'), findsOneWidget);
+    expect(find.byKey(const ValueKey('spam-chats')), findsNothing);
+    expect(spamCalls, [
+      {'p_group': _group, 'p_spam': true},
+      {'p_group': _group, 'p_spam': false}
+    ]);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('A group opens once however fast it is tapped', (tester) async {
     hasGroup = true;
     final states = StreamController<Map<String, GroupState>>();
@@ -247,12 +285,12 @@ void main() {
                   child: const Text('Fixture group page')))),
     ]);
     // Somebody wrote there: the row says how many.
-    states.add({_group: (unread: 3, muted: false)});
+    states.add({_group: (unread: 3, muted: false, spam: false)});
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('group-unread-$_group')), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
-    states.add({_group: (unread: 0, muted: true)});
+    states.add({_group: (unread: 0, muted: true, spam: false)});
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('group-unread-$_group')), findsNothing);
     expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);

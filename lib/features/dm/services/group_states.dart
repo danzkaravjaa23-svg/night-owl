@@ -6,9 +6,10 @@ import '../../../core/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 
 /// What the server keeps for me about one group.
-typedef GroupState = ({int unread, bool muted});
+typedef GroupState = ({int unread, bool muted, bool spam});
 
-/// My groups with something unread or with their notices off, by group id.
+/// My groups with something unread, with their notices off or among the spam,
+/// by group id.
 /// Live: the server writes my row when somebody else writes in the group
 /// (202612230110_group_chats.sql). Nobody else can read it.
 final groupStatesProvider = StreamProvider<Map<String, GroupState>>((ref) {
@@ -30,7 +31,8 @@ final groupStatesProvider = StreamProvider<Map<String, GroupState>>((ref) {
                 for (final row in rows)
                   row['group_id'] as String: (
                     unread: (row['unread'] as num?)?.toInt() ?? 0,
-                    muted: row['muted_at'] != null
+                    muted: row['muted_at'] != null,
+                    spam: row['spam_at'] != null
                   )
               }),
           onError: (_) => resubscribe(),

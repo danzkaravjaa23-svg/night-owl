@@ -1731,6 +1731,10 @@ const en = <String, String>{
   'Сонирхолгүй': 'Not interested',
   'Сонсох': 'Play',
   'Сонсох хурд': 'Playback speed',
+  'Спам': 'Spam',
+  'Спам руу оруулах': 'Move to spam',
+  'Спам руу орууллаа. Мэдэгдэл ирэхгүй. Жагсаалтын "Спам"-аас олно.': 'Moved to spam. No notifications will come. Find it under "Spam" in the list.',
+  'Спамаас гаргах': 'Not spam',
   'Стикер': 'Sticker',
   'Сэргээх мэдээллийг ачаалж чадсангүй.':
       'Couldn\'t check for an earlier request.',
@@ -2287,6 +2291,7 @@ const en = <String, String>{
   'Чатыг архивлах': 'Archive chat',
   'Чатыг дээр pin хийлээ': 'Chat pinned',
   'Чатыг дээр pin хийх': 'Pin chat',
+  'Чатыг спамаас гаргалаа': 'Chat taken out of spam',
   'Чатыг устгах': 'Delete chat',
   'Чатыг устгах уу?': 'Delete this chat?',
   'Чатын дээд талд хоёуланд харагдана':

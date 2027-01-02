@@ -249,6 +249,11 @@ class GroupService {
       SupabaseService.client.rpc('mute_group',
           params: {'p_group': groupId, 'p_muted': muted}).timeout(_timeout);
 
+  /// Out of the list and quiet, or back again (202701030101_spam_chats.sql).
+  static Future<void> spam(String groupId, bool spam) =>
+      SupabaseService.client.rpc('spam_group',
+          params: {'p_group': groupId, 'p_spam': spam}).timeout(_timeout);
+
   /// Everything in the group was seen. Asked again with the next message, so
   /// a failure is not told.
   static Future<void> read(String groupId) async {
