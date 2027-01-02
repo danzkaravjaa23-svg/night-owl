@@ -1,0 +1,16 @@
+Build 44 - spam, videos, nothing lost on the way
+
+1. Spam: hold a chat or a group in the list and choose "Move to spam". It goes to "Spam", sends no notices and is not counted. "Not spam" brings it back. Calls still ring; block somebody who should not call.
+2. Videos start sooner. In the feed only the one in the middle plays, and a story over the feed stops it. A video that failed has a button to try again.
+3. A zoomed photo moves with one finger.
+4. Back asks before something you wrote or made is lost: profile, place, review, photo editor.
+5. Chats: the emoji panel and the keyboard change places without a jump. When one of several photos fails, the others still go.
+6. Calls: the loudspeaker button works with earphones in too. "Reconnecting" shows while the line is looked for. A short break no longer ends a live for those who watch.
+7. Places open at once. Times of events are those of Ulaanbaatar on every phone.
+8. Sign-up: the page for the code can be opened again from the first page for 24 hours. Signing out removes the pictures and search words of that account from the phone.
+
+Please check on a real phone
+- Put a chat and a group among the spam: do they stay quiet? Bring them back.
+- Scroll the feed on a weak line: how soon do the videos start?
+- A call with earphones in: press the loudspeaker, then press it again.
+- Sign out and in again: does everything load?
